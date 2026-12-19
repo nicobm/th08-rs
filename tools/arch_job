@@ -1,8 +1,0 @@
-#!/bin/bash
-# usage: tools/arch_job NAME — run the architecture check against the main checkout reference.
-set -eu
-: "${1:?provide a check name}"
-shift
-cd "$(dirname "$0")/.."
-main=$(git rev-parse --path-format=absolute --git-common-dir)
-exec tools/arch_check run "$main/../devdata/arch_ref" "$@"
