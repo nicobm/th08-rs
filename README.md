@@ -58,11 +58,11 @@ This fork is being reorganized to match the same principles as `th06-rs` and `th
 | Non-Rust directories | `android/`, `web/`, `re/`, `packaging/`, `vendor/` removed; icons moved to `assets/` | **Done** |
 | Non-Linux targets | `rust-toolchain.toml`, `build.rs` & `Cargo.toml` stripped of Windows/Android/Wasm deps | **Done** |
 | Platform source cleanup | All `android`, `wasm32`, `windows`, and `macos` `#[cfg]` blocks removed across `src/`, `crates/`, and `tools/` | **Done** |
-| Safety | Clean workspace lints (`clippy.toml`), `th08-formats` free of `unsafe` | **`#![forbid(unsafe_code)]`** + `#![deny(clippy::unwrap_used, clippy::panic)]` |
+| Safety | **0 `unsafe` in `src/`** (1 SSE tool line left in `th08-tools`) | **`#![forbid(unsafe_code)]`** + `#![deny(clippy::unwrap_used, clippy::panic)]` |
 | Audio backend | `cpal` (requires ALSA headers on Linux) | **100% pure-Rust `oxisound-pulse`** (no `alsa-lib`, no `libpulse`, no `cpal`) |
 | Gamepad backend | `gilrs` (links `libudev` on Linux) | **Pure-Rust Linux gamepad** (no `-devel` C deps) |
 | CLI & install | Runs directly with game folder argument; launcher UI (`egui`) | Rootless `~/.local` `verify` / `install` workflow + desktop entry & SVG icon |
-| Controls | Original Touhou bindings (Arrows, `Z`, `X`, `Shift`, `Esc`) | Ergonomic **WASD + JKL** alongside classic bindings |
+| Controls | **WASD + JKLI** active by default alongside classic Touhou bindings | **Done** |
 
 ---
 

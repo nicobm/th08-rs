@@ -251,7 +251,7 @@ mod tests {
     use super::*;
 
     const REPLY: &str = r#"{
-        "tag_name": "v0.2.0", "html_url": "https://github.com/kauri-off/th08-rs/releases/tag/v0.2.0",
+        "tag_name": "v0.2.0", "html_url": "https://github.com/nicobm/th08-rs/releases/tag/v0.2.0",
         "draft": false, "prerelease": false,
         "assets": [
             {"name": "th08-0.2.0-windows-exe.exe", "browser_download_url": "https://x/th08-0.2.0-windows-exe.exe"},
