@@ -328,22 +328,6 @@ pub mod bridge {
     static MANAGER: Mutex<Option<Manager>> = Mutex::new(None);
 
     fn data(r: &Value) -> Option<Data> {
-        #[cfg(unix)]
-        if let Some(fd) = r["fd"]
-            .as_i64()
-            .and_then(|f| i32::try_from(f).ok())
-            .filter(|&f| f >= 0)
-        {
-            use std::os::fd::FromRawFd as _;
-            // SAFETY: the caller hands over a detached descriptor it no longer uses (ParcelFileDescriptor.detachFd).
-            let fd = unsafe { std::os::fd::OwnedFd::from_raw_fd(fd) };
-            return Some(Data::Fd {
-                fd,
-                off: r["off"].as_u64().unwrap_or(0),
-                len: usize::try_from(r["len"].as_u64()?).ok()?,
-                name: r["name"].as_str().unwrap_or("th08.dat").to_string(),
-            });
-        }
         let d = PathBuf::from(r["dir"].as_str()?);
         crate::launcher::is_game_dir(&d).then_some(Data::Dir(d))
     }

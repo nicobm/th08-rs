@@ -1,23 +1,6 @@
 //! Native entry point: shows the launcher screen or, with `--no-launcher` / tool switches, runs the game directly.
-// Release builds on Windows are GUI-subsystem (no console window); see attach_parent_console.
-#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
-
-/// Started from a terminal, reuse its console so `--help`, errors and logs are visible; redirected output keeps its handle.
-#[cfg(windows)]
-fn attach_parent_console() {
-    use windows_sys::Win32::System::Console::{
-        ATTACH_PARENT_PROCESS, AttachConsole, GetStdHandle, STD_ERROR_HANDLE, STD_OUTPUT_HANDLE,
-    };
-    unsafe {
-        if GetStdHandle(STD_OUTPUT_HANDLE).is_null() && GetStdHandle(STD_ERROR_HANDLE).is_null() {
-            AttachConsole(ATTACH_PARENT_PROCESS);
-        }
-    }
-}
 
 fn main() {
-    #[cfg(windows)]
-    attach_parent_console();
     let logger = env_logger::Builder::from_default_env().build();
     let max = logger.filter();
     th08::crashlog::Tee::install(Box::new(logger), max);

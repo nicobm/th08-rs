@@ -687,27 +687,6 @@ pub mod bridge {
     }
 
     fn asset_names(_r: &Value) -> Option<Vec<Option<String>>> {
-        #[cfg(target_os = "android")]
-        {
-            use std::os::fd::FromRawFd as _;
-            let fd = i32::try_from(_r["fd"].as_i64()?)
-                .ok()
-                .filter(|&fd| fd >= 0)?;
-            // SAFETY: fcntl checks the borrowed descriptor and returns a new owned one.
-            let fd = unsafe { libc::fcntl(fd, libc::F_DUPFD_CLOEXEC, 0) };
-            if fd < 0 {
-                return None;
-            }
-            let fd = unsafe { std::os::fd::OwnedFd::from_raw_fd(fd) };
-            let len = usize::try_from(_r["len"].as_u64()?).ok()?;
-            return scoreview::ecl_names_from_asset(
-                fd,
-                _r["off"].as_u64()?,
-                len,
-                _r["pack"] == true,
-            );
-        }
-        #[cfg(not(target_os = "android"))]
         None
     }
 

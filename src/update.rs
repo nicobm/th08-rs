@@ -66,42 +66,6 @@ pub trait InstallRegistry {
     fn install_location(&self) -> Option<String>;
 }
 
-#[cfg(windows)]
-pub struct HkcuUninstall;
-
-#[cfg(windows)]
-impl InstallRegistry for HkcuUninstall {
-    fn install_location(&self) -> Option<String> {
-        use windows_sys::Win32::System::Registry::{
-            HKEY_CURRENT_USER, RRF_RT_REG_SZ, RegGetValueW,
-        };
-        let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
-        let key = wide(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\th08-port");
-        let value = wide("InstallLocation");
-        let mut buf = vec![0u16; 1024];
-        let mut len = (buf.len() * 2) as u32;
-        // SAFETY: both names are NUL-terminated and `len` is the byte size of `buf`.
-        let rc = unsafe {
-            RegGetValueW(
-                HKEY_CURRENT_USER,
-                key.as_ptr(),
-                value.as_ptr(),
-                RRF_RT_REG_SZ,
-                std::ptr::null_mut(),
-                buf.as_mut_ptr().cast(),
-                &mut len,
-            )
-        };
-        if rc != 0 {
-            return None;
-        }
-        buf.truncate(len as usize / 2);
-        let s = String::from_utf16_lossy(&buf);
-        let s = s.trim_end_matches('\0');
-        (!s.is_empty()).then(|| s.to_string())
-    }
-}
-
 // Windows paths compare without case, separator style or a trailing separator.
 #[cfg(any(windows, test))]
 fn norm_path(p: &Path) -> String {

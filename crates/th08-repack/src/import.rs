@@ -292,16 +292,6 @@ pub mod bridge {
         })
     }
 
-    #[cfg(unix)]
-    fn file_of(v: &Value) -> Option<(String, File)> {
-        use std::os::fd::FromRawFd;
-        let name = v["name"].as_str()?.to_owned();
-        let fd = i32::try_from(v["fd"].as_i64()?).ok()?;
-        // SAFETY: the caller hands over ownership of a detached, open descriptor.
-        Some((name, unsafe { File::from_raw_fd(fd) }))
-    }
-
-    #[cfg(not(unix))]
     fn file_of(v: &Value) -> Option<(String, File)> {
         Some((
             v["name"].as_str()?.to_owned(),
