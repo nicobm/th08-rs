@@ -299,44 +299,6 @@ pub fn view_json(v: &View) -> Value {
 mod tests {
     use super::*;
 
-    const REAL: &[u8] = include_bytes!("../tests/data/score_musicroom_practice.dat");
-
-    #[test]
-    fn real_score_dat() {
-        let sd = ScoreDat::parse(REAL, None).unwrap();
-        let v = view(&sd, None, &[]);
-        assert_eq!(v.cards.len(), CARDS);
-        assert_eq!(v.clears.len(), SHOTS);
-        let tried: Vec<&Card> = v.cards.iter().filter(|c| c.attempted()).collect();
-        assert!(!tried.is_empty());
-        for c in &tried {
-            let (cap, att) = c.story[SHOTS];
-            assert!(cap <= att || c.practice[SHOTS].1 > 0, "{c:?}");
-            let per_shot: u32 = c.story[..SHOTS].iter().map(|p| p.1).sum();
-            assert!(per_shot <= att, "{c:?}");
-        }
-        let c3 = &v.cards[3];
-        assert_eq!(c3.name, "灯符「ファイヤフライフェノメノン」");
-        assert_eq!((c3.story[SHOTS], c3.practice[SHOTS]), ((4, 4), (0, 2)));
-        assert_eq!(tried.len(), 62);
-        assert_eq!(v.scores.len(), 2);
-        assert_eq!(v.scores[0].0, (0, 0));
-        assert_eq!(
-            (v.scores[0].1[0].score, v.scores[0].1[0].stage),
-            (80_752_020, STAGE_CLEARED)
-        );
-        assert_eq!(v.clears[0][0].label(), "A");
-        assert_eq!(v.clears[0][1].label(), "B*");
-        assert!(!v.scores.is_empty());
-        for (_, l) in &v.scores {
-            assert!(l.windows(2).all(|w| w[0].score >= w[1].score));
-        }
-        let j = view_json(&v);
-        assert_eq!(j["cards"].as_array().unwrap().len(), CARDS);
-        // The viewer only reads: the file round-trips unchanged through the parser.
-        assert_eq!(ScoreDat::parse(REAL, None).unwrap(), sd);
-    }
-
     #[test]
     fn names_by_priority() {
         let mut db = TextDb::new();

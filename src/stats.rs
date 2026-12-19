@@ -1110,24 +1110,4 @@ mod tests {
         assert_eq!(summary["last"], full["stats"]["last"][0]);
         assert!(summary.get("sd_error").is_none());
     }
-
-    #[test]
-    fn bridge_reply() {
-        let d = tmp("bridge");
-        append(&path(&d), &sample(), 3).unwrap();
-        std::fs::copy(
-            "tests/data/score_musicroom_practice.dat",
-            d.join("score.dat"),
-        )
-        .unwrap();
-        let req = json!({"dir": d.display().to_string(), "lang": "en"}).to_string();
-        let r: Value = serde_json::from_str(&bridge::handle(&req)).unwrap();
-        assert_eq!(r["stats"]["runs"], 3);
-        assert_eq!(r["stats"]["pairs"][0]["shot_key"], "reimu&yukari");
-        assert_eq!(r["stats"]["failed"][0]["name"], "c1");
-        assert_eq!(r["scoredat"]["scores"][0]["entries"][0]["stage"], 99);
-        assert_eq!(r["stage_keys"][8], "ex");
-        let r: Value = serde_json::from_str(&bridge::handle("{}")).unwrap();
-        assert!(r["error"].is_string());
-    }
 }

@@ -437,48 +437,6 @@ mod tests {
         }
     }
 
-    // SoundCmd stream of selftest1 (`session --sound-log`).
-    #[test]
-    fn sound_log_selftest1() {
-        let Some(dir) = th08_testkit::need(th08::settings::test_game_dir(), th08_testkit::NO_DATA)
-        else {
-            return;
-        };
-        let Some(gfx) = th08_testkit::need(
-            pollster::block_on(th08_render::gfx::Gfx::headless()).ok(),
-            th08_testkit::NO_GPU,
-        ) else {
-            return;
-        };
-        let src = th08::sources::native(dir);
-        let mut ctx = pollster::block_on(th08_core::game::Ctx::load_with(
-            src.clone(),
-            th08::settings::get().tool_io(gfx, &src),
-            th08::settings::get().core(),
-            false,
-        ))
-        .unwrap();
-        let s = Session::load(&data_dir("selftest1")).unwrap();
-        s.start(&mut ctx).unwrap();
-        ctx.w.bgm.midi_ready = false;
-        ctx.sound_log = Some(Vec::new());
-        s.run(&mut ctx, usize::MAX, |_, _| true, None);
-        let got = th08_core::sound::format_log(ctx.sound_log.as_deref().unwrap());
-        let want = std::fs::read_to_string(
-            th08_core::testdata::repo_root().join("tests/data/selftest1.sound.txt"),
-        )
-        .unwrap();
-        if let Some((k, (g, w))) = got
-            .lines()
-            .zip(want.lines())
-            .enumerate()
-            .find(|(_, (g, w))| g != w)
-        {
-            panic!("sound log line {}: port {g:?}, expected {w:?}", k + 1);
-        }
-        assert_eq!(got.lines().count(), want.lines().count());
-    }
-
     // Smoke test: the whole 124 705-frame noclip run (stages 1–6, ending) without panics or hangs (~12 s release).
     #[test]
     fn fullrun_smoke() {

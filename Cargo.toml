@@ -40,6 +40,10 @@ workspace = true
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[[test]]
+name = "port_cfg"
+path = "tools/port_cfg.rs"
+
 [dependencies]
 th08-audio = { path = "crates/th08-audio" }
 th08-core = { path = "crates/th08-core" }
