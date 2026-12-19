@@ -20,7 +20,7 @@ const MAX_TOTAL: u64 = 512 << 20;
 // Parallel requests of one download.
 const WORKERS: usize = 8;
 // Room for asset requests, manifests and repository lookups.
-#[cfg(any(test, target_arch = "wasm32"))]
+#[cfg(test)]
 const MAX_BROWSER_REQUESTS: usize = 4 * MAX_ITEMS;
 pub(crate) const MAX_LANGUAGE_LAYERS: usize = 24;
 const MAX_AUX_DEPTH: usize = 8;
@@ -193,13 +193,12 @@ impl std::error::Error for Pending {}
 // Natively a blocking HTTPS agent. In the browser requests cannot block: `get` answers from the responses the page
 // fetched and records every other URL as pending; the page fetches those and runs the job again until none is left.
 pub struct Client {
-    #[cfg(not(target_arch = "wasm32"))]
     agent: ureq::Agent,
-    #[cfg(all(test, not(target_arch = "wasm32")))]
+    #[cfg(test)]
     replay: bool,
-    #[cfg(any(test, target_arch = "wasm32"))]
+    #[cfg(test)]
     responses: Mutex<HashMap<String, Result<Vec<u8>, String>>>,
-    #[cfg(any(test, target_arch = "wasm32"))]
+    #[cfg(test)]
     pending: Mutex<BTreeSet<String>>,
     // Repo id → base URL; `thpatch` is the server itself, others come from `repo.js` neighbours.
     repos: Mutex<HashMap<String, String>>,
@@ -216,24 +215,23 @@ impl Client {
     pub fn new() -> Self {
         let repos = HashMap::from([("thpatch".to_string(), SERVER.to_string())]);
         Self {
-            #[cfg(not(target_arch = "wasm32"))]
             agent: ureq::Agent::config_builder()
                 .timeout_global(Some(std::time::Duration::from_secs(60)))
                 .https_only(true)
                 .build()
                 .into(),
-            #[cfg(all(test, not(target_arch = "wasm32")))]
+            #[cfg(test)]
             replay: false,
-            #[cfg(any(test, target_arch = "wasm32"))]
+            #[cfg(test)]
             responses: Mutex::default(),
-            #[cfg(any(test, target_arch = "wasm32"))]
+            #[cfg(test)]
             pending: Mutex::default(),
             repos: Mutex::new(repos),
             neighbours: Mutex::new(None),
         }
     }
 
-    #[cfg(all(test, not(target_arch = "wasm32")))]
+    #[cfg(test)]
     pub(crate) fn replay() -> Self {
         Self {
             replay: true,
@@ -241,12 +239,8 @@ impl Client {
         }
     }
 
-    #[cfg(target_arch = "wasm32")]
-    pub fn get(&self, url: &str) -> Result<Vec<u8>> {
-        self.get_recorded(url)
-    }
 
-    #[cfg(any(test, target_arch = "wasm32"))]
+    #[cfg(test)]
     fn get_recorded(&self, url: &str) -> Result<Vec<u8>> {
         match crate::lock(&self.responses).get(url) {
             Some(Ok(b)) => Ok(b.clone()),
@@ -259,7 +253,7 @@ impl Client {
     }
 
     // Each batch must add answers, including terminal failures, before replaying the job.
-    #[cfg(any(test, target_arch = "wasm32"))]
+    #[cfg(test)]
     pub async fn fetch_rounds<T>(
         &self,
         mut job: impl FnMut() -> Result<T>,
@@ -286,7 +280,7 @@ impl Client {
     }
 
     // A response fetched by the page: the body (at most `MAX_FILE` bytes) or the error.
-    #[cfg(any(test, target_arch = "wasm32"))]
+    #[cfg(test)]
     pub fn answer(&self, url: &str, r: Result<Vec<u8>, String>) {
         let r = r.and_then(|b| {
             if b.len() as u64 > MAX_FILE {
@@ -299,7 +293,6 @@ impl Client {
     }
 
     // Up to three attempts: a phone's connection drops single requests of a parallel batch.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn get(&self, url: &str) -> Result<Vec<u8>> {
         #[cfg(test)]
         if self.replay {
@@ -944,7 +937,7 @@ pub fn local_fonts(lang_dir: &Path) -> Fonts {
     Fonts { face, decls }
 }
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
 pub(crate) fn ready<T>(future: impl Future<Output = T>) -> T {
     let mut context = std::task::Context::from_waker(std::task::Waker::noop());
     match std::pin::pin!(future).poll(&mut context) {
@@ -957,12 +950,9 @@ pub(crate) fn ready<T>(future: impl Future<Output = T>) -> T {
 mod tests {
     use super::*;
 
-    #[cfg(not(target_arch = "wasm32"))]
     const TEXT: &[u8] = br#"{"1":"Translated"}"#;
-    #[cfg(not(target_arch = "wasm32"))]
     const SIBLINGS: usize = 14;
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn install_fixture(url: &str, deep: bool) -> Vec<u8> {
         const MIRROR: &str = "https://mirror.invalid/";
         if url == format!("{SERVER}repo.js") {
@@ -1030,7 +1020,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
     fn browser_install_fetches_text_after_wide_auxiliary_dependencies() {
         for deep in [false, true] {
             let c = Client::replay();
@@ -1081,7 +1070,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
     fn browser_chain_only_skips_terminal_auxiliary_errors() {
         #[derive(Default)]
         struct Lines(Mutex<Vec<String>>);
@@ -1144,7 +1132,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
     fn browser_fetch_requires_answers_and_allows_final_replay_at_request_limit() {
         let c = Client::replay();
         let unanswered = ready(c.fetch_rounds(|| c.get("missing"), async |_| {})).unwrap_err();
@@ -1184,7 +1171,6 @@ mod tests {
 
     #[test]
     fn download_caps() {
-        #[cfg(not(target_arch = "wasm32"))]
         assert!(Client::new().agent.config().https_only());
         assert!(check_count("lang_en", MAX_ITEMS).is_ok());
         assert!(check_count("lang_en", MAX_ITEMS + 1).is_err());
