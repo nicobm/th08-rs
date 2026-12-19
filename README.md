@@ -69,7 +69,7 @@ This fork is being reorganized to match the same principles as `th06-rs` and `th
 ## 2. Technologies Used
 
 - **Language:** Rust (Edition 2024, toolchain pinned in [`rust-toolchain.toml`](rust-toolchain.toml)).
-- **Windowing & Input:** `winit` 0.30 (Wayland-only via `wayland`, `wayland-dlopen`, `wayland-csd-adwaita`, `rwh_06`; no X11).
+- **Windowing & Input:** `winit` 0.30 (Wayland-only via `wayland`, `wayland-dlopen`, `wayland-csd-adwaita`, `rwh_06`; no X11, with automatic CJK+Latin font selection for GNOME/Adwaita CSD window titles rendering `東方永夜抄　～ Imperishable Night. ver 1.00d`).
 - **Graphics:** `wgpu` 30 executing `th08-out` draw command lists on Vulkan / OpenGL (with `egui-wgpu` for the launcher UI).
 - **Audio:** Currently `cpal` (`th08-audio`) decoding WAV BGM from `thbgm.dat`, Ogg Vorbis (`lewton`), and MIDI (`rustysynth`). *Target: replace with pure-Rust `oxisound-pulse` over the PipeWire/PulseAudio Unix socket.*
 - **Formats & Utilities:** `image` (PNG/JPEG), `zip`, `toml`, `serde_json`, `clap`, `rfd`, `hound`.

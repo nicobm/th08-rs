@@ -16,6 +16,7 @@ pub(crate) fn ui_scale(sw: f32, sh: f32, density: f32, touch: bool) -> f32 {
 }
 
 pub mod back;
+pub mod csd_font;
 pub mod framerate;
 pub mod gamepad;
 pub mod gestures;

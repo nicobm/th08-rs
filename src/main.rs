@@ -1,6 +1,7 @@
 //! Native entry point: shows the launcher screen or, with `--no-launcher` / tool switches, runs the game directly.
 
 fn main() {
+    th08::platform::csd_font::configure(th08::app::WINDOW_TITLE);
     let logger = env_logger::Builder::from_default_env().build();
     let max = logger.filter();
     th08::crashlog::Tee::install(Box::new(logger), max);

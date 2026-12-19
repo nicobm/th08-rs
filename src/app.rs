@@ -2036,9 +2036,12 @@ fn is_fullscreen_key(alt: bool, key: PhysicalKey) -> bool {
     }
 }
 
+/// Original Japanese window title for Touhou 08 v1.00d.
+pub const WINDOW_TITLE: &str = "東方永夜抄　～ Imperishable Night. ver 1.00d";
+
 // 640×480 client area (00 §1); the port window is resizable and scaled (port setting `scale`).
 fn window_attrs(scale: u32, fullscreen: bool) -> winit::window::WindowAttributes {
-    let attrs = Window::default_attributes().with_title("th08");
+    let attrs = Window::default_attributes().with_title(WINDOW_TITLE);
     let attrs = crate::icon::attrs(attrs);
     let k = f64::from(scale);
     attrs
