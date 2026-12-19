@@ -59,6 +59,24 @@ wgpu = "30"
 winit = { version = "0.30", default-features = false, features = ["wayland", "wayland-dlopen", "wayland-csd-adwaita", "rwh_06"] }
 # Presentation packs (packs.rs) and save backups (saves.rs) as .zip.
 zip = { version = "9", default-features = false, features = ["deflate"] }
+directories = "6"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+# The launcher's update check (update.rs).
+ureq = "3.4"
+pollster = "1.0.1"
+egui = { version = "0.37", default-features = false, features = ["default_fonts"] }
+egui-wgpu = { version = "0.37", default-features = false }
+egui-winit = { version = "0.37", default-features = false, features = ["clipboard", "wayland"] }
+clap = { version = "4.6", default-features = false, features = ["std", "help", "usage", "error-context", "suggestions", "color", "string"] }
+# No RUST_LOG `/regex` filter: keeps regex out of the binary.
+env_logger = { version = "0.11.11", default-features = false, features = ["auto-color", "humantime"] }
+rfd = "0.17"
+hound = "3.5.1"
+# "Open folder" on the launcher's last-error notice.
+open = "5.3"
+sys-locale = "0.3.2"
+sha2 = "0.10"
+discord-rich-presence = { version = "1.1.0", optional = true }
 
 [features]
 default = ["gamepad-linux", "discord"]
@@ -79,35 +97,6 @@ rustix = { version = "1.1.5", default-features = false, features = ["std", "fs"]
 th08-testkit = { path = "crates/th08-testkit" }
 # i18n.rs test: the web CJK subset font covers ja.toml.
 ab_glyph = "0.2"
-
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-directories = "6"
-chrono = { version = "0.4", default-features = false, features = ["clock"] }
-# The launcher's update check (update.rs).
-ureq = "3.4"
-# Start-up blocks on a future on Android too (app::spawn), so pollster is native, not desktop-only.
-pollster = "1.0.1"
-
-# Desktop only: no file/message dialogs, CLI or stderr logger on wasm (page) or Android (logcat).
-[target.'cfg(not(target_os = "android"))'.dependencies]
-egui = { version = "0.37", default-features = false, features = ["default_fonts"] }
-egui-wgpu = { version = "0.37", default-features = false }
-
-[target.'cfg(not(any(target_arch = "wasm32", target_os = "android")))'.dependencies]
-egui-winit = { version = "0.37", default-features = false, features = ["clipboard", "wayland"] }
-clap = { version = "4.6", default-features = false, features = ["std", "help", "usage", "error-context", "suggestions", "color", "string"] }
-# No RUST_LOG `/regex` filter: keeps regex out of the binary.
-env_logger = { version = "0.11.11", default-features = false, features = ["auto-color", "humantime"] }
-rfd = "0.17"
-hound = "3.5.1"
-# "Open folder" on the launcher's last-error notice.
-open = "5.3"
-sys-locale = "0.3.2"
-# The Windows launcher's update download check (selfupdate.rs).
-sha2 = "0.10"
-
-[target.'cfg(any(windows, target_os = "linux"))'.dependencies]
-discord-rich-presence = { version = "1.1.0", optional = true }
 
 # Debug builds (tests, clippy, tools): line tables only, so panics keep file:line but target/debug stays small.
 [profile.dev]

@@ -20,10 +20,4 @@ sha2 = "0.10"
 jiff = { version = "0.2", default-features = false, features = ["std"] }
 ttf-parser = "0.25"
 crc32fast = "1.5"
-
-# HTTPS natively; the browser build fetches through the page (thpatch::Client).
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 ureq = "3.4"
-
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-jiff = { version = "0.2", default-features = false, features = ["std", "js"] }

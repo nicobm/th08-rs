@@ -11,7 +11,7 @@ workspace = true
 [dependencies]
 encoding_rs = "0.8"
 midly = { version = "0.5.3", default-features = false, features = ["std"] }
-# th08.pak decode (pack.rs): pure Rust so wasm32 and Android need no C toolchain; the zstd encoder lives in th08-tools.
+# th08.pak decode (pack.rs): pure Rust with no C toolchain; the zstd encoder lives in th08-tools.
 ruzstd = "0.9"
 sha2 = "0.10"
 thiserror = "2"
