@@ -81,8 +81,8 @@ fn platform() -> &'static str {
 fn manifest(t: &LocalTime) -> String {
     serde_json::json!({
         "format": FORMAT,
-        "port": env!("TH08_VERSION"),
-        "channel": env!("TH08_CHANNEL"),
+        "port": env!("CARGO_PKG_VERSION"),
+        "channel": "",
         "platform": platform(),
         "date": format!("{} {:02}:{:02}:{:02}", date_stamp(t), t.hour, t.minute, t.second),
     })

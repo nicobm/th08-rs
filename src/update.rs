@@ -101,15 +101,8 @@ pub fn sum_matches(sums: &str, asset: &str, actual_hex: &str) -> bool {
     expected_sum(sums, asset).is_some_and(|e| e.eq_ignore_ascii_case(actual_hex))
 }
 
-// Release channel: the public APK (`org.th08.port`) or a desktop build with TH08_RELEASE_TAG.
 pub fn release_build() -> bool {
-    const CHANNEL: &str = env!("TH08_CHANNEL");
-    const TAG: &str = env!("TH08_RELEASE_TAG");
-    if cfg!(target_os = "android") {
-        CHANNEL == "release"
-    } else {
-        !TAG.is_empty()
-    }
+    false
 }
 
 fn parse_version(v: &str) -> Option<semver::Version> {
@@ -242,7 +235,7 @@ fn now_secs() -> u64 {
 // The launcher's check: the test JSON when set, else the network in a release build; None when off or on any error.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn run(config: Option<&Path>) -> Option<Release> {
-    let running = env!("TH08_VERSION");
+    let running = env!("CARGO_PKG_VERSION");
     let platform = Platform::here();
     if let Some(p) = test_json(config) {
         let s = std::fs::read_to_string(p).ok()?;

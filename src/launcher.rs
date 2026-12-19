@@ -35,19 +35,12 @@ mod screen;
 #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 mod stats_tab;
 
-// "version (channel)"; the channel is set only for Android builds.
 pub fn version_line() -> String {
-    match env!("TH08_CHANNEL") {
-        "" => env!("TH08_VERSION").to_owned(),
-        c => format!("{} ({c})", env!("TH08_VERSION")),
-    }
+    env!("CARGO_PKG_VERSION").to_owned()
 }
 
-// The release part of the version ("0.1.5" of "v0.1.5-12-gabc (debug)"): the port menu's status line.
 pub fn short_version() -> &'static str {
-    let v = env!("TH08_VERSION");
-    let v = v.strip_prefix('v').unwrap_or(v);
-    v.split(['-', '+', ' ']).next().unwrap_or(v)
+    env!("CARGO_PKG_VERSION")
 }
 
 // A game folder holds th08.dat or its repacked th08.pak (any letter case).
