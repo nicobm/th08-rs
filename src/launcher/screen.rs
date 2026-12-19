@@ -25,18 +25,12 @@ pub(super) enum Target {
     Row(&'static str),
     Developer,
     Reset,
-    #[cfg(not(target_os = "android"))]
     SavesExport,
-    #[cfg(not(target_os = "android"))]
     SavesImport,
-    #[cfg(not(target_os = "android"))]
     SavesCfg,
     // Replays / Stats tab rows: a text action, a word choice, a replay.
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     Action(&'static str),
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     Choice(&'static str),
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     Replay(usize),
     // The start-failure screen's Back and Quit.
     Back,
@@ -59,10 +53,6 @@ pub(super) struct Nav {
     focus: Option<Target>,
     input: theme::Input<Target>,
     // Z / ← → on a Replays / Stats row, for the row to take this pass.
-    #[cfg_attr(
-        any(target_arch = "wasm32", target_os = "android"),
-        expect(dead_code, reason = "no Replays / Stats tabs")
-    )]
     pending: Option<(Target, i32)>,
     order: Vec<Target>,
     moved: bool,
@@ -73,11 +63,9 @@ pub(super) struct Nav {
     label_w: f32,
     // The game folder shares its line with Play.
     beside_play: bool,
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     art: Art,
 }
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 #[derive(Default)]
 enum Art {
     #[default]
@@ -88,7 +76,6 @@ enum Art {
 }
 
 // title00.png (the title screen's backdrop) from the game folder, decoded off the UI thread.
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn load_art(dir: std::path::PathBuf) -> std::sync::mpsc::Receiver<Option<egui::ColorImage>> {
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
@@ -112,19 +99,13 @@ fn load_art(dir: std::path::PathBuf) -> std::sync::mpsc::Receiver<Option<egui::C
 impl Model {
     // The title art in `rect`: title00.png, darkened, fading into the panel. The game's logo is a separate sprite
     // (title02.png), so the title is drawn here in serif glyphs, beside the shrine maiden.
-    #[cfg_attr(
-        any(target_arch = "wasm32", target_os = "android"),
-        expect(unused_variables, reason = "no game folder to read the art from")
-    )]
     fn art_ui(&mut self, ctx: &egui::Context, p: &Painter, rect: Rect) {
-        #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
         if matches!(self.nav.art, Art::NotTried) && self.folder_ok() {
             self.nav.art = match &self.folder {
                 Folder::Native => Art::Loading(load_art(self.game_dir().into())),
                 _ => Art::None,
             };
         }
-        #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
         if let Art::Loading(rx) = &self.nav.art {
             match rx.try_recv() {
                 Ok(Some(img)) => {
@@ -141,11 +122,7 @@ impl Model {
             }
         }
         p.rect_filled(rect, 0.0, theme::BG);
-        #[cfg(any(target_arch = "wasm32", target_os = "android"))]
-        let art = false;
-        #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
         let art = matches!(self.nav.art, Art::Ready(_));
-        #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
         if let Art::Ready(t) = &self.nav.art {
             // The backdrop around the shrine maiden, right of the title menu's column (x ≥ 250 of 640) and above the
             // version line (y < 410 of 480); a wider rect zooms in rather than reach the menu text.
@@ -259,7 +236,6 @@ impl Model {
                         self.row_mut(key).apply(dir, false);
                     }
                     Some(Target::Developer) => self.dev = dir > 0,
-                    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
                     Some(t @ Target::Choice(_)) => self.nav.pending = Some((t, dir)),
                     _ => {}
                 }
@@ -268,7 +244,6 @@ impl Model {
         if pressed(Key::Z) || pressed(Key::Enter) {
             act = self.activate_target();
         }
-        #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
         for (k, dir) in [(Key::Q, 2usize), (Key::E, 1)] {
             if pressed(k) {
                 self.nav.input.key();
@@ -277,7 +252,7 @@ impl Model {
                 self.set_tab(all[(at + dir) % 3]);
             }
         }
-        if cfg!(not(target_arch = "wasm32")) && pressed(Key::Escape) {
+        if pressed(Key::Escape) {
             act = Some(Action::Quit);
         }
         act
@@ -292,7 +267,6 @@ impl Model {
                 self.change_folder();
                 None
             }
-            #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
             Target::Row(key) if is_path(self.row(key).e) => {
                 self.change_path(key);
                 None
@@ -301,17 +275,14 @@ impl Model {
                 self.row_mut(key).apply(1, true);
                 None
             }
-            #[cfg(not(target_os = "android"))]
             Target::SavesExport => {
                 self.saves.status = self.export_saves(self.lang());
                 None
             }
-            #[cfg(not(target_os = "android"))]
             Target::SavesImport => {
                 self.saves.status = self.pick_import(self.lang());
                 None
             }
-            #[cfg(not(target_os = "android"))]
             Target::SavesCfg => {
                 self.saves.port_cfg = !self.saves.port_cfg;
                 None
@@ -320,7 +291,6 @@ impl Model {
                 self.dev = !self.dev;
                 None
             }
-            #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
             t @ (Target::Action(_) | Target::Choice(_) | Target::Replay(_)) => {
                 self.nav.pending = Some((t, 0));
                 None
@@ -338,7 +308,6 @@ impl Model {
 
     // "Change…" on the game folder: the folder dialog (desktop).
     fn change_folder(&mut self) {
-        #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
         if matches!(self.folder, Folder::Native)
             && let Some(d) = super::folder_dialog()
         {
@@ -349,7 +318,6 @@ impl Model {
     }
 
     // "Change…" on a path / file row: its dialog.
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     fn change_path(&mut self, key: &'static str) {
         if let Some(v) = super::pick_path(self.row(key).e, self.lang()) {
             self.row_mut(key).set(super::Value::Path(v));
@@ -366,15 +334,10 @@ impl Model {
             Target::Reset => i18n::ui(lang, "help_reset"),
             Target::Back => i18n::ui(lang, "help_error_back"),
             Target::Exit => i18n::ui(lang, "help_error_quit"),
-            #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
             Target::Choice("rp_sort") => i18n::ui(lang, "rp_hint"),
-            #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
             Target::Action(k) | Target::Choice(k) => i18n::ui(lang, k),
-            #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
             Target::Replay(_) => i18n::ui(lang, "rp_hint"),
-            #[cfg(not(target_os = "android"))]
             Target::SavesExport | Target::SavesImport => i18n::ui(lang, "saves_hint"),
-            #[cfg(not(target_os = "android"))]
             Target::SavesCfg => i18n::ui(lang, "saves_port_cfg_hint"),
         };
         // A file name opening the sentence keeps its case.
@@ -392,7 +355,6 @@ impl Model {
 
     // Play's help line: on the Replays and Stats tabs it says what the page is, Play being in every tab's head.
     fn play_help(&self, lang: Lang) -> &'static str {
-        #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
         match self.tab {
             super::Tab::Replays => return i18n::ui(lang, "help_tab_replays"),
             super::Tab::Stats => return i18n::ui(lang, "help_tab_stats"),
@@ -433,13 +395,11 @@ impl Model {
     }
 
     // Replay `i` shows its actions on a folded list: it was tapped last.
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     pub(super) fn replay_open(&self, i: usize) -> bool {
         self.nav.focus == Some(Target::Replay(i))
     }
 
     // A row carries the focus bar.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn focus_shown(&self) -> bool {
         self.nav.input.bar() && self.nav.focus.is_some()
     }
@@ -475,7 +435,7 @@ impl Model {
         let lang = self.lang();
         self.nav
             .input
-            .begin(ui.ctx(), cfg!(target_os = "android") || self.touch);
+            .begin(ui.ctx(), self.touch);
         let mut act = self.keys(ui);
         let full = ui.max_rect();
         let screen = ui.ctx().viewport_rect();
@@ -495,7 +455,7 @@ impl Model {
         // Play joins that line too and the game folder becomes the Settings tab's first row.
         let compact = full.height() < 800.0;
         let short = full.height() < 420.0;
-        let tabs_ok = cfg!(not(any(target_arch = "wasm32", target_os = "android")));
+        let tabs_ok = true;
         let play_word = p
             .layout_no_wrap(
                 i18n::ui(lang, "play").to_string(),
@@ -518,7 +478,6 @@ impl Model {
             let (gw, gh) = (g.size().x, g.size().y);
             let gy = ty + (line_h - gh) / 2.0 - 4.0;
             if tabs_ok {
-                #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
                 {
                     let tw = self.tabs_width(&p, lang);
                     // Without room for both the tabs keep the line; the art strip carries the title.
@@ -600,7 +559,6 @@ impl Model {
             self.folder_row(ui, &p, fr, lang, resp.clicked());
             y += fr.height() + 6.0;
             theme::rule(&p, egui::Rangef::new(x, right), y);
-            #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
             {
                 self.tab_bar(ui, &p, pos2(x, y + 16.0), lang);
                 y += 58.0;
@@ -657,11 +615,11 @@ impl Model {
             ("↑↓", i18n::ui(lang, "hint_move")),
             ("←→", i18n::ui(lang, "hint_change")),
         ];
-        if cfg!(not(any(target_arch = "wasm32", target_os = "android"))) {
+        {
             hints.push(("Q E", i18n::ui(lang, "hint_tabs")));
         }
         hints.push(("Z", i18n::ui(lang, "hint_select")));
-        if cfg!(not(target_arch = "wasm32")) {
+        {
             hints.push(("Esc", i18n::ui(lang, "hint_quit")));
         }
         if touch {
@@ -702,7 +660,7 @@ impl Model {
         if error {
             self.nav
                 .input
-                .begin(ui.ctx(), cfg!(target_os = "android") || self.touch);
+                .begin(ui.ctx(), self.touch);
         }
         let dir = self.game_dir().to_string();
         let mut act = if error { self.keys(ui) } else { None };
@@ -740,13 +698,13 @@ impl Model {
             return None;
         };
         let native = matches!(self.folder, Folder::Native)
-            && cfg!(not(any(target_arch = "wasm32", target_os = "android")));
+            ;
         let mut rows: Vec<(Target, &str)> = Vec::new();
         if native {
             rows.push((Target::Folder, i18n::ui(lang, "choose_folder")));
         }
         rows.push((Target::Back, i18n::ui(lang, "back")));
-        if cfg!(not(target_arch = "wasm32")) {
+        {
             rows.push((Target::Exit, i18n::ui(lang, "quit")));
         }
         // At rest the first action holds the focus bar.
@@ -856,7 +814,7 @@ impl Model {
             ("↑↓", i18n::ui(lang, "hint_move")),
             ("Z", i18n::ui(lang, "hint_select")),
         ];
-        if cfg!(not(target_arch = "wasm32")) {
+        {
             hints.push(("Esc", i18n::ui(lang, "hint_quit")));
         }
         if !touch {
@@ -916,7 +874,7 @@ impl Model {
         let mut hy = ly + 22.0;
         if let Some(h) = hint
             && !self.touch_ui()
-            && cfg!(not(any(target_arch = "wasm32", target_os = "android")))
+            
         {
             theme::key_hints(p, pos2(x, hy), &[("Shift", h)], SMALL);
             hy += SMALL * 2.2;
@@ -986,7 +944,7 @@ impl Model {
             Folder::Web(n) => n.join(", "),
         };
         let native = matches!(self.folder, Folder::Native)
-            && cfg!(not(any(target_arch = "wasm32", target_os = "android")));
+            ;
         let change = p.layout_no_wrap(
             theme::latin_ellipsis(i18n::ui(lang, "change")).into_owned(),
             theme::serif(ROW),
@@ -1032,7 +990,6 @@ impl Model {
     }
 
     // The width `tab_bar` takes.
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     fn tabs_width(&self, p: &Painter, lang: Lang) -> f32 {
         let words: f32 = ["tab_settings", "tab_replays", "tab_stats"]
             .iter()
@@ -1054,7 +1011,6 @@ impl Model {
         words - 28.0 + keys
     }
 
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     fn tab_bar(&mut self, ui: &Ui, p: &Painter, at: egui::Pos2, lang: Lang) {
         let all = [
             (super::Tab::Settings, "tab_settings"),
@@ -1103,13 +1059,8 @@ impl Model {
 
     // The tab's content in the scrolling area under the tabs.
     fn content_ui(&mut self, ui: &mut Ui, x: f32, w: f32, lang: Lang) -> Option<Action> {
-        #[cfg_attr(
-            any(target_arch = "wasm32", target_os = "android"),
-            expect(unused_mut, reason = "only the update check sets it")
-        )]
         let mut act = None;
         let left = x - ui.max_rect().min.x;
-        #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
         match self.tab {
             super::Tab::Replays => {
                 return Self::tab_scroll(ui, |ui| self.replays_ui(ui, x, w, lang));
@@ -1135,7 +1086,6 @@ impl Model {
                     self.folder_row(ui, &p, row, lang, resp.clicked());
                 }
                 padded(ui, left, w, |ui| {
-                    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
                     if let Some(a) = self.update_ui(ui, lang) {
                         act = Some(a);
                     }
@@ -1165,7 +1115,6 @@ impl Model {
                 });
                 for g in Group::ALL {
                     self.group_rows(ui, g, x, w, lang);
-                    #[cfg(not(target_os = "android"))]
                     if g == Group::GameData {
                         self.saves_rows(ui, x, w, lang);
                     }
@@ -1230,7 +1179,6 @@ impl Model {
         extra: &[(String, String)],
     ) {
         let key = self.rows[i].e.key;
-        #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
         if is_path(self.rows[i].e) {
             self.path_row(ui, i, x, w, lang);
             return;
@@ -1318,7 +1266,6 @@ impl Model {
     }
 
     // A folder / file setting: its label, the path (or what empty means) and "Change…"; "Default" clears a set path.
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     fn path_row(&mut self, ui: &mut Ui, i: usize, x: f32, w: f32, lang: Lang) {
         let e = self.rows[i].e;
         let t = Target::Row(e.key);
@@ -1413,7 +1360,6 @@ impl Model {
     }
 
     // Saves: export / import and whether an import takes the settings too, as rows under their caption.
-    #[cfg(not(target_os = "android"))]
     fn saves_rows(&mut self, ui: &mut Ui, x: f32, w: f32, lang: Lang) {
         self.poll_saves(ui, lang);
         caption(ui, x, w, i18n::ui(lang, "saves_title"));
@@ -1569,7 +1515,6 @@ impl Model {
     }
 }
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 impl Model {
     // A row's band and mark for target `t` over `r` (the text column's rows); clicked or activated by Z.
     pub(super) fn row_target(&mut self, ui: &Ui, r: Rect, t: Target) -> (egui::Response, bool) {
@@ -1757,7 +1702,6 @@ impl Model {
     }
 }
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 // Sans text wrapped to `w` in the text column, as a flow item: notes, status lines, the tab hint.
 pub(super) fn note(ui: &mut Ui, x: f32, w: f32, text: &str, size: f32, color: egui::Color32) {
     if text.is_empty() {
@@ -1778,7 +1722,6 @@ pub(super) fn note(ui: &mut Ui, x: f32, w: f32, text: &str, size: f32, color: eg
 }
 
 // A folder / file setting (painted with "Change…" on desktop).
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn is_path(e: &crate::settings::Entry) -> bool {
     matches!(
         e.kind,
@@ -1876,7 +1819,6 @@ fn fit_path(p: &Painter, path: &str, w: f32) -> String {
 }
 
 // Blocks until the title art has loaded (offscreen shots).
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 impl Model {
     // Offscreen shots: the settings list scrolled to its last row under key focus.
     pub fn shot_scroll_end(&mut self) {
@@ -1911,7 +1853,6 @@ impl Model {
 
 // $HOME shortened to ~ in a shown path.
 pub(super) fn tilde(path: &str) -> String {
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     if let Some(h) = std::env::var("HOME").ok().filter(|h| !h.is_empty())
         && let Some(rest) = path.strip_prefix(&h)
     {
