@@ -8,10 +8,7 @@ const STATE_FILE: &str = "update_check.json";
 const DAY_SECS: u64 = 24 * 60 * 60;
 // Test-only: a release JSON file read instead of the network, without the channel and the daily gate (desktop: this
 // env var; Android outside the release channel: `<files>/update_test.json`).
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 const JSON_ENV: &str = "TH08_UPDATE_JSON";
-#[cfg(target_os = "android")]
-const JSON_FILE: &str = "update_test.json";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Release {
@@ -46,17 +43,7 @@ impl Platform {
     }
 
     pub fn here() -> Self {
-        if cfg!(target_os = "android") {
-            Platform::Android
-        } else if cfg!(windows) {
-            #[cfg(windows)]
-            if std::env::current_exe().is_ok_and(|e| installed_copy(&HkcuUninstall, &e)) {
-                return Platform::WindowsInstalled;
-            }
-            Platform::WindowsPortable
-        } else {
-            Platform::Linux
-        }
+        Platform::Linux
     }
 }
 
@@ -205,7 +192,6 @@ pub fn check(
     is_newer(&r.version, running).then_some(r)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn fetch_latest() -> Option<String> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(std::time::Duration::from_secs(10)))
@@ -233,7 +219,6 @@ fn now_secs() -> u64 {
 }
 
 // The launcher's check: the test JSON when set, else the network in a release build; None when off or on any error.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn run(config: Option<&Path>) -> Option<Release> {
     let running = env!("CARGO_PKG_VERSION");
     let platform = Platform::here();
@@ -248,28 +233,18 @@ pub fn run(config: Option<&Path>) -> Option<Release> {
     check(config?, now_secs(), running, platform, fetch_latest)
 }
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn test_json(_config: Option<&Path>) -> Option<std::ffi::OsString> {
     std::env::var_os(JSON_ENV)
 }
 
-#[cfg(target_os = "android")]
-fn test_json(config: Option<&Path>) -> Option<std::path::PathBuf> {
-    let p = config?.join(JSON_FILE);
-    (!release_build() && p.is_file()).then_some(p)
-}
-
 // A tool or test run (hermetic settings) never asks, unless it sets the test JSON.
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 pub fn wanted(s: &crate::settings::Settings) -> bool {
     s.update_check && (!s.hermetic || std::env::var_os(JSON_ENV).is_some())
 }
 
 // Desktop launcher: the check on a thread of its own, the answer read by the screen when it is there.
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 pub struct Background(std::sync::Arc<std::sync::Mutex<Option<Release>>>);
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 impl Background {
     pub fn start(
         config: Option<std::path::PathBuf>,
@@ -294,32 +269,6 @@ impl Background {
     pub fn get(&self) -> Option<Release> {
         self.0.lock().unwrap().clone()
     }
-}
-
-// Android launcher (UpdateCheck.kt): `{"config": dir}` → the newer release, or `{}`.
-#[cfg(target_os = "android")]
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_org_th08_port_UpdateCheck_call<'c>(
-    mut env: jni::EnvUnowned<'c>,
-    _class: jni::objects::JClass<'c>,
-    req: jni::objects::JString<'c>,
-) -> jni::objects::JString<'c> {
-    env.with_env(|env| -> jni::errors::Result<jni::objects::JString<'c>> {
-        let r = req.try_to_string(env)?;
-        let reply = serde_json::from_str::<Value>(&r)
-            .ok()
-            .and_then(|v| v["config"].as_str().map(std::path::PathBuf::from))
-            .and_then(|c| run(Some(&c)))
-            .map_or_else(
-                || json!({}),
-                |r| {
-                    json!({"version": r.version, "page": r.page, "download": r.download, "asset": r.asset,
-                        "sums": r.sums})
-                },
-            );
-        jni::objects::JString::from_str(env, reply.to_string())
-    })
-    .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }
 
 #[cfg(test)]

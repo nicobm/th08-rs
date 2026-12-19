@@ -6,7 +6,6 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 pub const LAST_ERROR: &str = "last_error.txt";
 pub const LOG_FILE: &str = "th08.log";
 // The log stops growing here; the run's first warnings are the useful ones.
-#[cfg(not(target_arch = "wasm32"))]
 const LOG_MAX: u64 = 256 * 1024;
 // Warnings kept in memory and copied into `last_error.txt`.
 const TAIL: usize = 30;
@@ -14,11 +13,8 @@ const SAVE_ERRORS: usize = 4;
 
 #[derive(Default)]
 struct State {
-    #[cfg(not(target_arch = "wasm32"))]
     dir: Option<std::path::PathBuf>,
-    #[cfg(not(target_arch = "wasm32"))]
     file: Option<std::fs::File>,
-    #[cfg(not(target_arch = "wasm32"))]
     written: u64,
     tail: VecDeque<String>,
     saves: SaveQueue,
@@ -41,11 +37,8 @@ impl SaveQueue {
 }
 
 static STATE: Mutex<State> = Mutex::new(State {
-    #[cfg(not(target_arch = "wasm32"))]
     dir: None,
-    #[cfg(not(target_arch = "wasm32"))]
     file: None,
-    #[cfg(not(target_arch = "wasm32"))]
     written: 0,
     tail: VecDeque::new(),
     saves: SaveQueue(VecDeque::new()),
@@ -101,7 +94,6 @@ fn record(line: &str) {
         s.tail.pop_front();
     }
     s.tail.push_back(line.to_owned());
-    #[cfg(not(target_arch = "wasm32"))]
     if s.written < LOG_MAX {
         use std::io::Write;
         let n = line.len() as u64 + 1;
@@ -114,7 +106,6 @@ fn record(line: &str) {
 }
 
 // The config folder for `th08.log` and `last_error.txt`; the log starts empty for this run.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn set_dir(dir: Option<&std::path::Path>) {
     let file = dir.and_then(|d| {
         std::fs::create_dir_all(d).ok()?;
@@ -164,52 +155,24 @@ pub fn report_text(kind: &str, msg: &str, backtrace: Option<&str>, tail: &[Strin
 pub fn report(kind: &str, msg: &str, backtrace: Option<&str>) -> Option<std::path::PathBuf> {
     let tail: Vec<String> = state().tail.iter().cloned().collect();
     let text = report_text(kind, msg, backtrace, &tail);
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let dir = state().dir.clone()?;
-        let path = dir.join(LAST_ERROR);
-        match crate::platform::write_atomic(&path, text.as_bytes()) {
-            Ok(()) => Some(path),
-            Err(e) => {
-                eprintln!("{}: {e}", path.display());
-                None
-            }
+    let dir = state().dir.clone()?;
+    let path = dir.join(LAST_ERROR);
+    match crate::platform::write_atomic(&path, text.as_bytes()) {
+        Ok(()) => Some(path),
+        Err(e) => {
+            eprintln!("{}: {e}", path.display());
+            None
         }
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        show_in_page(&text);
-        None
-    }
-}
-
-// The page's error box (web/index.html `#error`), created when missing.
-#[cfg(target_arch = "wasm32")]
-fn show_in_page(text: &str) {
-    let Some(doc) = web_sys::window().and_then(|w| w.document()) else {
-        return;
-    };
-    let el = doc.get_element_by_id("error").or_else(|| {
-        let e = doc.create_element("pre").ok()?;
-        e.set_id("error");
-        doc.body()?.append_child(&e).ok()?;
-        Some(e)
-    });
-    if let Some(e) = el {
-        e.set_text_content(Some(text));
-        let _ = e.remove_attribute("hidden");
     }
 }
 
 // The previous run's report in `dir`, if any.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn last_error(dir: &std::path::Path) -> Option<String> {
     std::fs::read_to_string(dir.join(LAST_ERROR))
         .ok()
         .filter(|t| !t.trim().is_empty())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub fn clear_last_error(dir: &std::path::Path) {
     let _ = std::fs::remove_file(dir.join(LAST_ERROR));
 }
@@ -240,17 +203,8 @@ pub fn take_save_error() -> Option<(String, String)> {
     state().saves.0.pop_front()
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn now() -> String {
     chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string()
-}
-
-#[cfg(target_arch = "wasm32")]
-fn now() -> String {
-    js_sys::Date::new_0()
-        .to_iso_string()
-        .as_string()
-        .unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -286,7 +240,6 @@ mod tests {
         assert_eq!(names, ["th08.cfg", "a.rpy", "b.rpy", "c.rpy"]);
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn log_file_and_report() {
         let dir = std::env::temp_dir().join(format!("th08-crashlog-{}", std::process::id()));
