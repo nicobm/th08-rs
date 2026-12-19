@@ -11,7 +11,7 @@ This directory holds `bin/`, `lib/`, [`testkit.rs`](testkit.rs), an integration 
 [`port_cfg.rs`](port_cfg.rs), and this README. Test support that needs game data or a GPU lives in
 [`testkit.rs`](testkit.rs).
 
-## Bins (`tools/bin/`)
+## Bins (`src/bin/` and `tools/bin/`)
 
 | Bin | Who | What |
 |---|---|---|
