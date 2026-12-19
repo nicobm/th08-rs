@@ -345,7 +345,6 @@ impl ApplicationHandler<UserEvent> for App {
             }
             UserEvent::Gfx(mut gfx) => {
                 self.fix_surface(&mut gfx, fix);
-                crate::platform::framerate::request_60(self.window());
                 self.refresh_display();
                 gfx.safe = self.read_safe();
                 if self.launcher {
@@ -654,7 +653,6 @@ impl App {
         if let Err(e) = res {
             log::error!("surface: {e:#}");
         }
-        crate::platform::framerate::request_60(&window);
         if let Shell::Running(r) = &mut self.shell {
             r.held_dirty = true;
             if in_stage(r) {
@@ -953,7 +951,6 @@ impl App {
         if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() {
             h.input.set_focus(false);
         }
-        crate::platform::gestures::set_exclusion(&[]);
         let touch = gfx(&mut r.ctx).overlay.is_some().then(|| {
             r.ctx
                 .host_as::<crate::platform::AppHost>()
@@ -1391,14 +1388,9 @@ fn pauses_unfocused(r: &Running) -> bool {
     r.settings.pause_unfocused && !r.settings.is_tool_run() && in_stage(r)
 }
 
-// The Android Back button (logical BrowserBack / GoBack, physical BrowserBack); on Android Escape counts too. With
-// the OnBackInvokedCallback active the Back key arrives there as well, so only Escape is taken as a key.
+// BrowserBack / GoBack key check.
 fn is_back(e: &winit::event::KeyEvent) -> bool {
     use winit::keyboard::{Key, NamedKey};
-    let esc = e.physical_key == PhysicalKey::Code(KeyCode::Escape);
-    if crate::platform::back::callback_active() && !esc {
-        return false;
-    }
     matches!(
         e.logical_key,
         Key::Named(NamedKey::BrowserBack | NamedKey::GoBack)
@@ -1491,15 +1483,7 @@ fn frame(r: &mut Running, window: &Window) -> Frame {
         update_overlay(&mut r.ctx);
     }
     update_hud(r, window, now);
-    let excl = if touch {
-        r.ctx
-            .host_as::<crate::platform::AppHost>()
-            .map(|h| h.input.touch.exclusion())
-            .unwrap_or_default()
-    } else {
-        Vec::new()
-    };
-    crate::platform::gestures::set_exclusion(&excl);
+    let _ = touch;
     crate::platform::hitbox::update(&mut r.ctx);
     r.ctx.draw();
     // Debug `TH08_SHOT` frame (`TH08_SHOT_SIZE=WxH`: through the window's scaling blit).
