@@ -177,15 +177,12 @@ struct Mixer {
     // Streaming object +0x30 playing flag cleared by `Stop` with the position kept (command 6, mode-1 fade end).
     stopped: bool,
     // MIDI mode (02 §5): the sequencer + synth, driven by the output sample clock; not scaled by the BGM volume.
-    #[cfg(not(target_arch = "wasm32"))]
     midi: Option<crate::midi::Player>,
-    #[cfg(not(target_arch = "wasm32"))]
     font: Option<Arc<rustysynth::SoundFont>>,
 }
 
 impl Mixer {
     // The MIDI player at the current output rate, (re)created from the SoundFont when the rate changed.
-    #[cfg(not(target_arch = "wasm32"))]
     #[expect(clippy::cast_sign_loss, reason = "device rates are positive")]
     fn midi(&mut self) -> Option<&mut crate::midi::Player> {
         let rate = self.out_rate as u32;
@@ -210,11 +207,8 @@ impl Mixer {
     // After a panic inside `render`: MIDI music stops until a new SoundFont load, WAV and SE go on.
     fn drop_synth(&mut self) {
         log::error!("audio: the mixer panicked; MIDI synth dropped, this callback is silent");
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            self.midi = None;
-            self.font = None;
-        }
+        self.midi = None;
+        self.font = None;
     }
 
     #[expect(clippy::cast_sign_loss, reason = "voice positions are ≥ 0")]
@@ -224,13 +218,10 @@ impl Mixer {
             return;
         }
         let step = BGM_RATE / self.out_rate;
-        #[cfg(not(target_arch = "wasm32"))]
         let n = out.len() / channels;
-        #[cfg(not(target_arch = "wasm32"))]
         if self.midi.is_some() {
             self.midi();
         }
-        #[cfg(not(target_arch = "wasm32"))]
         let midi = self.midi.as_mut().map(|p| p.render(n));
         let (bg, sg) = (self.bgm_gain, self.se_gain);
         for (k, fr) in out.chunks_exact_mut(channels).enumerate() {
@@ -239,13 +230,10 @@ impl Mixer {
                 _ => (0.0, 0.0),
             };
             let (mut l, mut r) = (l * self.volume, r * self.volume);
-            #[cfg(not(target_arch = "wasm32"))]
             if let Some((ml, mr)) = midi {
                 l += ml[k];
                 r += mr[k];
             }
-            #[cfg(target_arch = "wasm32")]
-            let _ = k;
             (l, r) = (l * bg, r * bg);
             for vc in self.voices.iter_mut().filter(|v| v.playing) {
                 let Some(w) = &vc.wave else { continue };
@@ -314,14 +302,8 @@ impl VolumeHandle {
 }
 
 // Background loader, standing in for the original's loader threads (00 §3.2, §6).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn spawn(fut: impl std::future::Future<Output = ()> + Send + 'static) {
     std::thread::spawn(move || pollster::block_on(fut));
-}
-
-#[cfg(target_arch = "wasm32")]
-pub fn spawn(fut: impl std::future::Future<Output = ()> + 'static) {
-    wasm_bindgen_futures::spawn_local(fut);
 }
 
 // Device side of the sound manager: SE voices, the BGM stream and the MIDI object; driven only by `exec`.
@@ -339,7 +321,6 @@ pub struct Audio {
     started: bool,
     stats: Arc<Stats>,
     // Port: a lost stream is reopened at most this often while playing (route change: headphones, Bluetooth).
-    #[cfg(not(target_arch = "wasm32"))]
     retry_at: Option<std::time::Instant>,
     open_stream: OpenStream,
     // MIDI object: the archive's .mid members by lower-case basename, the 32 file slots +0x98 and the open
@@ -347,7 +328,6 @@ pub struct Audio {
     midi_files: HashMap<String, Arc<[u8]>>,
     midi_slots: [Option<Arc<[u8]>>; 32],
     midi_open: i32,
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     cfg: AudioConfig,
     // No device: `OfflineMix` pulls the samples, BGM tracks decode before the play command returns.
     offline: bool,
@@ -372,7 +352,6 @@ impl Audio {
             lost: Arc::new(AtomicBool::new(false)),
             started: false,
             stats: Arc::default(),
-            #[cfg(not(target_arch = "wasm32"))]
             retry_at: None,
             open_stream,
             midi_files: HashMap::new(),
@@ -384,7 +363,6 @@ impl Audio {
     }
 
     // A device-less sound manager whose mix is pulled per game frame through the returned `OfflineMix` at `rate` Hz.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn offline(source: Source, cfg: AudioConfig, rate: u32) -> (Self, OfflineMix) {
         let mut a = Self::new(source, cfg);
         a.offline = true;
@@ -400,7 +378,6 @@ impl Audio {
 
     // Host input for `sound::Bgm::midi_ready`: a SoundFont (`AudioConfig::soundfont`, else its dirs) loads, so
     // music mode 2 plays MIDI; else it takes the WAV path (port).
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn midi_available(&mut self) -> bool {
         let wav = "music mode MIDI plays the WAV tracks";
         let found =
@@ -426,13 +403,8 @@ impl Audio {
         }
     }
 
-    #[cfg(target_arch = "wasm32")]
-    pub fn midi_available(&mut self) -> bool {
-        false
-    }
 
     pub fn exec(&mut self, c: SoundCmd) {
-        #[cfg(not(target_arch = "wasm32"))]
         self.reopen_if_lost(std::time::Instant::now());
         match c {
             SoundCmd::Se { id, pan, vol } => self.play_se(id, pan, vol),
@@ -464,12 +436,9 @@ impl Audio {
                     self.midi_play();
                 }
                 MidiCmd::Fade(ms) => {
-                    #[cfg(not(target_arch = "wasm32"))]
                     if let Some(p) = lock(&self.mixer).midi() {
                         p.seq.fade(ms);
                     }
-                    #[cfg(target_arch = "wasm32")]
-                    let _ = ms;
                 }
             },
         }
@@ -515,17 +484,13 @@ impl Audio {
         if song.is_some() {
             self.midi_open = slot_id(slot);
         }
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(p) = lock(&self.mixer).midi() {
             p.seq.open(song);
         }
-        #[cfg(target_arch = "wasm32")]
-        let _ = song;
     }
 
     // Midi_Play 0x444620: Midi_Rewind, then the 1 ms timer starts; nothing without parsed tracks.
     fn midi_play(&mut self) {
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(p) = lock(&self.mixer).midi()
             && p.seq.has_tracks()
         {
@@ -536,7 +501,6 @@ impl Audio {
 
     // Midi_Stop 0x444680: timer killed, midiOutReset (all notes off), open slot := −1; nothing without parsed tracks.
     fn midi_stop(&mut self) {
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(p) = lock(&self.mixer).midi.as_mut() {
             if !p.seq.has_tracks() {
                 return;
@@ -566,17 +530,9 @@ impl Audio {
         if !self.started && !self.paused && !lock(&self.mixer).held {
             self.open();
         }
-        // Web: a context opened outside a gesture the browser accepts stays suspended; each later gesture resumes it.
-        #[cfg(target_arch = "wasm32")]
-        if !self.paused
-            && let Some(s) = &self.stream
-        {
-            let _ = s.start();
-        }
     }
 
     // Port: AAudio / ALSA drop the stream on a route change; while not paused a new one is opened on the next command.
-    #[cfg(not(target_arch = "wasm32"))]
     fn reopen_if_lost(&mut self, now: std::time::Instant) {
         if !self.started
             || self.paused
@@ -649,17 +605,7 @@ impl Audio {
         if std::mem::replace(&mut self.paused, true) {
             return;
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            self.stream = None;
-        }
-        #[cfg(target_arch = "wasm32")]
-        if let Some(s) = &self.stream
-            && let Err(e) = s.stop()
-        {
-            log::warn!("audio pause: {e}; the stream is closed");
-            self.stream = None;
-        }
+        self.stream = None;
         log::info!("audio: paused ({})", self.stats.summary());
     }
 
@@ -762,7 +708,6 @@ impl Audio {
                 Err(e) => log::warn!("bgm {}: {e:#}", t.name),
             }
         };
-        #[cfg(not(target_arch = "wasm32"))]
         if self.offline {
             pollster::block_on(job);
             return;
@@ -856,14 +801,12 @@ impl th08_core::game::AudioOut for Audio {
 }
 
 // The mix of an offline `Audio`, pulled one game frame (1/60 s) at a time; no output device is ever opened.
-#[cfg(not(target_arch = "wasm32"))]
 pub struct OfflineMix {
     mixer: Arc<Mutex<Mixer>>,
     rate: u32,
     frames: u64,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl OfflineMix {
     pub fn rate(&self) -> u32 {
         self.rate
@@ -893,7 +836,6 @@ impl OfflineMix {
 
 // Port: output device setup (prefers 44.1 kHz stereo so the BGM needs no resampling).
 // Android output callback in frames (10 ms at 48 kHz); the AAudio capacity is twice that.
-const ANDROID_FRAMES: u32 = 480;
 
 // Port: device callback counts for the latency log (frames per callback = the mixer → device granularity).
 #[derive(Default)]
@@ -930,17 +872,11 @@ impl Stats {
 // An open output; dropping it closes the device stream.
 trait OutputStream {
     fn start(&self) -> Result<()>;
-    #[cfg(target_arch = "wasm32")]
-    fn stop(&self) -> Result<()>;
 }
 
 impl OutputStream for cpal::Stream {
     fn start(&self) -> Result<()> {
         Ok(self.play()?)
-    }
-    #[cfg(target_arch = "wasm32")]
-    fn stop(&self) -> Result<()> {
-        Ok(self.pause()?)
     }
 }
 
@@ -978,13 +914,7 @@ fn open_stream(
     let def = dev.default_output_config()?;
     let channels = def.channels() as usize;
     let mut cfg: cpal::StreamConfig = def.config();
-    // Android: the device's native rate (48 kHz on most phones), else AudioFlinger resamples and the LowLatency
-    // fast path is refused; the mixer resamples BGM / SE itself.
-    let want = if cfg!(target_os = "android") {
-        cfg.sample_rate
-    } else {
-        44100
-    };
+    let want = 44100;
     if dev
         .supported_output_configs()?
         .any(|c| c.channels() == 2 && c.min_sample_rate() <= want && c.max_sample_rate() >= want)
@@ -993,11 +923,7 @@ fn open_stream(
         cfg.channels = 2;
     }
     let channels = if cfg.channels == 2 { 2 } else { channels };
-    // Android: a fixed small callback (AAudio capacity = 2 callbacks), else the legacy path keeps AudioTrack's
-    // ~90 ms default buffer.
-    if cfg!(target_os = "android") {
-        cfg.buffer_size = cpal::BufferSize::Fixed(ANDROID_FRAMES);
-    } else if let Some(n) = buffer {
+    if let Some(n) = buffer {
         cfg.buffer_size = cpal::BufferSize::Fixed(n);
     }
     lock(&mixer).out_rate = f64::from(cfg.sample_rate);
@@ -1196,7 +1122,6 @@ mod tests {
     }
 
     // A lost stream is reopened while playing, at most once per second; never while paused or before the first start.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn lost_stream_reopens_while_playing() {
         use std::time::{Duration, Instant};
@@ -1236,10 +1161,6 @@ mod tests {
     struct CountingStream;
     impl OutputStream for CountingStream {
         fn start(&self) -> Result<()> {
-            Ok(())
-        }
-        #[cfg(target_arch = "wasm32")]
-        fn stop(&self) -> Result<()> {
             Ok(())
         }
     }
@@ -1328,7 +1249,6 @@ mod tests {
 
     // The offline mix yields exactly ⌊n × rate / 60⌋ sample frames after n game frames (735 per frame at 44.1 kHz),
     // carries a playing SE across frames and never opens a stream.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn offline_mix_sample_count() {
         for rate in [44100u32, 48000, 22050, 32000, 44101] {
@@ -1377,7 +1297,6 @@ mod tests {
     }
 
     // A configured SoundFont that is missing or does not parse leaves MIDI not ready; a valid one makes it ready.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn midi_available_needs_a_loadable_soundfont() {
         let dir = std::env::temp_dir().join(format!("th08-sf2-{}", std::process::id()));
@@ -1399,7 +1318,6 @@ mod tests {
 
     // Mode-2 calls (02 §5): Midi_LoadSlot, PlaySlot (stop, open, play), Midi_Fade in ms without speed division,
     // Music_Stop, and the init.mid reset from slot 30.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn midi_mode_calls() {
         let Some(arc) = test_archive() else {
