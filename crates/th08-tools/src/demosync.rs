@@ -157,7 +157,7 @@ pub fn run(ctx: &mut Ctx, n: u8, trace: &str) -> anyhow::Result<Report> {
 }
 
 // Tools-bound tests (headless `Gfx`, settings, game-dir source).
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
 mod tests {
     // Frames each demo must stay in sync for (raise as divergences get fixed).
     const MIN_SYNC: [usize; 4] = [6120, 4920, 5040, 7020];

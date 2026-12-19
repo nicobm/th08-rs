@@ -9,7 +9,6 @@ use th08_core::drawfmt::{num, num_g};
 
 // `TH08_DRAWLOG=<path>[,from-to | ,dfrom-to]`: the draw log writer for `Io::drawlog`; a `.xz` path is
 // xz-compressed. An unopenable path logs the error and gives None (log off).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn open_spec(v: &str) -> Option<th08_core::drawfmt::Writer> {
     let (path, range) = th08_core::drawfmt::parse_spec(v);
     let w: std::io::Result<Box<dyn std::io::Write>> = if path.ends_with(".xz") {
@@ -28,10 +27,8 @@ pub fn open_spec(v: &str) -> Option<th08_core::drawfmt::Writer> {
 
 // Per-frame sha256 of the `format_frame` text, `<present> <first 32 hex>` per line, so a
 // hash match means the draw log would match byte for byte.
-#[cfg(not(target_arch = "wasm32"))]
 pub struct HashSink(std::io::BufWriter<std::fs::File>);
 
-#[cfg(not(target_arch = "wasm32"))]
 impl HashSink {
     pub fn create(path: &std::path::Path) -> std::io::Result<Self> {
         Ok(Self(std::io::BufWriter::new(std::fs::File::create(path)?)))
@@ -312,7 +309,6 @@ pub fn parse_str(text: &str) -> Vec<Frame> {
 }
 
 // Opens one or more logs (plain or .xz, concatenated in order).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn open(paths: &[std::path::PathBuf]) -> anyhow::Result<Reader<Box<dyn BufRead>>> {
     use std::io::Read;
     anyhow::ensure!(!paths.is_empty(), "no draw log given");
@@ -332,7 +328,6 @@ pub fn open(paths: &[std::path::PathBuf]) -> anyhow::Result<Reader<Box<dyn BufRe
 }
 
 // A reference given as `<dir>/demo0` expands to its chunks `<dir>/demo0_*.drawlog.xz`.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn expand(path: &str) -> Vec<std::path::PathBuf> {
     let p = std::path::Path::new(path);
     if p.is_file() {
@@ -1708,7 +1703,6 @@ pub fn clr_pokes(g: &mut th08_core::gamemgr::Game) {
 
 // Start state of a menu script: a private save directory, empty for menu_base /
 // menu_clr; menu_mopup1 adds its score.dat and the four attract demos as replay/th8_01..04.rpy.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn menu_start_state(ctx: &mut th08_core::game::Ctx, name: &str) -> anyhow::Result<()> {
     let dir = th08::settings::temp_dir().join(format!(
         "th08_{name}_{}_{:?}",
@@ -1801,7 +1795,7 @@ pub fn run_demo(
 }
 
 // Tools-bound tests (headless `Gfx`, reference draw logs on disk).
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use th08_core::drawfmt::{Header, format_frame};

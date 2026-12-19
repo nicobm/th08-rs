@@ -1,10 +1,7 @@
 //! MIDI music mode: the original's own SMF sequencer (02 §5, `Midi_*` 0x443C60–0x445440) and the port's synth output.
 #![allow(clippy::disallowed_methods)]
 
-// The synth half (rustysynth) is native only; the sequencer also runs on wasm.
-#[cfg(not(target_arch = "wasm32"))]
 use anyhow::{Context, Result};
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 
 // Midi_Open's tempo := 1 000 000 µs per quarter note.
@@ -315,12 +312,10 @@ impl Sequencer {
 }
 
 // The port's MIDI device: a rustysynth General MIDI synth (winmm MIDI mapper in the original).
-#[cfg(not(target_arch = "wasm32"))]
 pub struct Synth {
     synth: rustysynth::Synthesizer,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Synth {
     pub fn new(font: &Arc<rustysynth::SoundFont>, rate: u32) -> Result<Self> {
         let settings = rustysynth::SynthesizerSettings::new(rate.cast_signed());
@@ -340,7 +335,6 @@ impl Synth {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Out for Synth {
     fn short(&mut self, m: [u8; 3]) {
         self.synth.process_midi_message(
@@ -366,7 +360,6 @@ impl Out for Synth {
 
 // The 1 ms timer (`timeSetEvent`) driven by the output sample clock: one `Midi_Tick` per elapsed millisecond of
 // rendered audio, the synth rendered in between.
-#[cfg(not(target_arch = "wasm32"))]
 pub struct Player {
     pub synth: Synth,
     pub seq: Sequencer,
@@ -379,7 +372,6 @@ pub struct Player {
     right: Vec<f32>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Player {
     pub fn new(font: &Arc<rustysynth::SoundFont>, rate: u32) -> Result<Self> {
         Ok(Self {
@@ -425,7 +417,6 @@ impl Player {
 
 // SoundFont lookup: the `soundfont` setting, then the entry point's search dirs (`PlatformDirs::soundfonts`); the
 // first readable .sf2 is used.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn find_soundfont(
     configured: Option<&std::path::Path>,
     dirs: &[std::path::PathBuf],
@@ -454,7 +445,6 @@ pub fn find_soundfont(
     None
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub fn load_soundfont(path: &std::path::Path) -> Result<Arc<rustysynth::SoundFont>> {
     let mut f = std::io::BufReader::new(
         std::fs::File::open(path).with_context(|| path.display().to_string())?,
@@ -800,7 +790,6 @@ pub(crate) mod tests {
 
     // A one-sample, one-instrument SoundFont (looped sine, every key), built in memory so the render test needs no
     // SoundFont on disk.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn tiny_sf2() -> Vec<u8> {
         fn chunk(id: &[u8], body: &[u8]) -> Vec<u8> {
             let mut v = id.to_vec();
@@ -873,7 +862,6 @@ pub(crate) mod tests {
 
     // Player end to end into a buffer (never to a device): th08_01 sounds, and after Midi_Fade the frozen song keeps
     // only its held notes, scaled down by the CC 7 resend.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn player_renders_to_buffer() {
         let Some(a) = crate::audio::test_archive() else {

@@ -152,10 +152,8 @@ impl std::fmt::Display for Comparison {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use native::*;
 
-#[cfg(not(target_arch = "wasm32"))]
 mod native {
     use super::*;
     use std::path::{Path, PathBuf};
@@ -281,7 +279,7 @@ mod native {
 }
 
 // Tools-bound tests (headless `Gfx`, recorded sessions on disk).
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
