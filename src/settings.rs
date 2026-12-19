@@ -83,13 +83,7 @@ impl Platforms {
     ];
 
     // The platform this build runs on.
-    pub const HERE: Self = if cfg!(target_os = "android") {
-        Self::ANDROID
-    } else if cfg!(target_arch = "wasm32") {
-        Self::WEB
-    } else {
-        Self::DESKTOP
-    };
+    pub const HERE: Self = Self::DESKTOP;
 
     pub const fn contains(self, p: Self) -> bool {
         p.0 != 0 && self.0 & p.0 == p.0
@@ -2560,7 +2554,6 @@ impl Settings {
 
     // Native: CLI args (without the program name) parsed by the clap command built from `ENTRIES`. `Err` = clap's
     // help/version output or a parse error (`Error::exit` prints it with the right exit code).
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     pub fn from_args(
         dirs: PlatformDirs,
         args: impl IntoIterator<Item = String>,
@@ -2570,7 +2563,6 @@ impl Settings {
 
     // The `th08` game binary: as `from_args`, with port.cfg under env and command line. A tool run (`is_tool_run`)
     // is parsed again without port.cfg and with the tool dirs, as the headless tools are.
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     pub fn game_from_args(
         dirs: PlatformDirs,
         args: impl IntoIterator<Item = String>,
@@ -2583,7 +2575,6 @@ impl Settings {
         Self::from_args_over(Self::from_environment(dirs.tool()), args)
     }
 
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     fn from_args_over(
         mut s: Self,
         args: impl IntoIterator<Item = String>,
@@ -2667,14 +2658,10 @@ impl Settings {
     // Port save storage (`Ctx::host`): `TH08_SAVE_DIR`, else the entry point's save dir (desktop: config dir, else
     // next to the binary).
     pub fn storage(&self) -> crate::platform::Storage {
-        #[cfg(not(target_arch = "wasm32"))]
         let dir = self.storage_dir();
-        #[cfg(target_arch = "wasm32")]
-        let dir = None;
         crate::platform::Storage::new(dir)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn storage_dir(&self) -> Option<PathBuf> {
         self.save_dir.clone().or_else(|| self.dirs.save.clone())
     }
@@ -2828,40 +2815,27 @@ fn origin_name(o: Origin) -> &'static str {
         Origin::Default => "default",
         Origin::Bundled => "bundled:",
         Origin::PortCfg => "port.cfg:",
-        Origin::Env if cfg!(target_arch = "wasm32") => "URL:",
         Origin::Env => "env:",
         Origin::Cli => "command line:",
         Origin::Launcher => "settings screen:",
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn env_value(sw: &Entry) -> Option<String> {
     std::env::var(sw.env).ok()
 }
 
-// Web: `?stage_frame=600` is TH08_STAGE_FRAME.
-#[cfg(target_arch = "wasm32")]
-fn env_value(sw: &Entry) -> Option<String> {
-    let search = web_sys::window()?.location().search().ok()?;
-    let params = web_sys::UrlSearchParams::new_with_str(&search).ok()?;
-    params.get(&sw.url())
-}
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 const POS_DIR: &str = "game dir";
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn no_id(e: &Entry) -> String {
     format!("no-{}", e.key)
 }
 
 // Validates a CLI value with the entry's own table parser (kind range/choices plus aliases such as `idx:N`).
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 #[derive(Clone)]
 struct EntryParser(&'static Entry);
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 impl clap::builder::TypedValueParser for EntryParser {
     type Value = String;
 
@@ -2898,7 +2872,6 @@ impl clap::builder::TypedValueParser for EntryParser {
 
 // clap cannot let an optional flag value depend on the next word, so `--bool on` is joined to `--bool=on` first
 // (a boolean takes the next word only if it is an on/off value; else `--bool` alone = on).
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn join_bool_values(args: impl IntoIterator<Item = String>) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut it = args.into_iter().peekable();
@@ -2921,7 +2894,6 @@ fn join_bool_values(args: impl IntoIterator<Item = String>) -> Vec<String> {
 
 // The `th08` command line, one flag per `ENTRIES` row (`--key`, `--k_e_y` and the URL name as aliases), grouped by
 // `Group` in `--help`.
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 pub fn command(dirs: &PlatformDirs) -> clap::Command {
     use clap::{Arg, ArgAction, Command};
     let mut cmd = Command::new("th08")
@@ -2997,28 +2969,21 @@ pub fn get() -> &'static Settings {
     SETTINGS.get_or_init(|| Settings::from_environment(default_dirs().tool()))
 }
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn default_dirs() -> PlatformDirs {
     crate::launcher::desktop_dirs()
 }
 
-#[cfg(any(target_arch = "wasm32", target_os = "android"))]
-fn default_dirs() -> PlatformDirs {
-    PlatformDirs::default()
-}
 
 // Tests and tools: the game directory (TH08_DIR only).
 pub fn test_game_dir() -> Option<PathBuf> {
     get().game_dir.clone()
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub fn temp_dir() -> PathBuf {
     std::env::temp_dir()
 }
 
 // `key = value` lines; `#` comments and blank lines skipped.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 fn parse_port_cfg(text: &str) -> Vec<(String, String)> {
     text.lines()
         .map(str::trim)
@@ -3035,7 +3000,6 @@ fn parse_port_cfg(text: &str) -> Vec<(String, String)> {
 }
 
 // port.cfg as text: None = no file; a non-UTF-8 file is decoded lossily (Ok(Some((text, false)))).
-#[cfg(not(target_arch = "wasm32"))]
 fn read_cfg_text(path: &std::path::Path) -> Result<Option<(String, bool)>, String> {
     match std::fs::read(path) {
         Ok(b) => Ok(Some(match String::from_utf8(b) {
@@ -3053,7 +3017,6 @@ fn read_cfg_text(path: &std::path::Path) -> Result<Option<(String, bool)>, Strin
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn read_port_cfg(dirs: &PlatformDirs) -> Vec<(String, String)> {
     let Some(p) = dirs.port_cfg() else {
         return Vec::new();
@@ -3067,27 +3030,6 @@ fn read_port_cfg(dirs: &PlatformDirs) -> Vec<(String, String)> {
     }
 }
 
-// Web: the port.cfg slot is localStorage, one `th08.<key>` item per setting.
-#[cfg(target_arch = "wasm32")]
-fn read_port_cfg(_: &PlatformDirs) -> Vec<(String, String)> {
-    let Some(st) = local_storage() else {
-        return Vec::new();
-    };
-    ENTRIES
-        .iter()
-        .filter_map(|e| Some((e.key.to_string(), st.get_item(&storage_key(e.key)).ok()??)))
-        .collect()
-}
-
-#[cfg(target_arch = "wasm32")]
-fn local_storage() -> Option<web_sys::Storage> {
-    web_sys::window()?.local_storage().ok()?
-}
-
-#[cfg(target_arch = "wasm32")]
-fn storage_key(key: &str) -> String {
-    format!("th08.{key}")
-}
 
 // Sets `key = value` in port.cfg (other lines kept, the key appended if new). Called only after a folder pick or
 // an interactive setting change.
@@ -3099,13 +3041,12 @@ pub fn save_port_cfg(dirs: &PlatformDirs, key: &str, value: &str) {
 pub fn write_port_cfg(dirs: &PlatformDirs, changes: &[(&str, Option<&str>)]) {
     if let Err(e) = try_write_port_cfg(dirs, changes) {
         log::error!("{e}");
-        if cfg!(target_arch = "wasm32") || dirs.config.is_some() {
+        if dirs.config.is_some() {
             crate::crashlog::save_failed("port.cfg", &e);
         }
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub fn try_write_port_cfg(
     dirs: &PlatformDirs,
     changes: &[(&str, Option<&str>)],
@@ -3139,32 +3080,6 @@ pub fn try_write_port_cfg(
         .map_err(|e| format!("{}: {e}", path.display()))
 }
 
-#[cfg(target_arch = "wasm32")]
-pub fn try_write_port_cfg(
-    _: &PlatformDirs,
-    changes: &[(&str, Option<&str>)],
-) -> Result<(), String> {
-    let st = local_storage().ok_or("no localStorage; settings not saved")?;
-    let mut failed = Vec::new();
-    for &(key, value) in changes {
-        let Some(e) = find(key) else {
-            log::error!("localStorage: unknown key {key} not saved");
-            continue;
-        };
-        let res = match value {
-            Some(v) => st.set_item(&storage_key(e.key), v),
-            None => st.remove_item(&storage_key(e.key)),
-        };
-        if res.is_err() {
-            failed.push(key);
-        }
-    }
-    if failed.is_empty() {
-        Ok(())
-    } else {
-        Err(format!("localStorage: {} not saved", failed.join(", ")))
-    }
-}
 
 // The saved player rows (port.cfg, web: localStorage) as `key = value` lines in table order; the last line of a key
 // wins, as when it is read.
@@ -3193,7 +3108,6 @@ fn cfg_path(e: &Entry, v: &str, config: Option<&std::path::Path>) -> String {
 }
 
 // port.cfg text without developer rows: the game ignores them there, so every save drops them.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 fn drop_dev_keys(text: &str) -> String {
     let dev: Vec<&str> = text
         .lines()
@@ -3207,7 +3121,6 @@ fn drop_dev_keys(text: &str) -> String {
 
 // port.cfg text with `key = value` replaced in place, appended (new key) or removed (None); other lines (comments
 // too) kept.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 fn set_cfg_line(old: &str, key: &str, value: Option<&str>) -> String {
     let mut found = false;
     let is_key = |l: &str| {
@@ -3447,7 +3360,6 @@ mod tests {
     }
 
     // A Shift-JIS port.cfg still applies its ASCII lines, and the first rewrite keeps the original as port.cfg.bak.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn port_cfg_non_utf8_kept() {
         let d = std::env::temp_dir().join(format!("th08-portcfg-{}", std::process::id()));
@@ -3472,7 +3384,6 @@ mod tests {
     }
 
     // Keyboard rows: port.cfg round trip into the key map; a bad key name is rejected and leaves the default.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn port_cfg_keys() {
         use winit::keyboard::KeyCode;
@@ -3504,7 +3415,6 @@ mod tests {
     }
 
     // Gamepad rows load from and save to port.cfg; a bad value keeps the default.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn port_cfg_pads() {
         use crate::platform::padmap::{PadMap, RIGHT_Z};
