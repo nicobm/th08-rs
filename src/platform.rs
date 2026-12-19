@@ -136,7 +136,6 @@ impl InputMux {
 // Native: `save_dir`, None = no saves. Web: localStorage (hex).
 #[derive(Clone, Debug, Default)]
 pub struct Storage {
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     save_dir: Option<std::path::PathBuf>,
 }
 
@@ -151,7 +150,6 @@ impl Storage {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Storage {
     pub fn read(&self, name: &str) -> Option<Vec<u8>> {
         std::fs::read(self.save_dir.as_ref()?.join(name)).ok()
@@ -197,12 +195,10 @@ impl Storage {
 }
 
 // Writes `path` through `<name>.tmp` in the same dir and a rename, so a crash or a full disk leaves the old file.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn write_atomic(path: &std::path::Path, data: &[u8]) -> std::io::Result<()> {
     write_atomic_with(path, |f| std::io::Write::write_all(f, data))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn write_atomic_with(
     path: &std::path::Path,
     fill: impl FnOnce(&mut std::fs::File) -> std::io::Result<()>,
@@ -230,55 +226,7 @@ fn write_atomic_with(
     Ok(())
 }
 
-#[cfg(target_arch = "wasm32")]
-fn local_storage() -> Option<web_sys::Storage> {
-    web_sys::window()?.local_storage().ok()?
-}
-
-#[cfg(target_arch = "wasm32")]
-impl Storage {
-    pub fn read(&self, name: &str) -> Option<Vec<u8>> {
-        let s = local_storage()?.get_item(&format!("th08:{name}")).ok()??;
-        (0..s.len() / 2)
-            .map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).ok())
-            .collect()
-    }
-
-    pub fn write(&self, name: &str, data: &[u8]) {
-        if let Err(e) = self.try_write(name, data) {
-            log::warn!("{e}");
-            crate::crashlog::save_failed(name, &e);
-        }
-    }
-
-    pub fn try_write(&self, name: &str, data: &[u8]) -> Result<(), String> {
-        use std::fmt::Write;
-        let mut s = String::with_capacity(data.len() * 2);
-        for b in data {
-            let _ = write!(s, "{b:02x}");
-        }
-        local_storage()
-            .ok_or("no localStorage")?
-            .set_item(&format!("th08:{name}"), &s)
-            .map_err(|_| format!("localStorage: {name} not saved (storage full?)"))
-    }
-
-    pub fn mkdir(&self, _: &str) {}
-
-    pub fn list(&self, prefix: &str) -> Vec<String> {
-        let Some(ls) = local_storage() else {
-            return Vec::new();
-        };
-        let n = ls.length().unwrap_or(0);
-        (0..n)
-            .filter_map(|i| ls.key(i).ok()?)
-            .filter_map(|k| k.strip_prefix("th08:").map(str::to_string))
-            .filter(|k| k.starts_with(prefix))
-            .collect()
-    }
-}
-
-// Wall clock and monotonic clock of the platform (web_time / js Date on the web). While the replay transport is off
+// Wall clock and monotonic clock of the platform. While the replay transport is off
 // 1× (paused, slow, fast) `ticks_ms` is virtual: 1000/60 ms per logic frame, so the game's timings stay as at 1×.
 #[derive(Clone, Debug)]
 pub struct Clock {
@@ -300,17 +248,10 @@ impl Default for Clock {
 }
 
 impl Clock {
-    #[cfg_attr(
-        target_arch = "wasm32",
-        expect(clippy::cast_sign_loss, reason = "Date.now() is ≥ 0")
-    )]
     pub fn boot_ms(&self) -> u32 {
-        #[cfg(not(target_arch = "wasm32"))]
         let ms = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_millis() as u64);
-        #[cfg(target_arch = "wasm32")]
-        let ms = js_sys::Date::now() as u64;
         ms as u32
     }
 
@@ -347,38 +288,21 @@ impl Clock {
     }
 
     pub fn local_time(&self) -> LocalTime {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            use chrono::{Datelike, Timelike};
-            let t = chrono::Local::now();
-            LocalTime {
-                year: t.year(),
-                month: t.month(),
-                day: t.day(),
-                hour: t.hour(),
-                minute: t.minute(),
-                second: t.second(),
-            }
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            // The JS Date getters are local time.
-            let d = js_sys::Date::new_0();
-            LocalTime {
-                year: d.get_full_year().cast_signed(),
-                month: d.get_month() + 1,
-                day: d.get_date(),
-                hour: d.get_hours(),
-                minute: d.get_minutes(),
-                second: d.get_seconds(),
-            }
+        use chrono::{Datelike, Timelike};
+        let t = chrono::Local::now();
+        LocalTime {
+            year: t.year(),
+            month: t.month(),
+            day: t.day(),
+            hour: t.hour(),
+            minute: t.minute(),
+            second: t.second(),
         }
     }
 }
 
 // Debug path reads (`TH08_REPLAY`, `TH08_INPUT`): a file from disk natively, else the save storage.
 fn read_path(storage: &Storage, path: &str) -> Option<Vec<u8>> {
-    #[cfg(not(target_arch = "wasm32"))]
     if let Ok(b) = std::fs::read(path) {
         return Some(b);
     }

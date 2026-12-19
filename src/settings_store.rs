@@ -84,7 +84,6 @@ impl Value {
 // A row's port.cfg text: paths absolute, as port.cfg resolves relative ones against the config dir.
 pub(crate) fn saved_text(r: &Row) -> String {
     let t = r.value.text();
-    #[cfg(not(target_arch = "wasm32"))]
     if matches!(r.e.kind, Kind::Path | Kind::File)
         && let Ok(p) = std::path::absolute(&t)
     {
@@ -155,7 +154,6 @@ impl Row {
         changed
     }
 
-    #[cfg(not(target_os = "android"))]
     pub(crate) fn error(&self) -> Option<String> {
         (!self.value.is_unset()).then(|| self.e.check(&self.value.text()).err())?
     }
@@ -272,7 +270,6 @@ impl SettingsStore {
     }
 
     // Writes port.cfg even with no row edited: it also drops the developer keys the file holds.
-    #[cfg(not(target_os = "android"))]
     pub(crate) fn write_all(&self) {
         let changes = self.changes();
         if !changes.is_empty() || self.dirs.config.is_some() {
@@ -415,7 +412,6 @@ impl SettingsStore {
         self.rows.iter_mut().find(|r| r.e.key == key).unwrap()
     }
 
-    #[cfg(not(target_os = "android"))]
     pub(crate) fn game_dir(&self) -> String {
         self.row("game_dir").value.text()
     }
@@ -451,7 +447,6 @@ impl SettingsStore {
     }
 
     // Active Cheats rows as edited on screen (keys).
-    #[cfg(not(target_os = "android"))]
     pub(crate) fn active_cheats(&self) -> Vec<&'static str> {
         self.rows
             .iter()
@@ -460,7 +455,6 @@ impl SettingsStore {
             .collect()
     }
 
-    #[cfg(not(target_os = "android"))]
     pub(crate) fn reset(&mut self) {
         for r in self.rows.iter_mut().filter(|r| r.e.key != "game_dir") {
             r.set(r.default_value());

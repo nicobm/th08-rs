@@ -5,11 +5,9 @@ use std::sync::{Arc, Mutex};
 
 use th08_thcrap::Progress;
 use th08_thcrap::manage::{self, ServerLang};
-#[cfg(not(target_arch = "wasm32"))]
 use th08_thcrap::{thcrap::Vanilla, thpatch::Client};
 
 // Where the importer reads the vanilla text (it maps the translation's keys through th08.dat / th08.pak).
-#[cfg(not(target_arch = "wasm32"))]
 pub enum Data {
     Dir(PathBuf),
     Bytes {
@@ -26,7 +24,6 @@ pub enum Data {
     },
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Data {
     fn vanilla(self) -> anyhow::Result<Vanilla> {
         match self {
@@ -72,7 +69,6 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 // A panic payload as text.
-#[cfg(not(target_arch = "wasm32"))]
 fn panic_text(p: &(dyn std::any::Any + Send)) -> String {
     p.downcast_ref::<&str>()
         .map(|s| (*s).to_string())
@@ -160,7 +156,6 @@ impl Manager {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Manager {
     // Runs `job` on a new thread unless one is running; false = refused.
     fn spawn(
@@ -258,10 +253,7 @@ impl Manager {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-mod web;
-
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -300,10 +292,8 @@ mod tests {
 }
 
 // Progress that marks the build step once the download reports its last file.
-#[cfg(not(target_arch = "wasm32"))]
 struct Building<'a>(&'a Report);
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Progress for Building<'_> {
     fn line(&self, s: &str) {
         self.0.line(s);
@@ -318,7 +308,6 @@ impl Progress for Building<'_> {
 // The Android settings screen's calls (JNI `Packs.call`): one JSON request, one JSON reply.
 // `{"op": "status" | "list" | "install" | "remove", "config": DIR, "dir": GAME_DIR?, "code": "en"?,
 //   "fd": N?, "off": N?, "len": N?, "name": "th08.pak"?}`; the reply always carries the state and the installed packs.
-#[cfg(not(target_arch = "wasm32"))]
 pub mod bridge {
     use super::{Data, Manager, Outcome};
     use serde_json::{Value, json};
@@ -398,20 +387,6 @@ pub mod bridge {
             _ => true,
         };
         reply(m, game_dir.as_deref(), accepted).to_string()
-    }
-
-    #[cfg(target_os = "android")]
-    #[unsafe(no_mangle)]
-    pub extern "system" fn Java_org_th08_port_Packs_call<'c>(
-        mut env: jni::EnvUnowned<'c>,
-        _class: jni::objects::JClass<'c>,
-        req: jni::objects::JString<'c>,
-    ) -> jni::objects::JString<'c> {
-        env.with_env(|env| -> jni::errors::Result<jni::objects::JString<'c>> {
-            let r = req.try_to_string(env)?;
-            jni::objects::JString::from_str(env, handle(&r))
-        })
-        .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
     }
 
     #[cfg(test)]
