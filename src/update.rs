@@ -3,7 +3,7 @@
 use serde_json::{Value, json};
 use std::path::Path;
 
-pub const LATEST_URL: &str = "https://api.github.com/repos/kauri-off/th08-rs/releases/latest";
+pub const LATEST_URL: &str = "https://api.github.com/repos/nicobm/th08-rs/releases/latest";
 const STATE_FILE: &str = "update_check.json";
 const DAY_SECS: u64 = 24 * 60 * 60;
 // Test-only: a release JSON file read instead of the network, without the channel and the daily gate (desktop: this
@@ -45,31 +45,6 @@ impl Platform {
     pub fn here() -> Self {
         Platform::Linux
     }
-}
-
-// The NSIS installer's InstallLocation (HKCU uninstall key), behind a trait for the tests.
-#[cfg(any(windows, test))]
-pub trait InstallRegistry {
-    fn install_location(&self) -> Option<String>;
-}
-
-// Windows paths compare without case, separator style or a trailing separator.
-#[cfg(any(windows, test))]
-fn norm_path(p: &Path) -> String {
-    let p = std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
-    let s = p.to_string_lossy().replace('/', "\\").to_lowercase();
-    let s = s.strip_prefix(r"\\?\").unwrap_or(&s);
-    s.trim_end_matches('\\').to_string()
-}
-
-// The running exe is the copy the installer put there (its folder is InstallLocation).
-#[cfg(any(windows, test))]
-pub fn installed_copy(reg: &dyn InstallRegistry, exe: &Path) -> bool {
-    let (Some(loc), exe) = (reg.install_location(), norm_path(exe)) else {
-        return false;
-    };
-    exe.rsplit_once('\\')
-        .is_some_and(|(dir, _)| !dir.is_empty() && norm_path(Path::new(&loc)) == dir)
 }
 
 // SHA256SUMS (`<hex>  <name>` or `<hex> *<name>`): the lowercase checksum listed first for `asset`.
@@ -405,31 +380,5 @@ mod tests {
         assert!(!sum_matches(&text, "missing.exe", &a));
         let x = "\u{e9}".repeat(40);
         assert_eq!(expected_sum(&format!("{x}  {nsis}"), nsis), None);
-    }
-
-    struct Reg(Option<&'static str>);
-
-    impl InstallRegistry for Reg {
-        fn install_location(&self) -> Option<String> {
-            self.0.map(String::from)
-        }
-    }
-
-    #[test]
-    fn installed() {
-        let exe = Path::new(r"C:\Users\me\AppData\Local\Programs\th08\th08.exe");
-        let here = |loc| installed_copy(&Reg(loc), exe);
-        assert!(here(Some(r"C:\Users\me\AppData\Local\Programs\th08")));
-        assert!(here(Some(r"c:\users\ME\AppData\Local\Programs\th08\")));
-        assert!(here(Some("C:/Users/me/AppData/Local/Programs/th08")));
-        assert!(!here(Some(r"D:\Games\th08")));
-        assert!(!here(Some(r"C:\Users\me\AppData\Local\Programs")));
-        assert!(!here(None));
-        let unix = Path::new("/opt/th08/th08");
-        assert!(installed_copy(&Reg(Some("/opt/th08")), unix));
-        assert!(!installed_copy(
-            &Reg(Some("/opt/th08")),
-            Path::new("/home/x/th08")
-        ));
     }
 }
