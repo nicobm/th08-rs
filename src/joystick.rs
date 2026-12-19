@@ -245,10 +245,6 @@ impl Joystick {
         std::mem::take(&mut self.used)
     }
 
-    pub fn needs_pump(&self) -> bool {
-        self.dev.is_some()
-    }
-
     pub fn active_name(&self) -> Option<String> {
         self.dev.as_ref().map(|d| d.name.clone())
     }

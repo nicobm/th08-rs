@@ -366,7 +366,6 @@ impl ApplicationHandler<UserEvent> for App {
         // The game does not poll in the port menu: the joystick is pumped here for Select (resume) and menu navigation.
         if let Shell::PortMenu(r, menu) = &mut self.shell
             && let Some(h) = r.ctx.host_as::<crate::platform::AppHost>()
-            && h.joystick.needs_pump()
         {
             h.joystick.pump();
             if h.joystick.take_menu() {
