@@ -39,7 +39,6 @@ impl Rng {
 
     // Rng_Next16 0x43ECC0.
     pub fn next_u16(&mut self) -> u16 {
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(t) = &mut self.trace {
             t.push(std::backtrace::Backtrace::force_capture().to_string());
         }

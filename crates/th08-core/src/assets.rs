@@ -5,22 +5,13 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-// Native: sources and their reads cross to the loader thread (`audio::spawn`); web: single-threaded JS objects.
-#[cfg(not(target_arch = "wasm32"))]
+// Sources and their reads cross to the loader thread (`audio::spawn`).
 pub trait MaybeSend: Send + Sync {}
-#[cfg(not(target_arch = "wasm32"))]
 impl<T: Send + Sync + ?Sized> MaybeSend for T {}
-#[cfg(target_arch = "wasm32")]
-pub trait MaybeSend {}
-#[cfg(target_arch = "wasm32")]
-impl<T: ?Sized> MaybeSend for T {}
 
-#[cfg(not(target_arch = "wasm32"))]
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
-#[cfg(target_arch = "wasm32")]
-pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + 'a>>;
 
-// A game data location: game directory, APK assets (later), user-picked web files.
+// A game data location (game directory).
 // Names are bare file names, matched case-insensitively as on Windows.
 pub trait DataSource: MaybeSend {
     // File names available (launcher folder check / web file list).

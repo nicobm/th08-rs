@@ -395,13 +395,6 @@ impl Ctx {
         Ok(ctx)
     }
 
-    #[cfg(target_arch = "wasm32")]
-    pub fn start_once(&mut self) {
-        if !self.audio.is_started() {
-            self.start();
-        }
-    }
-
     pub fn start(&mut self) {
         self.audio.ensure_started();
     }

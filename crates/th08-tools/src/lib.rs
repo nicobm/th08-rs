@@ -1,5 +1,4 @@
-//! th08 debug tooling: trace runners and comparisons, draw-log files and reports (native only).
-#![cfg(not(target_arch = "wasm32"))]
+//! th08 debug tooling: trace runners and comparisons, draw-log files and reports.
 
 pub mod demosync;
 pub mod drawlog;
