@@ -382,7 +382,7 @@ impl TouchConfig {
             || match self.mode {
                 TouchMode::On => true,
                 TouchMode::Off => false,
-                TouchMode::Auto => cfg!(target_os = "android"),
+                TouchMode::Auto => false,
             }
     }
 }

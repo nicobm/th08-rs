@@ -667,7 +667,6 @@ pub fn summary_json(s: &Summary) -> Value {
 
 // The Android launcher's Stats screen (Stats.kt): summary and score.dat view in one JSON reply. shot / rank / stage
 // are the value texts of the `player`, `rank` and `stage` settings.
-#[cfg(not(target_arch = "wasm32"))]
 pub mod bridge {
     use crate::replays::{rank_key, shot_key, stage_key};
     use crate::scoreview;
@@ -785,21 +784,6 @@ pub mod bridge {
             Ok(v) => v.to_string(),
             Err(e) => json!({"error": e}).to_string(),
         }
-    }
-
-    #[cfg(target_os = "android")]
-    #[unsafe(no_mangle)]
-    pub extern "system" fn Java_org_th08_port_Stats_call<'c>(
-        mut env: jni::EnvUnowned<'c>,
-        _class: jni::objects::JClass<'c>,
-        req: jni::objects::JString<'c>,
-    ) -> jni::objects::JString<'c> {
-        env.with_env(|env| -> jni::errors::Result<jni::objects::JString<'c>> {
-            let r = req.try_to_string(env)?;
-            jni::objects::JString::from_str(env, handle(&r))
-        })
-        .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
-    }
 }
 
 #[cfg(test)]

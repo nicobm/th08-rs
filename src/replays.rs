@@ -252,7 +252,6 @@ pub fn stage_label(lang: Lang, s: Option<usize>) -> String {
 }
 
 // The Android launcher's replay list (Replays.kt): one JSON request with an op and the replay folder.
-#[cfg(not(target_arch = "wasm32"))]
 pub mod bridge {
     use serde_json::{Value, json};
     use std::path::{Path, PathBuf};
@@ -321,21 +320,6 @@ pub mod bridge {
             Ok(v) => v.to_string(),
             Err(e) => json!({"error": e}).to_string(),
         }
-    }
-
-    #[cfg(target_os = "android")]
-    #[unsafe(no_mangle)]
-    pub extern "system" fn Java_org_th08_port_Replays_call<'c>(
-        mut env: jni::EnvUnowned<'c>,
-        _class: jni::objects::JClass<'c>,
-        req: jni::objects::JString<'c>,
-    ) -> jni::objects::JString<'c> {
-        env.with_env(|env| -> jni::errors::Result<jni::objects::JString<'c>> {
-            let r = req.try_to_string(env)?;
-            jni::objects::JString::from_str(env, handle(&r))
-        })
-        .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
-    }
 }
 
 #[cfg(test)]

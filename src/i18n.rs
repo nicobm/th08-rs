@@ -579,18 +579,11 @@ pub fn source_strings() -> Vec<(String, &'static str)> {
 }
 
 // The system CJK face, last in the sans chain: glyphs the bundled UI face lacks (user paths, replay names).
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn cjk_font(font: Option<&str>) -> Option<egui::FontData> {
     th08_render::text::system_font(font).map(egui::FontData::from_static)
 }
 
-#[cfg(target_arch = "wasm32")]
-fn cjk_font(_: Option<&str>) -> Option<egui::FontData> {
-    None
-}
-
 // `font` = the `font` setting, tried before the system font paths.
-#[cfg(not(target_os = "android"))]
 pub fn install_fonts(ctx: &egui::Context, font: Option<&str>) {
     let mut fonts = egui::FontDefinitions::default();
     if let Some(data) = cjk_font(font) {

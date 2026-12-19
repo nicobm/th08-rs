@@ -140,11 +140,7 @@ impl Pacer {
             rate: (1, 1),
             held: false,
             step: false,
-            tol: if cfg!(target_arch = "wasm32") {
-                (RAF_EARLY, RAF_LATE)
-            } else {
-                (0.0, 0.0)
-            },
+            tol: (0.0, 0.0),
             catch: Catch::new(),
             stats: (0.0, 0, 0),
         }

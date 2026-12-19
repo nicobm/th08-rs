@@ -522,9 +522,7 @@ impl TouchEdit {
                 ElementState::Released => self.up(p),
             }),
             WindowEvent::PinchGesture { delta, .. } => (self.scale((*delta as f32).exp()), None),
-            WindowEvent::MouseWheel { delta, .. }
-                if mods.control_key() || (cfg!(target_os = "macos") && mods.super_key()) =>
-            {
+            WindowEvent::MouseWheel { delta, .. } if mods.control_key() => {
                 let scale = self.shown.as_ref().expect("shown editor").scale;
                 let dy = match delta {
                     MouseScrollDelta::LineDelta(_, y) => y * 40.0,

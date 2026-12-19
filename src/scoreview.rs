@@ -140,21 +140,6 @@ fn content_bytes(raw: Vec<u8>, pack: bool) -> Option<th08_core::content::LogicVi
     Some(LogicView::new(c))
 }
 
-#[cfg(target_os = "android")]
-pub(crate) fn ecl_names_from_asset(
-    fd: std::os::fd::OwnedFd,
-    offset: u64,
-    len: usize,
-    pack: bool,
-) -> Option<Vec<Option<String>>> {
-    use std::os::unix::fs::FileExt as _;
-    let mut raw = vec![0; len];
-    std::fs::File::from(fd)
-        .read_exact_at(&mut raw, offset)
-        .ok()?;
-    content_bytes(raw, pack).as_ref().map(names_from_content)
-}
-
 // Every op-122 block of every sub, in file order.
 fn spell_blocks(ecl: &th08_formats::ecl::Ecl) -> Vec<(i16, Vec<u8>)> {
     let mut out = Vec::new();

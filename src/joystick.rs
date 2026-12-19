@@ -178,11 +178,8 @@ pub struct Joystick {
 impl Joystick {
     pub fn new() -> Self {
         Self {
-            #[cfg(any(not(target_os = "linux"), feature = "gamepad-linux"))]
-            // gilrs has no Android backend; pads there arrive as window events.
-            gilrs: (!cfg!(target_os = "android"))
-                .then(|| gilrs::Gilrs::new().map_err(|e| log::warn!("joystick: {e}")).ok())
-                .flatten(),
+            #[cfg(feature = "gamepad-linux")]
+            gilrs: gilrs::Gilrs::new().map_err(|e| log::warn!("joystick: {e}")).ok(),
             ..Default::default()
         }
     }

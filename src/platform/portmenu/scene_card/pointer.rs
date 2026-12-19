@@ -50,13 +50,6 @@ impl Event {
 }
 
 impl Pointer {
-    #[cfg(all(target_os = "android", debug_assertions))]
-    pub(in crate::platform::portmenu) fn scrolling(&self) -> bool {
-        self.grab
-            .as_ref()
-            .is_some_and(|g| matches!(g.motion, Motion::Scroll))
-    }
-
     pub(in crate::platform::portmenu) fn mouse(&self) -> Option<PhysicalPosition<f64>> {
         self.mouse
     }
