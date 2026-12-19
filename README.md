@@ -10,7 +10,7 @@ The repository already delivers a **bit-exact** Rust implementation of the full 
 
 ## How to build
 
-Currently (while the fork migration is in progress), build and run with the pinned Rust toolchain from `rust-toolchain.toml`:
+Currently (while the fork migration is in progress), build and run with Cargo:
 
 ```bash
 cargo build --release --bin th08
@@ -56,7 +56,7 @@ This fork is being reorganized to match the same principles as `th06-rs` and `th
 | :--- | :--- | :--- |
 | Display server | **Wayland-only** (`winit` & `egui-winit` with X11 disabled) | **Done** |
 | Non-Rust directories | `android/`, `web/`, `re/`, `packaging/`, `vendor/` removed; icons moved to `assets/` | **Done** |
-| Non-Linux targets | `rust-toolchain.toml`, `build.rs` & `Cargo.toml` stripped of Windows/Android/Wasm deps | **Done** |
+| Non-Linux targets | `Cargo.toml` stripped of Windows/Android/Wasm deps; `build.rs` & `rust-toolchain.toml` removed | **Done** |
 | Platform source cleanup | All `android`, `wasm32`, `windows`, and `macos` `#[cfg]` blocks removed across `src/`, `crates/`, and `tools/` | **Done** |
 | Safety | **0 `unsafe` in `src/`** (1 SSE tool line left in `th08-tools`) | **`#![forbid(unsafe_code)]`** + `#![deny(clippy::unwrap_used, clippy::panic)]` |
 | Audio backend | `cpal` (requires ALSA headers on Linux) | **100% pure-Rust `oxisound-pulse`** (no `alsa-lib`, no `libpulse`, no `cpal`) |
@@ -68,7 +68,7 @@ This fork is being reorganized to match the same principles as `th06-rs` and `th
 
 ## 2. Technologies Used
 
-- **Language:** Rust (Edition 2024, toolchain pinned in [`rust-toolchain.toml`](rust-toolchain.toml)).
+- **Language:** Rust (Edition 2024).
 - **Windowing & Input:** `winit` 0.30 (Wayland-only via `wayland`, `wayland-dlopen`, `wayland-csd-adwaita`, `rwh_06`; no X11, with automatic CJK+Latin font selection for GNOME/Adwaita CSD window titles rendering `東方永夜抄　～ Imperishable Night. ver 1.00d`).
 - **Graphics:** `wgpu` 30 executing `th08-out` draw command lists on Vulkan / OpenGL (with `egui-wgpu` for the launcher UI).
 - **Audio:** Currently `cpal` (`th08-audio`) decoding WAV BGM from `thbgm.dat`, Ogg Vorbis (`lewton`), and MIDI (`rustysynth`). *Target: replace with pure-Rust `oxisound-pulse` over the PipeWire/PulseAudio Unix socket.*
@@ -84,8 +84,6 @@ Current workspace layout (as forked from `kauri-off/th08-rs`):
 th08-rs/
 ├── Cargo.toml             # Workspace manifest (package `th08`, v0.2.1)
 ├── Cargo.lock             # Pinned dependency lockfile
-├── rust-toolchain.toml    # Pinned Rust 1.98.0 toolchain
-├── clippy.toml            # Workspace Clippy configuration
 ├── LICENSE                # GPL-3.0-or-later License
 ├── assets/
 │   └── th08-rs.svg        # Scalable launcher icon
@@ -137,7 +135,7 @@ The authentic v1.00d release of Touhou 08 is in **Japanese** (Shift-JIS). Provid
 
 | Package | Needed For | What It Does |
 | :--- | :--- | :--- |
-| **`rustup` / `cargo`** | Build | Installs the pinned Rust toolchain (`rust-toolchain.toml`) and builds `th08`. |
+| **`rustup` / `cargo`** | Build | Installs Rust and builds `th08`. |
 | **`gcc`** *(+ `musl-dev` on Alpine)* | Build | Standard system linker (`cc`/`ld`) used by Cargo. |
 | **`pkg-config` + ALSA dev headers** | Build *(temporary)* | Required by `cpal` on Linux until replaced with pure-Rust `oxisound-pulse`. |
 | **`udev` dev headers** | Build *(optional)* | Required by `gilrs` unless building with `--no-default-features`. |
