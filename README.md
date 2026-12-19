@@ -57,7 +57,7 @@ This fork is being reorganized to match the same principles as `th06-rs` and `th
 | Display server | **Wayland-only** (`winit` & `egui-winit` with X11 disabled) | **Done** |
 | Non-Rust directories | `android/`, `web/`, `re/`, `packaging/`, `vendor/` removed; icons moved to `assets/` | **Done** |
 | Non-Linux targets | `rust-toolchain.toml`, `build.rs` & `Cargo.toml` stripped of Windows/Android/Wasm deps | **Done** |
-| Platform source cleanup | `#[cfg]` blocks for Windows/Android/Wasm still exist in `src/` & `crates/` | Remove dead non-Linux code |
+| Platform source cleanup | All `android`, `wasm32`, `windows`, and `macos` `#[cfg]` blocks removed across `src/`, `crates/`, and `tools/` | **Done** |
 | Safety | Clean workspace lints (`clippy.toml`), `th08-formats` free of `unsafe` | **`#![forbid(unsafe_code)]`** + `#![deny(clippy::unwrap_used, clippy::panic)]` |
 | Audio backend | `cpal` (requires ALSA headers on Linux) | **100% pure-Rust `oxisound-pulse`** (no `alsa-lib`, no `libpulse`, no `cpal`) |
 | Gamepad backend | `gilrs` (links `libudev` on Linux) | **Pure-Rust Linux gamepad** (no `-devel` C deps) |

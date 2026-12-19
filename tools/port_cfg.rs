@@ -1,5 +1,4 @@
 //! Tests and tools ignore the user's port.cfg and save dir; only the game entry points read them.
-#![cfg(not(target_arch = "wasm32"))]
 
 use th08::settings::{self, Origin, Settings};
 

@@ -1,7 +1,6 @@
 //! Window and message loop on winit (00 §1, §2: WinMain 0x4418C0, `Frame_Run` 0x441E70 pacing); plus debug run modes.
 
 use crate::launcher::Action;
-#[cfg(not(target_os = "android"))]
 use crate::launcher::{Folder, Screen, View};
 use crate::pacer::{Pacer, Tick};
 use crate::platform::transition;
@@ -19,7 +18,6 @@ use winit::event_loop::{
     ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy, OwnedDisplayHandle,
 };
 use winit::keyboard::{KeyCode, PhysicalKey};
-#[cfg(not(target_arch = "wasm32"))]
 use winit::window::Fullscreen;
 use winit::window::{Window, WindowId};
 
@@ -29,7 +27,6 @@ struct Running {
     ctx: Ctx,
     pacer: Pacer,
     // Grid origin of the debug `present_hz` vsync.
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     vsync_epoch: Instant,
     settings: Settings,
     // The touch overlay while a gamepad is in use; back on the next touch.
@@ -73,7 +70,6 @@ struct ReplayTransport {
 }
 
 // An egui screen on a device of its own (launcher, error, loading frame).
-#[cfg(not(target_os = "android"))]
 struct Ui {
     gfx: Box<Gfx>,
     screen: Screen,
@@ -84,14 +80,12 @@ struct Ui {
 // pad Select or a resume from the background (in a stage); Quit / close from any state.
 enum Shell {
     // The launcher screen (also the saved `launcher = off` wait).
-    #[cfg(not(target_os = "android"))]
     Setup(Box<Ui>),
     // A start-up step runs: the window's device, then th08.dat / audio (its one "Loading" frame is already drawn).
     Loading,
     Running(Box<Running>),
     // The port menu over the game's last frame; the game's pacer is suspended and its audio held.
     PortMenu(Box<Running>, Box<crate::platform::portmenu::PortMenu>),
-    #[cfg(not(target_os = "android"))]
     Error(Box<Ui>),
 }
 
@@ -122,7 +116,6 @@ async fn failed(
 }
 
 struct App {
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     proxy: EventLoopProxy<UserEvent>,
     shell: Shell,
     // Created at the first `Resumed`, with the event loop's display handle (every device's wgpu instance gets it).
@@ -133,7 +126,6 @@ struct App {
     // `surface_gen` when the running start-up step began.
     step_gen: u32,
     // Native: the start-up step, polled from the event loop so the load never blocks it (Android input ANR).
-    #[cfg(not(target_arch = "wasm32"))]
     step: Option<std::pin::Pin<Box<dyn std::future::Future<Output = UserEvent>>>>,
     // The settings Setup edits: the start-up ones, then the ones the last Play used (Back from Error keeps the edits).
     // Direct starts: the final settings, cloned into `Running`.
@@ -142,10 +134,8 @@ struct App {
     // launcher: `game_dir` at Play.
     source: Option<Source>,
     // Show Setup first (else load at once).
-    #[cfg(not(target_os = "android"))]
     launcher: bool,
     // Saved `launcher = off`: when the game starts unless Shift was held (set at the first Waiting redraw).
-    #[cfg(not(target_os = "android"))]
     auto_at: Option<Instant>,
     // Between `Suspended` and the next `Resumed` (no surface, no logic frames).
     suspended: bool,
@@ -180,20 +170,14 @@ impl Focus {
 // Port display: Alt held; the fullscreen state, owned here (`set_fullscreen`).
 #[derive(Clone, Copy)]
 struct Display {
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     alt: bool,
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     fullscreen: bool,
 }
 
 async fn load(source: Source, gfx: Gfx, s: Settings) -> anyhow::Result<Box<Running>> {
     // `TH08_DRAWLOG`: the draw log writer is opened here and passed in.
-    #[cfg(not(target_arch = "wasm32"))]
     let drawlog = s.drawlog.as_deref().and_then(open_drawlog);
-    #[cfg(target_arch = "wasm32")]
-    let drawlog = None;
     // The system CJK font is read off the main thread while the game loads, so the first text frame does not wait.
-    #[cfg(not(target_arch = "wasm32"))]
     let font = {
         let f = s.font.clone();
         std::thread::spawn(move || {
@@ -223,7 +207,6 @@ async fn load(source: Source, gfx: Gfx, s: Settings) -> anyhow::Result<Box<Runni
         overlay,
     };
     let mut ctx = Ctx::load_with(source, io, s.core(), s.uses_saves()).await?;
-    #[cfg(not(target_arch = "wasm32"))]
     {
         while !font.is_finished() {
             th08_core::assets::yield_now().await;
@@ -292,11 +275,8 @@ impl ApplicationHandler<UserEvent> for App {
             el.create_window(window_attrs(self.setup.scale, self.display.fullscreen))
                 .expect("window"),
         );
-        #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
         crate::icon::created(&window);
         self.window = Some(window.clone());
-        #[cfg(target_os = "android")]
-        crate::platform::back::bind(&window);
         let display = el.owned_display_handle();
         self.display_handle = Some(display.clone());
         let vsync = self.setup.vsync;
@@ -324,25 +304,18 @@ impl ApplicationHandler<UserEvent> for App {
                 let n = r.ctx.save_from_clone().len();
                 log::info!("suspend: score.dat saved from a World clone ({n} bytes)");
             }
-            #[cfg(not(target_os = "android"))]
             Shell::Setup(ui) | Shell::Error(ui) => ui.gfx.detach(),
             Shell::Loading => {}
         }
         self.sync_audio();
     }
 
-    // Web: a page unloaded for good (not kept in the back-forward cache) writes score.dat first.
-    #[cfg(target_arch = "wasm32")]
-    fn exiting(&mut self, _: &ActiveEventLoop) {
-        self.save_clone("page unload");
-    }
 
     fn user_event(&mut self, el: &ActiveEventLoop, ev: UserEvent) {
         let fix = surface_fix(self.step_gen, self.surface_gen, self.suspended);
         match ev {
             UserEvent::Ready(mut r) => {
                 self.fix_surface(gfx(&mut r.ctx), fix);
-                #[cfg(not(target_arch = "wasm32"))]
                 r.ctx.start();
                 r.ctx.set_windowed(!self.display.fullscreen);
                 // Touch overlay: drawn by the renderer after the blit.
@@ -375,7 +348,6 @@ impl ApplicationHandler<UserEvent> for App {
                 crate::platform::framerate::request_60(self.window());
                 self.refresh_display();
                 gfx.safe = self.read_safe();
-                #[cfg(not(target_os = "android"))]
                 if self.launcher {
                     let view = {
                         let m = crate::launcher::Model::new(&self.setup, self.folder());
@@ -395,7 +367,6 @@ impl ApplicationHandler<UserEvent> for App {
                     gfx,
                     s,
                     source,
-                    #[cfg(not(target_os = "android"))]
                     None,
                 );
             }
@@ -409,17 +380,8 @@ impl ApplicationHandler<UserEvent> for App {
     }
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
-        #[cfg(target_os = "android")]
-        if winit::platform::android::activity::destroy_requested() {
-            return self.destroyed(el);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         if self.step.is_some() {
             return self.poll_step(el);
-        }
-        #[cfg(target_arch = "wasm32")]
-        if self.current_gfx().is_some_and(|g| g.is_lost()) {
-            return self.context_lost(el);
         }
         // The running game sleeps until its wake time (frame deadline, paused-replay HUD check).
         if let Shell::Running(r) = &mut self.shell {
@@ -459,7 +421,6 @@ impl ApplicationHandler<UserEvent> for App {
             }
             return el.set_control_flow(ControlFlow::WaitUntil(Instant::now() + PAD_PUMP));
         }
-        #[cfg(not(target_os = "android"))]
         {
             let (waiting, repaint_at) = match &self.shell {
                 Shell::Setup(ui) | Shell::Error(ui) => (
@@ -485,20 +446,16 @@ impl ApplicationHandler<UserEvent> for App {
                 None => el.set_control_flow(ControlFlow::Wait),
             }
         }
-        #[cfg(target_os = "android")]
-        el.set_control_flow(ControlFlow::Wait);
     }
 
     fn window_event(&mut self, el: &ActiveEventLoop, _: WindowId, ev: WindowEvent) {
         if is_user_input(&ev) {
             transition::input();
         }
-        #[cfg(not(target_arch = "wasm32"))]
         if let WindowEvent::ModifiersChanged(m) = &ev {
             self.display.alt = m.state().alt_key();
         }
         // Port-only F11 / Alt+Enter in every state: the one place fullscreen is toggled; the key reaches nothing else.
-        #[cfg(not(target_arch = "wasm32"))]
         if let WindowEvent::KeyboardInput { event, .. } = &ev
             && event.state == ElementState::Pressed
             && is_fullscreen_key(self.display.alt, event.physical_key)
@@ -513,7 +470,6 @@ impl ApplicationHandler<UserEvent> for App {
                 self.refresh_safe(true);
                 self.refresh_display();
             }
-            #[cfg(not(target_arch = "wasm32"))]
             WindowEvent::Moved(_) => self.refresh_display(),
             WindowEvent::Focused(f) => {
                 self.focus.focused = *f;
@@ -525,36 +481,6 @@ impl ApplicationHandler<UserEvent> for App {
             WindowEvent::RedrawRequested => {
                 self.refresh_safe(false);
                 self.refresh_pads();
-                #[cfg(target_os = "android")]
-                for _ in 0..crate::platform::back::take() {
-                    log::info!("back: OnBackInvokedCallback");
-                    self.back(el);
-                }
-            }
-            // Web: a hidden tab may be discarded without another event; score.dat is written now.
-            #[cfg(target_arch = "wasm32")]
-            WindowEvent::Occluded(true) => self.save_clone("tab hidden"),
-            // Android: joystick motion goes to the gamepad, never to a touch consumer.
-            WindowEvent::Touch(t) if cfg!(target_os = "android") => {
-                // The motion hook ran just before this event: a hat change arrives with a stick move.
-                if let Some((x, y)) = crate::platform::gamepad::take_hat()
-                    && let Some(h) = self.host()
-                {
-                    h.joystick.events.hat(x, y);
-                }
-                self.menu_pad_axes();
-                if let Some((x, y)) = self.sticks.classify(
-                    t.device_id,
-                    t.phase,
-                    t.location.x as f32,
-                    t.location.y as f32,
-                ) {
-                    if let Some(h) = self.host() {
-                        h.joystick.events.stick(x, y);
-                    }
-                    self.menu_pad_axes();
-                    return;
-                }
             }
             _ => {}
         }
@@ -564,7 +490,6 @@ impl ApplicationHandler<UserEvent> for App {
                     el.exit();
                 }
             }
-            #[cfg(not(target_os = "android"))]
             Shell::Setup(_) | Shell::Error(_) => self.ui_event(el, ev),
             Shell::Running(_) => self.game_event(el, ev),
             Shell::PortMenu(..) => self.menu_event(el, ev),
@@ -577,7 +502,7 @@ impl App {
         el: &EventLoop<UserEvent>,
         source: Option<Source>,
         s: Settings,
-        #[cfg_attr(target_os = "android", allow(unused_variables))] launcher: bool,
+        launcher: bool,
     ) -> Self {
         App {
             proxy: el.create_proxy(),
@@ -586,17 +511,14 @@ impl App {
             display_handle: None,
             surface_gen: 0,
             step_gen: 0,
-            #[cfg(not(target_arch = "wasm32"))]
             step: None,
             display: Display {
                 alt: false,
-                fullscreen: s.fullscreen && cfg!(not(target_arch = "wasm32")),
+                fullscreen: s.fullscreen,
             },
             setup: s,
             source,
-            #[cfg(not(target_os = "android"))]
             launcher,
-            #[cfg(not(target_os = "android"))]
             auto_at: None,
             suspended: false,
             replay_held: false,
@@ -606,7 +528,7 @@ impl App {
             pads_at: None,
             focus: Focus {
                 focused: true,
-                pause_audio: cfg!(target_os = "android"),
+                pause_audio: false,
             },
         }
     }
@@ -627,23 +549,13 @@ impl App {
         fut: impl std::future::Future<Output = UserEvent> + 'static,
     ) {
         self.step_gen = self.surface_gen;
-        #[cfg(not(target_arch = "wasm32"))]
         {
             self.step = Some(Box::pin(fut));
             self.poll_step(el);
         }
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = el;
-            let proxy = self.proxy.clone();
-            wasm_bindgen_futures::spawn_local(async move {
-                let _ = proxy.send_event(fut.await);
-            });
-        }
     }
 
     // One poll of the start-up step: it runs to its next yield point; while it is pending the loop keeps polling.
-    #[cfg(not(target_arch = "wasm32"))]
     fn poll_step(&mut self, el: &ActiveEventLoop) {
         let Some(mut fut) = self.step.take() else {
             return;
@@ -678,18 +590,15 @@ impl App {
     }
 
     // The device of the current shell, if any.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     fn current_gfx(&mut self) -> Option<&mut Gfx> {
         match &mut self.shell {
             Shell::Running(r) | Shell::PortMenu(r, _) => Some(gfx(&mut r.ctx)),
-            #[cfg(not(target_os = "android"))]
             Shell::Setup(ui) | Shell::Error(ui) => Some(&mut ui.gfx),
             Shell::Loading => None,
         }
     }
 
     // score.dat from a World clone (no RNG draws) while a game is loaded.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     fn save_clone(&mut self, why: &str) {
         if let Shell::Running(r) | Shell::PortMenu(r, _) = &mut self.shell {
             let n = r.ctx.save_from_clone().len();
@@ -697,46 +606,26 @@ impl App {
         }
     }
 
-    // Web: the WebGL / WebGPU context is gone and wgpu cannot rebuild it there. score.dat is written, then the page
-    // reloads (the files stay in the site storage) after a message.
-    #[cfg(target_arch = "wasm32")]
-    fn context_lost(&mut self, el: &ActiveEventLoop) {
-        log::error!("graphics context lost: reloading the page");
-        self.save_clone("context lost");
-        self.shell = Shell::Loading;
-        message_box("The graphics context was lost. The page reloads now.");
-        if let Some(w) = web_sys::window() {
-            let _ = w.location().reload();
-        }
-        el.exit();
-    }
 
     // Where Setup's game files come from: the `game_dir` row (native) or the files picked in the web page.
-    #[cfg(not(target_os = "android"))]
     fn folder(&self) -> Folder {
         match &self.source {
-            #[cfg(target_arch = "wasm32")]
-            Some(src) => Folder::Web(src.names()),
             _ => Folder::Native,
         }
     }
 
     // A screen for `view`, editing `setup`; the box mirrors the window's fullscreen state.
-    #[cfg(not(target_os = "android"))]
     fn screen(&self, gfx: &Gfx, view: View) -> Screen {
         let mut model = crate::launcher::Model::new(&self.setup, self.folder());
-        if cfg!(not(target_arch = "wasm32"))
-            && model.settings().fullscreen != self.display.fullscreen
+        if model.settings().fullscreen != self.display.fullscreen
         {
             model.set_fullscreen(self.display.fullscreen);
         }
         model.view = view;
-        #[cfg(not(target_arch = "wasm32"))]
         model.attach_pad();
         Screen::new(self.window(), gfx, model)
     }
 
-    #[cfg(not(target_os = "android"))]
     fn ui(&self, mut gfx: Box<Gfx>, view: View) -> Box<Ui> {
         let screen = self.screen(&gfx, view);
         if self.suspended {
@@ -746,19 +635,6 @@ impl App {
         Box::new(Ui { gfx, screen })
     }
 
-    // Android `onDestroy` (winit does not forward it) waits for `android_main` to return: save if the suspend did
-    // not, then leave the event loop.
-    #[cfg(target_os = "android")]
-    fn destroyed(&mut self, el: &ActiveEventLoop) {
-        log::info!("lifecycle: destroyed");
-        if !self.suspended
-            && let Shell::Running(r) | Shell::PortMenu(r, _) = &mut self.shell
-        {
-            let n = r.ctx.save_from_clone().len();
-            log::info!("destroy: score.dat saved from a World clone ({n} bytes)");
-        }
-        el.exit();
-    }
 
     // A second `Resumed`: a new surface for the native window on the same device. In a stage the port
     // menu opens over the last frame (the player is not dropped into live play); elsewhere the pacer deadline restarts
@@ -772,7 +648,6 @@ impl App {
         let window = self.window().clone();
         let res = match &mut self.shell {
             Shell::Running(r) | Shell::PortMenu(r, _) => gfx(&mut r.ctx).attach(window.clone()),
-            #[cfg(not(target_os = "android"))]
             Shell::Setup(ui) | Shell::Error(ui) => ui.gfx.attach(window.clone()),
             Shell::Loading => Ok(()),
         };
@@ -849,7 +724,6 @@ impl App {
         let safe = self.read_safe();
         let g = match &mut self.shell {
             Shell::Running(r) | Shell::PortMenu(r, _) => gfx(&mut r.ctx),
-            #[cfg(not(target_os = "android"))]
             Shell::Setup(ui) | Shell::Error(ui) => &mut ui.gfx,
             Shell::Loading => return,
         };
@@ -872,44 +746,16 @@ impl App {
 
     // Android hot-plug: the connected gamepad list, re-read every `SAFE_EVERY`; a device that went away releases
     // everything the event pad holds.
-    fn refresh_pads(&mut self) {
-        let now = Instant::now();
-        if !cfg!(target_os = "android") || self.pads_at.is_some_and(|t| now < t + SAFE_EVERY) {
-            return;
-        }
-        self.pads_at = Some(now);
-        #[cfg(target_os = "android")]
-        if let Some(list) = crate::platform::gamepad::devices()
-            && let Some(h) = self.host()
-        {
-            let pad = &mut h.joystick.events;
-            if list != pad.devices {
-                for d in list.iter().filter(|d| !pad.devices.contains(d)) {
-                    log::info!("gamepad connected: {d}");
-                }
-                let gone: Vec<_> = pad.devices.iter().filter(|d| !list.contains(d)).collect();
-                for d in &gone {
-                    log::info!("gamepad disconnected: {d}");
-                }
-                if !gone.is_empty() {
-                    pad.release();
-                }
-                pad.devices = list;
-            }
-        }
-    }
+    fn refresh_pads(&mut self) {}
 
     // The one fullscreen owner: F11 / Alt+Enter, the launcher's Fullscreen box and the game's restart land here.
     // Setup / Error: the box follows and is saved with the other edits on Play; otherwise port.cfg is written now and
     // the game's th08.cfg window mode follows. The web window cannot go fullscreen: the mode stays windowed.
-    #[cfg_attr(target_arch = "wasm32", allow(unused_variables))]
     fn set_fullscreen(&mut self, on: bool) {
-        #[cfg(not(target_arch = "wasm32"))]
         {
             self.display.fullscreen = on;
             self.window()
                 .set_fullscreen(on.then_some(Fullscreen::Borderless(None)));
-            #[cfg(not(target_os = "android"))]
             if let Shell::Setup(ui) | Shell::Error(ui) = &mut self.shell {
                 ui.screen.model_mut().set_fullscreen(on);
                 self.window().request_redraw();
@@ -928,13 +774,9 @@ impl App {
 
     fn act(&mut self, el: &ActiveEventLoop, a: &Action) {
         match a {
-            #[cfg(not(target_os = "android"))]
             Action::Play => self.play(el),
-            #[cfg(not(target_os = "android"))]
             Action::Quit => el.exit(),
-            #[cfg(not(target_os = "android"))]
             Action::Fullscreen(on) => self.set_fullscreen(*on),
-            #[cfg(not(target_os = "android"))]
             Action::Back => {
                 if let Shell::Error(mut ui) = std::mem::replace(&mut self.shell, Shell::Loading) {
                     ui.screen.model_mut().view = View::Settings;
@@ -972,7 +814,6 @@ impl App {
     }
 
     // Setup / Error events: egui input, the redraw pass and its action, Shift during the Waiting screen.
-    #[cfg(not(target_os = "android"))]
     fn ui_event(&mut self, el: &ActiveEventLoop, ev: WindowEvent) {
         let window = self.window().clone();
         let (Shell::Setup(ui) | Shell::Error(ui)) = &mut self.shell else {
@@ -1017,7 +858,6 @@ impl App {
 
     // Play: save the edited settings, apply the display settings, draw the Loading frame, drop egui (and its GPU
     // objects) and load the game on the same device exactly as without the launcher.
-    #[cfg(not(target_os = "android"))]
     fn play(&mut self, el: &ActiveEventLoop) {
         let Shell::Setup(ui) = std::mem::replace(&mut self.shell, Shell::Loading) else {
             return;
@@ -1032,7 +872,6 @@ impl App {
         if s.vsync != self.setup.vsync {
             gfx.set_vsync(s.vsync);
         }
-        #[cfg(not(target_arch = "wasm32"))]
         if s.scale != self.setup.scale && !s.fullscreen {
             let k = f64::from(s.scale);
             let _ = self
@@ -1040,12 +879,9 @@ impl App {
                 .request_inner_size(winit::dpi::LogicalSize::new(640.0 * k, 480.0 * k));
         }
         // Native: the `game_dir` row; web: the source given at start.
-        #[cfg(not(target_arch = "wasm32"))]
         let source = self.source.clone().unwrap_or_else(|| {
             crate::sources::native(s.game_dir.clone().expect("Play needs a game folder"))
         });
-        #[cfg(target_arch = "wasm32")]
-        let source = self.source.clone().expect("web files");
         screen.model_mut().view = View::Loading;
         self.setup = s.clone();
         self.start_load(el, gfx, s, source, Some(screen));
@@ -1059,16 +895,11 @@ impl App {
         mut gfx: Box<Gfx>,
         s: Settings,
         source: Source,
-        #[cfg(not(target_os = "android"))] screen: Option<Screen>,
+        screen: Option<Screen>,
     ) {
         let window = self.window().clone();
         gfx.safe = crate::platform::safearea::read(&window, s.screen_margin);
         if !self.suspended {
-            #[cfg(target_os = "android")]
-            if !s.is_tool_run() {
-                draw_loading(&window, &mut gfx, &s);
-            }
-            #[cfg(not(target_os = "android"))]
             if let Some(mut screen) = screen {
                 screen.redraw(&window, &mut gfx);
             } else if !s.is_tool_run() {
@@ -1076,7 +907,6 @@ impl App {
             }
         }
         self.shell = Shell::Loading;
-        #[cfg(not(target_os = "android"))]
         {
             self.auto_at = None;
         }
@@ -1097,7 +927,6 @@ impl App {
         if !tool {
             crate::crashlog::report("start-up failure", &msg, None);
         }
-        #[cfg(not(target_os = "android"))]
         if let Some(mut gfx) = gfx
             && !tool
         {
@@ -1105,9 +934,6 @@ impl App {
             self.shell = Shell::Error(self.ui(gfx, View::Error(msg)));
             return;
         }
-        #[cfg(target_os = "android")]
-        drop(gfx);
-        #[cfg(not(target_arch = "wasm32"))]
         if tool {
             std::process::exit(1);
         }
@@ -1310,11 +1136,6 @@ impl App {
         let Shell::Running(r) = &mut self.shell else {
             return;
         };
-        // Web: the AudioContext opens (or resumes) inside a user gesture.
-        #[cfg(target_arch = "wasm32")]
-        if is_gesture(&ev) {
-            r.ctx.start();
-        }
         match ev {
             WindowEvent::CloseRequested => close(r, el),
             WindowEvent::Resized(s) => {
@@ -1335,9 +1156,6 @@ impl App {
                     self.open_port_menu();
                 }
             }
-            // Web: the tab was hidden.
-            #[cfg(target_arch = "wasm32")]
-            WindowEvent::Occluded(true) if pauses_unfocused(r) => self.open_port_menu(),
             // Port-only F1: the port menu; the key press does not reach the game.
             WindowEvent::KeyboardInput { event, .. }
                 if event.physical_key == PhysicalKey::Code(KeyCode::F1) =>
@@ -1585,7 +1403,6 @@ fn is_back(e: &winit::event::KeyEvent) -> bool {
         e.logical_key,
         Key::Named(NamedKey::BrowserBack | NamedKey::GoBack)
     ) || e.physical_key == PhysicalKey::Code(KeyCode::BrowserBack)
-        || (cfg!(target_os = "android") && esc)
 }
 
 // Closing the window mid-game: score.dat is written from a World clone (play time, card history, unlocks since the
@@ -1639,9 +1456,7 @@ fn frame(r: &mut Running, window: &Window) -> Frame {
             return Frame::Continue;
         }
         // Native: the event loop sleeps until SPIN before the deadline, then ≤ 1 ms sleeps for Sleep(0).
-        #[cfg_attr(target_arch = "wasm32", allow(unused_variables))]
         Tick::Wait(left) => {
-            #[cfg(not(target_arch = "wasm32"))]
             {
                 if let Some(d) = r.pacer.next_deadline()
                     && d > now + SPIN
@@ -1655,8 +1470,7 @@ fn frame(r: &mut Running, window: &Window) -> Frame {
             return Frame::Continue;
         }
     };
-    // Web `?shot=<n>`: logic freezes at frame n so the page can be screenshotted.
-    let frozen = cfg!(target_arch = "wasm32") && shot.is_some_and(|f| r.ctx.w.frame >= f);
+    let frozen = false;
     let touch = gfx(&mut r.ctx).overlay.is_some();
     let safe = gfx(&mut r.ctx).safe;
     let size = window.inner_size();
@@ -1689,7 +1503,6 @@ fn frame(r: &mut Running, window: &Window) -> Frame {
     crate::platform::hitbox::update(&mut r.ctx);
     r.ctx.draw();
     // Debug `TH08_SHOT` frame (`TH08_SHOT_SIZE=WxH`: through the window's scaling blit).
-    #[cfg(not(target_arch = "wasm32"))]
     if shot.is_some_and(|f| r.ctx.w.frame >= f) {
         let size = r.settings.shot_size;
         let (g, rec) = gfx_rec(&mut r.ctx);
@@ -1702,7 +1515,6 @@ fn frame(r: &mut Running, window: &Window) -> Frame {
         .record_work(now.elapsed().as_secs_f64(), per_draw * draws);
     r.ctx.present();
     transition::presented();
-    #[cfg(not(target_arch = "wasm32"))]
     if let Some(hz) = r.settings.present_hz {
         sim_vsync(r.vsync_epoch, f64::from(hz));
     }
@@ -1713,7 +1525,6 @@ fn frame(r: &mut Running, window: &Window) -> Frame {
 }
 
 // Debug `present_hz`: the present blocks until the next tick of an `hz` grid, like Fifo on such a display.
-#[cfg(not(target_arch = "wasm32"))]
 fn sim_vsync(epoch: Instant, hz: f64) {
     let t = epoch.elapsed().as_secs_f64();
     let next = ((t * hz + 1e-6).floor() + 1.0) / hz;
@@ -2044,10 +1855,7 @@ fn game_screenshot(r: &mut Running, window: &Window) {
 fn poll_screenshot(r: &mut Running) -> Option<String> {
     let res = r.snapshot.as_ref()?.poll(&gfx(&mut r.ctx).device)?;
     r.snapshot = None;
-    #[cfg(not(target_arch = "wasm32"))]
     let dir = r.settings.storage_dir();
-    #[cfg(target_arch = "wasm32")]
-    let dir: Option<std::path::PathBuf> = None;
     let lang = crate::i18n::resolve(r.settings.language);
     Some(
         match res.and_then(|img| crate::platform::screenshot::save(&img, dir.as_deref())) {
@@ -2139,7 +1947,6 @@ fn update_hud(r: &mut Running, window: &Window, now: Instant) -> bool {
 
 const LABEL: std::time::Duration = std::time::Duration::from_millis(1500);
 // Native frame wait: the last stretch before a deadline, slept in ≤ 1 ms steps instead of left to the event loop.
-#[cfg(not(target_arch = "wasm32"))]
 const SPIN: std::time::Duration = std::time::Duration::from_micros(1500);
 // A paused replay re-checks its HUD (label, save toast) this often.
 const HELD_POLL: std::time::Duration = std::time::Duration::from_millis(200);
@@ -2170,7 +1977,6 @@ const SAFE_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
 
 // How long a saved `launcher = off` waits for Shift after the first frame (the window must be mapped and focused for
 // the modifier state to arrive).
-#[cfg(not(target_os = "android"))]
 const AUTO_WAIT: std::time::Duration = std::time::Duration::from_millis(500);
 
 fn draw_loading(window: &Window, gfx: &mut Gfx, settings: &Settings) {
@@ -2184,7 +1990,7 @@ fn draw_loading(window: &Window, gfx: &mut Gfx, settings: &Settings) {
         sw,
         sh,
         window.scale_factor() as f32,
-        cfg!(target_os = "android"),
+        false,
     );
     let [x, y, sw, sh] = [x, y, sw, sh].map(|px| px / scale);
     let lang = crate::i18n::resolve(settings.language);
@@ -2260,14 +2066,12 @@ fn surface_fix(made_at: u32, now: u32, suspended: bool) -> SurfaceFix {
 }
 
 // Game window that loads at once with these final settings (owned by the game, not installed globally).
-#[cfg(not(target_os = "android"))]
 pub fn run(source: Source, s: Settings) {
     run_app(Some(source), s, false);
 }
 
 // Game window that shows the launcher screen first. Native: `source` None (the folder comes from the screen); web:
 // the files picked in the page.
-#[cfg(not(target_os = "android"))]
 pub fn run_launcher(source: Option<Source>, s: Settings) {
     run_app(source, s, true);
 }
@@ -2300,7 +2104,6 @@ fn gfx_rec(ctx: &mut Ctx) -> (&mut Gfx, &mut th08_core::drawlist::Recorder) {
 }
 
 // `TH08_DRAWLOG` in the game: plain text only (`.xz` logs are written by the tools, which own liblzma).
-#[cfg(not(target_arch = "wasm32"))]
 fn open_drawlog(v: &str) -> Option<th08_core::drawfmt::Writer> {
     let (path, range) = th08_core::drawfmt::parse_spec(v);
     if path.ends_with(".xz") {
@@ -2634,7 +2437,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&saves);
     }
 
-    #[cfg(not(target_os = "android"))]
     #[test]
     fn scene_card_retry_and_quit() {
         use crate::menu_model::{Effect, Item};
