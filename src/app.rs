@@ -249,13 +249,10 @@ async fn load(source: Source, gfx: Gfx, s: Settings) -> anyhow::Result<Box<Runni
         ctx.w.game.persist = false;
     }
     let discord = s.discord && !s.is_tool_run();
-    #[cfg(not(target_arch = "wasm32"))]
     let stats = s
         .storage_dir()
         .filter(|_| s.stats && s.uses_saves() && !s.is_tool_run())
         .map(|d| crate::stats::Log::new(&d));
-    #[cfg(target_arch = "wasm32")]
-    let stats = None;
     Ok(Box::new(Running {
         ctx,
         pacer: Pacer::new(s.turbo),
@@ -1477,29 +1474,11 @@ fn pad_frame(r: &mut Running) -> bool {
     };
     let used = h.joystick.take_used();
     let menu = (h.joystick.take_menu() && stage) | h.input.touch.take_menu();
-    #[cfg(target_arch = "wasm32")]
-    if used {
-        r.ctx.start();
-    }
     if used && let Some(o) = gfx(&mut r.ctx).overlay.take() {
         log::info!("gamepad in use: touch overlay hidden");
         r.hidden_overlay = Some(o);
     }
     menu
-}
-
-// An input the browser counts as a user gesture for audio.
-#[cfg(target_arch = "wasm32")]
-fn is_gesture(ev: &WindowEvent) -> bool {
-    match ev {
-        WindowEvent::KeyboardInput { event, .. } => event.state == ElementState::Pressed,
-        WindowEvent::MouseInput { state, .. } => *state == ElementState::Pressed,
-        WindowEvent::Touch(t) => matches!(
-            t.phase,
-            winit::event::TouchPhase::Started | winit::event::TouchPhase::Ended
-        ),
-        _ => false,
-    }
 }
 
 // The gamepad button index of an Android gamepad keycode event.
@@ -2234,23 +2213,15 @@ fn draw_loading(window: &Window, gfx: &mut Gfx, settings: &Settings) {
 
 // Start-up error without a window to draw in.
 fn message_box(msg: &str) {
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Error)
         .set_title("th08")
         .set_description(msg)
         .set_buttons(rfd::MessageButtons::Ok)
         .show();
-    #[cfg(target_arch = "wasm32")]
-    if let Some(w) = web_sys::window() {
-        let _ = w.alert_with_message(msg);
-    }
-    #[cfg(target_os = "android")]
-    let _ = msg;
 }
 
 // Port-only fullscreen toggle keys: F11, or Enter / keypad Enter with Alt held.
-#[cfg(not(target_arch = "wasm32"))]
 fn is_fullscreen_key(alt: bool, key: PhysicalKey) -> bool {
     match key {
         PhysicalKey::Code(KeyCode::F11) => true,
@@ -2259,27 +2230,14 @@ fn is_fullscreen_key(alt: bool, key: PhysicalKey) -> bool {
     }
 }
 
-// 640×480 client area (00 §1); the port window is resizable and scaled (port setting `scale`, native).
-#[cfg_attr(target_arch = "wasm32", allow(unused_variables))]
+// 640×480 client area (00 §1); the port window is resizable and scaled (port setting `scale`).
 fn window_attrs(scale: u32, fullscreen: bool) -> winit::window::WindowAttributes {
     let attrs = Window::default_attributes().with_title("th08");
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     let attrs = crate::icon::attrs(attrs);
-    #[cfg(not(target_arch = "wasm32"))]
-    let attrs = {
-        let k = f64::from(scale);
-        attrs
-            .with_inner_size(winit::dpi::LogicalSize::new(640.0 * k, 480.0 * k))
-            .with_fullscreen(fullscreen.then_some(Fullscreen::Borderless(None)))
-    };
-    #[cfg(target_arch = "wasm32")]
-    let attrs = {
-        use winit::platform::web::WindowAttributesExtWebSys;
-        attrs
-            .with_inner_size(winit::dpi::LogicalSize::new(640.0, 480.0))
-            .with_append(true)
-    };
+    let k = f64::from(scale);
     attrs
+        .with_inner_size(winit::dpi::LogicalSize::new(640.0 * k, 480.0 * k))
+        .with_fullscreen(fullscreen.then_some(Fullscreen::Borderless(None)))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -2315,34 +2273,6 @@ pub fn run_launcher(source: Option<Source>, s: Settings) {
 }
 
 // Android: the game on the NativeActivity's event loop, never a settings screen: the Compose launcher is the only one,
-// and a `:game` process recreated after a background kill starts at the title. Game files: `source` (bundled APK
-// assets), else the `game_dir` folder.
-#[cfg(target_os = "android")]
-pub fn run_android(
-    android: winit::platform::android::activity::AndroidApp,
-    source: Option<Source>,
-    s: Settings,
-) {
-    use winit::platform::android::EventLoopBuilderExtAndroid;
-    let Some(source) = source.or_else(|| s.game_dir.clone().map(crate::sources::native)) else {
-        log::error!("no game folder: the game cannot start");
-        crate::crashlog::report(
-            "start-up failure",
-            "no game folder: import the game files",
-            None,
-        );
-        return;
-    };
-    crate::platform::safearea::set_app(&android);
-    crate::platform::gamepad::bind_hat();
-    let el = EventLoop::<UserEvent>::with_user_event()
-        .with_android_app(android)
-        .build()
-        .expect("event loop");
-    run_on(el, Some(source), s, false);
-}
-
-#[cfg(not(target_os = "android"))]
 fn run_app(source: Option<Source>, s: Settings, launcher: bool) {
     let el = EventLoop::<UserEvent>::with_user_event()
         .build()
@@ -2351,17 +2281,8 @@ fn run_app(source: Option<Source>, s: Settings, launcher: bool) {
 }
 
 fn run_on(el: EventLoop<UserEvent>, source: Option<Source>, s: Settings, launcher: bool) {
-    let app = App::new(&el, source, s, launcher);
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let mut app = app;
-        el.run_app(&mut app).expect("run");
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        use winit::platform::web::EventLoopExtWebSys;
-        el.spawn_app(app);
-    }
+    let mut app = App::new(&el, source, s, launcher);
+    el.run_app(&mut app).expect("run");
 }
 
 // The app's `Ctx` always runs on a `Gfx` (resize, surface attach / detach, screenshot).
