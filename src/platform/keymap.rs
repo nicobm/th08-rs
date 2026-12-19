@@ -99,7 +99,7 @@ codes!(
 // Most keys one row holds.
 pub const MAX_PER_INPUT: usize = 4;
 
-// One rebindable game input: its settings row, its word bits, the original keys and the WASD + J / K / L preset.
+// One rebindable game input: its settings row, its word bits, the default keys (WASD + JKLI + classic) and the WASD preset.
 pub struct Input {
     pub key: &'static str,
     pub bit: u16,
@@ -111,43 +111,43 @@ pub const INPUTS: [Input; 12] = [
     Input {
         key: "key_up",
         bit: UP,
-        default: "ArrowUp,Numpad8",
+        default: "KeyW,ArrowUp,Numpad8",
         wasd: "KeyW,ArrowUp,Numpad8",
     },
     Input {
         key: "key_down",
         bit: DOWN,
-        default: "ArrowDown,Numpad2",
+        default: "KeyS,ArrowDown,Numpad2",
         wasd: "KeyS,ArrowDown,Numpad2",
     },
     Input {
         key: "key_left",
         bit: LEFT,
-        default: "ArrowLeft,Numpad4",
+        default: "KeyA,ArrowLeft,Numpad4",
         wasd: "KeyA,ArrowLeft,Numpad4",
     },
     Input {
         key: "key_right",
         bit: RIGHT,
-        default: "ArrowRight,Numpad6",
+        default: "KeyD,ArrowRight,Numpad6",
         wasd: "KeyD,ArrowRight,Numpad6",
     },
     Input {
         key: "key_shot",
         bit: SHOT,
-        default: "KeyZ",
+        default: "KeyJ,KeyZ",
         wasd: "KeyJ,KeyZ",
     },
     Input {
         key: "key_bomb",
         bit: BOMB,
-        default: "KeyX",
+        default: "KeyK,KeyX",
         wasd: "KeyK,KeyX",
     },
     Input {
         key: "key_focus",
         bit: FOCUS,
-        default: "ShiftLeft,ShiftRight",
+        default: "KeyL,ShiftLeft,ShiftRight",
         wasd: "KeyL,ShiftLeft,ShiftRight",
     },
     Input {
@@ -159,8 +159,8 @@ pub const INPUTS: [Input; 12] = [
     Input {
         key: "key_skip",
         bit: SKIP,
-        default: "ControlLeft,ControlRight",
-        wasd: "ControlLeft,ControlRight",
+        default: "KeyI,ControlLeft,ControlRight",
+        wasd: "KeyI,ControlLeft,ControlRight",
     },
     Input {
         key: "key_enter",
@@ -347,13 +347,27 @@ mod tests {
     }
 
     #[test]
-    fn defaults_equal_original_table() {
-        assert_eq!(sorted(KeyMap::default().table()), sorted(ORIGINAL.to_vec()));
-        assert!(KeyMap::default().conflicts().is_empty());
-        let bits = INPUTS.iter().fold(0, |a, i| a | i.bit);
+    fn defaults_include_wasd_jkli_and_classic() {
+        let m = KeyMap::default();
+        let t = m.table();
+        let bits = |k| t.iter().find(|e| e.0 == k).map_or(0, |e| e.1);
+        assert_eq!(bits(KeyCode::KeyW), UP);
+        assert_eq!(bits(KeyCode::KeyS), DOWN);
+        assert_eq!(bits(KeyCode::KeyA), LEFT);
+        assert_eq!(bits(KeyCode::KeyD), RIGHT);
+        assert_eq!(bits(KeyCode::KeyJ), SHOT);
+        assert_eq!(bits(KeyCode::KeyK), BOMB);
+        assert_eq!(bits(KeyCode::KeyL), FOCUS);
+        assert_eq!(bits(KeyCode::KeyI), SKIP);
+        assert_eq!(bits(KeyCode::ArrowUp), UP);
+        assert_eq!(bits(KeyCode::KeyZ), SHOT);
+        assert_eq!(bits(KeyCode::KeyX), BOMB);
+        assert_eq!(bits(KeyCode::ShiftLeft), FOCUS);
+        assert!(m.conflicts().is_empty());
+        let all_bits = INPUTS.iter().fold(0, |a, i| a | i.bit);
         assert_eq!(
             INPUTS.iter().map(|i| i.bit.count_ones()).sum::<u32>(),
-            bits.count_ones()
+            all_bits.count_ones()
         );
     }
 

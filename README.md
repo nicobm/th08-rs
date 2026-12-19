@@ -196,17 +196,16 @@ On Linux, saves, replays, and `port.cfg` are currently stored in:
 
 ### Controls
 
-Current controls match the original game (full details in [docs/PLAYING.md](docs/PLAYING.md)):
+Both ergonomic **WASD + JKLI** and classic Touhou bindings are active simultaneously by default (full details in [docs/PLAYING.md](docs/PLAYING.md)):
 
-| Action | Classic Binding |
-| :--- | :--- |
-| Move | Arrow keys |
-| Shoot / Confirm | `Z` |
-| Bomb / Cancel | `X` |
-| Focus (slow movement) | `Left Shift` / `Right Shift` |
-| Pause (in-game) | `Esc` |
-
-*Planned alignment:* add ergonomic **WASD + JKL** bindings active simultaneously alongside the classic keys, matching `th06-rs` and `th07-rs`.
+| Action | Primary (WASD + JKLI) | Classic Alternatives |
+| :--- | :--- | :--- |
+| Move | `W` / `A` / `S` / `D` | Arrow keys, Numpad `8`/`2`/`4`/`6` |
+| Shoot / Confirm | `J` | `Z` |
+| Bomb / Cancel | `K` | `X` |
+| Focus (slow movement) | `L` | `Left Shift` / `Right Shift` |
+| Fast-forward dialogue (Skip) | `I` | `Left Ctrl` / `Right Ctrl` |
+| Pause (in-game) | `Esc` | — |
 
 **Gamepad support:** USB/Bluetooth gamepads are supported on Linux when built with the default `gamepad-linux` feature (`gilrs`).
 
