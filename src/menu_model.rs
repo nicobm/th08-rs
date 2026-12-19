@@ -27,7 +27,6 @@ pub enum Nav {
 pub enum Modality {
     Pointer,
     Keys,
-    Touch,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,7 +36,6 @@ pub enum Item {
     Volume,
     Speed,
     Screenshot,
-    TouchLayout,
     Settings,
     Retry,
     Quit,
@@ -99,8 +97,8 @@ pub enum Input {
     Nav(Nav),
     Tap(Target),
     Control(Target, CtlOut),
-    // Pointer input was seen; `touch`: a finger, or a mouse on a touch screen.
-    Pointer { touch: bool },
+    // Pointer input was seen.
+    Pointer,
     Over(Hit),
     // End of a view pass: what was `Over` is now the hovered row.
     HoverEnd,
@@ -126,7 +124,6 @@ pub enum Effect {
     Screenshot,
     Speed((u32, u32)),
     Hitboxes(Hitboxes),
-    EditLayout,
     SettingsChanged,
     // The list scroll position was reset.
     ScrollMoved,
@@ -141,10 +138,6 @@ pub enum Effect {
     reason = "independent facts about the game"
 )]
 pub struct Context {
-    // The touch overlay is on.
-    pub overlay: bool,
-    // A touch screen is the main input.
-    pub touch_screen: bool,
     pub hitboxes: Hitboxes,
     pub speed: Option<(u32, u32)>,
     pub rates: &'static [(u32, u32)],
@@ -155,8 +148,6 @@ pub struct Context {
 impl Default for Context {
     fn default() -> Self {
         Self {
-            overlay: false,
-            touch_screen: false,
             hitboxes: Hitboxes::Off,
             speed: None,
             rates: &[],
@@ -371,12 +362,6 @@ impl MenuModel {
                 Cursor::Row(r) => Some(r),
             };
         }
-        if self.ctx.touch_screen {
-            return Some(match self.cursor {
-                Cursor::Tabs => 0,
-                Cursor::Row(r) => r,
-            });
-        }
         match self.hovered() {
             Some(Hit::Row(r)) => Some(r),
             _ => None,
@@ -392,9 +377,6 @@ impl MenuModel {
                 v.push(Item::Speed);
             }
             v.push(Item::Screenshot);
-            if c.overlay {
-                v.push(Item::TouchLayout);
-            }
             v
         };
         let run: &[Item] = if c.quit {
@@ -410,9 +392,6 @@ impl MenuModel {
                 mid.push(Item::Speed);
             }
             mid.push(Item::Screenshot);
-            if c.overlay {
-                mid.push(Item::TouchLayout);
-            }
             mid.push(Item::Settings);
             [vec![Item::Resume], mid, run.to_vec()].concat()
         }
@@ -451,18 +430,8 @@ impl MenuModel {
             Input::Nav(n) => out.extend(self.nav(n)),
             Input::Tap(t) => out.extend(self.tap(t)),
             Input::Control(t, o) => out.extend(self.control(t, o)),
-            Input::Pointer { touch } => {
-                self.modality = if touch {
-                    Modality::Touch
-                } else {
-                    Modality::Pointer
-                };
-            }
-            Input::Over(h) => {
-                if self.modality != Modality::Touch {
-                    self.next = Some(h);
-                }
-            }
+            Input::Pointer => self.modality = Modality::Pointer,
+            Input::Over(h) => self.next = Some(h),
             Input::HoverEnd => {
                 if self.hover != self.next {
                     out.push(Effect::HoverChanged);
@@ -636,7 +605,7 @@ impl MenuModel {
 
     fn nav(&mut self, n: Nav) -> Option<Effect> {
         self.moved = true;
-        // The first key / pad press after pointer or touch input shows the bar (on the hovered row) and moves nothing.
+        // The first key / pad press after pointer input shows the bar (on the hovered row) and moves nothing.
         if self.modality != Modality::Keys {
             self.modality = Modality::Keys;
             match self.hover {
@@ -882,7 +851,6 @@ impl MenuModel {
             Item::Volume | Item::Speed => None,
             Item::Hitboxes => Some(Effect::Hitboxes(self.ctx.hitboxes.next())),
             Item::Screenshot => Some(Effect::Screenshot),
-            Item::TouchLayout => Some(Effect::EditLayout),
             Item::Settings => {
                 self.page = Page::Settings;
                 self.tab = 0;
@@ -903,7 +871,7 @@ mod tests {
     const RATES: [(u32, u32); 3] = [(1, 1), (3, 4), (1, 2)];
 
     fn menu_with(ctx: Context, modality: Modality) -> MenuModel {
-        let store = SettingsStore::port_menu(&Settings::default(), ctx.overlay);
+        let store = SettingsStore::port_menu(&Settings::default());
         let mut m = MenuModel::new(store, modality);
         m.set_context(ctx);
         m
@@ -911,8 +879,6 @@ mod tests {
 
     fn full() -> Context {
         Context {
-            overlay: true,
-            touch_screen: true,
             speed: Some((1, 1)),
             rates: &RATES,
             quit: true,
@@ -1055,8 +1021,8 @@ mod tests {
     }
 
     #[test]
-    fn tap_activates_what_is_under_the_finger() {
-        let mut m = menu_with(full(), Modality::Touch);
+    fn tap_activates_what_is_under_the_pointer() {
+        let mut m = menu_with(full(), Modality::Pointer);
         assert_eq!(
             m.apply(Input::Tap(Target::Item(Item::Resume))),
             [Effect::Resume]
@@ -1122,15 +1088,12 @@ mod tests {
     #[test]
     fn the_first_key_after_pointer_only_shows_the_bar_on_the_hovered_row() {
         let mut m = menu_with(
-            Context {
-                touch_screen: false,
-                ..full()
-            },
+            full(),
             Modality::Keys,
         );
         m.apply(Input::Tap(Target::Item(Item::Settings)));
         select_sound(&mut m);
-        m.apply(Input::Pointer { touch: false });
+        m.apply(Input::Pointer);
         m.apply(Input::Over(Hit::Row(2)));
         assert_eq!(m.apply(Input::HoverEnd), [Effect::HoverChanged]);
         assert!(!m.bar());
@@ -1140,17 +1103,6 @@ mod tests {
         assert_eq!(m.cursor(), Cursor::Row(2));
         nav(&mut m, Nav::Down);
         assert_eq!(m.cursor(), Cursor::Row(3));
-    }
-
-    #[test]
-    fn touch_keeps_no_hover_and_help_follows_the_last_row() {
-        let mut m = menu_with(full(), Modality::Touch);
-        m.apply(Input::Tap(Target::Item(Item::Settings)));
-        m.apply(Input::Over(Hit::Row(2)));
-        m.apply(Input::HoverEnd);
-        assert_eq!(m.help_row(), Some(0));
-        nav(&mut m, Nav::Down);
-        assert_eq!(m.cursor(), Cursor::Row(0), "the first key moves nothing");
     }
 
     #[test]
@@ -1185,7 +1137,6 @@ mod tests {
                 Item::Volume,
                 Item::Speed,
                 Item::Screenshot,
-                Item::TouchLayout,
                 Item::Settings,
                 Item::Retry,
                 Item::Quit,
@@ -1294,7 +1245,7 @@ mod tests {
 
     #[test]
     fn tapping_settings_alone_asks_for_the_frame_that_shows_it() {
-        let mut m = menu_with(full(), Modality::Touch);
+        let mut m = menu_with(full(), Modality::Pointer);
         m.take_frame();
         assert_eq!(
             m.apply(Input::Tap(Target::Item(Item::Settings))),
@@ -1309,16 +1260,16 @@ mod tests {
     fn a_tap_alone_on_any_card_item_or_answer_asks_for_a_frame() {
         let mut changes = 0;
         for it in menu().items() {
-            let mut m = menu_with(full(), Modality::Touch);
+            let mut m = menu_with(full(), Modality::Pointer);
             changes += usize::from(asks_for_a_frame(&mut m, &Input::Tap(Target::Item(it))));
             for yes in [false, true] {
-                let mut m = menu_with(full(), Modality::Touch);
+                let mut m = menu_with(full(), Modality::Pointer);
                 m.apply(Input::Tap(Target::Item(it)));
                 if m.ask().is_some() {
                     assert!(asks_for_a_frame(&mut m, &Input::Tap(Target::Answer(yes))));
                 }
             }
-            let mut m = menu_with(full(), Modality::Touch);
+            let mut m = menu_with(full(), Modality::Pointer);
             for o in [CtlOut::Frac(0.25), CtlOut::Step(1), CtlOut::Pick(1)] {
                 asks_for_a_frame(&mut m, &Input::Control(Target::Item(it), o));
             }

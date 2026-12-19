@@ -4,7 +4,6 @@ use super::{
     Ask, Ctl, Hit, Item, Layout, MenuModel, MenuState, Modality, Shape, Words, card_help,
     hint_items, item_ctl, sentence,
 };
-use crate::menu_model::ListGeometry;
 use std::ops::Range;
 use crate::render::gfx::SafeArea;
 use crate::ui::scene::{Arrow, Color, Dir, Face, Rect, Ring, Round, Scene, Text};
@@ -19,8 +18,6 @@ const EDGE: Color = Color::rgb(90, 64, 56);
 const INNER: Color = Color::rgb(51, 34, 31);
 const RULE: Color = Color::rgba(90, 64, 56, 204);
 const BAND: Color = Color::rgb(44, 24, 27);
-const PRESSED: Color = Color::rgb(58, 34, 38);
-const CELL: Color = Color::rgb(34, 18, 20);
 const TRACK: Color = Color::rgb(74, 58, 63);
 const TEXT: Color = Color::rgb(196, 188, 203);
 const HI: Color = Color::rgb(252, 252, 252);
@@ -65,7 +62,6 @@ pub(super) struct Metrics<'a> {
     pub safe: SafeArea,
     pub size: (u32, u32),
     pub state: MenuState<'a>,
-    pub pressed: Option<u32>,
 }
 
 #[derive(Clone, Copy)]
@@ -88,10 +84,8 @@ impl Strip {
 
 struct Geometry {
     left: Strip,
-    right: Strip,
     window: Rect,
     field: Rect,
-    frame_left: f32,
     frame_right: f32,
     top: f32,
     bottom: f32,
@@ -103,8 +97,7 @@ impl Geometry {
         let [fx, fy, fw, _] = m.lay.frame.map(|v| v / u);
         let gs = fw / 640.0;
         let (sw, sh) = (m.size.0 as f32 / u, m.size.1 as f32 / u);
-        let [left, top, right, bottom] = [
-            m.safe.left as f32 / u,
+        let [top, right, bottom] = [
             m.safe.top as f32 / u,
             sw - m.safe.right as f32 / u,
             sh - m.safe.bottom as f32 / u,
@@ -119,10 +112,8 @@ impl Geometry {
             x: l + inset,
             w: (r - l - inset - end).max(1.0),
         };
-        let right_strip = strip(fr + 6.0, right, 14.0, 20.0);
         let (left, top, bottom) = match m.lay.shape {
             Shape::Pillar => (strip(fr + 6.0, right, 38.0, 44.0), top, bottom),
-            Shape::Split => (strip(left, fx - 6.0, 20.0, 30.0), top, bottom),
             Shape::Column => {
                 let w = 396.0f32.min((pf.w - 48.0).max(pf.w * 0.75));
                 let x = pf.x + (pf.w - w) / 2.0 - 7.0 * gs;
@@ -141,10 +132,8 @@ impl Geometry {
         };
         Self {
             left,
-            right: right_strip,
             window: Rect::new(0.0, 0.0, sw, sh),
             field: pf,
-            frame_left: fx,
             frame_right: fr,
             top,
             bottom,
@@ -154,7 +143,6 @@ impl Geometry {
     fn backdrop(&self, s: &mut Scene, shape: Shape) {
         let Self {
             window,
-            frame_left: l,
             frame_right: r,
             ..
         } = *self;
@@ -167,11 +155,6 @@ impl Geometry {
         s.rect(vertical(r, window.w - r), PANEL);
         s.rect(vertical(r, 1.0), EDGE);
         s.rect(vertical(r + 3.0, 1.0), INNER);
-        if shape == Shape::Split {
-            s.rect(vertical(0.0, l), PANEL);
-            s.rect(vertical(l - 1.0, 1.0), EDGE);
-            s.rect(vertical(l - 4.0, 1.0), INNER);
-        }
     }
 }
 
@@ -244,7 +227,6 @@ impl Typography {
         let (title, caption, resume, row, help, note, hint, row_h, resume_h) = match l.shape {
             Shape::Pillar => (42., 17., 34., 28., 18., 16., 15., 72., 88.),
             Shape::Column => (34., 15., 28., 22., 14., 14., 14., 42., 54.),
-            Shape::Split => (48., 21., 44., 32., 24., 19., 16., 120., 140.),
         };
         Self {
             title: f(title, 18.0),
@@ -254,11 +236,7 @@ impl Typography {
             help: f(help, 9.5),
             note: f(note, 8.0),
             hint: f(hint, 10.0),
-            tap: if l.touch {
-                48.0 * l.density / l.ppp
-            } else {
-                0.0
-            },
+            tap: 0.0,
             row_h,
             resume_h,
         }
@@ -354,7 +332,7 @@ impl Row {
         let stacked =
             has_ctl && (quick || w - inline_x < Control::least(&ctl, cell, control_size, m));
         let value_x = if stacked { 0.0 } else { inline_x };
-        let link = matches!(it, Item::Settings | Item::TouchLayout);
+        let link = it == Item::Settings;
         let label_w = if has_ctl && !stacked {
             (value_x - 6.0).max(1.0)
         } else if link {
@@ -404,14 +382,12 @@ impl Row {
         let band = strip.band_at(y, h);
         let it = self.item;
         let keyed = card.model.bar() && card.model.item() == it && active;
-        let primary = it == Item::Resume && card.metrics.lay.touch && !card.model.bar() && active;
         let hover = card.model.hovered() == Some(Hit::Item(it)) && active;
-        let pressed = card.pressed(tag(it, ROW)) && active;
-        card.marker(s, band, keyed, primary, hover, pressed, 1.0);
+        card.marker(s, band, keyed, hover, 1.0);
         if active {
             s.hit(band, tag(it, ROW));
         }
-        let tint = if keyed || primary || hover {
+        let tint = if keyed || hover {
             HI
         } else if it.danger() {
             DANGER
@@ -431,7 +407,7 @@ impl Row {
         if let Some(caption) = self.caption {
             caption.draw(s, strip.x, cy, ACCENT, opacity, true);
         }
-        if matches!(it, Item::Settings | Item::TouchLayout) {
+        if it == Item::Settings {
             card.text(
                 s,
                 "›",
@@ -486,45 +462,26 @@ impl<'a, 'b> Card<'a, 'b> {
         }
     }
 
-    #[expect(clippy::too_many_arguments, reason = "independent marker states")]
-    fn marker(
-        &self,
-        s: &mut Scene,
-        r: Rect,
-        keyed: bool,
-        primary: bool,
-        hover: bool,
-        pressed: bool,
-        opacity: f32,
-    ) {
-        if keyed || primary || hover || pressed {
-            let tint = if pressed { PRESSED } else { BAND };
+    fn marker(&self, s: &mut Scene, r: Rect, keyed: bool, hover: bool, opacity: f32) {
+        if keyed || hover {
             let alpha = if self.shape == Shape::Column {
                 0.8
             } else {
                 1.0
             };
-            s.rect(r, tint.fade(alpha * opacity));
+            s.rect(r, BAND.fade(alpha * opacity));
         }
-        if keyed || primary {
+        if keyed {
             s.rect(
                 Rect::new(
                     r.x,
                     r.y + r.h * 0.2,
-                    if keyed { 4.0 } else { 5.0 },
+                    4.0,
                     r.h * 0.6,
                 ),
                 ACCENT.fade(opacity),
             );
         }
-    }
-
-    fn pressed(&self, row: u32) -> bool {
-        self.model.modality() == Modality::Touch
-            && self
-                .metrics
-                .pressed
-                .is_some_and(|p| p == row || (p < KEEP && row < KEEP && p >> 8 == row >> 8))
     }
 
     #[expect(clippy::too_many_arguments, reason = "one positioned text run")]
@@ -586,9 +543,6 @@ impl<'a, 'b> Card<'a, 'b> {
             );
         };
         let arrow = |s: &mut Scene, rect: Rect, dir| {
-            if self.metrics.lay.touch {
-                s.rect(rect, ink(CELL));
-            }
             let a = 16.0f32.min(size * 0.55);
             s.arrow(Arrow {
                 x: rect.x + (rect.w - a) / 2.0,
@@ -646,8 +600,7 @@ impl<'a, 'b> Card<'a, 'b> {
                 } else {
                     let num_w = (self.measure.width(&text, Face::Sans, size * 0.85) + 8.0)
                         .min(mid.w * 0.42);
-                    let after = settings && !self.metrics.lay.touch;
-                    if after {
+                    if settings {
                         right.x -= num_w;
                     }
                     (
@@ -656,7 +609,7 @@ impl<'a, 'b> Card<'a, 'b> {
                             ..mid
                         },
                         Rect::new(
-                            mid.x + mid.w - num_w + if after { cell } else { 0.0 },
+                            mid.x + mid.w - num_w,
                             mid.y,
                             num_w,
                             mid.h,
@@ -716,9 +669,7 @@ impl<'a, 'b> Card<'a, 'b> {
             self.ty.title,
             strip.w,
         );
-        let cap = self
-            .words
-            .heading_caption(&self.metrics.state, self.shape != Shape::Split);
+        let cap = self.words.heading_caption(&self.metrics.state, true);
         let cap = Lines::new(
             self.measure,
             &cap,
@@ -742,7 +693,7 @@ impl<'a, 'b> Card<'a, 'b> {
         quick: bool,
     ) -> (f32, f32) {
         let (top, bottom) = (vertical.start, vertical.end);
-        let anchored = self.shape == Shape::Split;
+        let anchored = false;
         let make = |k| {
             items
                 .iter()
@@ -825,9 +776,7 @@ impl<'a, 'b> Card<'a, 'b> {
         let row_h = t.row_h.min((bottom - top - heads) * 0.5);
         let kh = min(&keep).max(row_h);
         let ah = min(&act).max(row_h);
-        let mut y = if self.shape == Shape::Split {
-            (bottom - heads - kh - ah).max(top)
-        } else {
+        let mut y = {
             let plain: Vec<_> = self
                 .model
                 .items()
@@ -857,89 +806,10 @@ impl<'a, 'b> Card<'a, 'b> {
         (start, y)
     }
 
-    fn compact_confirm(&self, safe: Rect, ask: Ask) -> Scene {
-        let (question, note, action) = match ask {
-            Ask::Retry => ("retry_ask", "retry_note", "retry_do"),
-            Ask::Quit => ("quit_ask", "quit_note", "quit_do"),
-        };
-        let mut scene = Scene::new(self.metrics.lay.ppp);
-        scene.clipped(safe, |s| {
-            s.rect(safe, PANEL);
-            let tap = self.ty.tap;
-            let line = self.measure.line(Face::Serif, self.ty.row).height;
-            let pad = 12.0f32.min(safe.w * 0.05);
-            let heading_w = safe.w - 2.0 * pad;
-            let q = Lines::new(
-                self.measure,
-                self.words.ui(question),
-                Face::Serif,
-                self.ty.row,
-                heading_w,
-            );
-            let n = Lines::new(
-                self.measure,
-                self.words.ui(note),
-                Face::Sans,
-                self.ty.help,
-                heading_w,
-            );
-            let copy_h = q.height() + n.height() + 16.0;
-            let side_by_side =
-                safe.h < 2.0 * tap || (safe.w >= 2.0 * tap && safe.h < 2.0 * tap + copy_h);
-            let (columns, rows) = if side_by_side { (2.0, 1.0) } else { (1.0, 2.0) };
-            let heading_min = (safe.h - rows * tap).clamp(0.0, copy_h);
-            let h = tap.max(self.ty.row_h).min((safe.h - heading_min) / rows);
-            let w = safe.w / columns;
-            let top = safe.y + safe.h - h * rows;
-            let heading = Rect::new(safe.x + pad, safe.y, heading_w, top - safe.y);
-            if copy_h <= heading.h {
-                let y = heading.y + (heading.h - q.height() - n.height() - 4.0) * 0.5;
-                let ny = y + q.height() + 4.0;
-                q.draw(s, heading.x, y, QUESTION, 1.0, true);
-                n.draw(s, heading.x, ny, NOTE, 1.0, false);
-            } else if heading.h > 0.0 {
-                let size = self.ty.row * (heading.h / line).min(1.0);
-                self.text(
-                    s,
-                    self.words.ui(question),
-                    heading,
-                    Face::Serif,
-                    size,
-                    QUESTION,
-                    Align::Left,
-                );
-            }
-            s.rect(Rect::new(safe.x, top, safe.w, 1.0), RULE);
-            for (yes, label, code) in [(false, "keep_playing", KEEP), (true, action, ACCEPT)] {
-                let at = f32::from(u8::from(yes));
-                let (x, y) = if side_by_side {
-                    (safe.x + at * w, top)
-                } else {
-                    (safe.x, top + at * h)
-                };
-                let r = Rect::new(x, y, w, h);
-                let tint = self.answer(s, r, yes, code);
-                let text = Rect::new(x + pad, y, w - 2.0 * pad, h);
-                let size = self.ty.row * (h / line).min(1.0);
-                self.text(
-                    s,
-                    self.words.ui(label),
-                    text,
-                    Face::Serif,
-                    size,
-                    tint,
-                    Align::Center,
-                );
-            }
-        });
-        scene
-    }
-
     fn answer(&self, s: &mut Scene, r: Rect, yes: bool, tag: u32) -> Color {
         let keyed = self.model.bar() && self.model.yes() == yes;
         let lit = self.model.hovered() == Some(Hit::Yes(yes));
-        let safe = !yes && self.model.modality() == Modality::Touch;
-        self.marker(s, r, keyed, false, lit || safe, self.pressed(tag), 1.0);
+        self.marker(s, r, keyed, lit || !yes, 1.0);
         s.hit(r, tag);
         if keyed || lit || !yes { HI } else { DANGER }
     }
@@ -949,7 +819,7 @@ impl<'a, 'b> Card<'a, 'b> {
         let m = &self.metrics.state;
         let make = |text: &str, size| Lines::new(self.measure, text, Face::Sans, size, strip.w);
         let help = make(&sentence(card_help(self.model, &self.words)), t.help);
-        let device = make(&self.words.device(m, &self.metrics.lay), t.note);
+        let device = make(&self.words.device(m), t.note);
         let notes: Vec<_> = self
             .words
             .notes(m)
@@ -961,11 +831,7 @@ impl<'a, 'b> Card<'a, 'b> {
         } else {
             super::Hints::Card
         };
-        let hints = if self.model.modality() == Modality::Touch {
-            Vec::new()
-        } else {
-            hint_items(&self.words, m, &self.metrics.lay, &choices)
-        };
+        let hints = hint_items(&self.words, m, &choices);
         let cap_h = self.measure.line(Face::Sans, t.hint).height + 4.0;
         let cap_w = |key: &str| match key {
             "Ⓐ" | "Ⓑ" => cap_h,
@@ -1100,212 +966,28 @@ fn regular(card: &Card<'_, '_>) -> Scene {
         Shape::Pillar if g.bottom - g.top < 680.0 => (20.0, 12.0, 12.0),
         Shape::Pillar => (44.0, 28.0, 24.0),
         Shape::Column => (24.0, 10.0, 1.0),
-        Shape::Split => (32.0, 20.0, 40.0),
     };
     let y = card.heading(&mut s, g.left, g.top + above) + head_gap;
     let bottom = g.bottom - below;
     let items = card.model.items();
-    if shape == Shape::Split {
-        let (run, quick) = items.split_at(
-            items
-                .iter()
-                .take_while(|i| matches!(i, Item::Resume | Item::Settings) || i.danger())
-                .count(),
-        );
-        let quick_cap = Lines::new(
-            card.measure,
-            card.words.ui("quick_settings"),
-            Face::Serif,
-            card.ty.caption,
-            g.right.w,
-        );
-        let cap_h = quick_cap.height();
-        let quick_min: f32 = quick
-            .iter()
-            .map(|&i| Row::new(card, i, g.right.w, 1.0, true).base)
-            .sum();
-        let quick_y = (bottom - quick_min - cap_h - 18.0).max(g.top + 20.0);
-        quick_cap.draw(
-            &mut s,
-            g.right.x,
-            quick_y,
-            ACCENT,
-            if card.model.ask().is_some() { 0.3 } else { 1.0 },
-            true,
-        );
-        s.rect(g.right.at(quick_y + cap_h + 7.0, 1.0), RULE);
-        card.rows(&mut s, g.right, quick, quick_y + cap_h + 18.0..bottom, true);
-        let (left_space, _) = match card.model.ask() {
-            Some(ask) => card.confirm(&mut s, g.left, ask, y, bottom),
-            None => card.rows(&mut s, g.left, run, y..bottom, false),
-        };
-        card.footer(&mut s, g.left, y, left_space - 12.0);
+    let (_, end) = if let Some(ask) = card.model.ask() {
+        card.confirm(&mut s, g.left, ask, y + 12.0, bottom)
     } else {
-        let (_, end) = if let Some(ask) = card.model.ask() {
-            card.confirm(&mut s, g.left, ask, y + 12.0, bottom)
-        } else {
-            card.rows(&mut s, g.left, &items, y..bottom, false)
-        };
-        card.footer(&mut s, g.left, end + 10.0, bottom);
-    }
+        card.rows(&mut s, g.left, &items, y..bottom, false)
+    };
+    card.footer(&mut s, g.left, end + 10.0, bottom);
     s
 }
 
-pub(super) enum CardLayout {
-    Ready(Scene),
-    Scroll(ScrollCard),
-}
+pub(super) struct CardLayout(Scene);
 
 impl CardLayout {
     pub(super) fn new(model: &MenuModel, metrics: &Metrics<'_>, measure: &dyn Measure) -> Self {
         let card = Card::new(model, metrics, measure);
-        let regular = regular(&card);
-        let [x, y, w, h] = metrics
-            .safe
-            .rect(metrics.size.0, metrics.size.1)
-            .map(|v| v / metrics.lay.ppp);
-        let safe = Rect::new(x, y, w, h);
-        if !metrics.lay.touch || regular.hits.iter().all(|hit| fits(hit.rect, safe)) {
-            return Self::Ready(regular);
-        }
-        if let Some(ask) = model.ask() {
-            Self::Ready(card.compact_confirm(safe, ask))
-        } else {
-            Self::Scroll(ScrollCard::new(&card, safe))
-        }
+        Self(regular(&card))
     }
 
-    pub(super) fn geometry(&self) -> Option<&ListGeometry> {
-        match self {
-            Self::Ready(_) => None,
-            Self::Scroll(card) => Some(&card.geometry),
-        }
-    }
-
-    pub(super) fn scene(
-        self,
-        model: &MenuModel,
-        metrics: &Metrics<'_>,
-        measure: &dyn Measure,
-    ) -> Scene {
-        match self {
-            Self::Ready(scene) => scene,
-            Self::Scroll(card) => card.scene(model, metrics, measure),
-        }
-    }
-}
-
-fn fits(r: Rect, bounds: Rect) -> bool {
-    r.x >= bounds.x - 0.01
-        && r.y >= bounds.y - 0.01
-        && r.x + r.w <= bounds.x + bounds.w + 0.01
-        && r.y + r.h <= bounds.y + bounds.h + 0.01
-}
-
-pub(super) struct ScrollCard {
-    safe: Rect,
-    list: Rect,
-    strip: Strip,
-    heading: Rect,
-    rows: Vec<Row>,
-    geometry: ListGeometry,
-}
-
-impl ScrollCard {
-    fn new(card: &Card<'_, '_>, safe: Rect) -> Self {
-        let tap = card.ty.tap;
-        let gutter = 10.0f32.min((safe.w - tap).max(0.0));
-        let pad = 12.0f32.min((safe.w - gutter - tap).max(0.0) / 2.0);
-        let strip = Strip {
-            band_x: safe.x,
-            band_w: safe.w - gutter,
-            x: safe.x + pad,
-            w: (safe.w - gutter - 2.0 * pad).max(1.0),
-        };
-        let rows: Vec<_> = card
-            .model
-            .items()
-            .into_iter()
-            .map(|it| Row::new(card, it, strip.w, 1.0, false))
-            .collect();
-        let tallest = rows.iter().map(|row| row.min).fold(0.0, f32::max);
-        let title_h = card.measure.line(Face::Serif, card.ty.title).height + 6.0;
-        let head = if safe.h >= title_h + tallest {
-            title_h
-        } else {
-            0.0
-        };
-        let heading = strip.at(safe.y, head);
-        let list = Rect::new(safe.x, safe.y + head, safe.w, safe.h - head);
-        let mut tops = vec![0.0];
-        for row in &rows {
-            tops.push(tops.last().copied().unwrap_or_default() + row.min.min(list.h));
-        }
-        Self {
-            safe,
-            list,
-            strip,
-            heading,
-            rows,
-            geometry: ListGeometry {
-                tops,
-                height: list.h,
-            },
-        }
-    }
-
-    fn scene(self, model: &MenuModel, metrics: &Metrics<'_>, measure: &dyn Measure) -> Scene {
-        let card = Card::new(model, metrics, measure);
-        let mut scene = Scene::new(metrics.lay.ppp);
-        scene.clipped(self.safe, |s| {
-            s.rect(self.safe, PANEL);
-            if self.heading.h > 0.0 {
-                card.text(
-                    s,
-                    card.words.ui("paused_title"),
-                    self.heading,
-                    Face::Serif,
-                    card.ty.title,
-                    HI,
-                    Align::Left,
-                );
-            }
-            s.hit(self.list, CARD_LIST);
-            let offset = model.scroll();
-            let clip = Rect {
-                w: self.strip.band_w,
-                ..self.list
-            };
-            s.clipped(clip, |s| {
-                for (row, span) in self.rows.into_iter().zip(self.geometry.tops.windows(2)) {
-                    let top = self.list.y + span[0] - offset;
-                    let h = span[1] - span[0];
-                    let bottom = self.list.y + self.list.h;
-                    if top < bottom && top + h > self.list.y {
-                        row.draw(
-                            &card,
-                            s,
-                            self.strip,
-                            top,
-                            h,
-                            fits(self.strip.band_at(top, h), clip),
-                        );
-                    }
-                }
-            });
-            s.hits.retain(|hit| {
-                hit.tag == CARD_LIST
-                    || (hit.rect.w > 0.0 && hit.rect.h > 0.0 && fits(hit.rect, clip))
-            });
-            let content = self.geometry.tops.last().copied().unwrap_or_default();
-            if content > self.list.h && self.list.w > clip.w {
-                let h = self.list.h * self.list.h / content;
-                let y =
-                    self.list.y + (self.list.h - h) * (offset / (content - self.list.h)).min(1.0);
-                let x = clip.x + clip.w + (self.list.w - clip.w) * 0.3;
-                s.rect(Rect::new(x, y, (self.list.w - clip.w) * 0.4, h), HELP);
-            }
-        });
-        scene
+    pub(super) fn scene(self) -> Scene {
+        self.0
     }
 }

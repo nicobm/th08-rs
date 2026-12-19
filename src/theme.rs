@@ -94,17 +94,19 @@ pub fn add_serif(fonts: &mut egui::FontDefinitions) {
 // Widget size and input for one screen.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Density {
-    // Minimum target height, points (48 = 48 dp on touch screens).
+    // Minimum target height, points.
     pub target: f32,
-    pub touch: bool,
 }
 
 impl Density {
-    pub fn new(touch: bool) -> Self {
-        Self {
-            target: if touch { 48.0 } else { 32.0 },
-            touch,
-        }
+    pub fn new() -> Self {
+        Self { target: 32.0 }
+    }
+}
+
+impl Default for Density {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -124,12 +126,12 @@ pub fn apply(ctx: &egui::Context, d: Density) {
         .into();
         let sp = &mut st.spacing;
         sp.interact_size = vec2(40.0, d.target);
-        sp.item_spacing = vec2(S, if d.touch { 6.0 } else { S });
+        sp.item_spacing = vec2(S, S);
         sp.button_padding = vec2(M, XS);
         sp.window_margin = Margin::same(L as i8);
         sp.menu_margin = Margin::same(S as i8);
         sp.indent = L;
-        sp.icon_width = if d.touch { 28.0 } else { 20.0 };
+        sp.icon_width = 20.0;
         sp.icon_width_inner = sp.icon_width * 0.6;
         sp.icon_spacing = S;
         sp.slider_rail_height = 3.0;
@@ -490,33 +492,9 @@ impl RoundPx for f32 {
 
 pub use crate::menu_model::Modality;
 
-// Pointer input this pass: Some(true) a finger (or any pointer on a touch screen), Some(false) a mouse.
-pub fn pointer_seen(ctx: &egui::Context, touch_screen: bool) -> Option<bool> {
-    let (touch, pointer) = ctx.input(|i| {
-        (
-            i.any_touches()
-                || i.raw
-                    .events
-                    .iter()
-                    .any(|e| matches!(e, egui::Event::Touch { .. })),
-            i.pointer.is_moving() || i.pointer.any_pressed(),
-        )
-    });
-    if touch || (pointer && touch_screen) {
-        Some(true)
-    } else if pointer {
-        Some(false)
-    } else {
-        None
-    }
-}
-
-// Records for this pass whether a finger is the input, for `touch_input`.
-pub fn note_finger(ctx: &egui::Context, finger: bool, touch_screen: bool) {
-    ctx.data_mut(|d| d.insert_temp(egui::Id::unique("theme touch input"), finger));
-    if touch_screen {
-        ctx.options_mut(|o| o.input_options.max_click_dist = TAP_DP);
-    }
+// Pointer input this pass.
+pub fn pointer_seen(ctx: &egui::Context) -> bool {
+    ctx.input(|i| i.pointer.is_moving() || i.pointer.any_pressed())
 }
 
 // Hover and modality of a screen's rows, kept apart from its keyboard focus (focus-visible).
@@ -547,32 +525,21 @@ impl<T: Copy + PartialEq> Input<T> {
         }
     }
 
-    // Start of a pass: a moving or pressing pointer makes it pointer input (touch on a touch screen).
-    pub fn begin(&mut self, ctx: &egui::Context, touch_screen: bool) {
-        if let Some(touch) = pointer_seen(ctx, touch_screen) {
-            self.pointer(touch);
+    // Start of a pass: a moving or pressing pointer makes it pointer input.
+    pub fn begin(&mut self, ctx: &egui::Context) {
+        if pointer_seen(ctx) {
+            self.pointer();
         }
         self.next = None;
-        note_finger(
-            ctx,
-            touch_screen || self.modality == Modality::Touch,
-            touch_screen,
-        );
     }
 
-    pub fn pointer(&mut self, touch: bool) {
-        self.modality = if touch {
-            Modality::Touch
-        } else {
-            Modality::Pointer
-        };
+    pub fn pointer(&mut self) {
+        self.modality = Modality::Pointer;
     }
 
     // `t` is under the pointer this pass.
     pub fn over(&mut self, t: T) {
-        if self.modality != Modality::Touch {
-            self.next = Some(t);
-        }
+        self.next = Some(t);
     }
 
     // End of a pass; true when the hovered row changed (the help line needs another pass).
@@ -624,49 +591,7 @@ pub fn apply_scroll(ui: &Ui) {
     }
 }
 
-// A finger moving further than this is a drag, never a tap (dp; points on a screen at one point per dp).
-pub const TAP_DP: f32 = 8.0;
-
-// The screen is driven by touch: a press on a list or slider is a gesture to classify.
-pub fn touch_input(ctx: &egui::Context) -> bool {
-    ctx.data(|d| d.get_temp(egui::Id::unique("theme touch input")))
-        .unwrap_or(false)
-}
-
-// The way a press went, fixed once it has moved past the tap distance.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Axis {
-    #[default]
-    Undecided,
-    Horizontal,
-    Vertical,
-}
-
-pub fn press_axis(ctx: &egui::Context) -> Axis {
-    let id = egui::Id::unique("theme press axis");
-    let limit = ctx.options(|o| o.input_options.max_click_dist);
-    let (origin, pos) = ctx.input(|i| (i.pointer.press_origin(), i.pointer.latest_pos()));
-    let (Some(origin), Some(pos)) = (origin, pos) else {
-        ctx.data_mut(|d| d.remove::<(Pos2, Axis)>(id));
-        return Axis::Undecided;
-    };
-    let mut axis = ctx
-        .data(|d| d.get_temp::<(Pos2, Axis)>(id))
-        .filter(|(o, _)| *o == origin)
-        .map_or(Axis::Undecided, |(_, a)| a);
-    let moved = pos - origin;
-    if axis == Axis::Undecided && moved.length() > limit {
-        axis = if moved.y.abs() > moved.x.abs() {
-            Axis::Vertical
-        } else {
-            Axis::Horizontal
-        };
-    }
-    ctx.data_mut(|d| d.insert_temp(id, (origin, axis)));
-    axis
-}
-
-// How a row is marked: the focus bar (keys / pad), a hover band (pointer), pressed (touch), or not at all.
+// How a row is marked: the focus bar (keys / pad), a hover band (pointer), pressed, or not at all.
 pub fn mark(p: &Painter, band: Rect, tick_w: f32, bar: bool, lit: bool, pressed: bool) {
     if bar {
         focus(p, band, tick_w, pressed);
@@ -1203,26 +1128,6 @@ pub fn stepper(
 
 // A drag or click on a slider track: the new position 0..1.
 pub fn drag(ui: &Ui, id: egui::Id, r: Rect) -> Option<f32> {
-    let frac = |x: f32| ((x - r.min.x) / r.width()).clamp(0.0, 1.0);
-    // Under a finger the track only claims taps and horizontal drags; a vertical drag scrolls the list under it.
-    if touch_input(ui.ctx()) {
-        let resp = ui.interact(r, id.with("track"), egui::Sense::click());
-        if resp.clicked() {
-            return Some(frac(resp.interact_pointer_pos()?.x));
-        }
-        let (origin, pos, down) = ui.input(|i| {
-            (
-                i.pointer.press_origin(),
-                i.pointer.latest_pos(),
-                i.pointer.primary_down(),
-            )
-        });
-        return (down
-            && origin.is_some_and(|o| r.contains(o))
-            && press_axis(ui.ctx()) == Axis::Horizontal)
-            .then(|| pos.map(|p| frac(p.x)))
-            .flatten();
-    }
     let resp = ui.interact(r, id.with("track"), egui::Sense::click_and_drag());
     if resp.clicked() || resp.dragged() {
         let x = resp.interact_pointer_pos()?.x;
@@ -1325,7 +1230,7 @@ mod tests {
         assert!(contrast(KEYCAP, PANEL) >= 4.5);
     }
 
-    // Desktop windows: the OS scale up to 1.75× 640×480, growing to 1.5× at most; touch: the density.
+    // Desktop windows: the OS scale up to 1.75× 640×480, growing to 1.5× at most.
     #[test]
     fn modality() {
         let mut i: Input<u8> = Input::new(Modality::Pointer);
@@ -1347,16 +1252,10 @@ mod tests {
         assert_eq!(i.hovered(), None);
         assert_eq!(i.key(), None);
         // Pointer again: bar gone; a key press with no row hovered starts from the last focus.
-        i.pointer(false);
+        i.pointer();
         i.next = None;
         i.end();
         assert!(!i.bar());
         assert_eq!(i.key(), Some(None));
-        // Touch: no hover band, no bar.
-        i.pointer(true);
-        i.over(2);
-        assert!(!i.lit(2) && !i.bar());
-        i.end();
-        assert_eq!(i.hovered(), None);
     }
 }

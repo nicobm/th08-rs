@@ -61,37 +61,6 @@ pub enum Audience {
     Dev,
 }
 
-// Platform filter metadata for settings screens (bit set: desktop, web); this build reports desktop.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Platforms(u8);
-
-impl Platforms {
-    pub const NONE: Self = Self(0);
-    pub const DESKTOP: Self = Self(1);
-    pub const WEB: Self = Self(2);
-    pub const ALL: Self = Self(3);
-    pub const DESKTOP_WEB: Self = Self(3);
-    pub const NAMES: [(Self, &'static str); 2] = [
-        (Self::DESKTOP, "desktop"),
-        (Self::WEB, "web"),
-    ];
-
-    // The platform this build runs on.
-    pub const HERE: Self = Self::DESKTOP;
-
-    pub const fn contains(self, p: Self) -> bool {
-        p.0 != 0 && self.0 & p.0 == p.0
-    }
-
-    pub fn names(self) -> Vec<&'static str> {
-        Self::NAMES
-            .iter()
-            .filter(|(p, _)| self.contains(*p))
-            .map(|(_, n)| *n)
-            .collect()
-    }
-}
-
 // Value type of an entry (drives parsing checks, `--help` and a settings UI).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Kind {
@@ -115,14 +84,13 @@ pub enum Group {
     Accessibility,
     Keyboard,
     Gamepad,
-    Touch,
     StartGame,
     Cheats,
     Tools,
 }
 
 impl Group {
-    pub const ALL: [Group; 11] = [
+    pub const ALL: [Group; 10] = [
         Group::GameData,
         Group::Language,
         Group::Display,
@@ -130,7 +98,6 @@ impl Group {
         Group::Accessibility,
         Group::Keyboard,
         Group::Gamepad,
-        Group::Touch,
         Group::StartGame,
         Group::Cheats,
         Group::Tools,
@@ -146,7 +113,6 @@ impl Group {
             Group::Accessibility => "accessibility",
             Group::Keyboard => "keyboard",
             Group::Gamepad => "gamepad",
-            Group::Touch => "touch",
             Group::StartGame => "start_game",
             Group::Cheats => "cheats",
             Group::Tools => "tools",
@@ -163,7 +129,6 @@ impl Group {
             Group::Accessibility => "Accessibility",
             Group::Keyboard => "Keyboard",
             Group::Gamepad => "Gamepad",
-            Group::Touch => "Touch controls",
             Group::StartGame => "Start game",
             Group::Cheats => "Cheats/debug",
             Group::Tools => "Recording/tools",
@@ -197,7 +162,6 @@ pub struct Entry {
     // Display words by value text: every enum choice, special numbers ("0" → "Off"), "" = the unset value.
     pub words: &'static [(&'static str, &'static str)],
     pub audience: Audience,
-    pub platforms: Platforms,
     // Saved to port.cfg when edited on a screen; false = this run only.
     pub persist: bool,
     // Shown in the in-game port menu and applied to the held game; only presentation rows that need no restart.
@@ -208,11 +172,6 @@ pub struct Entry {
 }
 
 impl Entry {
-    // Shown on this platform's settings screen.
-    pub fn shown_on_this_platform(&self) -> bool {
-        self.platforms.contains(Platforms::HERE)
-    }
-
     pub fn url(&self) -> String {
         self.env
             .strip_prefix("TH08_")
@@ -311,8 +270,6 @@ pub struct Settings {
     pub screen_margin: u32,
     // Show the launcher screen before the game (th08 binary only).
     pub launcher: bool,
-    // Ask GitHub once a day whether a newer release exists (launcher only, release builds only; update.rs).
-    pub update_check: bool,
     // Open the port menu when the window loses focus in a stage.
     pub pause_unfocused: bool,
     pub blit: crate::render::gfx::BlitOptions,
@@ -332,8 +289,6 @@ pub struct Settings {
     pub volume: crate::audio::audio::PortVolume,
     pub mute_unfocused: bool,
     pub audio_buffer: Option<u32>,
-    // Touch overlay rows.
-    pub touch: crate::platform::touch::TouchConfig,
     pub save_dir: Option<PathBuf>,
     pub font: Option<String>,
     // Launcher / port menu language; None = the system locale (i18n.rs).
@@ -411,7 +366,6 @@ impl Settings {
             vsync: true,
             screen_margin: 0,
             launcher: true,
-            update_check: true,
             pause_unfocused: true,
             blit: crate::render::gfx::BlitOptions {
                 filter: crate::render::gfx::ScaleFilter::Sharp,
@@ -429,7 +383,6 @@ impl Settings {
             volume: crate::audio::audio::PortVolume::default(),
             mute_unfocused: true,
             audio_buffer: None,
-            touch: crate::platform::touch::TouchConfig::default(),
             save_dir: None,
             font: None,
             language: None,
@@ -550,7 +503,6 @@ macro_rules! key_entry {
             unit: "",
             words: &[("none", "Not bound")],
             audience: Audience::Player,
-            platforms: Platforms::DESKTOP_WEB,
             persist: true,
             live: false,
             help: $help,
@@ -573,7 +525,6 @@ macro_rules! pad_entry {
             unit: "",
             words: &[("none", "Not bound")],
             audience: Audience::Player,
-            platforms: Platforms::DESKTOP,
             persist: true,
             live: false,
             help: $help,
@@ -594,7 +545,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[],
         audience: Audience::Player,
-        platforms: Platforms::DESKTOP,
         persist: true,
         live: false,
         help: "game folder with th08.dat and thbgm.dat (also the first plain argument)",
@@ -619,7 +569,6 @@ pub const ENTRIES: &[Entry] = &[
             ("ru", "Русский"),
         ],
         audience: Audience::Player,
-        platforms: Platforms::ALL,
         persist: true,
         live: true,
         help: "language of this screen and the port menu; System follows the device",
@@ -646,7 +595,6 @@ pub const ENTRIES: &[Entry] = &[
             ("ja", "日本語 (original)"),
         ],
         audience: Audience::Player,
-        platforms: Platforms::ALL,
         persist: true,
         live: false,
         help: "language of dialogue and other game text: follow (the screen language), ja (original) or the code \
@@ -671,7 +619,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "×",
         words: &[],
         audience: Audience::Player,
-        platforms: Platforms::DESKTOP,
         persist: true,
         live: false,
         help: "window size 640x480 times this (native)",
@@ -692,7 +639,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[],
         audience: Audience::Player,
-        platforms: Platforms::DESKTOP,
         persist: true,
         live: false,
         help: "start fullscreen (native; F11 or Alt+Enter toggles and saves)",
@@ -712,7 +658,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[],
         audience: Audience::Player,
-        platforms: Platforms::ALL,
         persist: true,
         live: false,
         help: "present with vsync (default on); on displays below 60 Hz logic still runs at 60 frames per second",
@@ -732,7 +677,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: " dp",
         words: &[("0", "Off")],
         audience: Audience::Player,
-        platforms: Platforms::WEB,
         persist: true,
         live: false,
         help: "extra margin on every screen edge in dp, for phones whose cutout / corner insets are wrong",
@@ -753,32 +697,11 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[],
         audience: Audience::Player,
-        platforms: Platforms::DESKTOP_WEB,
         persist: true,
         live: false,
         help: "show this screen at start; when off, hold Shift while th08 starts (web: ?launcher=1) to see it again",
         set: |s, v| {
             s.launcher = parse_bool(v)?;
-            Ok(())
-        },
-    },
-    Entry {
-        key: "update_check",
-        env: "TH08_UPDATE_CHECK",
-        kind: Kind::Bool,
-        default: "on",
-        group: Group::Display,
-        label: "Check for updates",
-        summary: "Show on this screen when a newer version is out",
-        unit: "",
-        words: &[],
-        audience: Audience::Player,
-        platforms: Platforms::DESKTOP,
-        persist: true,
-        live: false,
-        help: "reserved for a future release channel; current builds make no update request and this setting only stores the preference",
-        set: |s, v| {
-            s.update_check = parse_bool(v)?;
             Ok(())
         },
     },
@@ -793,7 +716,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[],
         audience: Audience::Player,
-        platforms: Platforms::ALL,
         persist: true,
         live: true,
         help: "open the port menu when the window or browser tab loses focus during a stage",
@@ -817,7 +739,6 @@ pub const ENTRIES: &[Entry] = &[
             ("nearest", "Pixelated"),
         ],
         audience: Audience::Player,
-        platforms: Platforms::ALL,
         persist: true,
         live: true,
         help: "window scaling: smooth (bilinear), sharp (crisp pixels with smooth edges) or nearest",
@@ -843,7 +764,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[],
         audience: Audience::Player,
-        platforms: Platforms::ALL,
         persist: true,
         live: true,
         help: "scale the picture by the largest whole multiple of 640x480 that fits",
@@ -868,7 +788,6 @@ pub const ENTRIES: &[Entry] = &[
             ("auto", "Fit window"),
         ],
         audience: Audience::Player,
-        platforms: Platforms::ALL,
         persist: true,
         live: true,
         help: "internal resolution: 2× or 3× gives sharper rotated sprites, 3D backgrounds and text on large screens; auto picks the largest that fits the window; 1 is the original picture",
@@ -895,7 +814,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "%",
         words: &[("0", "Off")],
         audience: Audience::Player,
-        platforms: Platforms::ALL,
         persist: true,
         live: true,
         help: "port master volume in percent (the game's own BGM volume option stays as it is)",
@@ -916,7 +834,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "%",
         words: &[("0", "Off")],
         audience: Audience::Player,
-        platforms: Platforms::ALL,
         persist: true,
         live: true,
         help: "port music volume in percent",
@@ -937,7 +854,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "%",
         words: &[("0", "Off")],
         audience: Audience::Player,
-        platforms: Platforms::ALL,
         persist: true,
         live: true,
         help: "port sound effect volume in percent",
@@ -958,7 +874,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[],
         audience: Audience::Player,
-        platforms: Platforms::DESKTOP_WEB,
         persist: true,
         live: true,
         help: "mute the sound while the window or browser tab is not focused",
@@ -978,7 +893,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[],
         audience: Audience::Player,
-        platforms: Platforms::ALL,
         persist: true,
         live: true,
         help: "show the music room title of a BGM track (translated by the active pack) for a few seconds when it starts",
@@ -998,7 +912,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: " frames",
         words: &[("0", "Auto")],
         audience: Audience::Player,
-        platforms: Platforms::DESKTOP_WEB,
         persist: true,
         live: false,
         help: "audio output buffer in frames (0 = the device default); raise it if the sound crackles",
@@ -1025,7 +938,6 @@ pub const ENTRIES: &[Entry] = &[
             ("high_contrast", "High contrast"),
         ],
         audience: Audience::Player,
-        platforms: Platforms::ALL,
         persist: true,
         live: true,
         help: "recolours the window picture for colour-vision deficiencies, or raises its contrast",
@@ -1053,7 +965,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "%",
         words: &[("100", "Normal")],
         audience: Audience::Player,
-        platforms: Platforms::ALL,
         persist: true,
         live: true,
         help: "picture gamma in percent (100 = unchanged; higher brightens dark areas)",
@@ -1074,7 +985,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("off", "Off"), ("player", "Player"), ("all", "All")],
         audience: Audience::Player,
-        platforms: Platforms::ALL,
         persist: true,
         live: false,
         help: "hitbox viewer: off, player (the player's hit box and graze area) or all (plus bullets, lasers and enemies); F3 or the port menu switches it in the game",
@@ -1234,7 +1144,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("game", "640×480"), ("window", "Window size")],
         audience: Audience::Player,
-        platforms: Platforms::ALL,
         persist: true,
         live: true,
         help: "screenshot size: game (the 640x480 frame) or window (scaled like the window)",
@@ -1264,7 +1173,6 @@ pub const ENTRIES: &[Entry] = &[
             ("bottom-right", "Bottom right"),
         ],
         audience: Audience::Player,
-        platforms: Platforms::ALL,
         persist: true,
         live: true,
         help: "input display: off, or the window corner where the arrows, shot, bomb, focus and pause of each frame are shown",
@@ -1290,206 +1198,12 @@ pub const ENTRIES: &[Entry] = &[
         unit: "%",
         words: &[],
         audience: Audience::Player,
-        platforms: Platforms::ALL,
         persist: true,
         live: true,
         help: "input display opacity in percent",
         set: |s, v| {
             let n: u32 = num(v)?;
             s.input_opacity = n.clamp(10, 100) as f32 / 100.0;
-            Ok(())
-        },
-    },
-    Entry {
-        key: "touch",
-        env: "TH08_TOUCH",
-        kind: Kind::Enum(&["auto", "on", "off"]),
-        default: "auto",
-        group: Group::Touch,
-        label: "Touch overlay",
-        summary: "On-screen buttons for touch screens",
-        unit: "",
-        words: &[("auto", "Auto"), ("on", "On"), ("off", "Off")],
-        audience: Audience::Player,
-        platforms: Platforms::ALL,
-        persist: true,
-        live: false,
-        help: "touch overlay: auto (touch platforms), on, off",
-        set: |s, v| {
-            use crate::platform::touch::TouchMode;
-            s.touch.mode = match v.trim() {
-                "auto" => TouchMode::Auto,
-                "on" => TouchMode::On,
-                "off" => TouchMode::Off,
-                _ => return Err("expected auto, on or off".into()),
-            };
-            Ok(())
-        },
-    },
-    Entry {
-        key: "touch_move",
-        env: "TH08_TOUCH_MOVE",
-        kind: Kind::Enum(&["drag", "stick", "fixed"]),
-        default: "stick",
-        group: Group::Touch,
-        label: "Movement",
-        summary: "How your finger moves the player",
-        unit: "",
-        words: &[
-            ("drag", "Drag"),
-            ("stick", "Floating stick"),
-            ("fixed", "Fixed stick"),
-        ],
-        audience: Audience::Player,
-        platforms: Platforms::ALL,
-        persist: true,
-        live: false,
-        help: "movement: drag (the player follows the finger's movement), a floating stick (centred where the finger \
-               lands) or a fixed stick (placed in the layout editor)",
-        set: |s, v| {
-            use crate::platform::touch::Movement;
-            s.touch.movement = match v.trim() {
-                "drag" => Movement::Drag,
-                "stick" => Movement::Stick,
-                "fixed" => Movement::Fixed,
-                _ => return Err("expected drag, stick or fixed".into()),
-            };
-            Ok(())
-        },
-    },
-    Entry {
-        key: "touch_side",
-        env: "TH08_TOUCH_SIDE",
-        kind: Kind::Enum(&["right", "left"]),
-        default: "right",
-        group: Group::Touch,
-        label: "Button side",
-        summary: "Where the default layout puts SHOT, FOCUS and BOMB",
-        unit: "",
-        words: &[("right", "Right"), ("left", "Left")],
-        audience: Audience::Player,
-        platforms: Platforms::ALL,
-        persist: true,
-        live: false,
-        help: "side of the action buttons in the default layout (left: movement on the right); an edited layout \
-               keeps its places until Reset in the layout editor",
-        set: |s, v| {
-            use crate::platform::touch::{Preset, TouchLayout};
-            let p = match v.trim() {
-                "right" => Preset::Right,
-                "left" => Preset::Left,
-                _ => return Err("expected right or left".into()),
-            };
-            if s.touch.layout == TouchLayout::preset(s.touch.preset) {
-                s.touch.layout = TouchLayout::preset(p);
-            }
-            s.touch.preset = p;
-            Ok(())
-        },
-    },
-    Entry {
-        key: "touch_sens",
-        env: "TH08_TOUCH_SENS",
-        kind: Kind::Int { min: 25, max: 400 },
-        default: "100",
-        group: Group::Touch,
-        label: "Drag sensitivity",
-        summary: "How far the player moves per finger move",
-        unit: "%",
-        words: &[],
-        audience: Audience::Player,
-        platforms: Platforms::ALL,
-        persist: true,
-        live: false,
-        help: "drag sensitivity in percent (100 = the player follows the finger 1:1 on the game picture)",
-        set: |s, v| {
-            let n: u32 = num(v)?;
-            s.touch.sens = n as f32 / 100.0;
-            Ok(())
-        },
-    },
-    Entry {
-        key: "touch_focus",
-        env: "TH08_TOUCH_FOCUS",
-        kind: Kind::Enum(&["hold", "toggle"]),
-        default: "hold",
-        group: Group::Touch,
-        label: "Focus button",
-        summary: "Hold the button or tap to switch focus",
-        unit: "",
-        words: &[("hold", "Hold"), ("toggle", "Toggle")],
-        audience: Audience::Player,
-        platforms: Platforms::ALL,
-        persist: true,
-        live: false,
-        help: "FOCUS button: held, or a toggle",
-        set: |s, v| {
-            s.touch.focus_toggle = match v.trim() {
-                "hold" => false,
-                "toggle" => true,
-                _ => return Err("expected hold or toggle".into()),
-            };
-            Ok(())
-        },
-    },
-    Entry {
-        key: "touch_autofire",
-        env: "TH08_TOUCH_AUTOFIRE",
-        kind: Kind::Bool,
-        default: "on",
-        group: Group::Touch,
-        label: "Auto-fire",
-        summary: "Shoot without holding a button",
-        unit: "",
-        words: &[],
-        audience: Audience::Player,
-        platforms: Platforms::ALL,
-        persist: true,
-        live: false,
-        help: "auto-fire at start (in play only; the AUTO button toggles it)",
-        set: |s, v| {
-            s.touch.autofire = parse_bool(v)?;
-            Ok(())
-        },
-    },
-    Entry {
-        key: "touch_opacity",
-        env: "TH08_TOUCH_OPACITY",
-        kind: Kind::Int { min: 10, max: 100 },
-        default: "50",
-        group: Group::Touch,
-        label: "Overlay opacity",
-        summary: "How visible the on-screen buttons are",
-        unit: "%",
-        words: &[],
-        audience: Audience::Player,
-        platforms: Platforms::ALL,
-        persist: true,
-        live: true,
-        help: "overlay opacity in percent",
-        set: |s, v| {
-            let n: u32 = num(v)?;
-            s.touch.opacity = n as f32 / 100.0;
-            Ok(())
-        },
-    },
-    Entry {
-        key: "touch_layout",
-        env: "TH08_TOUCH_LAYOUT",
-        kind: Kind::Text("L:name,x,y,w,h,opacity,visible;…|P:…"),
-        default: "",
-        group: Group::Touch,
-        label: "Overlay layout",
-        summary: "Button positions from the layout editor",
-        unit: "",
-        words: &[("", "Default")],
-        audience: Audience::Player,
-        platforms: Platforms::NONE,
-        persist: true,
-        live: false,
-        help: "overlay layout per orientation (empty = default; written by the layout editor)",
-        set: |s, v| {
-            s.touch.layout = crate::platform::touch::TouchLayout::parse(v, s.touch.preset)?;
             Ok(())
         },
     },
@@ -1504,7 +1218,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Port config folder (default)")],
         audience: Audience::Player,
-        platforms: Platforms::DESKTOP,
         persist: true,
         live: false,
         help: "where score.dat and replays are saved (default: the port config dir)",
@@ -1524,7 +1237,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[],
         audience: Audience::Player,
-        platforms: Platforms::DESKTOP,
         persist: true,
         live: false,
         help: "append play events (runs, deaths, bombs, spell cards, continues, play time) to stats.jsonl in the save folder; local only, never for replays, demos or tool runs",
@@ -1544,7 +1256,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Default")],
         audience: Audience::Player,
-        platforms: Platforms::DESKTOP,
         persist: true,
         live: false,
         help: "Japanese font for dialogue text (native)",
@@ -1564,7 +1275,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "By game text language")],
         audience: Audience::Dev,
-        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "presentation pack to mount: a folder or .zip, or a pack id in <game folder>/packs or \
@@ -1585,7 +1295,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Default")],
         audience: Audience::Player,
-        platforms: Platforms::DESKTOP,
         persist: true,
         live: false,
         help: "General MIDI SoundFont (.sf2) for music mode MIDI (native; default: system soundfonts dirs)",
@@ -1605,7 +1314,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Random")],
         audience: Audience::Dev,
-        platforms: Platforms::ALL,
         persist: false,
         live: false,
         help: "fixed boot RNG seed (0-65535)",
@@ -1636,7 +1344,6 @@ pub const ENTRIES: &[Entry] = &[
             ("ex", "Extra"),
         ],
         audience: Audience::Dev,
-        platforms: Platforms::ALL,
         persist: false,
         live: false,
         help: "start a game at that stage (also stageN[.std], idx:N)",
@@ -1656,7 +1363,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: " frames",
         words: &[("0", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::ALL,
         persist: false,
         live: false,
         help: "fast-forward the stage n frames on its first calc",
@@ -1703,7 +1409,6 @@ pub const ENTRIES: &[Entry] = &[
             ("yuyuko", "Yuyuko"),
         ],
         audience: Audience::Dev,
-        platforms: Platforms::ALL,
         persist: false,
         live: false,
         help: "shot type 0-11 or a name (reimu&yukari, ry, marisa, ...) for --stage/--ending",
@@ -1730,7 +1435,6 @@ pub const ENTRIES: &[Entry] = &[
             ("extra", "Extra"),
         ],
         audience: Audience::Dev,
-        platforms: Platforms::ALL,
         persist: false,
         live: false,
         help: "difficulty for --stage/--ending (also e/n/h/l/x, 0-4)",
@@ -1750,7 +1454,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Default")],
         audience: Audience::Dev,
-        platforms: Platforms::ALL,
         persist: false,
         live: false,
         help: "player power at the first stage",
@@ -1770,7 +1473,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("0", "None")],
         audience: Audience::Dev,
-        platforms: Platforms::ALL,
         persist: false,
         live: false,
         help: "continues used, for --ending",
@@ -1790,7 +1492,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::ALL,
         persist: false,
         live: false,
         help: "start an ending: <shot><a|b|c> (bad / good 6A / good 6B) or a .end file",
@@ -1810,7 +1511,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::ALL,
         persist: false,
         live: false,
         help: "play a replay file or an attract demo",
@@ -1830,7 +1530,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("0", "Normal"), ("1", "Slowdown"), ("2", "Fast")],
         audience: Audience::Dev,
-        platforms: Platforms::ALL,
         persist: false,
         live: false,
         help: "replay playback speed",
@@ -1858,7 +1557,6 @@ pub const ENTRIES: &[Entry] = &[
             ("8", "8×"),
         ],
         audience: Audience::Dev,
-        platforms: Platforms::ALL,
         persist: false,
         live: false,
         help: "port replay transport rate at the start of playback (F7 / F8 change it while it plays)",
@@ -1885,7 +1583,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "save the recording to that replay slot when the game ends",
@@ -1905,7 +1602,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "input script file or inline `frames:mask,...`",
@@ -1925,7 +1621,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[],
         audience: Audience::Dev,
-        platforms: Platforms::ALL,
         persist: false,
         live: false,
         help: "the player can't die",
@@ -1945,7 +1640,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[],
         audience: Audience::Dev,
-        platforms: Platforms::ALL,
         persist: false,
         live: false,
         help: "unlock everything in the menus",
@@ -1965,7 +1659,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("0", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::ALL,
         persist: false,
         live: false,
         help: "damage per frame to every on-screen shootable enemy",
@@ -1985,7 +1678,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Off"), ("4", "Dissolve spell")],
         audience: Audience::Dev,
-        platforms: Platforms::ALL,
         persist: false,
         live: false,
         help: "force the bomb index (4 = dissolve spell)",
@@ -2006,7 +1698,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::ALL,
         persist: false,
         live: false,
         help: "set that shot's clear masks on every difficulty",
@@ -2031,7 +1722,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::ALL,
         persist: false,
         live: false,
         help: "queue screen effect T at game frame F",
@@ -2052,7 +1742,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::DESKTOP_WEB,
         persist: false,
         live: false,
         help: "save /tmp/th08_shot.png at that frame and exit (web: freeze)",
@@ -2072,32 +1761,11 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Default")],
         audience: Audience::Dev,
-        platforms: Platforms::DESKTOP_WEB,
         persist: false,
         live: false,
         help: "send --shot through the window's scaling blit at that size",
         set: |s, v| {
             s.shot_size = Some(pair(v, 'x')?);
-            Ok(())
-        },
-    },
-    Entry {
-        key: "touch_mouse",
-        env: "TH08_TOUCH_MOUSE",
-        kind: Kind::Bool,
-        default: "off",
-        group: Group::Tools,
-        label: "Mouse as touch",
-        summary: "Use the mouse as a finger",
-        unit: "",
-        words: &[],
-        audience: Audience::Dev,
-        platforms: Platforms::DESKTOP,
-        persist: false,
-        live: false,
-        help: "the mouse acts as one finger and the touch overlay is shown (test touch without a phone)",
-        set: |s, v| {
-            s.touch.mouse = parse_bool(v)?;
             Ok(())
         },
     },
@@ -2112,7 +1780,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("0", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "N logic frames per drawn frame, no frame pacing",
@@ -2132,7 +1799,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: " Hz",
         words: &[("", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "each present waits for the next tick of an N Hz grid (test pacing on slow displays); pace is logged",
@@ -2152,7 +1818,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::DESKTOP_WEB,
         persist: false,
         live: false,
         help: "draw that ANM slot's sprites in a grid",
@@ -2172,7 +1837,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::DESKTOP_WEB,
         persist: false,
         live: false,
         help: "run ANM scripts live instead of the game",
@@ -2192,7 +1856,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::DESKTOP_WEB,
         persist: false,
         live: false,
         help: "--anm interrupts at those frames",
@@ -2215,7 +1878,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Default")],
         audience: Audience::Dev,
-        platforms: Platforms::DESKTOP_WEB,
         persist: false,
         live: false,
         help: "--anm VM i at (x + i*dx, y)",
@@ -2238,7 +1900,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::DESKTOP_WEB,
         persist: false,
         live: false,
         help: "--anm forced draw mode",
@@ -2258,7 +1919,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[],
         audience: Audience::Dev,
-        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "log each frame's flushed sound effect ids",
@@ -2278,7 +1938,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::DESKTOP_WEB,
         persist: false,
         live: false,
         help: "write a plain-text draw log: <path>[,from-to] (.xz logs: session / drawrun tools)",
@@ -2298,7 +1957,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "tests: result-screen screenshots at those frames",
@@ -2318,7 +1976,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: " frames",
         words: &[],
         audience: Audience::Dev,
-        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "tests: frames per shot type in the scripted player test",
@@ -2341,7 +1998,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "session tool: RNG call sites of that menu frame",
@@ -2361,7 +2017,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "session tool: player and items after each calc of menu frames A..B",
@@ -2381,7 +2036,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[],
         audience: Audience::Dev,
-        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "session tool: also dump player bullets",
@@ -2401,7 +2055,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[],
         audience: Audience::Dev,
-        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "demosync tool: enemies and bullets per frame",
@@ -2421,7 +2074,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[],
         audience: Audience::Dev,
-        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "demosync tool: player and items per frame",
@@ -2441,7 +2093,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "demosync tool: effects of that type per frame",
@@ -2461,7 +2112,6 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[],
         audience: Audience::Dev,
-        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "tests: print every parsed .sht file",
@@ -2627,11 +2277,10 @@ impl Settings {
         self.save_dir.clone().or_else(|| self.dirs.save.clone())
     }
 
-    // The game window's host: winit keyboard, Linux joystick, the save storage.
+    // The game window's host: keyboard, gamepads, the save storage.
     pub fn app_host(&self) -> Box<dyn crate::core::host::Host> {
         Box::new(crate::platform::AppHost::new(
             self.storage(),
-            self.touch.clone(),
             &self.keys,
             &self.pads,
         ))
@@ -3457,23 +3106,4 @@ mod tests {
         assert_eq!(find("scale").unwrap().label, "Window size");
     }
 
-    #[test]
-    fn platform_filter() {
-        let p = |k: &str| find(k).unwrap().platforms;
-        assert!(
-            Platforms::ALL.contains(Platforms::HERE) && !Platforms::NONE.contains(Platforms::HERE)
-        );
-        assert!(!Platforms::DESKTOP.contains(Platforms::NONE));
-        assert_eq!(p("vsync").names(), ["desktop", "web"]);
-        assert_eq!(p("scale").names(), ["desktop"]);
-        assert_eq!(p("fullscreen").names(), ["desktop"]);
-        assert_eq!(p("game_dir").names(), ["desktop"]);
-        assert_eq!(p("screen_margin").names(), ["web"]);
-        assert_eq!(p("turbo").names(), ["desktop"]);
-        assert!(p("touch_layout").names().is_empty());
-        if Platforms::HERE == Platforms::DESKTOP {
-            assert!(find("scale").unwrap().shown_on_this_platform());
-            assert!(!find("screen_margin").unwrap().shown_on_this_platform());
-        }
-    }
 }

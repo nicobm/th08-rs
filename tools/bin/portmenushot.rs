@@ -3,12 +3,11 @@
 use th08::platform::portmenu::{Nav, Shot, ShotAsk, picture_safe, render_image};
 
 // Switches of this tool, removed before the th08 switches are parsed.
-const OWN: [&str; 11] = [
+const OWN: [&str; 10] = [
     "--ask=",
     "--settings=",
     "--frames=",
     "--safe=",
-    "--touch",
     "--density=",
     "--pad=",
     "--speed=",
@@ -22,7 +21,7 @@ fn main() -> anyhow::Result<()> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     anyhow::ensure!(
         !args.is_empty(),
-        "usage: portmenushot OUT.png [WxH] [--frames=N] [--safe=L,T,R,B] [--touch] [--density=F] [--pad=NAME] \
+        "usage: portmenushot OUT.png [WxH] [--frames=N] [--safe=L,T,R,B] [--density=F] [--pad=NAME] \
          [--speed=N/D] [--no-saves] [--status=TEXT] [--settings=TAB] [--ask=retry|quit] [--nav=down,z,…] [th08 switches]..."
     );
     let out = args.remove(0);
@@ -88,7 +87,6 @@ fn main() -> anyhow::Result<()> {
         }
     };
     let mut shot = Shot {
-        touch: flag("--touch"),
         density: opt("--density=").map_or(Ok(1.0), |v| v.parse())?,
         pad: opt("--pad="),
         speed,

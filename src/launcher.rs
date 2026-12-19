@@ -67,17 +67,13 @@ fn exe_dir() -> Option<PathBuf> {
     Some(std::env::current_exe().ok()?.parent()?.to_path_buf())
 }
 
-// Bundled game files of a local package: `<exe dir>/game` (local install), then
-// `$APPDIR/usr/share/th08/game` (AppImage).
-pub fn bundled_candidates(exe_dir: Option<&Path>, appdir: Option<&Path>) -> Vec<PathBuf> {
-    let mut v: Vec<PathBuf> = exe_dir.map(|d| d.join("game")).into_iter().collect();
-    v.extend(appdir.map(|d| d.join("usr/share/th08/game")));
-    v
+// Bundled game files of a local package: `<exe dir>/game`.
+pub fn bundled_candidates(exe_dir: Option<&Path>) -> Vec<PathBuf> {
+    exe_dir.map(|d| d.join("game")).into_iter().collect()
 }
 
 fn bundled_game_dir() -> Option<PathBuf> {
-    let appdir = std::env::var_os("APPDIR").map(PathBuf::from);
-    bundled_candidates(exe_dir().as_deref(), appdir.as_deref())
+    bundled_candidates(exe_dir().as_deref())
         .into_iter()
         .find(|d| is_game_dir(d))
 }
@@ -223,10 +219,9 @@ fn folder_dialog() -> Option<PathBuf> {
         .pick_folder()
 }
 
-// Where the game files come from: the `game_dir` row (native) or the web browser's selected files.
+// Where the game files come from.
 pub enum Folder {
     Native,
-    Web(Vec<String>),
 }
 
 // What a screen pass asks the app's Shell to do (app.rs).
@@ -261,13 +256,10 @@ pub enum View {
     Error(String),
 }
 
-// Translation packs on the settings screen: the job manager (None without a config folder) and the installed packs,
-// re-listed when (job generation, game folder) changes.
+// Local translation packs on the settings screen, re-listed when the game folder changes.
 struct Tr {
-    manager: Option<crate::translations::Manager>,
     installed: Vec<crate::packs::Installed>,
-    seen: Option<(u64, String)>,
-    filter: String,
+    seen: Option<String>,
 }
 
 // The launcher: the settings rows plus its saves UI, translation jobs and screens.
@@ -277,15 +269,12 @@ pub struct Model {
     tr: Tr,
     saves: SavesUi,
     pub view: View,
-    // A touch screen is the main input: no key hints, 48 dp targets.
-    pub touch: bool,
     // The previous run's `last_error.txt`, shown until dismissed or Play.
     last_error: Option<String>,
     // The Keyboard row waiting for a key press (its entry key).
     capture: Option<&'static str>,
     pad: gamepad::PadUi,
     nav: screen::Nav,
-    update: Update,
     tab: Tab,
     rp: replay_tab::ReplayTab,
     st: stats_tab::StatsTab,
@@ -297,15 +286,6 @@ pub enum Tab {
     Settings,
     Replays,
     Stats,
-}
-
-// The update check: started on the first settings screen frame, so never when the launcher is skipped.
-enum Update {
-    Off,
-    Pending,
-    Running {
-        bg: crate::update::Background,
-    },
 }
 
 // Save export / import on the settings screen: the port.cfg box and the last outcome (Ok / Err message).
@@ -331,11 +311,6 @@ impl std::ops::DerefMut for Model {
 
 impl Model {
     pub fn new(s: &Settings, folder: Folder) -> Self {
-        let manager = s
-            .dirs
-            .config
-            .as_deref()
-            .map(|c| crate::translations::Manager::new(c, || {}));
         let last_error = s
             .dirs
             .config
@@ -345,23 +320,15 @@ impl Model {
             store: SettingsStore::new(s),
             folder,
             tr: Tr {
-                manager,
                 installed: Vec::new(),
                 seen: None,
-                filter: String::new(),
             },
             saves: SavesUi::default(),
             view: View::Settings,
-            touch: false,
             last_error,
             capture: None,
             pad: gamepad::PadUi::default(),
             nav: screen::Nav::default(),
-            update: if crate::update::wanted(s) {
-                Update::Pending
-            } else {
-                Update::Off
-            },
             tab: Tab::Settings,
             rp: replay_tab::ReplayTab::default(),
             st: stats_tab::StatsTab::default(),
@@ -370,17 +337,11 @@ impl Model {
         m
     }
 
-    // The translation job manager (tools drive it directly for screenshots).
-    pub fn translations(&self) -> Option<&crate::translations::Manager> {
-        self.tr.manager.as_ref()
-    }
-
-    // Re-lists the installed packs after an install / remove or a game folder change.
+    // Re-lists the local packs after a game folder change.
     fn refresh_installed(&mut self) {
-        let generation = self.tr.manager.as_ref().map_or(0, |t| t.state().generation);
-        let key = (generation, self.game_dir());
+        let key = self.game_dir();
         if self.tr.seen.as_ref() != Some(&key) {
-            let gd = (!key.1.is_empty()).then(|| std::path::PathBuf::from(&key.1));
+            let gd = (!key.is_empty()).then(|| std::path::PathBuf::from(&key));
             self.tr.installed = crate::packs::installed(gd.as_deref(), self.dirs.config.as_deref());
             self.tr.seen = Some(key);
         }
@@ -409,13 +370,8 @@ impl Model {
     }
 
     fn folder_ok(&self) -> bool {
-        match &self.folder {
-            Folder::Native => {
-                let v = self.game_dir();
-                !v.is_empty() && is_game_dir(Path::new(&v))
-            }
-            Folder::Web(names) => crate::core::content::has_content(names),
-        }
+        let v = self.game_dir();
+        !v.is_empty() && is_game_dir(Path::new(&v))
     }
 
     pub fn can_play(&self) -> bool {
@@ -481,50 +437,6 @@ impl Model {
             self.dismiss_last_error_file();
             self.last_error = None;
         }
-    }
-
-    // "Version X is available" with What is new / Download rows.
-    fn update_ui(&mut self, ui: &mut egui::Ui, lang: Lang) -> Option<Action> {
-        if matches!(self.update, Update::Pending) {
-            let on = self.row("update_check").value == Value::Bool(true);
-            self.update = if on {
-                let ctx = ui.ctx().clone();
-                Update::Running {
-                    bg: crate::update::Background::start(self.dirs.config.clone(), move || {
-                        ctx.request_repaint();
-                    }),
-                }
-            } else {
-                Update::Off
-            };
-        }
-        let Update::Running { bg } = &mut self.update else {
-            return None;
-        };
-        let r = bg.get()?;
-        egui::Frame::group(ui.style()).show(ui, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                ui.label(
-                    egui::RichText::new(i18n::ui_fmt(
-                        lang,
-                        "update_available",
-                        &[("version", &r.version)],
-                    ))
-                    .strong(),
-                );
-                let link = |ui: &mut egui::Ui, key: &str, url: &str| {
-                    if ui.button(i18n::ui(lang, key)).clicked()
-                        && let Err(e) = open::that_detached(url)
-                    {
-                        log::warn!("{url}: {e}");
-                    }
-                };
-                link(ui, "update_notes", &r.page);
-                link(ui, "update_download", &r.download);
-            });
-        });
-        ui.add_space(6.0);
-        None
     }
 
     fn ui(&mut self, ui: &mut egui::Ui) -> Option<Action> {
@@ -716,11 +628,6 @@ impl Model {
 
     // Export / Import of score.dat, th08.cfg, replays and the player rows of port.cfg (saves.rs); shown on the settings
     // screen only, so never while the game runs.
-    // `poll_saves` takes the legacy web import picker's zip once it arrives.
-    fn poll_saves(&mut self, ui: &egui::Ui, lang: Lang) {
-        let _ = (ui, lang);
-    }
-
     fn save_store(&self) -> Result<crate::saves::DirStore, String> {
         let save = self.settings().storage_dir().ok_or("no save folder")?;
         Ok(crate::saves::DirStore {
@@ -809,248 +716,6 @@ impl Model {
                 *r = Row::new(r.e, s.value(r.e.key).unwrap_or(r.e.default), o);
             }
         }
-    }
-
-    // Installed packs, the server's languages and the running download (port-only UI).
-    fn translations_ui(&mut self, ui: &mut egui::Ui, lang: Lang) {
-        let data = match &self.folder {
-            Folder::Native if self.folder_ok() => Some(PathBuf::from(self.game_dir())),
-            _ => None,
-        };
-        let Some(t) = &self.tr.manager else {
-            return;
-        };
-        let st = t.state();
-        if st.busy.is_some() {
-            ui.ctx()
-                .request_repaint_after(std::time::Duration::from_millis(150));
-        }
-        ui.label(egui::RichText::new(i18n::ui(lang, "tr_title")).strong());
-        let can_install = st.busy.is_none() && data.is_some();
-        let mut act = installed_ui(ui, lang, &self.tr.installed, &st, can_install);
-        ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            ui.label(i18n::ui(lang, "tr_server"));
-            if st.busy.as_deref() == Some("") {
-                ui.spinner();
-                ui.label(i18n::ui(lang, "tr_loading"));
-            } else if st.server.is_none()
-                && ui
-                    .add_enabled(
-                        st.busy.is_none(),
-                        egui::Button::new(i18n::ui(lang, "tr_load")),
-                    )
-                    .clicked()
-            {
-                t.load_list();
-            }
-            if st.server.is_some() {
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.tr.filter)
-                        .hint_text(i18n::ui(lang, "tr_filter"))
-                        .desired_width(140.0),
-                );
-            }
-        });
-        if let Some(list) = &st.server {
-            act = act.or(server_ui(ui, lang, list, &self.tr, can_install));
-        }
-        if data.is_none() {
-            ui.colored_label(ui.visuals().warn_fg_color, i18n::ui(lang, "tr_needs_data"));
-        }
-        job_ui(ui, lang, &st);
-        let dir = t.packs_dir().display().to_string();
-        ui.label(
-            egui::RichText::new(i18n::ui_fmt(lang, "tr_attribution", &[("dir", &dir)]))
-                .small()
-                .weak(),
-        );
-        match act {
-            Some((true, code)) => {
-                if let Some(d) = data {
-                    t.install(&code, crate::translations::Data::Dir(d));
-                }
-            }
-            Some((false, code)) => {
-                t.remove(&code);
-            }
-            None => {}
-        }
-    }
-}
-
-// Installed packs with Update / Remove for the downloaded ones; returns (install?, code) of a click.
-fn installed_ui(
-    ui: &mut egui::Ui,
-    lang: Lang,
-    installed: &[crate::packs::Installed],
-    st: &crate::translations::State,
-    can_install: bool,
-) -> Option<(bool, String)> {
-    let mut act = None;
-    let busy = st.busy.is_some();
-    ui.label(i18n::ui(lang, "tr_installed"));
-    if installed.is_empty() {
-        ui.label(egui::RichText::new(i18n::ui(lang, "tr_none")).weak());
-    }
-    egui::Grid::new("tr_installed")
-        .num_columns(3)
-        .spacing([12.0, 4.0])
-        .show(ui, |ui| {
-            for p in installed {
-                ui.label(egui::RichText::new(&p.language).monospace());
-                let mut s = p.title.clone();
-                if let Some(c) = p.coverage {
-                    let pct = format!("{c:.1}");
-                    s = format!(
-                        "{s}  ({})",
-                        i18n::ui_fmt(lang, "tr_translated", &[("pct", &pct)])
-                    );
-                }
-                ui.label(s);
-                ui.horizontal(|ui| {
-                    if !p.managed {
-                        ui.label(
-                            egui::RichText::new(p.path.display().to_string())
-                                .small()
-                                .weak(),
-                        );
-                        return;
-                    }
-                    let server = st
-                        .server
-                        .as_ref()
-                        .and_then(|l| l.iter().find(|x| x.code() == p.language));
-                    if server.is_some_and(|x| x.base.is_empty() && x.revision == p.revision) {
-                        ui.label(egui::RichText::new(i18n::ui(lang, "tr_up_to_date")).weak());
-                    } else if ui
-                        .add_enabled(can_install, egui::Button::new(i18n::ui(lang, "tr_update")))
-                        .clicked()
-                    {
-                        act = Some((true, p.language.clone()));
-                    }
-                    if ui
-                        .add_enabled(!busy, egui::Button::new(i18n::ui(lang, "tr_remove")))
-                        .clicked()
-                    {
-                        act = Some((false, p.language.clone()));
-                    }
-                });
-                ui.end_row();
-            }
-        });
-    act
-}
-
-// The server's languages (filtered) with Download / Update.
-fn server_ui(
-    ui: &mut egui::Ui,
-    lang: Lang,
-    list: &[crate::thcrap::manage::ServerLang],
-    tr: &Tr,
-    can_install: bool,
-) -> Option<(bool, String)> {
-    let mut act = None;
-    let f = tr.filter.to_lowercase();
-    egui::ScrollArea::vertical()
-        .id_salt("tr_server")
-        .max_height(220.0)
-        .show(ui, |ui| {
-            egui::Grid::new("tr_server_grid")
-                .num_columns(4)
-                .striped(true)
-                .spacing([12.0, 3.0])
-                .show(ui, |ui| {
-                    let mut shown: Vec<&crate::thcrap::manage::ServerLang> = list
-                        .iter()
-                        .filter(|l| {
-                            f.is_empty() || l.id.contains(&f) || l.title.to_lowercase().contains(&f)
-                        })
-                        .collect();
-                    // Exact and prefix code matches first.
-                    shown.sort_by_key(|l| {
-                        u8::from(l.code() != f) + u8::from(!l.code().starts_with(f.as_str()))
-                    });
-                    for l in shown {
-                        let have = tr
-                            .installed
-                            .iter()
-                            .any(|p| p.managed && p.language == l.code());
-                        let label = if have { "tr_update" } else { "tr_install" };
-                        if ui
-                            .add_enabled(can_install, egui::Button::new(i18n::ui(lang, label)))
-                            .clicked()
-                        {
-                            act = Some((true, l.code().to_string()));
-                        }
-                        ui.label(egui::RichText::new(l.code()).monospace());
-                        ui.label(&l.title);
-                        let pct = format!("{:.0}", l.estimate());
-                        let mut info = i18n::ui_fmt(lang, "tr_estimate", &[("pct", &pct)]);
-                        if !l.base.is_empty() {
-                            let base: Vec<&str> = l
-                                .base
-                                .iter()
-                                .map(|b| b.strip_prefix("lang_").unwrap_or(b))
-                                .collect();
-                            info = format!(
-                                "{info}; {}",
-                                i18n::ui_fmt(lang, "tr_on_top", &[("base", &base.join(", "))])
-                            );
-                        }
-                        ui.label(egui::RichText::new(info).small());
-                        ui.end_row();
-                    }
-                });
-        });
-    act
-}
-
-// The running job's progress, else the last outcome.
-fn job_ui(ui: &mut egui::Ui, lang: Lang, st: &crate::translations::State) {
-    use crate::translations::Outcome;
-    if let Some(code) = st.busy.as_deref().filter(|c| !c.is_empty()) {
-        let (done, total) = st.files;
-        let text = if st.building {
-            i18n::ui_fmt(lang, "tr_building", &[("lang", code)])
-        } else {
-            i18n::ui_fmt(
-                lang,
-                "tr_working",
-                &[
-                    ("lang", code),
-                    ("done", &done.to_string()),
-                    ("total", &total.to_string()),
-                ],
-            )
-        };
-        let frac = if total == 0 {
-            0.0
-        } else {
-            done as f32 / total as f32
-        };
-        ui.add(egui::ProgressBar::new(frac).text(text).animate(st.building));
-        ui.label(egui::RichText::new(&st.last_line).small().weak());
-        return;
-    }
-    match &st.outcome {
-        Some(Outcome::Installed { lang: l, percent }) => {
-            let pct = format!("{percent:.1}");
-            ui.colored_label(
-                theme::SUCCESS,
-                i18n::ui_fmt(lang, "tr_done", &[("lang", l), ("pct", &pct)]),
-            );
-        }
-        Some(Outcome::Removed { lang: l }) => {
-            ui.label(i18n::ui_fmt(lang, "tr_removed", &[("lang", l)]));
-        }
-        Some(Outcome::Failed { lang: l, error }) => {
-            ui.colored_label(
-                ui.visuals().error_fg_color,
-                i18n::ui_fmt(lang, "tr_failed", &[("lang", l), ("err", error)]),
-            );
-        }
-        None => {}
     }
 }
 
@@ -1206,8 +871,8 @@ fn insets(safe: SafeArea, ppp: f32) -> egui::SafeAreaInsets {
 }
 
 // Window px per point for the safe rect: the OS scale (`density`), growing with big windows.
-fn zoom(size_px: (u32, u32), density: f32, touch: bool) -> f32 {
-    crate::platform::ui_scale(size_px.0 as f32, size_px.1 as f32, density, touch)
+fn zoom(size_px: (u32, u32), density: f32) -> f32 {
+    crate::platform::ui_scale(size_px.0 as f32, size_px.1 as f32, density)
 }
 
 // egui context and renderer on the game's device, drawing the model.
@@ -1279,11 +944,7 @@ impl Screen {
         let size = window.inner_size();
         gfx.resize(size.width, size.height);
         let (w, h) = gfx.surface_size();
-        let ppp = zoom(
-            safe_size(gfx.safe, (w, h)),
-            window.scale_factor() as f32,
-            false,
-        );
+        let ppp = zoom(safe_size(gfx.safe, (w, h)), window.scale_factor() as f32);
         let z = ppp / window.scale_factor() as f32;
         // egui's zoom-change pass lays out one frame with the old insets: draw once more after it.
         if self.p.ctx.zoom_factor() != z {
@@ -1349,7 +1010,7 @@ pub fn resend_atlas(ctx: &egui::Context, pending: &mut egui::TexturesDelta) {
 fn new_ctx(model: &Model) -> egui::Context {
     let ctx = egui::Context::default();
     ctx.set_visuals(egui::Visuals::dark());
-    crate::theme::apply(&ctx, crate::theme::Density::new(model.touch));
+    crate::theme::apply(&ctx, crate::theme::Density::new());
     let font = model.row("font").value.text();
     i18n::install_fonts(&ctx, Some(font.as_str()).filter(|f| !f.is_empty()));
     ctx
@@ -1469,8 +1130,6 @@ pub struct ShotOpts {
     // The OS scale.
     pub density: f32,
     pub probe: Probe,
-    // A touch screen (phone sizes).
-    pub touch: bool,
 }
 
 impl Default for ShotOpts {
@@ -1478,7 +1137,6 @@ impl Default for ShotOpts {
         Self {
             density: 1.0,
             probe: Probe::None,
-            touch: false,
         }
     }
 }
@@ -1504,7 +1162,7 @@ fn probe_events(probe: Probe, i: u32, screen: egui::Vec2) -> Vec<egui::Event> {
 
 // Input of offscreen pass `i` of a w×h px window.
 fn shot_input(i: u32, (w, h): (u32, u32), safe: SafeArea, o: &ShotOpts) -> egui::RawInput {
-    let ppp = zoom(safe_size(safe, (w, h)), o.density, o.touch);
+    let ppp = zoom(safe_size(safe, (w, h)), o.density);
     let mut raw = egui::RawInput {
         screen_rect: Some(egui::Rect::from_min_size(
             egui::Pos2::ZERO,
@@ -1530,8 +1188,6 @@ pub fn render_image(
     safe: SafeArea,
     o: &ShotOpts,
 ) -> image::RgbaImage {
-    let mut model = model;
-    model.touch = o.touch;
     let mut s = Painter::new(gfx, model);
     let tex = gfx.device.create_texture(&wgpu::TextureDescriptor {
         label: Some("launcher shot"),
@@ -1564,7 +1220,7 @@ pub fn render_image(
     gfx.read_texture(enc.unwrap(), &tex)
 }
 
-// Lists of one view that an input cannot scroll to their end: finger drags (touch screens), the wheel and keys.
+// Lists of one view that an input cannot scroll to their end: the wheel and keys.
 pub fn check_reach(
     make: impl Fn() -> Model,
     size: (u32, u32),
@@ -1573,12 +1229,8 @@ pub fn check_reach(
 ) -> Vec<crate::uicheck::Issue> {
     use crate::uicheck::{self as uc, Issue, Kind};
     let mut out = Vec::new();
-    for how in ["touch", "wheel", "keys"] {
-        if how == "touch" && !o.touch {
-            continue;
-        }
+    for how in ["wheel", "keys"] {
         let mut model = make();
-        model.touch = o.touch;
         let ctx = new_ctx(&model);
         let pass = |model: &mut Model, i: u32, events: Vec<egui::Event>| {
             let mut raw = shot_input(i.min(SHOT_PASSES), size, safe, o);
@@ -1605,7 +1257,6 @@ pub fn check_reach(
             let v = scrolls.iter().find(|s| !s.at_end).map(|s| s.viewport);
             let v = v.unwrap_or(egui::Rect::NOTHING);
             let events = match how {
-                "touch" => uc::swipe(k % 41, v.center(), v.height() * 0.7).unwrap_or_default(),
                 "wheel" => vec![
                     egui::Event::PointerMoved(v.center()),
                     egui::Event::MouseWheel {
@@ -1644,7 +1295,6 @@ pub fn check_frame(
     safe: SafeArea,
     o: &ShotOpts,
 ) -> Vec<crate::uicheck::Issue> {
-    model.touch = o.touch;
     let ctx = new_ctx(&model);
     crate::uicheck::mark_stock_slots(&ctx);
     let mut last = None;
@@ -1787,12 +1437,8 @@ mod tests {
         let root = std::env::temp_dir().join(format!("th08-bundled-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let exe = root.join("exe");
-        let appdir = root.join("appdir");
-        assert_eq!(
-            bundled_candidates(Some(&exe), Some(&appdir)),
-            [exe.join("game"), appdir.join("usr/share/th08/game")]
-        );
-        assert_eq!(bundled_candidates(None, None), Vec::<PathBuf>::new());
+        assert_eq!(bundled_candidates(Some(&exe)), [exe.join("game")]);
+        assert_eq!(bundled_candidates(None), Vec::<PathBuf>::new());
 
         let user = game_dir(&root, "user");
         let bundled = game_dir(&root, "bundled");
@@ -1820,13 +1466,12 @@ mod tests {
         assert!(matches!(choose_game_dir(&s, some), Choice::Invalid(_)));
 
         let mut s = Settings::default();
-        let found = bundled_candidates(Some(&root.join("none")), Some(&root.join("appimage")))
+        let found = bundled_candidates(Some(&root.join("none")))
             .into_iter()
             .find(|d| is_game_dir(d));
         assert_eq!(found, None);
-        game_dir(&root, "appimage/usr/share/th08/game");
         let ex = game_dir(&root, "exe/game");
-        let found = bundled_candidates(Some(&exe), Some(&root.join("appimage")))
+        let found = bundled_candidates(Some(&exe))
             .into_iter()
             .find(|d| is_game_dir(d));
         assert_eq!(found, Some(ex));
@@ -1929,7 +1574,7 @@ mod tests {
             ..Default::default()
         };
         let s = Settings::game_environment(dirs.clone());
-        let mut m = SettingsStore::port_menu(&s, true);
+        let mut m = SettingsStore::port_menu(&s);
         let shown = m.live_keys();
         for e in ENTRIES {
             if !e.live {
@@ -1943,12 +1588,6 @@ mod tests {
                     e.group,
                     Group::GameData | Group::StartGame | Group::Cheats | Group::Tools
                 ),
-                "{}",
-                e.key
-            );
-            assert_eq!(
-                shown.contains(&e.key),
-                e.shown_on_this_platform(),
                 "{}",
                 e.key
             );
@@ -1968,17 +1607,9 @@ mod tests {
             "font",
             "pack",
             "save_dir",
-            "touch",
         ] {
             assert!(!shown.contains(&k), "{k} shown");
         }
-        let no_touch = SettingsStore::port_menu(&s, false).live_keys();
-        assert!(
-            no_touch
-                .iter()
-                .all(|k| settings::find(k).unwrap().group != Group::Touch)
-        );
-        assert!(shown.contains(&"touch_opacity") && !no_touch.contains(&"touch_opacity"));
 
         let other = |e: &settings::Entry| -> String {
             match e.kind {

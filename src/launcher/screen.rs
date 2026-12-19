@@ -101,10 +101,8 @@ impl Model {
     // (title02.png), so the title is drawn here in serif glyphs, beside the shrine maiden.
     fn art_ui(&mut self, ctx: &egui::Context, p: &Painter, rect: Rect) {
         if matches!(self.nav.art, Art::NotTried) && self.folder_ok() {
-            self.nav.art = match &self.folder {
-                Folder::Native => Art::Loading(load_art(self.game_dir().into())),
-                _ => Art::None,
-            };
+            let Folder::Native = self.folder;
+            self.nav.art = Art::Loading(load_art(self.game_dir().into()));
         }
         if let Art::Loading(rx) = &self.nav.art {
             match rx.try_recv() {
@@ -362,7 +360,7 @@ impl Model {
         i18n::ui(lang, "help_play")
     }
 
-    // The row's mark: the focus bar under key / pad input, a hover band under the pointer, pressed on touch.
+    // The row's mark: the focus bar under key / pad input, a hover band under the pointer.
     fn target(&mut self, ui: &Ui, p: &Painter, band: Rect, t: Target) -> egui::Response {
         let id = Id::unique(("launcher target", format!("{t:?}")));
         let resp = ui.interact(band, id, Sense::click());
@@ -386,16 +384,6 @@ impl Model {
             self.nav.focus = Some(t);
         }
         resp
-    }
-
-    // Touch input: no key hints or key letters, a touch device line.
-    pub(super) fn touch_ui(&self) -> bool {
-        self.touch || self.nav.input.modality == theme::Modality::Touch
-    }
-
-    // Replay `i` shows its actions on a folded list: it was tapped last.
-    pub(super) fn replay_open(&self, i: usize) -> bool {
-        self.nav.focus == Some(Target::Replay(i))
     }
 
     // A row carries the focus bar.
@@ -434,7 +422,7 @@ impl Model {
         let lang = self.lang();
         self.nav
             .input
-            .begin(ui.ctx(), self.touch);
+            .begin(ui.ctx());
         let mut act = self.keys(ui);
         let full = ui.max_rect();
         let screen = ui.ctx().viewport_rect();
@@ -581,7 +569,7 @@ impl Model {
             w * 0.5,
         );
         // Bottom: help line (as tall as its text), hints, device.
-        let shown = if self.nav.input.bar() || self.touch_ui() {
+        let shown = if self.nav.input.bar() {
             self.nav.focus
         } else {
             self.nav.input.hovered()
@@ -591,11 +579,7 @@ impl Model {
         let help_h = help_g.size().y.max(SMALL * 1.3);
         // Touch has no key hints: the help line takes the bottom.
         let hint_y = full.max.y - if compact { 28.0 } else { 34.0 };
-        let help_y = if self.touch_ui() {
-            full.max.y - help_h - 10.0
-        } else {
-            hint_y - help_h - if compact { 10.0 } else { 20.0 }
-        };
+        let help_y = hint_y - help_h - if compact { 10.0 } else { 20.0 };
         let bottom = help_y - if compact { 8.0 } else { 14.0 };
         theme::rule(&p, egui::Rangef::new(x, right), bottom);
         let content = Rect::from_x_y_ranges(panel.min.x + 4.0..=screen.max.x, y..=bottom - 2.0);
@@ -609,7 +593,6 @@ impl Model {
             act = Some(a);
         }
         theme::shadowed(&p, pos2(x, help_y), help_g, theme::HELP_HI);
-        let touch = self.touch_ui();
         let mut hints = vec![
             ("↑↓", i18n::ui(lang, "hint_move")),
             ("←→", i18n::ui(lang, "hint_change")),
@@ -621,26 +604,15 @@ impl Model {
         {
             hints.push(("Esc", i18n::ui(lang, "hint_quit")));
         }
-        if touch {
-            hints.clear();
-        }
         let hw = theme::key_hints_fit(&p, pos2(x, hint_y), &hints, HINT, w);
         let dev = p.layout_no_wrap(
-            i18n::ui(
-                lang,
-                if touch {
-                    "device_touch"
-                } else {
-                    "device_keyboard"
-                },
-            )
-            .to_string(),
+            i18n::ui(lang, "device_keyboard").to_string(),
             theme::sans(HINT),
             theme::HELP,
         );
         let dw = dev.size().x;
         // The input device at the right end of the hints line, when there is room for it.
-        if !touch && hw + 24.0 + dw <= w {
+        if hw + 24.0 + dw <= w {
             theme::shadowed(&p, pos2(right - dw, hint_y), dev, theme::HELP);
         }
         self.nav.moved = false;
@@ -659,7 +631,7 @@ impl Model {
         if error {
             self.nav
                 .input
-                .begin(ui.ctx(), self.touch);
+                .begin(ui.ctx());
         }
         let dir = self.game_dir().to_string();
         let mut act = if error { self.keys(ui) } else { None };
@@ -716,9 +688,8 @@ impl Model {
             self.nav.input.modality = theme::Modality::Keys;
         }
         // Bottom up: hints, the help line; the cause, the details and the rows scroll above them.
-        let touch = self.touch_ui();
         let hint_y = full.max.y - if compact { 28.0 } else { 34.0 };
-        let shown = if self.nav.input.bar() || touch {
+        let shown = if self.nav.input.bar() {
             self.nav.focus
         } else {
             self.nav.input.hovered()
@@ -730,11 +701,7 @@ impl Model {
         };
         let help_g = theme::wrap(&p, help, theme::sans(SMALL), theme::HELP_HI, w);
         let help_h = help_g.size().y.max(SMALL * 1.3);
-        let help_y = if touch {
-            full.max.y - help_h - 10.0
-        } else {
-            hint_y - help_h - if compact { 10.0 } else { 20.0 }
-        };
+        let help_y = hint_y - help_h - if compact { 10.0 } else { 20.0 };
         let bottom = help_y - if compact { 8.0 } else { 14.0 };
         theme::rule(&p, egui::Rangef::new(x, right), bottom);
         self.nav.order.clear();
@@ -816,9 +783,7 @@ impl Model {
         {
             hints.push(("Esc", i18n::ui(lang, "hint_quit")));
         }
-        if !touch {
-            theme::key_hints_fit(&p, pos2(x, hint_y), &hints, HINT, w);
-        }
+        theme::key_hints_fit(&p, pos2(x, hint_y), &hints, HINT, w);
         self.nav.moved = false;
         if self.nav.input.end() {
             ui.ctx().request_repaint();
@@ -871,10 +836,7 @@ impl Model {
         );
         ui.ctx().request_repaint();
         let mut hy = ly + 22.0;
-        if let Some(h) = hint
-            && !self.touch_ui()
-            
-        {
+        if let Some(h) = hint {
             theme::key_hints(p, pos2(x, hy), &[("Shift", h)], SMALL);
             hy += SMALL * 2.2;
         }
@@ -884,18 +846,13 @@ impl Model {
         }
     }
 
-    // Play, the primary action: white and large at rest, the focus marker only while it has the focus; on touch,
-    // where no row has a marker, the plain band. True when clicked.
+    // Play, the primary action: white and large at rest, the focus marker only while it has the focus.
     fn play_row(&mut self, ui: &Ui, p: &Painter, r: Rect, band: Rect, lang: Lang) -> bool {
         let resp = self.target(ui, p, band, Target::Play);
         let ok = self.can_play();
         let bar = self.nav.input.bar() && self.nav.focus == Some(Target::Play);
-        let resting_band = ok && self.touch_ui() && !self.nav.input.bar();
-        if resting_band && !resp.is_pointer_button_down_on() {
-            p.rect_filled(band, 0.0, theme::BAND);
-        }
         let color = if ok { theme::TEXT_HI } else { theme::DISABLED };
-        let glow = ok && (bar || self.shows(Target::Play) || resting_band);
+        let glow = ok && (bar || self.shows(Target::Play));
         text_in(
             p,
             r,
@@ -939,17 +896,13 @@ impl Model {
                     tilde(&t)
                 }
             }
-            Folder::Web(n) if n.is_empty() => i18n::ui(lang, "no_files").into(),
-            Folder::Web(n) => n.join(", "),
         };
-        let native = matches!(self.folder, Folder::Native)
-            ;
         let change = p.layout_no_wrap(
             theme::latin_ellipsis(i18n::ui(lang, "change")).into_owned(),
             theme::serif(ROW),
             color,
         );
-        let cw = if native { change.size().x + 16.0 } else { 0.0 };
+        let cw = change.size().x + 16.0;
         let px = r.min.x + label_w;
         let pw = r.max.x - px - cw;
         let pg = p.layout_no_wrap(fit_path(p, &path, pw), theme::sans(SMALL), theme::HELP_HI);
@@ -972,7 +925,7 @@ impl Model {
         let top = r.center().y - (ph + 2.0 + sg.size().y) / 2.0;
         theme::shadowed(p, pos2(px, top), pg, theme::HELP_HI);
         theme::shadowed(p, pos2(px, top + ph + 2.0), sg, sc);
-        if native {
+        {
             let cr = Rect::from_min_size(
                 pos2(
                     r.max.x - change.size().x,
@@ -1002,11 +955,7 @@ impl Model {
                 .x + 28.0
             })
             .sum();
-        let keys = if self.touch_ui() {
-            0.0
-        } else {
-            theme::keycap_w(p, "Q", HINT) + theme::keycap_w(p, "E", HINT) + 4.0
-        };
+        let keys = theme::keycap_w(p, "Q", HINT) + theme::keycap_w(p, "E", HINT) + 4.0;
         words - 28.0 + keys
     }
 
@@ -1023,11 +972,8 @@ impl Model {
                 .y
                 / 2.0;
         let key = |p: &Painter, x: f32, k: &str| -> f32 { theme::keycap_at(p, x, cy, k, HINT) };
-        let keys = !self.touch_ui();
         let mut x = at.x;
-        if keys {
-            x += key(p, x, "Q") + 16.0;
-        }
+        x += key(p, x, "Q") + 16.0;
         for (t, id) in all {
             let sel = self.tab == t;
             let col = if sel { theme::TEXT_HI } else { theme::HELP };
@@ -1051,14 +997,11 @@ impl Model {
             }
             x += gw + 28.0;
         }
-        if keys {
-            key(p, x - 12.0, "E");
-        }
+        key(p, x - 12.0, "E");
     }
 
     // The tab's content in the scrolling area under the tabs.
     fn content_ui(&mut self, ui: &mut Ui, x: f32, w: f32, lang: Lang) -> Option<Action> {
-        let mut act = None;
         let left = x - ui.max_rect().min.x;
         match self.tab {
             super::Tab::Replays => {
@@ -1085,9 +1028,6 @@ impl Model {
                     self.folder_row(ui, &p, row, lang, resp.clicked());
                 }
                 padded(ui, left, w, |ui| {
-                    if let Some(a) = self.update_ui(ui, lang) {
-                        act = Some(a);
-                    }
                     self.last_error_ui(ui, lang);
                     if !self.dev {
                         let active: Vec<&str> = self
@@ -1123,7 +1063,7 @@ impl Model {
             });
         crate::uicheck::note_scroll(ui.ctx(), &out, ui.max_rect());
         theme::scroll_edges(ui, &out);
-        act
+        None
     }
 
     // One group: its title as a lavender caption, then its rows.
@@ -1156,12 +1096,6 @@ impl Model {
                         Vec::new()
                     };
                     self.setting_row(ui, i, x, w, lang, &x_extra);
-                }
-                if g == Group::Language && self.live.is_none() {
-                    padded(ui, left, w, |ui| {
-                        ui.add_space(6.0);
-                        self.translations_ui(ui, lang);
-                    });
                 }
             }
         }
@@ -1360,7 +1294,6 @@ impl Model {
 
     // Saves: export / import and whether an import takes the settings too, as rows under their caption.
     fn saves_rows(&mut self, ui: &mut Ui, x: f32, w: f32, lang: Lang) {
-        self.poll_saves(ui, lang);
         caption(ui, x, w, i18n::ui(lang, "saves_title"));
         let full = ui.max_rect();
         let label_w = self.nav.label_w;

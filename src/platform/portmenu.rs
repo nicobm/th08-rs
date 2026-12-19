@@ -1,11 +1,9 @@
-//! In-game pause menu, settings and touch layout editor over the held game frame.
+//! In-game pause menu and settings over the held game frame.
 
 pub use scene_card::check::{self as scene_check, render_image};
 mod scene_card;
 
 use super::hitbox::Hitboxes;
-use super::touch::{TouchConfig, TouchLayout};
-use super::touchedit::{EditOut, TouchEdit};
 use crate::i18n::{self, Lang};
 use crate::launcher::{self, Action};
 pub use crate::menu_model::Nav;
@@ -55,17 +53,15 @@ impl Nav {
 
 }
 
-// Where the card goes: the right pillar beside the moved picture, a column over the 4:3 playfield, or the side
-// bars of a wide touch screen.
+// Where the card goes: the right pillar beside the moved picture or a column over the 4:3 playfield.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shape {
     Pillar,
     Column,
-    Split,
 }
 
 // Where and how big the menu is for one window. A point is one pixel of the mock-up at its reference size
-// (1920×1080 pillar and phone, 1280×960 column), so the menu scales with the game picture.
+// (1920×1080 pillar, 1280×960 column), so the menu scales with the game picture.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Layout {
     // Window px per point.
@@ -77,19 +73,12 @@ pub struct Layout {
     pub frame: [f32; 4],
     // The window's scale factor (dp → px).
     pub density: f32,
-    pub touch: bool,
-    // The layout editor's px per point.
-    pub edit_ppp: f32,
 }
 
 // Pillar width at the reference size, points.
 const PILLAR: f32 = 480.0;
-// A phone side bar's least width, points.
-const SPLIT_BAR: f32 = 420.0;
 // The picture may shrink to this share of its full size to make room for the pillar.
 const SHEET_MIN_PICTURE: f32 = 0.8;
-// Touch: 120 points are at least 48 dp.
-const TOUCH_PX_PER_DP: f32 = 2.5;
 
 // `Gfx::frame_rect` for a safe area.
 fn frame_in(safe: SafeArea, (w, h): (u32, u32), integer: bool) -> [f32; 4] {
@@ -111,47 +100,21 @@ fn frame_in(safe: SafeArea, (w, h): (u32, u32), integer: bool) -> [f32; 4] {
     clippy::cast_sign_loss,
     reason = "the pillar is narrower than the safe width"
 )]
-// `density`: the window's scale factor; `touch`: a touch screen is the main input; `integer`: integer scaling.
-pub fn layout(
-    safe: SafeArea,
-    (w, h): (u32, u32),
-    density: f32,
-    touch: bool,
-    integer: bool,
-) -> Layout {
+// `density`: the window's scale factor; `integer`: integer scaling.
+pub fn layout(safe: SafeArea, (w, h): (u32, u32), density: f32, integer: bool) -> Layout {
     let [_, _, sw, sh] = safe.rect(w, h);
     let fit = |width: f32| (width / 640.0).min(sh / 480.0);
     let f = fit(sw);
-    let floor = if touch {
-        density / TOUCH_PX_PER_DP
-    } else {
-        density * 0.6
-    };
-    let edit_ppp = super::ui_scale(sw, sh, density, touch);
+    let floor = density * 0.6;
     let mk = |shape, ppp: f32, picture| Layout {
         ppp,
         shape,
         picture,
         frame: frame_in(picture, (w, h), integer),
         density,
-        touch,
-        edit_ppp,
     };
     if sw > sh {
         let u = (f / 2.25).max(floor);
-        // Every landscape phone gets the side bars: the picture shrinks (down to `SHEET_MIN_PICTURE`) until both
-        // bars are `SPLIT_BAR` points wide.
-        let bar = SPLIT_BAR * u;
-        if touch && fit(sw - 2.0 * bar) >= SHEET_MIN_PICTURE * f {
-            let room = (sw - 640.0 * f) / 2.0;
-            let inset = if room >= bar { 0 } else { bar.ceil() as u32 };
-            let picture = SafeArea {
-                left: safe.left + inset,
-                right: safe.right + inset,
-                ..safe
-            };
-            return mk(Shape::Split, u, picture);
-        }
         let rest = sw - PILLAR * u;
         if rest > 0.0 && fit(rest) >= SHEET_MIN_PICTURE * f && sh / u >= 600.0 {
             let free = (sw - (640.0 * fit(rest)).floor()).max(PILLAR * u).floor();
@@ -207,10 +170,6 @@ pub struct PortMenu {
     pub no_saves: bool,
     // The paused stage, difficulty and team (`stage_line`), the heading's caption.
     pub stage: Option<StageLine>,
-    // The live overlay settings (None: no overlay, no layout editor), the open editor, a saved layout not yet taken.
-    touch: Option<TouchConfig>,
-    edit: Option<TouchEdit>,
-    saved: Option<TouchLayout>,
     // Key / pad presses since the last pass.
     navs: Vec<Nav>,
     mods: winit::keyboard::ModifiersState,
@@ -254,7 +213,7 @@ impl SceneCard {
             self.invalidate(menu);
             return true;
         }
-        let screen = Shown::current(menu, false);
+        let screen = Shown::current(menu);
         let was_animating = menu.animating();
         self.effects
             .extend(self.pointer.event(ev, self.shown.as_ref(), menu));
@@ -263,7 +222,7 @@ impl SceneCard {
             (_, false) => self.scroll_frame = None,
             _ => {}
         }
-        if screen != Shown::current(menu, false) {
+        if screen != Shown::current(menu) {
             self.invalidate(menu);
         }
         false
@@ -276,14 +235,11 @@ enum Shown {
     Card,
     Confirm,
     Settings(usize),
-    Layout,
 }
 
 impl Shown {
-    fn current(menu: &MenuModel, editing: bool) -> Self {
-        if editing {
-            Self::Layout
-        } else if menu.page() == Page::Settings {
+    fn current(menu: &MenuModel) -> Self {
+        if menu.page() == Page::Settings {
             Self::Settings(menu.tab())
         } else if menu.ask().is_some() {
             Self::Confirm
@@ -297,7 +253,6 @@ impl Shown {
             Self::Card => "card",
             Self::Confirm => "confirm",
             Self::Settings(_) => "settings",
-            Self::Layout => "layout",
         }
     }
 }
@@ -306,13 +261,13 @@ fn prepare_frame(menu: &mut MenuModel, navs: &mut Vec<Nav>, card: &mut SceneCard
     if navs.is_empty() {
         return Vec::new();
     }
-    let screen = Shown::current(menu, false);
+    let screen = Shown::current(menu);
     menu.cancel_drag();
     let effects = navs
         .drain(..)
         .flat_map(|nav| menu.apply(Input::Nav(nav)))
         .collect();
-    if screen == Shown::current(menu, false) {
+    if screen == Shown::current(menu) {
         card.pointer.cancel();
     } else {
         card.invalidate(menu);
@@ -321,15 +276,10 @@ fn prepare_frame(menu: &mut MenuModel, navs: &mut Vec<Nav>, card: &mut SceneCard
 }
 
 impl PortMenu {
-    pub fn new(s: &Settings, touch: Option<TouchConfig>) -> Self {
-        let modality = if touch.is_some() {
-            Modality::Touch
-        } else {
-            Modality::Keys
-        };
+    pub fn new(s: &Settings) -> Self {
         let menu = MenuModel::new(
-            crate::settings_store::SettingsStore::port_menu(s, touch.is_some()),
-            modality,
+            crate::settings_store::SettingsStore::port_menu(s),
+            Modality::Keys,
         );
         Self {
             menu,
@@ -342,9 +292,6 @@ impl PortMenu {
             speed: None,
             no_saves: false,
             stage: None,
-            touch,
-            edit: None,
-            saved: None,
             navs: Vec::new(),
             mods: winit::keyboard::ModifiersState::empty(),
             scene: SceneCard::default(),
@@ -354,27 +301,20 @@ impl PortMenu {
     }
 
     pub fn request_frames(&mut self, window: &Window, blit: BlitOptions) {
-        let view_key = if self.edit.is_some() {
-            1 << 62
-        } else {
-            self.scene
-                .pointer
-                .pressed()
-                .map_or(0, |tag| u64::from(tag) + 1)
-        };
+        let view_key = self
+            .scene
+            .pointer
+            .pressed()
+            .map_or(0, |tag| u64::from(tag) + 1);
         self.menu.set_view_key(view_key);
-        let held = if let Some(edit) = &self.edit {
-            edit.blit_needs_frame(blit)
-        } else {
-            self.scene.blit_needs_frame(blit)
-        };
+        let held = self.scene.blit_needs_frame(blit);
         if self.menu.take_frame() | held | std::mem::take(&mut self.retry) {
             window.request_redraw();
         }
     }
 
     fn input_view(&self) -> Shown {
-        Shown::current(&self.menu, self.edit.is_some())
+        Shown::current(&self.menu)
     }
 
     fn sync_pointer_view(&mut self) {
@@ -388,24 +328,15 @@ impl PortMenu {
         }
     }
 
-    // Esc: closes the layout editor, the settings page or the Retry / Quit question; false when the menu itself
-    // should close.
+    // Esc: closes the settings page or the Retry / Quit question; false when the menu itself should close.
     pub fn back(&mut self) -> bool {
         self.scene.invalidate(&mut self.menu);
-        if self.edit.take().is_some() {
-            return true;
-        }
         self.menu.back()
-    }
-
-    // The layout editor is open (F1 / Select then close it first).
-    pub fn editing(&self) -> bool {
-        self.edit.is_some()
     }
 
     // A gamepad button press (`joystick` order); true when the menu needs a redraw.
     pub fn pad_button(&mut self, i: usize) -> bool {
-        let n = Nav::of_button(i).filter(|_| self.edit.is_none());
+        let n = Nav::of_button(i);
         self.navs.extend(n);
         n.is_some()
     }
@@ -425,26 +356,9 @@ impl PortMenu {
         self.menu.store.save_changes();
     }
 
-    // A layout the editor saved since the last call.
-    pub fn take_layout(&mut self) -> Option<TouchLayout> {
-        self.saved.take()
-    }
-
     pub fn on_event(&mut self, ev: &WindowEvent) -> bool {
         if let WindowEvent::ModifiersChanged(m) = ev {
             self.mods = m.state();
-        }
-        if let Some(edit) = &mut self.edit {
-            self.scene.pointer.event(ev, None, &mut self.menu);
-            if let WindowEvent::Focused(focused) = ev {
-                self.scene.unfocused = !focused;
-            }
-            let mouse = self.scene.pointer.mouse().map(|p| p.cast::<f32>().into());
-            let (redraw, done) = edit.on_event(ev, mouse, self.mods);
-            if let Some(done) = done {
-                self.finish_edit(done);
-            }
-            return redraw;
         }
         if let WindowEvent::KeyboardInput { event, .. } = ev {
             let n = match event.physical_key {
@@ -494,30 +408,24 @@ impl PortMenu {
         gfx.resize(size.width, size.height);
         let (w, h) = gfx.surface_size();
         let s = gfx.safe;
-        let touch_ui = self.touch.is_some();
         let lay = layout(
             s,
             (w, h),
             window.scale_factor() as f32,
-            touch_ui,
             gfx.blit_options.integer,
         );
         let todo = std::mem::take(&mut self.scene.effects);
         if let Some(action) = self.run_dos(todo, gfx) {
             return Some(action);
         }
-        self.menu.set_context(self.menu_state(gfx).context(&lay));
+        self.menu.set_context(self.menu_state(gfx).context());
         let todo = prepare_frame(&mut self.menu, &mut self.navs, &mut self.scene);
         if let Some(action) = self.run_dos(todo, gfx) {
             return Some(action);
         }
         self.sync_pointer_view();
         self.scene.input_view = Some(self.input_view());
-        if self.edit.is_some() {
-            self.redraw_editor(gfx, lay, window.scale_factor());
-        } else {
-            self.redraw_scene(gfx, lay);
-        }
+        self.redraw_scene(gfx, lay);
         None
     }
 
@@ -547,12 +455,6 @@ impl PortMenu {
             match d {
                 Effect::SettingsChanged => self.changed = true,
                 Effect::Hitboxes(to) => super::hitbox::set_mode(gfx, to),
-                Effect::EditLayout => {
-                    if let Some(t) = &self.touch {
-                        self.scene.invalidate(&mut self.menu);
-                        self.edit = Some(TouchEdit::new(t.clone()));
-                    }
-                }
                 _ => {}
             }
         }
@@ -562,7 +464,6 @@ impl PortMenu {
     fn menu_state(&self, gfx: &mut Gfx) -> MenuState<'_> {
         MenuState {
             pad: self.controller.as_deref(),
-            touch: self.touch.is_some(),
             cheats: &self.cheats,
             hitboxes: super::hitbox::mode(gfx),
             status: self.status.as_deref(),
@@ -571,31 +472,6 @@ impl PortMenu {
             quit: self.quit_ok,
             stage: self.stage.as_ref(),
         }
-    }
-
-    fn finish_edit(&mut self, done: EditOut) {
-        if let EditOut::Save(layout) = done {
-            if let Some(touch) = &mut self.touch {
-                touch.layout = layout.clone();
-            }
-            self.saved = Some(layout);
-        }
-        self.edit = None;
-    }
-
-    fn redraw_editor(&mut self, gfx: &mut Gfx, lay: Layout, density: f64) {
-        self.menu.set_moved(false);
-        let edit = self.edit.as_mut().expect("active editor");
-        edit.set_window(gfx.surface_size(), density, gfx.safe, lay.edit_ppp);
-        gfx.recover_if_lost();
-        let measure = gfx.scene_renderer().expect("Scene renderer").measure();
-        let scene = edit.scene(self.menu.store.lang(), measure);
-        let shown = gfx.present_scene(&scene);
-        if shown {
-            edit.presented(scene, gfx.blit_options);
-            self.note_shown(Shown::Layout);
-        }
-        self.retry = !shown;
     }
 
     fn redraw_scene(&mut self, gfx: &mut Gfx, lay: Layout) {
@@ -610,7 +486,6 @@ impl PortMenu {
                 safe,
                 size,
                 state: self.menu_state(gfx),
-                pressed: self.scene.pointer.pressed(),
             };
             let measure = gfx.scene_renderer().expect("Scene renderer").measure();
             Some(scene_card::CardLayout::new(&self.menu, &metrics, measure))
@@ -620,13 +495,7 @@ impl PortMenu {
         let geometry = if let Some(page) = &settings {
             Some(page.geometry.clone())
         } else if self.menu.ask().is_none() {
-            Some(
-                card_layout
-                    .as_ref()
-                    .and_then(scene_card::CardLayout::geometry)
-                    .cloned()
-                    .unwrap_or_default(),
-            )
+            Some(Default::default())
         } else {
             None
         };
@@ -647,27 +516,23 @@ impl PortMenu {
             }
         }
         self.menu.set_moved(false);
-        let pressed = self.scene.pointer.pressed();
         let metrics = scene_card::Metrics {
             lay,
             safe,
             size,
             state: self.menu_state(gfx),
-            pressed,
         };
         let measure = gfx.scene_renderer().expect("Scene renderer").measure();
         let scene = if let Some(page) = settings {
             page.scene(&self.menu, &metrics, measure)
         } else {
-            card_layout
-                .expect("pause card")
-                .scene(&self.menu, &metrics, measure)
+            card_layout.expect("pause card").scene()
         };
         gfx.safe = lay.picture;
         let shown = gfx.present_scene(&scene);
         gfx.safe = safe;
         if shown {
-            let showing = Shown::current(&self.menu, false);
+            let showing = Shown::current(&self.menu);
             let card = &mut self.scene;
             card.shown_blit = Some(gfx.blit_options);
             if scene_card::pointer::list_region(&scene).is_some() && !card.unfocused {
@@ -680,10 +545,9 @@ impl PortMenu {
     }
 }
 
-// What the card shows; `touch`: the overlay is on; `quit`: Retry and Quit are offered.
+// What the card shows; `quit`: Retry and Quit are offered.
 struct MenuState<'a> {
     pad: Option<&'a str>,
-    touch: bool,
     cheats: &'a [&'static str],
     hitboxes: Hitboxes,
     status: Option<&'a str>,
@@ -694,15 +558,13 @@ struct MenuState<'a> {
 }
 
 impl MenuState<'_> {
-    fn context(&self, lay: &Layout) -> Context {
+    fn context(&self) -> Context {
         Context {
-            overlay: self.touch,
-            touch_screen: lay.touch,
             hitboxes: self.hitboxes,
             speed: self.speed,
             rates: &crate::transport::SLOW,
             quit: self.quit,
-            split: lay.shape == Shape::Split,
+            split: false,
         }
     }
 }
@@ -746,7 +608,6 @@ impl Words {
             Item::Volume => self.ui("volume"),
             Item::Speed => self.ui("slow_motion"),
             Item::Screenshot => self.ui("screenshot"),
-            Item::TouchLayout => self.ui("touch_layout"),
             Item::Settings => self.ui("settings_heading"),
             Item::Retry => self.ui("retry_title"),
             Item::Quit => self.ui("quit_title"),
@@ -775,7 +636,6 @@ impl Words {
             }
             Item::Speed => self.ui("help_speed"),
             Item::Screenshot => self.ui("help_screenshot"),
-            Item::TouchLayout => self.ui("help_touch_layout"),
             Item::Settings => self.ui("help_settings"),
             Item::Retry => self.ui("help_retry"),
             Item::Quit => self.ui("help_quit"),
@@ -808,10 +668,9 @@ impl Words {
         })
     }
 
-    fn device(&self, m: &MenuState<'_>, lay: &Layout) -> String {
+    fn device(&self, m: &MenuState<'_>) -> String {
         let dev = match m.pad {
             Some(p) => p.to_string(),
-            None if lay.touch => self.ui("device_touch").into(),
             None => self.ui("device_keyboard").into(),
         };
         format!("{dev} · {}", version(self.lang))
@@ -856,7 +715,7 @@ fn version(lang: Lang) -> String {
     i18n::ui_fmt(lang, "version", &[("version", launcher::short_version())])
 }
 
-// Key hints: plain glyphs on keyboard, A / B discs on a pad, none on touch.
+// Key hints: plain glyphs on keyboard, A / B discs on a pad.
 enum Hints {
     Card,
     Confirm,
@@ -866,12 +725,8 @@ enum Hints {
 fn hint_items(
     w: &Words,
     m: &MenuState<'_>,
-    lay: &Layout,
     which: &Hints,
 ) -> Vec<(String, &'static str)> {
-    if m.pad.is_none() && lay.touch {
-        return Vec::new();
-    }
     let pad = m.pad.is_some();
     let k = |key: &str, pad_key: &str| -> String { if pad { pad_key } else { key }.to_string() };
     let mut v = vec![(k("↑↓", "↑↓"), w.ui("hint_move"))];
@@ -959,7 +814,6 @@ fn card_help(menu: &MenuModel, words: &Words) -> &'static str {
 #[derive(Clone, Debug, Default)]
 pub struct Shot {
     pub quit: bool,
-    pub touch: bool,
     // The window's scale factor (dp → px).
     pub density: f32,
     pub pad: Option<String>,
@@ -983,12 +837,12 @@ pub enum ShotAsk {
 
 // Tools: the safe area to capture the game frame in, so it sits where the menu's pillar leaves it.
 pub fn picture_safe(safe: SafeArea, size: (u32, u32), shot: &Shot, integer: bool) -> SafeArea {
-    layout(safe, size, shot.density.max(1.0), shot.touch, integer).picture
+    layout(safe, size, shot.density.max(1.0), integer).picture
 }
 
 // The game frame's window rect (x, y, w, h) inside `picture_safe`.
 pub fn picture_frame(safe: SafeArea, size: (u32, u32), shot: &Shot, integer: bool) -> [f32; 4] {
-    layout(safe, size, shot.density.max(1.0), shot.touch, integer).frame
+    layout(safe, size, shot.density.max(1.0), integer).frame
 }
 
 fn shot_texture(gfx: &Gfx, frame: &image::RgbaImage) -> wgpu::Texture {
@@ -1037,7 +891,7 @@ mod tests {
     use super::*;
 
     fn model() -> crate::settings_store::SettingsStore {
-        crate::settings_store::SettingsStore::port_menu(&Settings::default(), false)
+        crate::settings_store::SettingsStore::port_menu(&Settings::default())
     }
 
     #[test]
@@ -1070,7 +924,7 @@ mod tests {
             menu.open_settings(0);
             let mut queue = vec![nav.unwrap()];
             let effects = prepare_frame(&mut menu, &mut queue, &mut scene);
-            assert_eq!(Shown::current(&menu, false), Shown::Card);
+            assert_eq!(Shown::current(&menu), Shown::Card);
             assert!(scene.shown.is_none());
             assert!(queue.is_empty());
             assert!(!effects.contains(&Effect::Resume));
@@ -1127,54 +981,6 @@ mod tests {
         assert!(card.effects.contains(&Effect::Resume));
     }
 
-    #[test]
-    fn scene_invalidation_drops_the_finger_and_cursor_exit_forgets_the_mouse() {
-        use winit::event::{DeviceId, Touch, TouchPhase};
-        let device_id = DeviceId::dummy();
-        let position = winit::dpi::PhysicalPosition::new(10.0, 10.0);
-        let finger = |id, phase| {
-            WindowEvent::Touch(Touch {
-                device_id,
-                phase,
-                location: position,
-                force: None,
-                id,
-            })
-        };
-        for exit in [
-            WindowEvent::CursorLeft { device_id },
-            WindowEvent::Focused(false),
-        ] {
-            let mut menu = MenuModel::new(model(), Modality::Keys);
-            let mut card = SceneCard {
-                shown: Some(resume_scene(1.0, 0.0)),
-                ..SceneCard::default()
-            };
-            card.on_event(
-                &WindowEvent::CursorMoved {
-                    device_id,
-                    position,
-                },
-                &mut menu,
-            );
-            card.on_event(&finger(1, TouchPhase::Started), &mut menu);
-            card.on_event(&exit, &mut menu);
-            card.invalidate(&mut menu);
-            card.shown = Some(resume_scene(1.0, 0.0));
-
-            assert_eq!(
-                card.pointer.mouse().is_some(),
-                matches!(exit, WindowEvent::Focused(false))
-            );
-            card.on_event(&click(ElementState::Released), &mut menu);
-            card.on_event(&finger(2, TouchPhase::Started), &mut menu);
-            card.on_event(&finger(1, TouchPhase::Ended), &mut menu);
-            assert!(!card.effects.contains(&Effect::Resume));
-            card.on_event(&finger(2, TouchPhase::Ended), &mut menu);
-            assert!(card.effects.contains(&Effect::Resume));
-        }
-    }
-
     // The value controls a row paints: a slider with its number and unit, Off / On words, the choice words.
     #[test]
     fn row_controls() {
@@ -1197,41 +1003,24 @@ mod tests {
         assert!(sel.is_some());
     }
 
-    // Phones split the card into the side bars with 48 dp targets; 16:9 desktops dock the pillar and move the
-    // picture left; 4:3 windows put the column over the playfield.
+    // 16:9 desktops dock the pillar and move the picture left; 4:3 windows put the column over the playfield.
     #[test]
     fn shapes_and_scale() {
-        let phone_safe = SafeArea {
-            left: 112,
-            ..SafeArea::default()
-        };
-        let phone = layout(phone_safe, (2400, 1080), 2.625, true, false);
-        assert_eq!(phone.shape, Shape::Split);
-        assert!(120.0 * phone.ppp >= 48.0 * 2.625 - 0.01);
-        assert!(phone.font(24.0, 12.0) * phone.ppp >= 12.0 * 2.625 - 0.01);
-        assert!(phone.frame[0] - 112.0 >= SPLIT_BAR * phone.ppp - 1.0);
-        let small = layout(phone_safe, (1600, 720), 2.0, true, false);
-        assert_eq!(small.shape, Shape::Split);
-        assert!(120.0 * small.ppp >= 48.0 * 2.0 - 0.01);
-        assert!(small.frame[0] - 112.0 >= SPLIT_BAR * small.ppp - 1.0);
-        let portrait = layout(SafeArea::default(), (1080, 2400), 2.625, true, false);
-        assert_eq!(portrait.shape, Shape::Column);
-        assert!(120.0 * portrait.ppp >= 48.0 * 2.625 - 0.01);
-        let hd = layout(SafeArea::default(), (1920, 1080), 1.0, false, false);
+        let hd = layout(SafeArea::default(), (1920, 1080), 1.0, false);
         assert_eq!(hd.shape, Shape::Pillar);
         assert!((hd.ppp - 1.0).abs() < 1e-4);
         assert_eq!(hd.picture.right, 480);
         assert_eq!(hd.frame, [0.0, 0.0, 1440.0, 1080.0]);
-        let qhd = layout(SafeArea::default(), (2560, 1440), 1.0, false, false);
+        let qhd = layout(SafeArea::default(), (2560, 1440), 1.0, false);
         assert_eq!(qhd.shape, Shape::Pillar);
         assert_eq!(qhd.picture.right, 640);
         for size in [(1280, 960), (800, 600), (640, 480)] {
-            let l = layout(SafeArea::default(), size, 1.0, false, false);
+            let l = layout(SafeArea::default(), size, 1.0, false);
             assert_eq!(l.shape, Shape::Column, "{size:?}");
             assert_eq!(l.picture, SafeArea::default());
         }
         assert!(
-            (layout(SafeArea::default(), (1280, 960), 1.0, false, false).ppp - 1.0).abs() < 1e-4
+            (layout(SafeArea::default(), (1280, 960), 1.0, false).ppp - 1.0).abs() < 1e-4
         );
     }
 }

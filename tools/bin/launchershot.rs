@@ -5,7 +5,7 @@ fn main() {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
         eprintln!(
-            "usage: launchershot OUT.png [WxH] [--developer] [--error=TEXT] [--view=waiting|loading] [--safe=L,T,R,B] [--config=DIR] [--bundled=DIR] [--tr-install=CODE] [--tr-list] [--capture=KEY_ROW] [--pad-capture=PAD_ROW] [--pad-press=PAD_ROW:BUTTON]... [--tab=replays|stats] [--video=ask:RPY|progress:FILE:DONE:TOTAL] [th08 switches]..."
+            "usage: launchershot OUT.png [WxH] [--developer] [--error=TEXT] [--view=waiting|loading] [--safe=L,T,R,B] [--config=DIR] [--bundled=DIR] [--capture=KEY_ROW] [--pad-capture=PAD_ROW] [--pad-press=PAD_ROW:BUTTON]... [--tab=replays|stats] [--video=ask:RPY|progress:FILE:DONE:TOTAL] [th08 switches]..."
         );
         std::process::exit(2);
     }
@@ -49,16 +49,11 @@ fn main() {
             }
         })
         .unwrap_or_default();
-    // Translations: a config folder of its own, a pack installed and the server list loaded before the shot.
+    // A config folder of its own.
     let config = args
         .iter()
         .find_map(|a| a.strip_prefix("--config="))
         .map(std::path::PathBuf::from);
-    let install = args
-        .iter()
-        .find_map(|a| a.strip_prefix("--tr-install="))
-        .map(String::from);
-    let list = args.iter().any(|a| a == "--tr-list");
     // A Keyboard row (`key_bomb`) shown waiting for a key press.
     let capture = args
         .iter()
@@ -111,21 +106,6 @@ fn main() {
     }
     let gfx = pollster::block_on(th08::render::gfx::Gfx::headless()).expect("GPU adapter");
     let mut model = th08::launcher::Model::new(&s, th08::launcher::Folder::Native);
-    if let Some(t) = model.translations() {
-        let wait = |t: &th08::translations::Manager| {
-            while t.busy() {
-                std::thread::sleep(std::time::Duration::from_millis(100));
-            }
-        };
-        if let (Some(code), Some(d)) = (&install, &s.game_dir) {
-            t.install(code, th08::translations::Data::Dir(d.clone()));
-            wait(t);
-        }
-        if list {
-            t.load_list();
-            wait(t);
-        }
-    }
     model.dev |= dev;
     if let Some(k) = capture {
         let Some(e) =
@@ -164,12 +144,10 @@ fn strip_shot_switches(args: &mut Vec<String>) {
         a != "--developer"
             && !a.starts_with("--video=")
             && !a.starts_with("--tab=")
-            && a != "--tr-list"
             && !a.starts_with("--error=")
             && !a.starts_with("--view=")
             && !a.starts_with("--safe=")
             && !a.starts_with("--config=")
-            && !a.starts_with("--tr-install=")
             && !a.starts_with("--bundled=")
             && !a.starts_with("--capture=")
             && !a.starts_with("--pad-capture=")

@@ -1,32 +1,12 @@
-//! Touch controls and gameplay HUD drawn over the blitted frame.
+//! Gameplay HUD drawn over the blitted frame.
 
-use super::touch::{Ctl, Screen, TouchView};
 use crate::i18n::{self, Lang};
-use crate::transport::Action;
 use crate::render::gfx::{Overlay, OverlayLayout};
 use crate::ui::scene::{Color, Face, Polygon, Rect, Ring, Round, Scene, Text};
 use crate::ui::text::{LineMetrics, Measure, wrap_lines};
 
-pub(crate) fn label(lang: Lang, c: Ctl, s: Screen) -> &'static str {
-    let id = match (c, s) {
-        (Ctl::Shot, Screen::Menu) => "touch_ok",
-        (Ctl::Bomb, Screen::Menu) => "touch_back",
-        (Ctl::Shot, Screen::Dialogue) => "touch_next",
-        (Ctl::Move | Ctl::Stick, _) => "touch_move",
-        (Ctl::Shot, _) => "touch_shot",
-        (Ctl::Bomb, _) => "touch_bomb",
-        (Ctl::Focus, _) => "touch_focus",
-        (Ctl::Pause, _) => "touch_pause",
-        (Ctl::Skip, _) => "touch_skip",
-        (Ctl::Auto, _) => "touch_auto",
-        (Ctl::Menu, _) => "touch_menu",
-    };
-    i18n::ui(lang, id)
-}
-
 const FACE: Face = Face::OverlaySans;
 const PINK: Color = Color::rgb(255, 120, 160);
-const CLEAR: Color = Color::rgba(0, 0, 0, 0);
 
 fn rounded(scene: &mut Scene, rect: Rect, radius: f32, color: Color, stroke: Option<f32>) {
     scene.round(Round {
@@ -87,117 +67,6 @@ fn centred_text(
     });
 }
 
-pub struct TouchOverlay {
-    pub view: TouchView,
-    lang: Lang,
-}
-
-impl TouchOverlay {
-    pub fn new(lang: Lang) -> Self {
-        Self {
-            view: TouchView::default(),
-            lang,
-        }
-    }
-}
-
-fn touch_shapes(scene: &mut Scene, v: &TouchView, lang: Lang, measure: &dyn Measure) {
-    let white = Color::WHITE;
-    let stick = |scene: &mut Scene, centre, r, a| {
-        circle(
-            scene,
-            centre,
-            r,
-            white.fade(a * 0.12),
-            Some(Ring {
-                color: white.fade(a * 0.6),
-                width: 2.0,
-            }),
-        );
-    };
-    for (c, lit) in &v.controls {
-        let a = v.opacity * c.opacity;
-        let r = c.half[0];
-        match c.ctl {
-            Ctl::Move => {}
-            Ctl::Stick => {
-                stick(scene, c.centre, r, a);
-                circle(scene, c.centre, r * 0.3, white.fade(a * 0.25), None);
-            }
-            _ => {
-                let fill = if *lit {
-                    PINK.fade(a * 0.7)
-                } else {
-                    white.fade(a * 0.18)
-                };
-                circle(
-                    scene,
-                    c.centre,
-                    r,
-                    fill,
-                    Some(Ring {
-                        color: white.fade(a * 0.8),
-                        width: 2.0,
-                    }),
-                );
-                centred_text(
-                    scene,
-                    measure,
-                    c.centre,
-                    label(lang, c.ctl, v.screen),
-                    ((r * 0.42).clamp(8.0, 28.0), 6.0, r * 1.7),
-                    white.fade(a.max(0.3) * 1.6),
-                );
-            }
-        }
-    }
-    if let Some((centre, finger, r)) = v.finger {
-        let a = v.opacity;
-        if r > 0.0 {
-            stick(scene, centre, r, a);
-            circle(scene, finger, r * 0.35, PINK.fade(a * 0.7), None);
-        } else {
-            let [x, y] = centre;
-            let [u, v] = finger;
-            let (dx, dy) = (u - x, v - y);
-            let len = (dx * dx + dy * dy).sqrt();
-            if len > 0.0 {
-                let (dx, dy) = (-dy / len, dx / len);
-                scene.polygon(
-                    Polygon::Quad([
-                        [x + dx, y + dy],
-                        [u + dx, v + dy],
-                        [u - dx, v - dy],
-                        [x - dx, y - dy],
-                    ]),
-                    white.fade(a * 0.4),
-                    None,
-                );
-            }
-            circle(
-                scene,
-                finger,
-                18.0,
-                CLEAR,
-                Some(Ring {
-                    color: PINK.fade(a),
-                    width: 2.0,
-                }),
-            );
-        }
-    }
-}
-
-impl Overlay for TouchOverlay {
-    fn append(&self, scene: &mut Scene, _: OverlayLayout, measure: &dyn Measure) {
-        touch_shapes(scene, &self.view, self.lang, measure);
-    }
-
-    fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
-        self
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Corner {
     TopLeft,
@@ -234,12 +103,10 @@ pub struct InputView {
     pub opacity: f32,
 }
 
-// What the port HUD shows: the transport speed label, the touch strip (window px) while a replay plays, toasts and
-// the input display.
+// What the port HUD shows: the transport speed label while a replay plays, toasts and the input display.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TransportView {
     pub label: Option<String>,
-    pub strip_scale: Option<f32>,
     pub paused: bool,
     // A save write failure or screenshot result, shown at the bottom for a few seconds.
     pub toast: Option<String>,
@@ -338,42 +205,6 @@ fn input_shapes(
             (u * 0.7, 0.0, kw * 0.9),
             white.fade(a.max(0.4)),
         );
-    }
-}
-
-fn strip_button(scene: &mut Scene, a: Action, [x, y, w, h]: [f32; 4], paused: bool) {
-    let rect = Rect::new(x, y, w, h);
-    rounded(scene, rect, w * 0.2, Color::WHITE.fade(0.18), None);
-    rounded(scene, rect, w * 0.2, Color::WHITE.fade(0.7), Some(2.0));
-    let (cx, cy) = (x + w / 2.0, y + h / 2.0);
-    let s = w * 0.18;
-    let fill = Color::WHITE.fade(0.9);
-    let tri = |scene: &mut Scene, x: f32, dir: f32| {
-        let (tip, back) = (x + dir * s, x - dir * s);
-        scene.polygon(
-            Polygon::Triangle([[back, cy - s], [tip, cy], [back, cy + s]]),
-            fill,
-            None,
-        );
-    };
-    let bar = |scene: &mut Scene, x: f32| {
-        scene.rect(Rect::new(x - s * 0.25, cy - s, s * 0.5, s * 2.0), fill);
-    };
-    match a {
-        Action::Pause if paused => tri(scene, cx, 1.0),
-        Action::Pause => {
-            bar(scene, cx - s * 0.5);
-            bar(scene, cx + s * 0.5);
-        }
-        Action::Step => {
-            tri(scene, cx - s * 0.4, 1.0);
-            bar(scene, cx + s * 0.9);
-        }
-        Action::Slower | Action::Faster => {
-            let dir = if a == Action::Slower { -1.0 } else { 1.0 };
-            tri(scene, cx - s * 0.5, dir);
-            tri(scene, cx + s * 0.5, dir);
-        }
     }
 }
 
@@ -478,20 +309,10 @@ fn transport_shapes(
             Color::rgba(0, 0, 0, 170),
         );
     }
-    let strip = v
-        .strip_scale
-        .map(|scale| crate::transport::strip(layout.safe, scale));
-    if let Some(strip) = &strip {
-        for (a, r) in strip {
-            strip_button(scene, *a, *r, v.paused);
-        }
-    }
     if let Some(text) = &v.label {
         let size = (target_h / 18.0).clamp(14.0, 40.0);
         let block = HudText::new(text, size, None, measure);
-        let y = strip
-            .as_ref()
-            .map_or(y + size * 0.8, |s| s[0].1[1] + s[0].1[3] + size * 0.4);
+        let y = y + size * 0.8;
         let at = [x + (w - block.width) / 2.0, y];
         block.draw(
             scene,
@@ -523,36 +344,5 @@ impl Overlay for TransportOverlay {
 
     fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
         self
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    // Labels follow the screen; the layout editor's play labels; every language has its own text.
-    #[test]
-    fn labels_per_screen() {
-        let en = |c, s| label(Lang::En, c, s);
-        assert_eq!(en(Ctl::Shot, Screen::Menu), "OK");
-        assert_eq!(en(Ctl::Bomb, Screen::Menu), "BACK");
-        assert_eq!(en(Ctl::Shot, Screen::Play), "SHOT");
-        assert_eq!(en(Ctl::Bomb, Screen::Play), "BOMB");
-        assert_eq!(en(Ctl::Shot, Screen::Dialogue), "NEXT");
-        assert_eq!(en(Ctl::Bomb, Screen::Dialogue), "BOMB");
-        assert_eq!(en(Ctl::Skip, Screen::Dialogue), "SKIP");
-        assert_eq!(en(Ctl::Menu, Screen::Menu), "MENU");
-        assert_eq!(label(Lang::Ja, Ctl::Bomb, Screen::Menu), "戻る");
-        assert_eq!(label(Lang::Ru, Ctl::Shot, Screen::Dialogue), "ДАЛЕЕ");
-        for s in [Screen::Menu, Screen::Play, Screen::Dialogue] {
-            assert!(Ctl::Menu.shown(s) && Ctl::Shot.shown(s) && Ctl::Bomb.shown(s));
-            for c in Ctl::ALL {
-                for lang in Lang::ALL {
-                    assert!(!label(lang, c, s).is_empty());
-                }
-            }
-        }
-        assert!(Ctl::Skip.shown(Screen::Dialogue) && !Ctl::Skip.shown(Screen::Menu));
-        assert!(!Ctl::Focus.shown(Screen::Menu) && !Ctl::Auto.shown(Screen::Menu));
     }
 }

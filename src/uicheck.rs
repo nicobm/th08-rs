@@ -187,41 +187,6 @@ pub fn scrolls(ctx: &egui::Context) -> Vec<Scroll> {
         .unwrap_or_default()
 }
 
-// What a finger sends, as egui-winit reports it: the touch event and the pointer events it emulates.
-pub fn finger(phase: egui::TouchPhase, pos: egui::Pos2) -> Vec<egui::Event> {
-    let button = |pressed| egui::Event::PointerButton {
-        pos,
-        button: egui::PointerButton::Primary,
-        pressed,
-        modifiers: egui::Modifiers::NONE,
-    };
-    let touch = egui::Event::Touch {
-        device_id: egui::TouchDeviceId(0),
-        id: egui::TouchId(0),
-        phase,
-        pos,
-        force: None,
-    };
-    match phase {
-        egui::TouchPhase::Start => vec![touch, egui::Event::PointerMoved(pos), button(true)],
-        egui::TouchPhase::Move => vec![touch, egui::Event::PointerMoved(pos)],
-        _ => vec![touch, button(false), egui::Event::PointerGone],
-    }
-}
-
-// One swipe of `dist` points up from `from`, as the events of each pass from `k`: `None` when it is over.
-pub fn swipe(k: u32, from: egui::Pos2, dist: f32) -> Option<Vec<egui::Event>> {
-    const MOVES: u32 = 8;
-    let at = |i: u32| from - egui::vec2(0.0, dist * i as f32 / MOVES as f32);
-    Some(match k {
-        0 => finger(egui::TouchPhase::Start, from),
-        1..=MOVES => finger(egui::TouchPhase::Move, at(k)),
-        9 => finger(egui::TouchPhase::End, at(MOVES)),
-        10..=40 => Vec::new(),
-        _ => return None,
-    })
-}
-
 // The shapes of a pass whose textures nobody uploads.
 pub fn shapes(mut out: egui::FullOutput) -> Vec<ClippedShape> {
     out.textures_delta.clear();

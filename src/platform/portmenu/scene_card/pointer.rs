@@ -4,23 +4,18 @@ use super::{ACCEPT, CARD_LIST, KEEP, LESS, MORE, PICK, ROW, TRACK_TAG, settings,
 use crate::menu_model::{Effect, Hit, Input, MenuModel, Modality, Page, Target};
 use crate::settings_store::CtlOut;
 use crate::ui::scene::{Hit as Region, Scene};
-use web_time::Instant;
 use winit::dpi::PhysicalPosition;
-use winit::event::{ElementState, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent};
+use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 
 #[derive(Default)]
 pub(in crate::platform::portmenu) struct Pointer {
     mouse: Option<PhysicalPosition<f64>>,
-    finger: Option<u64>,
     grab: Option<Grab>,
 }
 
 struct Grab {
     hit: Region,
     from: [f32; 2],
-    last_y: f32,
-    last_at: Instant,
-    list: bool,
     motion: Motion,
 }
 
@@ -28,7 +23,6 @@ struct Grab {
 enum Motion {
     Still,
     Track,
-    Scroll,
     Cancelled,
 }
 
@@ -50,10 +44,6 @@ impl Event {
 }
 
 impl Pointer {
-    pub(in crate::platform::portmenu) fn mouse(&self) -> Option<PhysicalPosition<f64>> {
-        self.mouse
-    }
-
     pub(in crate::platform::portmenu) fn pressed(&self) -> Option<u32> {
         self.grab
             .as_ref()
@@ -80,7 +70,6 @@ impl Pointer {
     }
 
     pub(in crate::platform::portmenu) fn cancel(&mut self) {
-        self.finger = None;
         self.grab = None;
     }
 
@@ -89,16 +78,6 @@ impl Pointer {
         event: &WindowEvent,
         scene: Option<&Scene>,
         model: &mut MenuModel,
-    ) -> Vec<Effect> {
-        self.event_at(event, scene, model, Instant::now())
-    }
-
-    pub(super) fn event_at(
-        &mut self,
-        event: &WindowEvent,
-        scene: Option<&Scene>,
-        model: &mut MenuModel,
-        now: Instant,
     ) -> Vec<Effect> {
         match event {
             WindowEvent::CursorMoved { position, .. } => {
@@ -119,32 +98,10 @@ impl Pointer {
         let Some(scene) = scene else {
             return Vec::new();
         };
-        let (ev, touch) = match event {
-            WindowEvent::Touch(t) => {
-                let at = [t.location.x as f32, t.location.y as f32];
-                let ev = match t.phase {
-                    TouchPhase::Started if self.finger.is_none() => {
-                        self.finger = Some(t.id);
-                        Event::Down(at)
-                    }
-                    TouchPhase::Moved if self.finger == Some(t.id) => Event::Move(at),
-                    TouchPhase::Ended if self.finger == Some(t.id) => {
-                        self.finger = None;
-                        Event::Up(at)
-                    }
-                    TouchPhase::Cancelled if self.finger == Some(t.id) => {
-                        self.finger = None;
-                        Event::Leave
-                    }
-                    _ => return Vec::new(),
-                };
-                (ev, true)
+        let ev = match event {
+            WindowEvent::CursorMoved { .. } => {
+                Event::Move(self.mouse.expect("cursor moved").cast::<f32>().into())
             }
-            _ if self.finger.is_some() => return Vec::new(),
-            WindowEvent::CursorMoved { .. } => (
-                Event::Move(self.mouse.expect("cursor moved").cast::<f32>().into()),
-                model.context().overlay,
-            ),
             WindowEvent::MouseInput {
                 state,
                 button: MouseButton::Left,
@@ -154,15 +111,12 @@ impl Pointer {
                     return Vec::new();
                 };
                 let at = at.cast::<f32>().into();
-                (
-                    match state {
-                        ElementState::Pressed => Event::Down(at),
-                        ElementState::Released => Event::Up(at),
-                    },
-                    model.context().overlay,
-                )
+                match state {
+                    ElementState::Pressed => Event::Down(at),
+                    ElementState::Released => Event::Up(at),
+                }
             }
-            WindowEvent::CursorLeft { .. } => (Event::Leave, model.context().overlay),
+            WindowEvent::CursorLeft { .. } => Event::Leave,
             WindowEvent::MouseWheel { delta, .. }
                 if self.mouse.is_some_and(|p| {
                     in_list(
@@ -175,7 +129,7 @@ impl Pointer {
                     MouseScrollDelta::LineDelta(_, y) => y * 70.0,
                     MouseScrollDelta::PixelDelta(p) => p.y as f32 / scene.scale,
                 };
-                model.apply(Input::Pointer { touch: false });
+                model.apply(Input::Pointer);
                 model.cancel_drag();
                 model.apply(Input::Disarm);
                 let mut effects = model.apply(Input::Wheel { dy });
@@ -184,18 +138,11 @@ impl Pointer {
             }
             _ => return Vec::new(),
         };
-        self.apply(ev, touch, scene, model, now)
+        self.apply(ev, scene, model)
     }
 
-    fn apply(
-        &mut self,
-        ev: Event,
-        touch: bool,
-        scene: &Scene,
-        model: &mut MenuModel,
-        now: Instant,
-    ) -> Vec<Effect> {
-        let mut effects = model.apply(Input::Pointer { touch });
+    fn apply(&mut self, ev: Event, scene: &Scene, model: &mut MenuModel) -> Vec<Effect> {
+        let mut effects = model.apply(Input::Pointer);
         let at = ev.point().map(|[x, y]| [x / scene.scale, y / scene.scale]);
         let hit = at.and_then(|[x, y]| scene.hit_at(x, y));
         if let Some(t) = hit.and_then(|h| target(h.tag, model)) {
@@ -218,9 +165,6 @@ impl Pointer {
                     Grab {
                         hit,
                         from,
-                        last_y: from[1],
-                        last_at: now,
-                        list,
                         motion: Motion::Still,
                     }
                 });
@@ -233,40 +177,19 @@ impl Pointer {
                     let dy = (y - g.from[1]).abs();
                     if matches!(g.motion, Motion::Still) && dx.max(dy) > 8.0 {
                         effects.extend(model.apply(Input::Disarm));
-                        g.motion = if g.hit.tag & 255 == TRACK_TAG && (dx >= dy || !touch) {
+                        g.motion = if g.hit.tag & 255 == TRACK_TAG && dx >= dy {
                             Motion::Track
-                        } else if g.list && touch && dy > dx {
-                            Motion::Scroll
                         } else {
                             Motion::Cancelled
                         };
                     }
-                    let was_up = matches!(ev, Event::Up(_));
                     let fire = match g.motion {
                         Motion::Track => true,
-                        Motion::Still => was_up && hit.is_some_and(|h| h.tag == g.hit.tag),
-                        Motion::Scroll | Motion::Cancelled => false,
+                        Motion::Still => {
+                            matches!(ev, Event::Up(_)) && hit.is_some_and(|h| h.tag == g.hit.tag)
+                        }
+                        Motion::Cancelled => false,
                     };
-                    if matches!(g.motion, Motion::Scroll) {
-                        let dy = y - g.last_y;
-                        let elapsed = now.saturating_duration_since(g.last_at).as_secs_f32();
-                        if dy != 0.0 {
-                            let dt = elapsed.clamp(1.0 / 240.0, 0.1);
-                            effects.extend(model.apply(Input::Drag { dy, dt }));
-                            effects.extend(model.apply(Input::Settle));
-                            g.last_y = y;
-                            g.last_at = now;
-                        }
-                        if was_up {
-                            let coast = elapsed <= 0.1 || dy != 0.0;
-                            if coast || model.page() == Page::Card {
-                                effects.extend(model.apply(Input::Release { coast }));
-                                effects.extend(model.apply(Input::Settle));
-                            } else {
-                                model.cancel_drag();
-                            }
-                        }
-                    }
                     if fire && let Some(input) = activation(g.hit, model, x, scene) {
                         effects.extend(model.apply(input));
                     }

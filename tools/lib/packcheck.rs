@@ -1,15 +1,16 @@
-//! pack-check: a presentation pack against its font, the translated text layout and the vanilla key set — glyphs
+//! pack-check: a presentation pack against its font and the translated text layout — glyphs
 //! the pack font lacks, per-site overflow (`Raster::render_layout` rules), unknown and unmapped keys.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use anyhow::Result;
-use crate::core::drawlist::TextSite;
+use crate::core::builtin::Builtin;
+use crate::core::drawlist::{Align, TextSite};
+use crate::core::textref::{END_FILES, MSG_FILES};
+use crate::formats::scoredat::CARDS;
 use crate::render::text::{MIN_FIT_SCALE, Overflow, Raster};
 use crate::render::textdb::PackText;
-
-use crate::thcrap::thcrap::{self, Vanilla};
 
 // Strip font size of every text caller (10 §6: font byte 0 → 15; dialogue font_size = 15).
 const SIZE: usize = 15;
@@ -23,7 +24,7 @@ pub struct Summary {
 
 // A builtin printf format with sample arguments (`%d` → zeros of its width, `%s` → a 12-letter word), for widths.
 fn sample(s: &str) -> String {
-    let Ok(specs) = thcrap::printf_specs(s) else {
+    let Ok(specs) = printf_specs(s) else {
         return s.to_string();
     };
     let mut out = s.replace("%%", "%");
@@ -43,6 +44,83 @@ fn sample(s: &str) -> String {
         out = out.replacen(&sp, &r, 1);
     }
     out
+}
+
+// printf conversions of a format (flags, width, precision, conversion), `%%` excluded.
+fn printf_specs(s: &str) -> Result<Vec<String>, String> {
+    let b = s.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] != b'%' {
+            i += 1;
+            continue;
+        }
+        let st = i;
+        i += 1;
+        while i < b.len() && (b"-0+ #".contains(&b[i]) || b[i].is_ascii_digit() || b[i] == b'.') {
+            i += 1;
+        }
+        match b.get(i) {
+            Some(b'%') if i == st + 1 => {}
+            Some(b'd' | b's') => out.push(s[st..=i].to_string()),
+            _ => return Err(s[st..(i + 1).min(s.len())].to_string()),
+        }
+        i += 1;
+    }
+    Ok(out)
+}
+
+// Every key form a pack may carry, checked structurally: known file / card / builtin names.
+fn key_known(key: &str) -> bool {
+    let parts: Vec<&str> = key.split('/').collect();
+    let num = |s: &str| s.parse::<u32>().is_ok();
+    match parts.as_slice() {
+        ["msg", f, e, n] => {
+            f.strip_suffix(".dat")
+                .is_some_and(|f| MSG_FILES.contains(&f))
+                && num(e)
+                && num(n)
+        }
+        ["spell", c, field] => c
+            .parse::<u16>()
+            .is_ok_and(|c| usize::from(c) < CARDS)
+            && matches!(*field, "name" | "owner" | "comment0" | "comment1"),
+        ["end", f, l] => END_FILES.contains(f) && num(l),
+        ["music", t, "title"] => num(t),
+        ["musiccmt", t, l] => num(t) && num(l),
+        ["builtin", b] => Builtin::all().iter().any(|x| x.key() == *b),
+        _ => false,
+    }
+}
+
+// Where a key is drawn: site, placement and the sprite's right edge.
+fn site_of(key: &str) -> Option<(TextSite, Align, f32)> {
+    let mut p = key.split('/');
+    let kind = p.next()?;
+    let rest = p.next_back().unwrap_or("");
+    Some(match kind {
+        "msg" => (TextSite::Dialogue, Align::Left, 320.0),
+        "spell" if rest == "name" => (TextSite::Spell, Align::Right(320.0), 320.0),
+        "spell" => (TextSite::MenuList, Align::Left, 512.0),
+        "end" => (TextSite::Ending, Align::Left, 512.0),
+        "music" | "musiccmt" => (TextSite::MusicRoom, Align::Left, 512.0),
+        "builtin" => {
+            let b = key.strip_prefix("builtin/")?;
+            if b.starts_with("menu.") {
+                (TextSite::MenuDesc, Align::Centre(256.0), 512.0)
+            } else if b == "spell.resurrection" {
+                (TextSite::Spell, Align::Right(320.0), 320.0)
+            } else if b.starts_with("bomb.") {
+                (TextSite::Spell, Align::Left, 320.0)
+            } else if b.starts_with("music.") || b == "unknown8" {
+                (TextSite::MusicRoom, Align::Left, 512.0)
+            } else {
+                (TextSite::MenuList, Align::Left, 512.0)
+            }
+        }
+        _ => return None,
+    })
 }
 
 // The texts of a pack as the mount reads them: every `text/*.json` object, later files overriding earlier ones.
@@ -82,11 +160,7 @@ struct Site {
     worst: Vec<(f32, String)>,
 }
 
-pub fn check(
-    files: &[(String, Vec<u8>)],
-    vanilla: Option<&Vanilla>,
-    max: usize,
-) -> Result<Summary> {
+pub fn check(files: &[(String, Vec<u8>)], max: usize) -> Result<Summary> {
     let m = crate::packs::mount(files, "pack")?;
     let mut sum = Summary::default();
     let o = &mut sum.text;
@@ -108,9 +182,6 @@ pub fn check(
     let mut r = Raster::new(None, m.text.fonts.clone());
     sum.errors += glyphs(o, &r, &tx, max)?;
     sum.errors += overflow(o, &mut r, &m.text, &tx, max)?;
-    if let Some(v) = vanilla {
-        sum.errors += coverage(o, v, &tx, max)?;
-    }
     Ok(sum)
 }
 
@@ -174,11 +245,11 @@ fn overflow(
     let mut sites: BTreeMap<&'static str, Site> = BTreeMap::new();
     let mut unknown = Vec::new();
     for (k, s) in tx {
-        if !thcrap::key_known(k) {
+        if !key_known(k) {
             unknown.push(k.clone());
             continue;
         }
-        let Some((site, align, edge)) = thcrap::site_of(k) else {
+        let Some((site, align, edge)) = site_of(k) else {
             continue;
         };
         let s = if k.starts_with("builtin/") {
@@ -223,39 +294,6 @@ fn overflow(
     Ok(unknown.len())
 }
 
-// Vanilla slots (th08.dat) the pack leaves untranslated (they show the original), with coverage %, and pack keys
-// with no vanilla slot (returned count).
-fn coverage(
-    o: &mut String,
-    v: &Vanilla,
-    tx: &BTreeMap<String, String>,
-    max: usize,
-) -> Result<usize> {
-    let per = thcrap::coverage(|k| tx.contains_key(k), v);
-    let mut all = v.keys();
-    for k in thcrap::spell_keys() {
-        all.insert(k, String::new());
-    }
-    let missing: Vec<&String> = all.keys().filter(|k| !tx.contains_key(*k)).collect();
-    let stale: Vec<&String> = tx
-        .keys()
-        .filter(|k| thcrap::key_known(k) && !all.contains_key(*k))
-        .collect();
-    writeln!(
-        o,
-        "coverage of the vanilla slots (th08.dat; untranslated slots show the original):"
-    )?;
-    o.push_str(&thcrap::coverage_text(&per));
-    for k in missing.iter().take(max) {
-        writeln!(o, "    unmapped {k}: {}", all[*k])?;
-    }
-    writeln!(o, "keys with no vanilla slot: {}", stale.len())?;
-    for k in stale.iter().take(max) {
-        writeln!(o, "  {k}")?;
-    }
-    Ok(stale.len())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -278,7 +316,7 @@ mod tests {
                 br#"{"msg/msg1a.dat/0/0": "Hi", "bogus/1": "x", "spell/9/name": "Card"}"#.to_vec(),
             ),
         ];
-        let s = check(&files, None, 5).unwrap();
+        let s = check(&files, 5).unwrap();
         assert!(s.text.contains("unknown keys: 1"), "{}", s.text);
         assert!(s.text.contains("dialogue"), "{}", s.text);
         assert!(s.errors >= 1);

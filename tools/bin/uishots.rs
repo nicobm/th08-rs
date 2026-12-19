@@ -58,7 +58,6 @@ struct Size {
     px: (u32, u32),
     density: f32,
     safe: SafeArea,
-    phone: bool,
 }
 
 fn sizes() -> Vec<Size> {
@@ -70,7 +69,6 @@ fn sizes() -> Vec<Size> {
                 px,
                 density: d,
                 safe: SafeArea::default(),
-                phone: false,
             });
         }
     }
@@ -85,14 +83,12 @@ fn sizes() -> Vec<Size> {
         px: (2400, 1080),
         density: 2.75,
         safe: cut(110, 48),
-        phone: true,
     });
     v.push(Size {
         name: "phone1600x720",
         px: (1600, 720),
         density: 2.0,
         safe: cut(72, 32),
-        phone: true,
     });
     v
 }
@@ -247,7 +243,6 @@ const LAUNCHER: [&str; 9] = [
 fn menu_pages(s: &th08::settings::Settings, size: &Size) -> Vec<Page> {
     let card = Shot {
         quit: true,
-        touch: size.phone,
         density: size.density,
         stage: Some(th08::platform::portmenu::StageLine {
             stage: "1",
@@ -290,7 +285,7 @@ fn menu_pages(s: &th08::settings::Settings, size: &Size) -> Vec<Page> {
             },
         ),
     ];
-    let tabs = th08::settings_store::SettingsStore::port_menu(s, size.phone).live_tabs();
+    let tabs = th08::settings_store::SettingsStore::port_menu(s).live_tabs();
     for (tab, group) in tabs.into_iter().enumerate() {
         for (suffix, navs) in [("", Vec::new()), ("_end", vec![Nav::Down; 60])] {
             let name = Box::leak(format!("settings_{}{suffix}", group.id()).into_boxed_str());
@@ -546,7 +541,6 @@ fn main() -> anyhow::Result<()> {
                         let o = |probe| ShotOpts {
                             density: sz.density,
                             probe,
-                            touch: sz.phone,
                         };
                         let (m, probe) = launcher_model(&fx, lang, view, title.as_ref());
                         let mut issues = th08::launcher::check_frame(m, sz.px, sz.safe, &o(probe));

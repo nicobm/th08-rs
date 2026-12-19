@@ -9,7 +9,7 @@ use crate::render::gfx::Gfx;
 use crate::ui::scene::Cmd;
 use crate::ui::text::Shaper;
 use winit::dpi::PhysicalPosition;
-use winit::event::{DeviceId, Touch, TouchPhase, WindowEvent};
+use winit::event::{DeviceId, ElementState, MouseButton, WindowEvent};
 
 pub struct Rig {
     shot: Shot,
@@ -28,17 +28,12 @@ impl Rig {
             safe,
             size,
             shot.density.max(1.0),
-            shot.touch,
             s.blit.integer,
         );
         let mut rig = Self {
             model: MenuModel::new(
-                SettingsStore::port_menu(s, shot.touch),
-                if shot.touch {
-                    Modality::Touch
-                } else {
-                    Modality::Keys
-                },
+                SettingsStore::port_menu(s),
+                Modality::Keys,
             ),
             shot: shot.clone(),
             lay,
@@ -48,7 +43,7 @@ impl Rig {
             shaper: Shaper::new(),
             pointer: pointer::Pointer::default(),
         };
-        rig.model.set_context(rig.state().context(&lay));
+        rig.model.set_context(rig.state().context());
         if let Some(tab) = shot.settings {
             rig.model.open_settings(tab);
         }
@@ -69,8 +64,6 @@ impl Rig {
             rig.model
                 .apply(Input::Geometry(rig.settings_layout().geometry));
             rig.model.apply(Input::Settle);
-        } else if let Some(geometry) = rig.card_layout().geometry().cloned() {
-            rig.model.apply(Input::Geometry(geometry));
         }
         rig
     }
@@ -78,7 +71,6 @@ impl Rig {
     fn state(&self) -> MenuState<'_> {
         MenuState {
             pad: self.shot.pad.as_deref(),
-            touch: self.shot.touch,
             cheats: &[],
             hitboxes: self.hitboxes,
             status: self.shot.status.as_deref(),
@@ -95,7 +87,6 @@ impl Rig {
             size: self.size,
             safe: self.safe,
             state: self.state(),
-            pressed: self.pointer.pressed(),
         }
     }
 
@@ -109,8 +100,7 @@ impl Rig {
             self.settings_layout()
                 .scene(&self.model, &metrics, &self.shaper)
         } else {
-            self.card_layout()
-                .scene(&self.model, &metrics, &self.shaper)
+            self.card_layout().scene()
         }
     }
 
@@ -118,14 +108,12 @@ impl Rig {
     fn card_frame(&mut self, dt: f32) -> Scene {
         let card = self.card_layout();
         if self.model.ask().is_none() {
-            self.model.apply(Input::Geometry(
-                card.geometry().cloned().unwrap_or_default(),
-            ));
+            self.model.apply(Input::Geometry(Default::default()));
             self.model.apply(Input::Frame { dt });
             self.model.apply(Input::Settle);
         }
         self.model.set_moved(false);
-        card.scene(&self.model, &self.metrics(), &self.shaper)
+        card.scene()
     }
 
     #[cfg(test)]
@@ -140,7 +128,6 @@ impl Rig {
             size: self.size,
             safe: self.safe,
             state: self.state(),
-            pressed: self.pointer.pressed(),
         };
         page.scene(&self.model, &metrics, &self.shaper)
     }
@@ -168,8 +155,27 @@ impl Rig {
     fn tap(&mut self, tag: u32) -> Vec<Effect> {
         let scene = self.scene();
         let at = center(&scene, tag);
-        self.event(&touch(TouchPhase::Started, at), &scene);
-        self.event(&touch(TouchPhase::Ended, at), &scene)
+        let at = WindowEvent::CursorMoved {
+            device_id: DeviceId::dummy(),
+            position: at,
+        };
+        self.event(&at, &scene);
+        self.event(
+            &WindowEvent::MouseInput {
+                state: ElementState::Pressed,
+                button: MouseButton::Left,
+                device_id: DeviceId::dummy(),
+            },
+            &scene,
+        );
+        self.event(
+            &WindowEvent::MouseInput {
+                state: ElementState::Released,
+                button: MouseButton::Left,
+                device_id: DeviceId::dummy(),
+            },
+            &scene,
+        )
     }
 
     fn check_text(&self, scene: &Scene, safe: Rect, note: &mut impl FnMut(Kind, String, Rect)) {
@@ -227,7 +233,6 @@ impl Rig {
             size: self.size,
             safe: self.safe,
             state: self.state(),
-            pressed: None,
         };
         let g = Geometry::new(&metrics);
         let column = self.lay.shape == Shape::Column;
@@ -254,11 +259,6 @@ impl Rig {
             issues.push(Issue { kind, what, rect });
         };
         self.check_text(scene, safe, &mut note);
-        let min = if self.lay.touch {
-            48.0 * self.lay.density / scene.scale
-        } else {
-            0.0
-        };
         for hit in &scene.hits {
             let r = hit.rect;
             if matches!(
@@ -279,25 +279,12 @@ impl Rig {
             let reachable = [0.02, 0.5, 0.98]
                 .into_iter()
                 .any(|x| scene.hit_at(r.x + x * r.w, r.y + 0.5 * r.h) == Some(*hit));
-            if !inside(r, safe)
-                || r.h + 0.02 < min
-                || !reachable
-                || (!navigation && target(hit.tag, &self.model).is_none())
+            if !inside(r, safe) || !reachable || (!navigation && target(hit.tag, &self.model).is_none())
             {
                 note(
                     Kind::Unreachable,
                     format!("hit {:#x} outside bounds, too short or covered", hit.tag),
                     r,
-                );
-            }
-            if !matches!(hit.tag, KEEP | ACCEPT)
-                && (navigation || !matches!(hit.tag & 255, ROW | TRACK_TAG))
-                && hit.rect.w + 0.02 < min
-            {
-                note(
-                    Kind::Unreachable,
-                    format!("control {:#x} too narrow", hit.tag),
-                    hit.rect,
                 );
             }
         }
@@ -368,16 +355,6 @@ fn center(scene: &Scene, tag: u32) -> PhysicalPosition<f64> {
         f64::from((r.x + r.w * 0.5) * scene.scale),
         f64::from((r.y + r.h * 0.5) * scene.scale),
     )
-}
-
-fn touch(phase: TouchPhase, location: PhysicalPosition<f64>) -> WindowEvent {
-    WindowEvent::Touch(Touch {
-        device_id: DeviceId::dummy(),
-        phase,
-        location,
-        force: None,
-        id: 0,
-    })
 }
 
 pub fn image(gfx: &mut Gfx, frame: &image::RgbaImage, scene: &Scene) -> image::RgbaImage {

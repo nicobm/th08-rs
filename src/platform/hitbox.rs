@@ -484,8 +484,7 @@ mod tests {
     #[test]
     fn scaled_capture_draws_all_layers_and_clips_hitboxes() {
         use crate::i18n::Lang;
-        use crate::platform::overlay::{Corner, InputView, TouchOverlay, TransportOverlay};
-        use crate::platform::touch::{Ctl, Placed};
+        use crate::platform::overlay::{Corner, InputView, TransportOverlay};
         use crate::core::drawlist::{Recorder, Renderer};
         use crate::render::gfx::SafeArea;
         use crate::ui::scene::Face;
@@ -507,28 +506,14 @@ mod tests {
         let plain = g.capture(&mut rec, Some(size));
         let frame = g.frame_rect(size.0, size.1);
         let sx = frame[2] / 640.0;
-        let sy = frame[3] / 480.0;
         let clip_x = (frame[0] + PLAYFIELD.x * sx).round();
-        let clip_y = (frame[1] + PLAYFIELD.y * sy).round();
-        let y = clip_y + 80.0 * sy;
-        let mut touch = TouchOverlay::new(Lang::En);
-        touch.view.opacity = 1.0;
-        touch.view.controls.push((
-            Placed {
-                ctl: Ctl::Shot,
-                centre: [clip_x, y],
-                half: [26.0; 2],
-                opacity: 1.0,
-            },
-            false,
-        ));
+        let clip_y = (frame[1] + PLAYFIELD.y * (frame[3] / 480.0)).round();
         let mut hud = TransportOverlay::new(Lang::En);
         hud.view.inputs = Some(InputView {
             word: crate::core::input::UP,
             corner: Corner::BottomRight,
             opacity: 1.0,
         });
-        hud.view.strip_scale = Some(1.0);
         hud.view.label = Some("Paused".into());
         let title = "蠢々秋月　～ Mooned Insect";
         let fallback = crate::render::text::system_font(None).is_some();
@@ -541,7 +526,6 @@ mod tests {
         }
         hud.view.now_playing = Some(format!("Now playing: {title}"));
         hud.view.toast = Some("Screenshot saved".into());
-        g.overlay = Some(Box::new(touch));
         g.hud = Some(Box::new(hud));
         let ui = g.capture(&mut rec, Some(size));
         g.overlay_top = Some(Box::new(HitboxOverlay {
@@ -566,8 +550,6 @@ mod tests {
                     .any(|x| all.get_pixel(x, y) != plain.get_pixel(x, y))
             })
         };
-        assert!(changed_in(75..90, 155..175), "touch");
-        assert!(changed_in(404..604, 25..76), "replay strip");
         assert!(changed_in(60..380, 40..110), "current track");
         assert!(changed_in(375..635, 635..700), "toast");
         assert!(changed_in(740..948, 630..710), "input display");

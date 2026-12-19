@@ -21,8 +21,9 @@ pub mod render;
 pub mod repack;
 pub mod replay;
 pub mod replays;
+#[path = "../tools/testkit.rs"]
 pub mod testkit;
-pub mod thcrap;
+#[path = "../tools/lib/mod.rs"]
 pub mod tools;
 pub mod ui;
 pub mod saves;
@@ -32,8 +33,6 @@ pub mod settings_store;
 pub mod sources;
 pub mod stats;
 pub mod theme;
-pub mod translations;
 pub mod transport;
 pub mod uicheck;
-pub mod update;
 pub mod videoexport;

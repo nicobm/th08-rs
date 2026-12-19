@@ -2,14 +2,13 @@
 
 use super::*;
 use crate::menu_model::{Nav, Page, VOLUME};
-use winit::event::{ElementState, MouseButton};
+use winit::event::{ElementState, MouseButton, TouchPhase};
 
-fn rig(touch: bool, quit: bool) -> Rig {
+fn rig(quit: bool) -> Rig {
     let s = Settings::default();
     let shot = Shot {
-        touch,
         quit,
-        density: if touch { 2.75 } else { 1.0 },
+        density: 1.0,
         speed: Some((1, 1)),
         ..Shot::default()
     };
@@ -17,9 +16,9 @@ fn rig(touch: bool, quit: bool) -> Rig {
 }
 
 #[test]
-fn every_card_item_is_reachable_by_keys_pad_mouse_and_touch() {
+fn every_card_item_is_reachable_by_keys_pad_and_mouse() {
     for pad in [false, true] {
-        let mut r = rig(true, true);
+        let mut r = rig(true);
         let (down, activate) = if pad {
             (Nav::of_button(13), Nav::of_button(0))
         } else {
@@ -50,53 +49,47 @@ fn every_card_item_is_reachable_by_keys_pad_mouse_and_touch() {
             r.model.apply(Input::Nav(down.unwrap()));
         }
     }
-    for touch_input in [false, true] {
-        for it in rig(touch_input, true).model.items() {
-            let mut r = rig(touch_input, true);
-            let scene = r.scene();
-            let mut at = center(&scene, tag(it, ROW));
-            if scene
-                .hit_at(at.x as f32 / scene.scale, at.y as f32 / scene.scale)
-                .unwrap()
-                .tag
-                != tag(it, ROW)
-            {
-                let row = scene.hits.iter().find(|h| h.tag == tag(it, ROW)).unwrap();
-                at.x = f64::from((row.rect.x + 1.0) * scene.scale);
-            }
-            let effects = if touch_input {
-                r.event(&touch(TouchPhase::Started, at), &scene);
-                r.event(&touch(TouchPhase::Ended, at), &scene)
-            } else {
-                r.event(
-                    &WindowEvent::CursorMoved {
-                        device_id: DeviceId::dummy(),
-                        position: at,
-                    },
-                    &scene,
+    for it in rig(true).model.items() {
+        let mut r = rig(true);
+        let scene = r.scene();
+        let mut at = center(&scene, tag(it, ROW));
+        if scene
+            .hit_at(at.x as f32 / scene.scale, at.y as f32 / scene.scale)
+            .unwrap()
+            .tag
+            != tag(it, ROW)
+        {
+            let row = scene.hits.iter().find(|h| h.tag == tag(it, ROW)).unwrap();
+            at.x = f64::from((row.rect.x + 1.0) * scene.scale);
+        }
+        let effects = {
+            r.event(
+                &WindowEvent::CursorMoved {
+                    device_id: DeviceId::dummy(),
+                    position: at,
+                },
+                &scene,
+            );
+            assert_eq!(r.model.hovered(), Some(Hit::Item(it)));
+            r.event(&mouse(ElementState::Pressed), &scene);
+            r.event(&mouse(ElementState::Released), &scene)
+        };
+        assert_eq!(r.model.item(), it);
+        match it {
+            Item::Resume => assert!(effects.contains(&Effect::Resume)),
+            Item::Settings => assert_eq!(r.model.page(), Page::Settings),
+            Item::Screenshot => assert!(effects.contains(&Effect::Screenshot)),
+            Item::Retry | Item::Quit => {
+                assert!(r.asking());
+                assert!(!r.model.yes());
+                assert!(
+                    r.tap_answer(false)
+                        .iter()
+                        .all(|&e| e == Effect::HoverChanged)
                 );
-                assert_eq!(r.model.hovered(), Some(Hit::Item(it)));
-                r.event(&mouse(ElementState::Pressed), &scene);
-                r.event(&mouse(ElementState::Released), &scene)
-            };
-            assert_eq!(r.model.item(), it);
-            match it {
-                Item::Resume => assert!(effects.contains(&Effect::Resume)),
-                Item::Settings => assert_eq!(r.model.page(), Page::Settings),
-                Item::Screenshot => assert!(effects.contains(&Effect::Screenshot)),
-                Item::TouchLayout => assert!(effects.contains(&Effect::EditLayout)),
-                Item::Retry | Item::Quit => {
-                    assert!(r.asking());
-                    assert!(!r.model.yes());
-                    assert!(
-                        r.tap_answer(false)
-                            .iter()
-                            .all(|&e| e == Effect::HoverChanged)
-                    );
-                    assert!(!r.asking());
-                }
-                _ => {}
+                assert!(!r.asking());
             }
+            _ => {}
         }
     }
 }
@@ -111,14 +104,14 @@ fn mouse(state: ElementState) -> WindowEvent {
 
 #[test]
 fn one_tap_asks_for_a_frame_and_confirms_never_leak_to_the_card() {
-    let r = rig(true, false);
+    let r = rig(false);
     let s = r.scene();
     for it in [Item::Retry, Item::Quit] {
         assert!(s.hits.iter().all(|h| h.tag != tag(it, ROW)));
         assert!(!r.model.items().contains(&it));
     }
 
-    let mut r = rig(true, true);
+    let mut r = rig(true);
     r.model.take_frame();
     r.tap_item(Item::Settings);
     assert!(r.model.take_frame());
@@ -139,35 +132,6 @@ fn one_tap_asks_for_a_frame_and_confirms_never_leak_to_the_card() {
         assert!(r.model.take_frame());
         assert!(!r.asking());
     }
-}
-
-#[test]
-fn touch_track_locks_to_the_first_axis_and_other_drags_do_not_activate() {
-    let mut r = rig(true, true);
-    let scene = r.scene();
-    let at = center(&scene, tag(Item::Volume, TRACK_TAG));
-    let moved = |dx: f64, dy: f64| PhysicalPosition::new(at.x + dx, at.y + dy);
-    let before = r.model.store.value_text(VOLUME);
-    r.event(&touch(TouchPhase::Started, at), &scene);
-    r.event(&touch(TouchPhase::Moved, moved(0.0, 30.0)), &scene);
-    r.event(&touch(TouchPhase::Ended, moved(-70.0, 30.0)), &scene);
-    assert_eq!(r.model.store.value_text(VOLUME), before);
-    r.event(&touch(TouchPhase::Started, at), &scene);
-    assert!(
-        r.event(&touch(TouchPhase::Moved, moved(-40.0, 0.0)), &scene)
-            .contains(&Effect::SettingsChanged)
-    );
-    r.event(&touch(TouchPhase::Ended, moved(-40.0, 0.0)), &scene);
-    assert_ne!(r.model.store.value_text(VOLUME), before);
-    let at = center(&scene, tag(Item::Retry, ROW));
-    for (phase, p) in [
-        (TouchPhase::Started, at),
-        (TouchPhase::Moved, PhysicalPosition::new(at.x, at.y - 25.0)),
-        (TouchPhase::Ended, at),
-    ] {
-        r.event(&touch(phase, p), &scene);
-    }
-    assert!(!r.asking());
 }
 
 #[test]
@@ -202,16 +166,11 @@ fn card_confirm_card_makes_no_gpu_objects() {
         let mut cfg = Settings::default();
         cfg.set_from(crate::settings::Origin::Cli, "language", lang)
             .unwrap();
-        for (window, touch, density) in [
-            (size, false, 1.0),
-            ((1280, 960), false, 2.0),
-            ((1600, 720), true, 2.0),
-        ] {
+        for (window, density) in [(size, 1.0), ((1280, 960), 2.0), ((1600, 720), 2.0)] {
             let shot = Shot {
                 quit: true,
-                touch,
                 density,
-                pad: (!touch).then(|| "Pad 手柄 🎮".into()),
+                pad: Some("Pad 手柄 🎮".into()),
                 ..Shot::default()
             };
             let mut r = Rig::new(&cfg, window, SafeArea::default(), &shot);
@@ -247,35 +206,22 @@ fn card_confirm_card_makes_no_gpu_objects() {
     let mut scroll_frames = 0;
     for lang in ["en", "ja", "ru"] {
         let mut r = settings_rig(lang);
-        let scene = r.settings_frame(0.0);
-        gesture(
-            &mut r,
-            &scene,
-            center(&scene, settings::row_tag(0)),
-            0.0,
-            -54.0,
-        );
-        let mut offset = r.model.scroll();
         let mut moved = 0;
-        for _ in 0..120 {
-            let scene = r.settings_frame(0.016);
-            assert!(!r.model.animating() || r.model.scroll() > offset);
-            if r.model.scroll() != offset {
-                moved += 1;
-                offset = r.model.scroll();
-            }
+        for _ in 0..3 {
+            let scene = r.settings_frame(0.0);
+            let offset = r.model.scroll();
+            wheel(&mut r, &scene, center(&scene, settings::LIST), -40.0);
+            assert!(r.model.scroll() > offset);
+            moved += 1;
+            let scene = r.settings_frame(0.0);
             let mut enc = gfx
                 .device
                 .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
             gfx.draw_scene(&scene, &view, size, &mut enc);
             gfx.queue.submit([enc.finish()]);
             assert_eq!(gfx.scene_renderer().unwrap().dropped_glyphs(), 0);
-            if !r.model.animating() {
-                break;
-            }
+            frames += 1;
         }
-        assert!(moved >= 2);
-        assert!(!r.model.animating());
         scroll_frames += moved;
     }
     eprintln!("Scene Settings GPU gate: {scroll_frames} changing scroll offsets");
@@ -287,18 +233,17 @@ fn card_confirm_card_makes_no_gpu_objects() {
 }
 
 fn settings_rig(lang: &str) -> Rig {
-    settings_fixture(lang, (1920, 720), true)
+    settings_fixture(lang, (1920, 720))
 }
 
-fn settings_fixture(lang: &str, size: (u32, u32), overlay: bool) -> Rig {
-    settings_fixture_with_margin(lang, size, overlay, "0", SafeArea::default(), 2.75)
+fn settings_fixture(lang: &str, size: (u32, u32)) -> Rig {
+    settings_fixture_with_margin(lang, size, "0", SafeArea::default(), 2.75)
 }
 
 #[expect(clippy::cast_sign_loss, reason = "margin and density are positive")]
 fn settings_fixture_with_margin(
     lang: &str,
     size: (u32, u32),
-    overlay: bool,
     margin: &str,
     insets: SafeArea,
     density: f32,
@@ -309,9 +254,8 @@ fn settings_fixture_with_margin(
     s.set_from(crate::settings::Origin::Cli, "screen_margin", margin)
         .unwrap();
     let shot = Shot {
-        touch: overlay,
         density,
-        settings: Some(usize::from(overlay)),
+        settings: Some(0),
         ..Shot::default()
     };
     let px = (f64::from(s.screen_margin) * f64::from(shot.density)).round() as u32;
@@ -322,30 +266,31 @@ fn settings_fixture_with_margin(
         bottom: insets.bottom + px,
     };
     let mut r = Rig::new(&s, size, safe, &shot);
-    r.lay = window_layout(r.safe, size, shot.density, true, s.blit.integer);
-    r.model.set_context(r.state().context(&r.lay));
-    r.model.apply(Input::Pointer { touch: true });
+    r.lay = window_layout(r.safe, size, shot.density, s.blit.integer);
+    r.model.set_context(r.state().context());
+    r.model.apply(Input::Pointer);
     r
 }
 
-fn gesture(rig: &mut Rig, scene: &Scene, from: PhysicalPosition<f64>, dx: f64, dy: f64) {
-    let now = web_time::Instant::now();
-    let to = PhysicalPosition::new(from.x + dx, from.y + dy);
-    for (i, (phase, at)) in [
-        (TouchPhase::Started, from),
-        (TouchPhase::Moved, to),
-        (TouchPhase::Ended, to),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        rig.pointer.event_at(
-            &touch(phase, at),
-            Some(scene),
-            &mut rig.model,
-            now + std::time::Duration::from_millis(16 * i as u64),
-        );
-    }
+fn wheel(rig: &mut Rig, scene: &Scene, at: PhysicalPosition<f64>, dy: f64) {
+    rig.event(
+        &WindowEvent::CursorMoved {
+            device_id: DeviceId::dummy(),
+            position: at,
+        },
+        scene,
+    );
+    rig.event(
+        &WindowEvent::MouseWheel {
+            device_id: DeviceId::dummy(),
+            delta: winit::event::MouseScrollDelta::PixelDelta(PhysicalPosition::new(
+                0.0,
+                dy * f64::from(scene.scale),
+            )),
+            phase: TouchPhase::Moved,
+        },
+        scene,
+    );
 }
 
 #[test]
@@ -354,49 +299,37 @@ fn settings_scroll_redraws_without_more_input_and_track_drag_changes_only_the_va
     assert_eq!(r.model.keys()[0], VOLUME);
     let before = r.model.live_values();
     let first = r.settings_frame(0.0);
-    let track = settings::row_tag(0) | TRACK_TAG;
-    let at = center(&first, track);
-    let moved = PhysicalPosition::new(at.x, at.y - f64::from(first.scale * 46.0));
-    let now = web_time::Instant::now();
     r.model.take_frame();
-    r.pointer.event_at(
-        &touch(TouchPhase::Started, at),
-        Some(&first),
-        &mut r.model,
-        now,
-    );
-    r.model.take_frame();
-    r.pointer.event_at(
-        &touch(TouchPhase::Moved, moved),
-        Some(&first),
-        &mut r.model,
-        now + std::time::Duration::from_millis(16),
-    );
+    wheel(&mut r, &first, center(&first, settings::LIST), -60.0);
     assert!(r.model.take_frame());
     assert!(r.model.scroll() > 40.0);
-    assert!(!r.model.animating());
     let during = r.settings_frame(0.0);
     assert_ne!(first.cmds, during.cmds);
-    let offset = r.model.scroll();
-    r.pointer.event_at(
-        &touch(TouchPhase::Ended, moved),
-        Some(&during),
-        &mut r.model,
-        now + std::time::Duration::from_millis(32),
-    );
-    assert!(r.model.take_frame());
-    let coast = r.settings_frame(0.016);
-    assert!(r.model.scroll() > offset);
-    assert_ne!(during.cmds, coast.cmds);
     assert_eq!(r.model.live_values(), before);
 
     r.model.apply(Input::ScrollTo(0.0));
     let scene = r.settings_frame(0.0);
     r.model.take_frame();
-    gesture(&mut r, &scene, center(&scene, track), -48.0, 0.0);
+    let track = settings::row_tag(0) | TRACK_TAG;
+    let at = center(&scene, track);
+    r.event(
+        &WindowEvent::CursorMoved {
+            device_id: DeviceId::dummy(),
+            position: at,
+        },
+        &scene,
+    );
+    r.event(&mouse(ElementState::Pressed), &scene);
+    r.event(
+        &WindowEvent::CursorMoved {
+            device_id: DeviceId::dummy(),
+            position: PhysicalPosition::new(at.x - f64::from(scene.scale * 48.0), at.y),
+        },
+        &scene,
+    );
     assert!(r.model.take_frame());
+    r.event(&mouse(ElementState::Released), &scene);
     assert_eq!(r.model.scroll(), 0.0);
-    assert!(!r.model.animating());
     assert_ne!(r.model.live_values(), before);
     assert_ne!(r.settings_frame(0.0).cmds, scene.cmds);
     assert!(!r.model.take_frame());
@@ -460,23 +393,21 @@ fn settings_wheel_tabs_and_keys_reveal_rows_inside_the_viewport() {
 
 #[test]
 fn settings_scroll_stops_at_bounds_or_when_interrupted() {
-    for interrupt in ["press", "tab", "back", "blur", "bounds"] {
+    for interrupt in ["press", "tab", "back", "blur"] {
         let mut r = settings_rig("ja");
         let scene = r.settings_frame(0.0);
-        gesture(
-            &mut r,
-            &scene,
-            center(&scene, settings::row_tag(0)),
-            0.0,
-            -54.0,
-        );
-        assert!(r.model.animating());
+        wheel(&mut r, &scene, center(&scene, settings::LIST), -54.0);
+        assert!(r.model.scroll() > 0.0);
         match interrupt {
             "press" => {
                 r.event(
-                    &touch(TouchPhase::Started, center(&scene, settings::LIST)),
+                    &WindowEvent::CursorMoved {
+                        device_id: DeviceId::dummy(),
+                        position: center(&scene, settings::LIST),
+                    },
                     &scene,
                 );
+                r.event(&mouse(ElementState::Pressed), &scene);
             }
             "tab" => {
                 r.model.apply(Input::Nav(Nav::NextTab));
@@ -487,23 +418,26 @@ fn settings_scroll_stops_at_bounds_or_when_interrupted() {
             "blur" => {
                 r.event(&WindowEvent::Focused(false), &scene);
             }
-            "bounds" => {
-                for _ in 0..240 {
-                    r.settings_frame(0.016);
-                    if !r.model.animating() {
-                        break;
-                    }
-                }
-            }
             _ => unreachable!(),
         }
         let offset = r.model.scroll();
         r.model.take_frame();
         assert!(!r.model.animating(), "{interrupt}");
-        r.model.apply(Input::Frame { dt: 0.016 });
-        assert_eq!(r.model.scroll(), offset);
+        r.settings_frame(0.016);
+        assert_eq!(r.model.scroll(), offset, "{interrupt}");
         assert!(!r.model.take_frame());
     }
+    let mut r = settings_rig("ja");
+    let scene = r.settings_frame(0.0);
+    wheel(&mut r, &scene, center(&scene, settings::LIST), -900.0);
+    let max = r.model.scroll();
+    assert!(max > 0.0);
+    wheel(&mut r, &scene, center(&scene, settings::LIST), -900.0);
+    r.settings_frame(0.0);
+    assert_eq!(r.model.scroll(), max);
+    wheel(&mut r, &scene, center(&scene, settings::LIST), 900.0);
+    r.settings_frame(0.0);
+    assert_eq!(r.model.scroll(), 0.0);
 }
 
 #[test]
@@ -513,7 +447,6 @@ fn settings_page_reset_and_pointer_tabs_update_without_another_event() {
     assert_eq!(
         r.model.tabs(),
         [
-            Group::Touch,
             Group::Sound,
             Group::Display,
             Group::Language,
@@ -627,22 +560,21 @@ fn settings_picture_pointer_edit_redraws_after_the_app_applies_the_blit() {
 }
 
 #[test]
-fn settings_resize_reveals_key_focus_and_preserves_touch_scroll() {
+fn settings_resize_reveals_key_focus() {
     use crate::menu_model::{Cursor, Target};
     use crate::platform::portmenu::SceneCard;
 
     for (size, modality, margin) in [
         ((1920, 720), Modality::Keys, "0"),
-        ((1920, 720), Modality::Touch, "0"),
+        ((1920, 720), Modality::Pointer, "0"),
         ((720, 480), Modality::Keys, "0"),
-        ((720, 480), Modality::Touch, "0"),
+        ((720, 480), Modality::Pointer, "0"),
         ((720, 480), Modality::Keys, "16"),
-        ((720, 480), Modality::Touch, "16"),
+        ((720, 480), Modality::Pointer, "16"),
     ] {
         let mut r = settings_fixture_with_margin(
             "en",
             (1920, 1920),
-            true,
             margin,
             SafeArea::default(),
             2.75,
@@ -653,6 +585,8 @@ fn settings_resize_reveals_key_focus_and_preserves_touch_scroll() {
         r.model.apply(Input::Disarm);
         if modality == Modality::Keys {
             r.model.apply(Input::Nav(Nav::Down));
+        } else {
+            r.model.apply(Input::Pointer);
         }
         let large = r.settings_frame(0.0);
         assert_eq!(r.model.cursor(), Cursor::Row(row));
@@ -665,7 +599,7 @@ fn settings_resize_reveals_key_focus_and_preserves_touch_scroll() {
             ..SceneCard::default()
         };
         r.size = size;
-        r.lay = window_layout(r.safe, r.size, 2.75, true, false);
+        r.lay = window_layout(r.safe, r.size, 2.75, false);
         assert!(card.on_event(
             &WindowEvent::Resized(winit::dpi::PhysicalSize::from(r.size)),
             &mut r.model,
@@ -689,27 +623,6 @@ fn settings_resize_reveals_key_focus_and_preserves_touch_scroll() {
             assert!(shrunk.hits.iter().all(|h| h.tag != tag));
         }
     }
-}
-
-#[test]
-fn settings_touch_tabs_and_rows_are_reachable_with_or_without_the_overlay() {
-    for size in [(720, 1920), (1920, 720)] {
-        check_touch_settings(size, SafeArea::default());
-    }
-}
-
-#[test]
-fn settings_compact_landscape_keeps_tabs_and_rows_on_screen() {
-    check_touch_settings((720, 480), SafeArea::default());
-    check_touch_settings(
-        (736, 500),
-        SafeArea {
-            left: 17,
-            top: 9,
-            right: 7,
-            bottom: 15,
-        },
-    );
 }
 
 #[test]
@@ -740,13 +653,13 @@ fn settings_public_margin_reserves_space_for_rows() {
         ),
     ] {
         for lang in ["en", "ru", "ja"] {
-            for overlay in [true, false] {
-                let mut r = settings_fixture_with_margin(lang, size, overlay, "16", insets, 2.75);
+            {
+                let mut r = settings_fixture_with_margin(lang, size, "16", insets, 2.75);
                 assert_eq!(r.safe.rect(size.0, size.1), safe);
                 let groups = r.model.tabs();
                 let count = groups.len();
                 let initial = r.model.tab();
-                let case = format!("{size:?}, margin=16, {insets:?}, {lang}, overlay={overlay}");
+                let case = format!("{size:?}, margin=16, {insets:?}, {lang}");
                 for next in [true, false] {
                     for _ in &groups {
                         let scene = r.settings_frame(0.0);
@@ -784,7 +697,7 @@ fn settings_public_margin_reserves_space_for_rows() {
                         r.tap(buttons[i].1.tag);
                         assert_eq!(r.model.tab(), dest, "{case}");
                         if next {
-                            check_touch_and_key_rows(&mut r, &format!("{case}, tab {dest}"));
+                            check_mouse_and_key_rows(&mut r, &format!("{case}, tab {dest}"));
                         }
                     }
                     assert_eq!(r.model.tab(), initial, "{case}");
@@ -812,7 +725,7 @@ fn settings_stepped_tabs_use_available_width_with_asymmetric_insets() {
             ..SafeArea::default()
         };
         for lang in ["en", "ru", "ja"] {
-            let mut r = settings_fixture_with_margin(lang, size, true, "16", insets, density);
+            let mut r = settings_fixture_with_margin(lang, size, "16", insets, density);
             let scene = r.settings_frame(0.0);
             let case = format!("{size:?} @{density}, {insets:?}, {lang}");
             check_settings_hits(&r, &scene, &case);
@@ -838,7 +751,7 @@ fn settings_stepped_tabs_use_available_width_with_asymmetric_insets() {
 #[test]
 fn settings_extreme_insets_keep_hits_safe() {
     for size in [(720, 340), (720, 200), (300, 480), (80, 80)] {
-        let mut r = settings_fixture_with_margin("en", size, true, "16", SafeArea::default(), 2.75);
+        let mut r = settings_fixture_with_margin("en", size, "16", SafeArea::default(), 2.75);
         let scene = r.settings_frame(0.0);
         let [x, y, w, h] = r.safe.rect(size.0, size.1).map(|v| v / scene.scale);
         let safe = Rect::new(x, y, w, h);
@@ -864,39 +777,6 @@ fn settings_extreme_insets_keep_hits_safe() {
             w >= tap && h >= tap,
             "{size:?}"
         );
-    }
-}
-
-#[test]
-fn settings_compact_portrait_keeps_full_size_stepper_targets() {
-    check_touch_settings((432, 1200), SafeArea::default());
-    check_touch_settings(
-        (446, 1160),
-        SafeArea {
-            left: 12,
-            top: 24,
-            right: 8,
-            bottom: 10,
-        },
-    );
-}
-
-fn check_touch_settings(size: (u32, u32), safe: SafeArea) {
-    for lang in ["en", "ru", "ja"] {
-        for overlay in [true, false] {
-            let mut r = settings_fixture(lang, size, overlay);
-            r.safe = safe;
-            r.lay = window_layout(safe, size, 2.75, true, false);
-            let tabs = r.model.tabs();
-            assert_eq!(tabs.contains(&crate::settings::Group::Touch), overlay);
-            for (tab, group) in tabs.into_iter().enumerate() {
-                let case = format!("{size:?}, {safe:?}, {lang}, overlay={overlay}, {group:?}");
-                let tag = check_touch_tabs(&mut r, tab, &case);
-                r.tap(tag);
-                assert_eq!(r.model.tab(), tab, "{case}");
-                check_touch_and_key_rows(&mut r, &case);
-            }
-        }
     }
 }
 
@@ -954,45 +834,6 @@ fn check_settings_hits(r: &Rig, scene: &Scene, case: &str) {
     }
 }
 
-fn check_touch_tabs(r: &mut Rig, tab: usize, case: &str) -> u32 {
-    let scene = r.settings_frame(0.0);
-    check_settings_hits(r, &scene, case);
-    let regions: Vec<_> = scene
-        .hits
-        .iter()
-        .filter(|h| settings::tab_index(h.tag).is_some())
-        .collect();
-    let dp = scene.scale / r.lay.density;
-    assert_eq!(regions.len(), r.model.tabs().len(), "{case}");
-    for region in &regions {
-        let rect = region.rect;
-        let labels: Vec<_> = scene
-            .cmds
-            .iter()
-            .filter_map(|cmd| match cmd {
-                Cmd::Text(t)
-                    if t.x == rect.x + 5.0
-                        && t.baseline > rect.y
-                        && t.baseline < rect.y + rect.h =>
-                {
-                    Some(t)
-                }
-                _ => None,
-            })
-            .collect();
-        assert!(!labels.is_empty(), "{case}, {rect:?}");
-        assert!(
-            labels.iter().all(|t| t.size * dp >= 12.99),
-            "{case}, {labels:?}"
-        );
-    }
-    assert_eq!(
-        settings::tab_index(regions[tab].tag),
-        Some(crate::menu_model::Target::Tab(tab))
-    );
-    regions[tab].tag
-}
-
 fn settings_viewport(scene: &Scene) -> Rect {
     scene
         .hits
@@ -1002,7 +843,7 @@ fn settings_viewport(scene: &Scene) -> Rect {
         .rect
 }
 
-fn check_touch_and_key_rows(r: &mut Rig, case: &str) {
+fn check_mouse_and_key_rows(r: &mut Rig, case: &str) {
     use crate::menu_model::Cursor;
 
     let last = r.model.keys().len();
@@ -1022,11 +863,21 @@ fn check_touch_and_key_rows(r: &mut Rig, case: &str) {
             f64::from((region.rect.x + 1.0) * scene.scale),
             f64::from((region.rect.y + region.rect.h * 0.5) * scene.scale),
         );
-        r.event(&touch(TouchPhase::Started, at), &scene);
-        r.event(&touch(TouchPhase::Ended, at), &scene);
+        r.event(
+            &WindowEvent::CursorMoved {
+                device_id: DeviceId::dummy(),
+                position: at,
+            },
+            &scene,
+        );
+        r.event(&mouse(ElementState::Pressed), &scene);
+        r.event(&mouse(ElementState::Released), &scene);
         assert_eq!(r.model.cursor(), Cursor::Row(row), "{case}");
     }
-    assert!(r.model.armed());
+    assert!(!r.model.armed(), "{case}");
+    r.model.apply(Input::Disarm);
+    r.tap(settings::row_tag(last));
+    assert!(r.model.armed(), "{case}");
     r.model.apply(Input::Nav(Nav::Up));
     for _ in 0..last {
         r.model.apply(Input::Nav(Nav::Up));
@@ -1094,10 +945,17 @@ fn settings_cut_row_has_no_ink_or_targets_but_still_scrolls() {
         f64::from((list.y + 10.0) * cut.scale),
     );
     let before = r.model.live_values();
-    r.event(&touch(TouchPhase::Started, at), &cut);
-    assert!(r.event(&touch(TouchPhase::Ended, at), &cut).is_empty());
+    r.event(
+        &WindowEvent::CursorMoved {
+            device_id: DeviceId::dummy(),
+            position: at,
+        },
+        &cut,
+    );
+    r.event(&mouse(ElementState::Pressed), &cut);
+    assert!(r.event(&mouse(ElementState::Released), &cut).is_empty());
     let offset = r.model.scroll();
-    gesture(&mut r, &cut, at, 0.0, -54.0);
+    wheel(&mut r, &cut, at, -54.0);
     assert!(r.model.scroll() > offset);
     assert_eq!(r.model.live_values(), before);
 }
@@ -1111,7 +969,6 @@ fn compact_pause_card_returns_from_settings_inside_the_safe_area() {
         bottom: 48,
     };
     let shot = Shot {
-        touch: true,
         density: 3.0,
         quit: true,
         speed: Some((1, 1)),
@@ -1133,11 +990,11 @@ fn compact_pause_card_returns_from_settings_inside_the_safe_area() {
     );
 }
 
-fn compact_card(overlay: bool, speed: bool, insets: SafeArea) -> Rig {
-    let mut r = settings_fixture_with_margin("en", (720, 480), overlay, "16", insets, 3.0);
+fn compact_card(speed: bool, insets: SafeArea) -> Rig {
+    let mut r = settings_fixture_with_margin("en", (720, 480), "16", insets, 3.0);
     r.shot.quit = true;
     r.shot.speed = speed.then_some((1, 1));
-    r.model.set_context(r.state().context(&r.lay));
+    r.model.set_context(r.state().context());
     r
 }
 
@@ -1167,28 +1024,26 @@ fn check_compact_hits(r: &Rig, scene: &Scene) {
     }
 }
 
-fn held_swipe(r: &mut Rig, scene: &Scene, at: PhysicalPosition<f64>, dy: f64) -> Vec<Effect> {
-    use std::time::Duration;
-    let now = web_time::Instant::now();
-    let to = PhysicalPosition::new(at.x, at.y + dy);
-    [
-        (0, TouchPhase::Started, at),
-        (16, TouchPhase::Moved, to),
-        (140, TouchPhase::Ended, to),
-    ]
-    .into_iter()
-    .flat_map(|(ms, phase, p)| {
-        r.pointer.event_at(
-            &touch(phase, p),
-            Some(scene),
-            &mut r.model,
-            now + Duration::from_millis(ms),
-        )
-    })
-    .collect()
+fn drag(r: &mut Rig, scene: &Scene, from: PhysicalPosition<f64>, dx: f64) {
+    r.event(
+        &WindowEvent::CursorMoved {
+            device_id: DeviceId::dummy(),
+            position: from,
+        },
+        scene,
+    );
+    r.event(&mouse(ElementState::Pressed), scene);
+    r.event(
+        &WindowEvent::CursorMoved {
+            device_id: DeviceId::dummy(),
+            position: PhysicalPosition::new(from.x + dx, from.y),
+        },
+        scene,
+    );
+    r.event(&mouse(ElementState::Released), scene);
 }
 
-fn touch_reveal_item(r: &mut Rig, it: Item, dy: f64) -> Scene {
+fn wheel_reveal_item(r: &mut Rig, it: Item, dy: f64) -> Scene {
     for _ in 0..r.model.items().len() {
         let scene = r.card_frame(0.0);
         check_compact_hits(r, &scene);
@@ -1196,24 +1051,23 @@ fn touch_reveal_item(r: &mut Rig, it: Item, dy: f64) -> Scene {
             return scene;
         }
         let at = center(&scene, CARD_LIST);
-        assert!(held_swipe(r, &scene, at, dy).is_empty());
+        wheel(r, &scene, at, dy);
     }
-    panic!("touch scrolling did not reveal {it:?}");
+    panic!("wheel scrolling did not reveal {it:?}");
 }
 
 #[test]
-fn compact_pause_card_touch_scrolls_to_every_action_and_control() {
-    for overlay in [false, true] {
-        for speed in [false, true] {
-            for insets in [
-                SafeArea::default(),
-                CUTOUT,
-                SafeArea {
-                    bottom: 108,
-                    ..CUTOUT
-                },
-            ] {
-                let mut r = compact_card(overlay, speed, insets);
+fn compact_pause_card_scrolls_to_every_action_and_control() {
+    for speed in [false, true] {
+        for insets in [
+            SafeArea::default(),
+            CUTOUT,
+            SafeArea {
+                bottom: 108,
+                ..CUTOUT
+            },
+        ] {
+                let mut r = compact_card(speed, insets);
                 r.tap(settings::BACK);
                 let scene = r.card_frame(0.0);
                 check_compact_hits(&r, &scene);
@@ -1221,13 +1075,14 @@ fn compact_pause_card_touch_scrolls_to_every_action_and_control() {
                 assert_eq!(r.model.page(), Page::Settings);
                 r.tap(settings::BACK);
                 assert_eq!(r.model.page(), Page::Card);
-                touch_reveal_item(&mut r, Item::Resume, 148.0);
+                r.model.apply(Input::ScrollTo(0.0));
+                let scene = r.card_frame(0.0);
+                check_compact_hits(&r, &scene);
 
                 let items = r.model.items();
-                assert_eq!(items.contains(&Item::TouchLayout), overlay);
                 assert_eq!(items.contains(&Item::Speed), speed);
                 for it in items {
-                    let scene = touch_reveal_item(&mut r, it, -148.0);
+                    let scene = wheel_reveal_item(&mut r, it, -148.0);
                     match it {
                         Item::Hitboxes | Item::Speed => {
                             let pick = tag(it, PICK + 1);
@@ -1246,25 +1101,25 @@ fn compact_pause_card_touch_scrolls_to_every_action_and_control() {
                         Item::Volume => {
                             let before = r.model.store.value_text(VOLUME);
                             let track = center(&scene, tag(it, TRACK_TAG));
-                            assert!(held_swipe(&mut r, &scene, track, -40.0).is_empty());
+                            wheel(&mut r, &scene, track, -40.0);
                             assert_eq!(r.model.store.value_text(VOLUME), before);
                             let scene = r.card_frame(0.0);
                             let track = center(&scene, tag(it, TRACK_TAG));
-                            gesture(&mut r, &scene, track, -24.0, 0.0);
+                            drag(&mut r, &scene, track, -24.0 * f64::from(scene.scale));
                             assert_ne!(r.model.store.value_text(VOLUME), before);
                         }
-                        Item::Retry | Item::Quit => compact_touch_confirm(&mut r, it),
+                        Item::Retry | Item::Quit => compact_confirm(&mut r, it),
                         Item::Settings => {
                             r.tap_item(it);
                             assert_eq!(r.model.page(), Page::Settings);
                             r.tap(settings::BACK);
                             assert_eq!(r.model.item(), Item::Settings);
                         }
-                        Item::Resume | Item::Screenshot | Item::TouchLayout => {
+                        Item::Resume | Item::Screenshot => {
                             let expected = match it {
                                 Item::Resume => Effect::Resume,
                                 Item::Screenshot => Effect::Screenshot,
-                                _ => Effect::EditLayout,
+                                _ => unreachable!(),
                             };
                             assert_eq!(r.tap_item(it), [expected]);
                         }
@@ -1272,10 +1127,9 @@ fn compact_pause_card_touch_scrolls_to_every_action_and_control() {
                 }
             }
         }
-    }
 }
 
-fn compact_touch_confirm(r: &mut Rig, it: Item) {
+fn compact_confirm(r: &mut Rig, it: Item) {
     let (ask, effect) = if it == Item::Retry {
         (Ask::Retry, Effect::Retry)
     } else {
@@ -1306,7 +1160,6 @@ fn compact_confirmation_keeps_the_replay_warning_with_full_size_buttons() {
     use crate::i18n;
     for (ask, key) in [(Ask::Retry, "retry_note"), (Ask::Quit, "quit_note")] {
         let mut r = compact_card(
-            true,
             false,
             SafeArea {
                 top: 8,
@@ -1363,7 +1216,7 @@ fn compact_pause_card_reveals_key_and_pad_focus_with_safe_confirm_default() {
             Input::Nav(activate.unwrap()),
             Input::Nav(back.unwrap()),
         );
-        let mut r = compact_card(true, true, CUTOUT);
+        let mut r = compact_card(true, CUTOUT);
         r.tap(settings::BACK);
         let initial = r.model.item();
         r.model.apply(up.clone());

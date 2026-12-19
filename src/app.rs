@@ -27,8 +27,6 @@ struct Running {
     // Grid origin of the debug `present_hz` vsync.
     vsync_epoch: Instant,
     settings: Settings,
-    // The touch overlay while a gamepad is in use; back on the next touch.
-    hidden_overlay: Option<Box<dyn crate::render::gfx::Overlay>>,
     replay: ReplayTransport,
     // A save failure or screenshot toast and when it goes.
     toast: Option<(String, Instant)>,
@@ -61,9 +59,6 @@ struct ReplayTransport {
     // Score at the last frame of playback, logged when it ends.
     score: i64,
     label_until: Option<Instant>,
-    // The touch strip (window px) while a replay plays with the touch overlay on; the last mouse position.
-    strip: Option<[(Transp, [f32; 4]); 4]>,
-    cursor: (f32, f32),
 }
 
 // An egui screen on a device of its own (launcher, error, loading frame).
@@ -73,7 +68,7 @@ struct Ui {
 }
 
 // The port shell around the game. Loading(device) → Setup | Loading(game); Setup → Loading(game) on Play;
-// Loading(game) → Running | Error; Error → Setup on Back; Running ⇄ PortMenu on F1 / the touch MENU control /
+// Loading(game) → Running | Error; Error → Setup on Back; Running ⇄ PortMenu on F1 /
 // pad Select or a resume from the background (in a stage); Quit / close from any state.
 enum Shell {
     // The launcher screen (also the saved `launcher = off` wait).
@@ -219,7 +214,6 @@ async fn load(source: Source, gfx: Gfx, s: Settings) -> anyhow::Result<Box<Runni
         pacer: Pacer::new(s.turbo),
         vsync_epoch: Instant::now(),
         settings: s,
-        hidden_overlay: None,
         replay: ReplayTransport::default(),
         toast: None,
         snapshot: None,
@@ -294,13 +288,6 @@ impl ApplicationHandler<UserEvent> for App {
                 self.fix_surface(gfx(&mut r.ctx), fix);
                 r.ctx.start();
                 r.ctx.set_windowed(!self.display.fullscreen);
-                // Touch overlay: drawn by the renderer after the blit.
-                if r.settings.touch.active() {
-                    gfx(&mut r.ctx).overlay =
-                        Some(Box::new(crate::platform::overlay::TouchOverlay::new(
-                            crate::i18n::resolve(r.settings.language),
-                        )));
-                }
                 gfx(&mut r.ctx).hud =
                     Some(Box::new(crate::platform::overlay::TransportOverlay::new(
                         crate::i18n::resolve(r.settings.language),
@@ -382,7 +369,7 @@ impl ApplicationHandler<UserEvent> for App {
             && h.joystick.needs_pump()
         {
             h.joystick.pump();
-            if h.joystick.take_menu() && !menu.editing() {
+            if h.joystick.take_menu() {
                 transition::input();
                 return self.resume_game(el);
             }
@@ -448,6 +435,9 @@ impl ApplicationHandler<UserEvent> for App {
             WindowEvent::Moved(_) => self.refresh_display(),
             WindowEvent::Focused(f) => {
                 self.focused = *f;
+                if !*f {
+                    self.display.alt = false;
+                }
                 if *f {
                     self.refresh_safe(true);
                 }
@@ -766,9 +756,7 @@ impl App {
                 if let WindowEvent::Resized(s) = ev {
                     ui.gfx.resize(s.width, s.height);
                 }
-                // A touch stands in for Shift on touch screens.
                 let shift = match &ev {
-                    WindowEvent::Touch(t) => t.phase == winit::event::TouchPhase::Started,
                     WindowEvent::ModifiersChanged(m) => m.state().shift_key(),
                     WindowEvent::KeyboardInput { event, .. } => matches!(
                         event.physical_key,
@@ -885,16 +873,11 @@ impl App {
         if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() {
             h.input.set_focus(false);
         }
-        let touch = gfx(&mut r.ctx).overlay.is_some().then(|| {
-            r.ctx
-                .host_as::<crate::platform::AppHost>()
-                .map_or_else(|| r.settings.touch.clone(), |h| h.input.touch.cfg.clone())
-        });
         if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() {
             h.joystick.take_presses();
         }
         let setup = open_began.elapsed().as_micros();
-        let mut menu = crate::platform::portmenu::PortMenu::new(&r.settings, touch);
+        let mut menu = crate::platform::portmenu::PortMenu::new(&r.settings);
         menu.quit_ok = r.quit.is_none() && crate::platform::quittitle::available(&r.ctx.w);
         menu.cheats = r.settings.active_cheats();
         menu.stage = crate::platform::portmenu::stage_line(&r.ctx.w);
@@ -984,8 +967,7 @@ impl App {
             WindowEvent::KeyboardInput { event, .. }
                 if event.state == ElementState::Pressed
                     && !event.repeat
-                    && event.physical_key == PhysicalKey::Code(KeyCode::F1)
-                    && !screen.editing() =>
+                    && event.physical_key == PhysicalKey::Code(KeyCode::F1) =>
             {
                 log::info!("port menu: close key {:?}", event.physical_key);
                 self.resume_game(el);
@@ -1010,10 +992,6 @@ impl App {
                     gfx(&mut r.ctx).resize(s.width, s.height);
                 }
                 let redraw = screen.on_event(&ev);
-                if let Some(l) = screen.take_layout() {
-                    self.setup.touch.layout = l.clone();
-                    save_layout(r, l);
-                }
                 if redraw {
                     window.request_redraw();
                 }
@@ -1091,60 +1069,6 @@ impl App {
                         .key(k, event.state == ElementState::Pressed);
                 }
             }
-            WindowEvent::Touch(t) => {
-                if t.phase == winit::event::TouchPhase::Started
-                    && let Some(o) = r.hidden_overlay.take()
-                {
-                    gfx(&mut r.ctx).overlay = Some(o);
-                }
-                let (x, y) = (t.location.x as f32, t.location.y as f32);
-                if t.phase == winit::event::TouchPhase::Started
-                    && let Some(a) = strip_hit(r, x, y)
-                {
-                    transport_act(r, a, Instant::now());
-                    return;
-                }
-                if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>()
-                    && h.input.touch.cfg.active()
-                {
-                    let (x, y) = (t.location.x as f32, t.location.y as f32);
-                    h.input.touch.touch(t.id, t.phase, x, y);
-                }
-            }
-            // Dev `touch_mouse`: the left mouse button is a finger.
-            WindowEvent::CursorMoved { position, .. } => {
-                r.replay.cursor = (position.x as f32, position.y as f32);
-                if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>()
-                    && h.input.touch.cfg.mouse
-                {
-                    h.input
-                        .touch
-                        .mouse_move(position.x as f32, position.y as f32);
-                }
-            }
-            WindowEvent::MouseInput {
-                state,
-                button: winit::event::MouseButton::Left,
-                ..
-            } => {
-                let (x, y) = r.replay.cursor;
-                let mouse = r
-                    .ctx
-                    .host_as::<crate::platform::AppHost>()
-                    .is_some_and(|h| h.input.touch.cfg.mouse);
-                if mouse
-                    && state == ElementState::Pressed
-                    && let Some(a) = strip_hit(r, x, y)
-                {
-                    transport_act(r, a, Instant::now());
-                    return;
-                }
-                if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>()
-                    && h.input.touch.cfg.mouse
-                {
-                    h.input.touch.mouse_button(state == ElementState::Pressed);
-                }
-            }
             WindowEvent::RedrawRequested => match frame(r, &window) {
                 Frame::Continue => {
                     if pad_frame(r) {
@@ -1162,32 +1086,14 @@ impl App {
     }
 }
 
-// After a game frame: gamepad use hides the touch overlay; a joystick Select (in a stage) or the touch MENU control
-// asks for the port menu.
+// After a game frame: a joystick Select (in a stage) asks for the port menu.
 fn pad_frame(r: &mut Running) -> bool {
     let stage = in_stage(r);
     let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() else {
         return false;
     };
-    let used = h.joystick.take_used();
-    let menu = (h.joystick.take_menu() && stage) | h.input.touch.take_menu();
-    if used && let Some(o) = gfx(&mut r.ctx).overlay.take() {
-        log::info!("gamepad in use: touch overlay hidden");
-        r.hidden_overlay = Some(o);
-    }
-    menu
-}
-
-// The layout editor's result: the live overlay takes it now and port.cfg keeps it ("" = the defaults).
-fn save_layout(r: &mut Running, l: crate::platform::touch::TouchLayout) {
-    let v = l.cfg_value(r.settings.touch.preset);
-    log::info!("touch layout saved: {v:?}");
-    if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() {
-        h.input.touch.cfg.layout = l.clone();
-    }
-    r.settings.touch.layout = l;
-    let v = (!v.is_empty()).then_some(v.as_str());
-    crate::settings::write_port_cfg(&r.settings.dirs, &[("touch_layout", v)]);
+    let _ = h.joystick.take_used();
+    h.joystick.take_menu() && stage
 }
 
 // A port menu row's value into a game's settings (the row widgets only give values the entry accepts).
@@ -1197,7 +1103,7 @@ fn apply_row(s: &mut Settings, key: &str, v: &str) {
     }
 }
 
-// The port menu's live rows on the held game at once: picture filters, port volume, touch opacity. Mute, the
+// The port menu's live rows on the held game at once: picture filters and port volume. Mute, the
 // overlays and the screenshot size are read from the settings where they are used.
 fn apply_live(r: &mut Running) {
     gfx(&mut r.ctx).blit_options = r.settings.blit;
@@ -1205,27 +1111,16 @@ fn apply_live(r: &mut Running) {
     if let Some(v) = &r.volume {
         v.set(r.settings.volume);
     }
-    let opacity = r.settings.touch.opacity;
-    if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() {
-        h.input.touch.cfg.opacity = opacity;
-    }
 }
 
 fn refresh_overlays(r: &mut Running, (lang, _): (crate::i18n::Lang, bool)) {
-    use crate::platform::overlay::{TouchOverlay, TransportOverlay};
+    use crate::platform::overlay::TransportOverlay;
     let new_lang = crate::i18n::resolve(r.settings.language);
     if new_lang == lang {
         return;
     }
     let g = gfx(&mut r.ctx);
     g.hud = Some(Box::new(TransportOverlay::new(new_lang)));
-    let touch = || -> Box<dyn crate::render::gfx::Overlay> { Box::new(TouchOverlay::new(new_lang)) };
-    if g.overlay.is_some() {
-        g.overlay = Some(touch());
-    }
-    if r.hidden_overlay.is_some() {
-        r.hidden_overlay = Some(touch());
-    }
 }
 
 // What the output does: closed in the background, else held at the mixer while the game is stopped.
@@ -1241,10 +1136,8 @@ fn audio_state(background: bool, stopped: bool) -> AudioState {
 
 // A discrete user action: the moment a transition's latency counts from.
 fn is_user_input(ev: &WindowEvent) -> bool {
-    use winit::event::TouchPhase::{Ended, Started};
     match ev {
         WindowEvent::KeyboardInput { event, .. } => event.state == ElementState::Pressed,
-        WindowEvent::Touch(t) => matches!(t.phase, Started | Ended),
         WindowEvent::MouseInput { .. } => true,
         _ => false,
     }
@@ -1325,27 +1218,12 @@ fn frame(r: &mut Running, window: &Window) -> Frame {
         }
     };
     let frozen = false;
-    let touch = gfx(&mut r.ctx).overlay.is_some();
-    let safe = gfx(&mut r.ctx).safe;
     let size = window.inner_size();
-    // A `--shot` through the scaling blit is laid out for the shot's size.
-    let (w, hgt) = r.settings.shot_size.unwrap_or((size.width, size.height));
-    let picture = gfx(&mut r.ctx).frame_rect(w, hgt)[2];
-    if touch && let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() {
-        h.input
-            .touch
-            .set_window(w, hgt, window.scale_factor(), safe);
-        h.input.touch.set_picture(picture);
-    }
-    if let Some(f) = run_batch(r, per_draw, draws, frozen, touch) {
+    if let Some(f) = run_batch(r, per_draw, draws, frozen) {
         return f;
     }
     gfx(&mut r.ctx).resize(size.width, size.height);
-    if touch {
-        update_overlay(&mut r.ctx);
-    }
     update_hud(r, window, now);
-    let _ = touch;
     crate::platform::hitbox::update(&mut r.ctx);
     r.ctx.draw();
     // Debug `TH08_SHOT` frame (`TH08_SHOT_SIZE=WxH`: through the window's scaling blit).
@@ -1408,10 +1286,9 @@ fn run_batch(
     per_draw: u32,
     draws: u32,
     frozen: bool,
-    touch: bool,
 ) -> Option<Frame> {
     for d in 0..draws {
-        if let Some(f) = logic_frames(r, per_draw, frozen, touch) {
+        if let Some(f) = logic_frames(r, per_draw, frozen) {
             return Some(f);
         }
         // Above 1× the batch ends with playback; at 1× it is the pacer's catch-up and every frame runs.
@@ -1432,18 +1309,11 @@ fn run_batch(
 }
 
 // `n` logic frames before one draw (n > 1: debug `TH08_TURBO=<n>`, no frame pacing); Some: the frame ends here.
-fn logic_frames(r: &mut Running, n: u32, frozen: bool, touch: bool) -> Option<Frame> {
+fn logic_frames(r: &mut Running, n: u32, frozen: bool) -> Option<Frame> {
     let shot = r.settings.shot;
     for _ in 0..n {
         if shot.is_some_and(|f| r.ctx.w.frame >= f) && r.pacer.turbo() > 0 {
             break;
-        }
-        // Touch drag steers towards the player's position of this frame (a read between frames).
-        if touch {
-            let scene = crate::platform::touch::TouchScene::of(&r.ctx.w);
-            if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() {
-                h.input.touch.set_scene(scene);
-            }
         }
         quit_step(r);
         let flow = if frozen { Flow::Continue } else { r.ctx.calc() };
@@ -1484,17 +1354,17 @@ fn menu_exit(a: &Action) -> crate::platform::quittitle::Exit {
     }
 }
 
-// Port menu "Quit to title": the next Esc / Q pulse into the touch input, before a logic frame.
+// Port menu "Quit to title": the next Esc / Q pulse into the keyboard, before a logic frame.
 fn quit_step(r: &mut Running) {
     let Some(q) = &mut r.quit else { return };
     let pending = r
         .ctx
         .host_as::<crate::platform::AppHost>()
-        .is_some_and(|h| h.input.touch.pulse_pending());
+        .is_some_and(|h| h.input.keyboard.pulse_pending());
     match q.next(&r.ctx.w, pending) {
         Some(Some(bit)) => {
             if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() {
-                h.input.touch.back_key(bit);
+                h.input.keyboard.pulse(bit);
             }
         }
         Some(None) => {}
@@ -1655,13 +1525,6 @@ fn transport_key(e: &winit::event::KeyEvent) -> Option<Transp> {
     }
 }
 
-fn strip_hit(r: &Running, x: f32, y: f32) -> Option<Transp> {
-    r.replay
-        .strip
-        .as_ref()
-        .and_then(|s| crate::transport::hit(s, x, y))
-}
-
 // Port-only screenshot key.
 const SCREENSHOT_KEY: KeyCode = KeyCode::F12;
 
@@ -1717,16 +1580,10 @@ fn poll_screenshot(r: &mut Running) -> Option<String> {
     )
 }
 
-// The transport HUD: the label while it lasts (always while paused), the strip while a replay plays with touch on.
+// The transport HUD: the label while it lasts (always while paused).
 // True when what it shows changed.
 fn update_hud(r: &mut Running, window: &Window, now: Instant) -> bool {
-    let touch = gfx(&mut r.ctx).overlay.is_some();
-    let size = window.inner_size();
-    let strip_scale = (r.replay.playing && touch).then(|| window.scale_factor() as f32);
-    r.replay.strip = strip_scale.map(|scale| {
-        let safe = gfx(&mut r.ctx).safe.rect(size.width, size.height);
-        crate::transport::strip(safe, scale)
-    });
+    let _ = window;
     let t = r.replay.t;
     let lang = crate::i18n::resolve(r.settings.language);
     let fresh = r.replay.label_until.is_some_and(|u| now < u);
@@ -1777,7 +1634,6 @@ fn update_hud(r: &mut Running, window: &Window, now: Instant) -> bool {
     }) {
         let view = crate::platform::overlay::TransportView {
             label,
-            strip_scale,
             paused: t.paused,
             toast,
             now_playing,
@@ -1799,22 +1655,6 @@ const HELD_POLL: std::time::Duration = std::time::Duration::from_millis(200);
 const TOAST: std::time::Duration = std::time::Duration::from_secs(5);
 const NOW_PLAYING: std::time::Duration = std::time::Duration::from_secs(4);
 
-// Hands the touch state to the overlay the renderer draws after the blit.
-fn update_overlay(ctx: &mut Ctx) {
-    let Some(view) = ctx
-        .host_as::<crate::platform::AppHost>()
-        .map(|h| h.input.touch.view())
-    else {
-        return;
-    };
-    if let Some(o) = gfx(ctx).overlay.as_mut().and_then(|o| {
-        o.as_any_mut()
-            .downcast_mut::<crate::platform::overlay::TouchOverlay>()
-    }) {
-        o.view = view;
-    }
-}
-
 // Joystick pump interval while the port menu is open.
 const PAD_PUMP: std::time::Duration = std::time::Duration::from_millis(50);
 
@@ -1832,12 +1672,7 @@ fn draw_loading(window: &Window, gfx: &mut Gfx, settings: &Settings) {
     gfx.resize(size.width, size.height);
     let (w, h) = gfx.surface_size();
     let [x, y, sw, sh] = gfx.safe.rect(w, h);
-    let scale = crate::platform::ui_scale(
-        sw,
-        sh,
-        window.scale_factor() as f32,
-        false,
-    );
+    let scale = crate::platform::ui_scale(sw, sh, window.scale_factor() as f32);
     let [x, y, sw, sh] = [x, y, sw, sh].map(|px| px / scale);
     let lang = crate::i18n::resolve(settings.language);
     let text = crate::i18n::ui(lang, "loading");
@@ -1974,9 +1809,6 @@ fn open_drawlog(v: &str) -> Option<crate::core::drawfmt::Writer> {
 }
 
 #[cfg(test)]
-mod touchdrag;
-
-#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -2000,7 +1832,6 @@ mod tests {
             "screenshot_size",       // screenshot path
             "input_display",         // input display overlay
             "input_display_opacity", // input display overlay
-            "touch_opacity",         // apply_live: touch config
         ];
         for e in crate::settings::ENTRIES.iter().filter(|e| e.live) {
             assert!(
@@ -2046,7 +1877,6 @@ mod tests {
             pacer: Pacer::new(0),
             vsync_epoch: Instant::now(),
             settings: s,
-            hidden_overlay: None,
             replay: ReplayTransport::default(),
             toast: None,
             snapshot: None,
@@ -2089,7 +1919,6 @@ mod tests {
             pacer: Pacer::new(0),
             vsync_epoch: Instant::now(),
             settings: s,
-            hidden_overlay: None,
             replay: ReplayTransport::default(),
             toast: None,
             snapshot: None,
@@ -2163,7 +1992,6 @@ mod tests {
             pacer: Pacer::new(0),
             vsync_epoch: Instant::now(),
             settings: s,
-            hidden_overlay: None,
             replay: ReplayTransport::default(),
             toast: None,
             snapshot: None,
@@ -2188,7 +2016,7 @@ mod tests {
         };
         let (mut r, saves) = stage_one(dir, "quit_title");
         let step = |r: &mut Running| {
-            assert!(logic_frames(r, 1, false, false).is_none());
+            assert!(logic_frames(r, 1, false).is_none());
             r.ctx.draw();
             r.ctx.present();
         };
@@ -2252,7 +2080,7 @@ mod tests {
         };
         let (mut r, saves) = stage_one(dir, "retry");
         let step = |r: &mut Running| {
-            assert!(logic_frames(r, 1, false, false).is_none());
+            assert!(logic_frames(r, 1, false).is_none());
             r.ctx.draw();
             r.ctx.present();
         };
@@ -2296,7 +2124,7 @@ mod tests {
         for (item, want) in [(Item::Retry, Effect::Retry), (Item::Quit, Effect::Quit)] {
             let (mut r, saves) = stage_one(dir.clone(), &format!("scene_{item:?}"));
             let step = |r: &mut Running| {
-                assert!(logic_frames(r, 1, false, false).is_none());
+                assert!(logic_frames(r, 1, false).is_none());
                 r.ctx.draw();
                 r.ctx.present();
             };
@@ -2306,7 +2134,6 @@ mod tests {
             assert!(crate::platform::quittitle::available(&r.ctx.w));
             let shot = Shot {
                 quit: true,
-                touch: true,
                 density: 2.75,
                 ..Shot::default()
             };
@@ -2351,7 +2178,7 @@ mod tests {
 
     // One presented frame as `frame` runs it, without the window.
     fn present(r: &mut Running, per_draw: u32, draws: u32) {
-        assert!(run_batch(r, per_draw, draws, false, false).is_none());
+        assert!(run_batch(r, per_draw, draws, false).is_none());
         r.ctx.draw();
         r.ctx.present();
     }

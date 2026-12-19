@@ -5,23 +5,19 @@ use anyhow::{Context, Result, bail};
 
 fn main() -> Result<()> {
     let mut a = std::env::args().skip(1);
-    let (mut pack, mut dat, mut max) = (None, None, 10usize);
+    let (mut pack, mut max) = (None, 10usize);
     while let Some(x) = a.next() {
         match x.as_str() {
-            "--dat" => dat = Some(a.next().context("--dat FILE")?),
             "--max" => max = a.next().context("--max N")?.parse()?,
             s if !s.starts_with('-') && pack.is_none() => pack = Some(s.to_string()),
             s => bail!(
-                "unknown argument {s}\nusage: pack-check <pack dir|zip> [--dat th08.dat] [--max N]"
+                "unknown argument {s}\nusage: pack-check <pack dir|zip> [--max N]"
             ),
         }
     }
-    let pack = pack.context("usage: pack-check <pack dir|zip> [--dat th08.dat] [--max N]")?;
+    let pack = pack.context("usage: pack-check <pack dir|zip> [--max N]")?;
     let files = th08::packs::read_files(std::path::Path::new(&pack))?;
-    let vanilla = dat
-        .map(|d| th08::thcrap::thcrap::Vanilla::from_dat(std::path::Path::new(&d)))
-        .transpose()?;
-    let s = th08::tools::packcheck::check(&files, vanilla.as_ref(), max)?;
+    let s = th08::tools::packcheck::check(&files, max)?;
     print!("{}", s.text);
     println!("errors: {}", s.errors);
     if s.errors > 0 {

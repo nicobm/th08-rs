@@ -4,13 +4,10 @@
 const DESKTOP_FIT: f32 = 1.75;
 const DESKTOP_MAX_GROW: f32 = 1.5;
 
-// Window px per point for a `sw`×`sh` px area. Touch screens: the display density (dp) or the 640×480 fit when
-// bigger. Desktop: the OS scale, growing with the window up to 1.5×, shrinking only for windows under 640×480 pt.
-pub(crate) fn ui_scale(sw: f32, sh: f32, density: f32, touch: bool) -> f32 {
+// Window px per point for a `sw`×`sh` px area: the OS scale, growing with the window up to 1.5×, shrinking only
+// for windows under 640×480 pt.
+pub(crate) fn ui_scale(sw: f32, sh: f32, density: f32) -> f32 {
     let fit = (sw / 640.0).min(sh / 480.0);
-    if touch {
-        return fit.max(0.5).max(density);
-    }
     let grow = (fit / (DESKTOP_FIT * density)).clamp(1.0, DESKTOP_MAX_GROW);
     (density * grow).min(fit).max(0.5)
 }
@@ -24,8 +21,6 @@ pub mod portmenu;
 pub mod quittitle;
 pub mod safearea;
 pub mod screenshot;
-pub mod touch;
-pub mod touchedit;
 pub mod transition;
 
 use crate::core::host::{Host, LocalTime, MAX_PLAYERS, RawInput, Words};
@@ -49,6 +44,9 @@ pub fn map_key(k: KeyCode) -> u16 {
 pub struct Keyboard {
     table: std::sync::Arc<[(KeyCode, u16)]>,
     keys: u64,
+    // Port-only key pulses (quit-to-title): one poll down, then one poll up, so the edge detection sees each.
+    pulses: std::collections::VecDeque<u16>,
+    pulse_gap: bool,
     // The keyboard read fails. Port: winit has no device read, so focus loss stands in for a failing
     // GetDeviceState (keys released).
     failed: bool,
@@ -67,6 +65,8 @@ impl Keyboard {
         Self {
             table: t.into(),
             keys: 0,
+            pulses: std::collections::VecDeque::new(),
+            pulse_gap: false,
             failed: false,
         }
     }
@@ -82,6 +82,16 @@ impl Keyboard {
         }
     }
 
+    pub fn pulse(&mut self, bit: u16) {
+        if self.pulses.len() < 4 {
+            self.pulses.push_back(bit);
+        }
+    }
+
+    pub fn pulse_pending(&self) -> bool {
+        self.pulse_gap || !self.pulses.is_empty()
+    }
+
     pub fn set_focus(&mut self, focused: bool) {
         self.failed = !focused;
         if !focused {
@@ -90,40 +100,44 @@ impl Keyboard {
     }
 
     // A failed GetDeviceState zeroes the word, so the poll returns the joystick bits only (0x43DD3C).
-    pub fn word(&self) -> u16 {
+    pub fn word(&mut self) -> u16 {
         if self.failed {
             return 0;
         }
-        self.table
+        let mut w = self
+            .table
             .iter()
             .enumerate()
             .filter(|(i, _)| self.keys >> i & 1 != 0)
-            .fold(0, |w, (_, e)| w | e.1)
+            .fold(0, |w, (_, e)| w | e.1);
+        // A pulse is one poll down, then one poll up, so the edge detection sees each.
+        if !std::mem::take(&mut self.pulse_gap)
+            && let Some(b) = self.pulses.pop_front()
+        {
+            self.pulse_gap = true;
+            w |= b;
+        }
+        w
     }
 }
-
-pub use touch::TouchSource;
 
 // App-side input mux: per poll, `keys[p]` = the OR of the device words, as Input_Poll ORs keyboard and joystick
 // bits. The Linux joystick pad state goes to core via `RawInput::pads`, which maps it with cfg / ShotSlow.
 #[derive(Clone, Debug, Default)]
 pub struct InputMux {
     pub keyboard: Keyboard,
-    pub touch: TouchSource,
 }
 
 impl InputMux {
     // Focus loss stands in for a failing device read on every source (see `Keyboard::failed`).
     pub fn set_focus(&mut self, focused: bool) {
         self.keyboard.set_focus(focused);
-        self.touch.set_focus(focused);
     }
 
-    // One Input_Poll (touch pulses advance per poll). Vanilla th08 is single-player: player 1's word
-    // stays 0.
+    // One Input_Poll. Vanilla th08 is single-player: player 1's word stays 0.
     pub fn poll(&mut self) -> Words {
         let mut w = [0; MAX_PLAYERS];
-        w[0] = self.keyboard.word() | self.touch.poll();
+        w[0] = self.keyboard.word();
         w
     }
 }
@@ -324,7 +338,6 @@ fn is_score_file(name: &str) -> bool {
 impl AppHost {
     pub fn new(
         storage: Storage,
-        touch: touch::TouchConfig,
         keys: &keymap::KeyMap,
         pads: &padmap::PadMap,
     ) -> Self {
@@ -334,7 +347,6 @@ impl AppHost {
             joystick,
             input: InputMux {
                 keyboard: Keyboard::new(keys),
-                touch: TouchSource::new(touch),
             },
             storage,
             ..Default::default()
@@ -472,15 +484,15 @@ mod tests {
 
     #[test]
     fn scale() {
-        assert_eq!(ui_scale(1120.0, 840.0, 1.0, false), 1.0);
-        assert!((ui_scale(1280.0, 960.0, 1.0, false) - 2.0 / 1.75).abs() < 1e-4);
-        assert!((ui_scale(2000.0, 1200.0, 1.0, false) - 2.5 / 1.75).abs() < 1e-4);
-        assert_eq!(ui_scale(3840.0, 2160.0, 1.0, false), 1.5);
-        assert!((ui_scale(3840.0, 2160.0, 2.0, false) - 2.0 * 4.5 / 3.5).abs() < 1e-4);
-        assert_eq!(ui_scale(640.0, 480.0, 1.0, false), 1.0);
-        assert_eq!(ui_scale(400.0, 300.0, 1.0, false), 0.625);
-        assert_eq!(ui_scale(2400.0, 1080.0, 2.625, true), 2.625);
-        assert_eq!(ui_scale(2560.0, 1600.0, 2.0, true), 1600.0 / 480.0);
+        assert_eq!(ui_scale(1120.0, 840.0, 1.0), 1.0);
+        assert!((ui_scale(1280.0, 960.0, 1.0) - 2.0 / 1.75).abs() < 1e-4);
+        assert!((ui_scale(2000.0, 1200.0, 1.0) - 2.5 / 1.75).abs() < 1e-4);
+        assert_eq!(ui_scale(3840.0, 2160.0, 1.0), 1.5);
+        assert!((ui_scale(3840.0, 2160.0, 2.0) - 2.0 * 4.5 / 3.5).abs() < 1e-4);
+        assert_eq!(ui_scale(640.0, 480.0, 1.0), 1.0);
+        assert_eq!(ui_scale(400.0, 300.0, 1.0), 0.625);
+        assert_eq!(ui_scale(2400.0, 1080.0, 2.625), 2.625);
+        assert_eq!(ui_scale(2560.0, 1600.0, 2.0), 1600.0 / 480.0);
     }
 
     // Virtual time: 1000/60 ms per logic frame from where real time stood; back to real time without a jump back.

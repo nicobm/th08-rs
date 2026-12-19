@@ -388,12 +388,8 @@ impl Model {
             .as_ref()
             .map(|inf| p.layout_no_wrap(group_digits(inf.score), theme::sans(theme::BODY), name_c))
             .ok();
-        // A folded row ends in a chevron: tapping opens its actions.
-        let touch = self.touch_ui();
-        let folded = touch && ui.ctx().content_rect().height() < 420.0;
-        let open = !folded || self.replay_open(i);
-        let chev = if open { 0.0 } else { 28.0 };
-        let sw = score.as_ref().map_or(0.0, |g| g.size().x + 16.0) + chev;
+
+        let sw = score.as_ref().map_or(0.0, |g| g.size().x + 16.0);
         let tg = theme::wrap(
             &p,
             title,
@@ -401,7 +397,7 @@ impl Model {
             name_c,
             (w - sw).max(40.0),
         );
-        let mg = theme::wrap(&p, meta, theme::sans(theme::SMALL), meta_c, w - chev);
+        let mg = theme::wrap(&p, meta, theme::sans(theme::SMALL), meta_c, w);
         let detail = match &e.info {
             Ok(inf) => i18n::ui_fmt(
                 lang,
@@ -414,8 +410,7 @@ impl Model {
             ),
             Err(_) => String::new(),
         };
-        // A phone-height window on touch opens the actions of the tapped replay only, so several replays fit.
-        let dg = (open && !detail.is_empty()).then(|| {
+        let dg = (!detail.is_empty()).then(|| {
             let mut job = egui::text::LayoutJob::simple(
                 detail,
                 theme::sans(theme::SMALL - 1.0),
@@ -427,7 +422,7 @@ impl Model {
             p.fonts_mut(|f| f.layout_job(job))
         });
         let mut acts = Vec::new();
-        if open && e.info.is_ok() {
+        if e.info.is_ok() {
             acts.push((RowAct::Watch, "rp_watch", can_play));
             acts.push((
                 RowAct::Video,
@@ -436,9 +431,7 @@ impl Model {
             ));
             acts.push((RowAct::Export, "rp_export", true));
         }
-        if open {
-            acts.push((RowAct::Delete, "rp_delete", true));
-        }
+        acts.push((RowAct::Delete, "rp_delete", true));
         let words: Vec<_> = acts
             .iter()
             .map(|(_, k, _)| {
@@ -451,25 +444,19 @@ impl Model {
                 p.layout_no_wrap(text, theme::serif(theme::BODY), theme::TEXT)
             })
             .collect();
-        // Action words in lines of `w`, at least a word's height apart; on touch, 48 dp cells.
-        let gap = theme::BODY * if touch { 2.4 } else { 1.4 };
+        // Action words in lines of `w`, at least a word's height apart.
+        let gap = theme::BODY * 1.4;
         let mut pos = Vec::new();
         let (mut ax, mut line) = (0.0, 0usize);
         for g in &words {
-            if ax > 0.0 && ax + g.size().x + if touch { 28.0 } else { 0.0 } > w {
+            if ax > 0.0 && ax + g.size().x > w {
                 ax = 0.0;
                 line += 1;
             }
             pos.push((ax, line));
             ax += g.size().x + gap;
         }
-        let lh = if !open {
-            0.0
-        } else if touch {
-            48.0
-        } else {
-            theme::BODY * 1.9
-        };
+        let lh = theme::BODY * 1.9;
         let h = 10.0
             + tg.size().y
             + 2.0
@@ -482,19 +469,11 @@ impl Model {
             ui.allocate_exact_size(egui::vec2(ui.max_rect().width(), h), egui::Sense::hover());
         let row = egui::Rect::from_x_y_ranges(x..=x + w, r.y_range());
         let (_, go) = self.row_target(ui, row, t);
-        if !open {
-            theme::chevron(
-                &p,
-                egui::pos2(x + w, row.center().y),
-                theme::TITLE,
-                theme::HELP_HI,
-            );
-        }
         let mut y = row.min.y + 10.0;
         let th = tg.size().y;
         theme::outlined(&p, egui::pos2(x, y), tg, name_c, lit);
         if let Some(g) = score {
-            let gx = x + w - chev - g.size().x;
+            let gx = x + w - g.size().x;
             theme::shadowed(&p, egui::pos2(gx, y + (th - g.size().y) / 2.0), g, name_c);
         }
         y += th + 2.0;
@@ -512,7 +491,7 @@ impl Model {
             let gw = g.size();
             let wr = egui::Rect::from_min_size(
                 egui::pos2(
-                    x + ax + if touch { 14.0 } else { 0.0 },
+                    x + ax,
                     y + line as f32 * lh,
                 ),
                 egui::vec2(gw.x, lh),
@@ -526,9 +505,6 @@ impl Model {
                     egui::Sense::hover()
                 },
             );
-            if touch && resp.is_pointer_button_down_on() {
-                p.rect_filled(wr.expand2(egui::vec2(14.0, 0.0)), 0.0, theme::PRESSED);
-            }
             let c = match (*on, *a) {
                 (false, _) => theme::DISABLED,
                 _ if resp.hovered() => theme::TEXT_HI,
@@ -547,7 +523,7 @@ impl Model {
                 out = Some(*a);
             }
         }
-        if out.is_none() && go && !folded && can_play && e.info.is_ok() {
+        if out.is_none() && go && can_play && e.info.is_ok() {
             out = Some(RowAct::Watch);
         }
         out

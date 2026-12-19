@@ -1,4 +1,4 @@
-//! Replay transport: pause, one-frame step and playback rates while a replay plays; keys, touch strip and label.
+//! Replay transport: pause, one-frame step and playback rates while a replay plays.
 
 use crate::i18n::{self, Lang};
 use winit::keyboard::KeyCode;
@@ -82,26 +82,6 @@ pub fn rate_label(lang: Lang, rate: (u32, u32)) -> String {
     i18n::ui_fmt(lang, "replay_rate", &[("rate", &r)])
 }
 
-// The touch strip: four square buttons, top centre of the safe rect `[x, y, w, h]`; `px` = physical px per dp.
-pub fn strip(safe: [f32; 4], px: f32) -> [(Action, [f32; 4]); 4] {
-    let (size, gap) = (44.0 * px, 8.0 * px);
-    let total = 4.0 * size + 3.0 * gap;
-    let x0 = safe[0] + (safe[2] - total) / 2.0;
-    let y = safe[1] + gap;
-    let mut out = [(Action::Pause, [0.0; 4]); 4];
-    for (i, a) in Action::ALL.into_iter().enumerate() {
-        out[i] = (a, [x0 + i as f32 * (size + gap), y, size, size]);
-    }
-    out
-}
-
-pub fn hit(strip: &[(Action, [f32; 4])], x: f32, y: f32) -> Option<Action> {
-    strip
-        .iter()
-        .find(|(_, r)| x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3])
-        .map(|(a, _)| *a)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -146,14 +126,4 @@ mod tests {
         }
     }
 
-    #[test]
-    fn strip_hits() {
-        let s = strip([0.0, 0.0, 1000.0, 600.0], 1.0);
-        let c = |i: usize| (s[i].1[0] + 5.0, s[i].1[1] + 5.0);
-        for (i, a) in Action::ALL.into_iter().enumerate() {
-            let (x, y) = c(i);
-            assert_eq!(hit(&s, x, y), Some(a));
-        }
-        assert_eq!(hit(&s, 5.0, 300.0), None);
-    }
 }

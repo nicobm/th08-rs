@@ -30,11 +30,6 @@ pub enum CtlOut {
     Frac(f32),
 }
 
-#[derive(Clone, Copy)]
-pub(crate) struct LiveRows {
-    touch: bool,
-}
-
 // A row's value, typed by the entry's `Kind`; "" / None = unset. `text` is the port.cfg / `Settings` value text.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
@@ -244,8 +239,8 @@ pub struct SettingsStore {
     pub(crate) dirs: settings::PlatformDirs,
     // Developer view: Cheats and Tools rows and the origin tags are shown.
     pub dev: bool,
-    // In-game port menu: only `live` rows (Touch rows only while the touch overlay is on).
-    pub(crate) live: Option<LiveRows>,
+    // In-game port menu: only `live` rows.
+    pub(crate) live: bool,
     // The game folder row holds this build's bundled data: never saved to port.cfg.
     pub(crate) bundled: bool,
 }
@@ -264,7 +259,7 @@ impl SettingsStore {
             rows,
             dirs: s.dirs.clone(),
             dev,
-            live: None,
+            live: false,
             bundled: s.origin("game_dir") == Origin::Bundled,
         }
     }
@@ -280,17 +275,16 @@ impl SettingsStore {
     }
 
     // The port menu's rows: the `live` entries of the held game's settings.
-    pub fn port_menu(s: &Settings, touch: bool) -> Self {
+    pub fn port_menu(s: &Settings) -> Self {
         let mut m = Self::new(s);
         m.dev = false;
-        m.live = Some(LiveRows { touch });
+        m.live = true;
         m
     }
 
     // The port menu's settings tabs: the groups with shown rows, in display order.
     pub fn live_tabs(&self) -> Vec<Group> {
-        const ORDER: [Group; 5] = [
-            Group::Touch,
+        const ORDER: [Group; 4] = [
             Group::Sound,
             Group::Display,
             Group::Language,
@@ -387,11 +381,8 @@ impl SettingsStore {
     pub(crate) fn shown(&self, i: usize) -> bool {
         let e = self.rows[i].e;
         e.key != "game_dir"
-            && e.shown_on_this_platform()
             && (self.dev || e.audience == Audience::Player)
-            && self
-                .live
-                .is_none_or(|l| e.live && (l.touch || e.group != Group::Touch))
+            && (!self.live || e.live)
     }
 
     // The window's fullscreen state (F11 / Alt+Enter) mirrored into the box; saved with the other edits on Play.
