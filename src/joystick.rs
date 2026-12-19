@@ -1,43 +1,28 @@
-//! Joystick device for `Input_PollJoystick` 0x43D120 (15 §1.1): the first connected gilrs gamepad, or the gamepad events the window delivers (Android).
+//! Pure-Rust Linux joystick backend for `Input_PollJoystick` 0x43D120 (15 §1.1).
+//!
+//! Reads the standard Linux joystick ABI (`/dev/input/js0..js7`) directly in
+//! non-blocking mode using `std::fs` — zero `gilrs`, zero `libudev`, zero C
+//! dependencies, zero `unsafe`, and plug-and-play hot-plugging.
 
+use std::fs::{File, OpenOptions};
+use std::io::Read;
+use std::os::unix::fs::OpenOptionsExt;
+use std::time::{Duration, Instant};
 use th08_core::input::PadState;
 
-// Port: gilrs reports standard buttons, not DirectInput indices; this order stands in for rgbButtons[0..16]
-// (defaults Shot 0 = south, Bomb 1 = east, Focus 2 = west, Skip 3 = north, Pause 4 = left shoulder).
-#[cfg(any(not(target_os = "linux"), feature = "gamepad-linux"))]
-const BUTTONS: [gilrs::Button; 16] = {
-    use gilrs::Button::*;
-    [
-        South,
-        East,
-        West,
-        North,
-        LeftTrigger,
-        RightTrigger,
-        LeftTrigger2,
-        RightTrigger2,
-        Select,
-        Start,
-        LeftThumb,
-        RightThumb,
-        DPadUp,
-        DPadDown,
-        DPadLeft,
-        DPadRight,
-    ]
-};
+const O_NONBLOCK: i32 = 0o4000;
+const JS_EVENT_BUTTON: u8 = 0x01;
+const JS_EVENT_AXIS: u8 = 0x02;
+const JS_EVENT_INIT: u8 = 0x80;
+const JS_SCAN_INTERVAL: Duration = Duration::from_secs(1);
 
-// Android KEYCODE_* of the same 16 buttons, in `BUTTONS` order (A B X Y L1 R1 L2 R2 SELECT START THUMBL THUMBR,
-// DPAD_UP/DOWN/LEFT/RIGHT).
-pub const ANDROID_KEYS: [u32; 16] = [
-    96, 97, 99, 100, 102, 103, 104, 105, 109, 108, 106, 107, 19, 20, 21, 22,
-];
-
-// Button index of Select / Back / View: opens the port menu, like Android Back.
+// Button index of Select / Back / View: opens the port menu.
 pub const MENU_BUTTON: usize = 8;
 
+// Compatibility stub kept for callers expecting `android_button`.
+pub const ANDROID_KEYS: [u32; 16] = [0; 16];
+
 // Presses kept for `take_presses`.
-#[cfg(any(not(target_os = "linux"), feature = "gamepad-linux"))]
 const MAX_PRESSES: usize = 16;
 
 // Stick deflection (of ±1000) that counts as using the pad (hides the touch overlay).
@@ -161,57 +146,160 @@ impl<D: Eq + std::hash::Hash + Copy> StickFilter<D> {
     }
 }
 
+struct LinuxJsDevice {
+    file: File,
+    name: String,
+    buttons: u32,
+    axis: [i32; 2],
+    dpad: [i32; 2],
+}
+
+impl LinuxJsDevice {
+    fn try_open() -> Option<Self> {
+        for idx in 0..8 {
+            let path = format!("/dev/input/js{idx}");
+            if let Ok(file) = OpenOptions::new()
+                .read(true)
+                .custom_flags(O_NONBLOCK)
+                .open(&path)
+            {
+                let name = std::fs::read_to_string(format!("/sys/class/input/js{idx}/device/name"))
+                    .map(|s| s.trim().to_owned())
+                    .unwrap_or_else(|_| format!("Gamepad {idx}"));
+                log::info!("gamepad connected: {name} ({path})");
+                return Some(Self {
+                    file,
+                    name,
+                    buttons: 0,
+                    axis: [0, 0],
+                    dpad: [0, 0],
+                });
+            }
+        }
+        None
+    }
+
+    /// Reads all queued 8-byte Linux `js_event` packets.
+    /// Returns `(disconnected, used, menu_pressed, button_presses)`.
+    fn drain(&mut self) -> (bool, bool, bool, Vec<usize>) {
+        let mut buf = [0u8; 8 * 16];
+        let mut used = false;
+        let mut menu = false;
+        let mut presses = Vec::new();
+        loop {
+            match self.file.read(&mut buf) {
+                Ok(0) => return (true, used, menu, presses),
+                Ok(n) => {
+                    for ev in buf[..n].chunks_exact(8) {
+                        let val = i16::from_le_bytes([ev[4], ev[5]]);
+                        let kind = ev[6];
+                        let num = ev[7] as usize;
+                        let is_init = kind & JS_EVENT_INIT != 0;
+                        match kind & !JS_EVENT_INIT {
+                            JS_EVENT_BUTTON if num < 16 => {
+                                let pressed = val != 0;
+                                if pressed {
+                                    self.buttons |= 1 << num;
+                                    if !is_init {
+                                        used = true;
+                                        if num == MENU_BUTTON {
+                                            menu = true;
+                                        }
+                                        if presses.len() < MAX_PRESSES {
+                                            presses.push(num);
+                                        }
+                                    }
+                                } else {
+                                    self.buttons &= !(1 << num);
+                                }
+                            }
+                            JS_EVENT_AXIS => {
+                                let scaled = (i32::from(val) * 1000) / 32767;
+                                match num {
+                                    0 => self.axis[0] = scaled,
+                                    1 => self.axis[1] = scaled,
+                                    6 => self.dpad[0] = scaled,
+                                    7 => self.dpad[1] = scaled,
+                                    _ => {}
+                                }
+                                if !is_init && scaled.abs() > IN_USE {
+                                    used = true;
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    return (false, used, menu, presses);
+                }
+                Err(_) => return (true, used, menu, presses),
+            }
+        }
+    }
+
+    fn phys_and_axis(&self) -> (u32, [i32; 2]) {
+        use crate::platform::padmap::*;
+        let mut phys = self.buttons;
+        if self.dpad[0] < -300 {
+            phys |= 1 << DPAD_LEFT;
+        } else if self.dpad[0] > 300 {
+            phys |= 1 << DPAD_RIGHT;
+        }
+        if self.dpad[1] < -300 {
+            phys |= 1 << DPAD_UP;
+        } else if self.dpad[1] > 300 {
+            phys |= 1 << DPAD_DOWN;
+        }
+        (phys, self.axis)
+    }
+}
+
 #[derive(Default)]
 pub struct Joystick {
-    #[cfg(any(not(target_os = "linux"), feature = "gamepad-linux"))]
-    gilrs: Option<gilrs::Gilrs>,
+    dev: Option<LinuxJsDevice>,
+    next_scan: Option<Instant>,
     pub events: EventPad,
     pub map: crate::platform::padmap::PadMap,
-    // Select pressed on a gilrs pad since the last `take_menu`.
     menu: bool,
-    // Button indices pressed on a gilrs pad since the last `take_presses` (port menu navigation), oldest first.
     presses: Vec<usize>,
-    // Pad input since the last `take_used`.
     used: bool,
 }
 
 impl Joystick {
     pub fn new() -> Self {
         Self {
-            #[cfg(feature = "gamepad-linux")]
-            gilrs: gilrs::Gilrs::new().map_err(|e| log::warn!("joystick: {e}")).ok(),
+            dev: LinuxJsDevice::try_open(),
+            next_scan: Some(Instant::now() + JS_SCAN_INTERVAL),
             ..Default::default()
         }
     }
 
-    // Drains the gilrs events: hot-plug, the menu button edge, pad use.
+    // Polls `/dev/input/js*` events and handles plug-and-play hot-plugging.
     pub fn pump(&mut self) {
-        #[cfg(any(not(target_os = "linux"), feature = "gamepad-linux"))]
-        if let Some(g) = &mut self.gilrs {
-            while let Some(ev) = g.next_event() {
-                match ev.event {
-                    gilrs::EventType::Connected => {
-                        log::info!("gamepad connected: {}", g.gamepad(ev.id).name());
-                    }
-                    gilrs::EventType::Disconnected => {
-                        log::info!("gamepad disconnected: {}", g.gamepad(ev.id).name());
-                    }
-                    gilrs::EventType::ButtonPressed(b, _) => {
-                        self.used = true;
-                        if b == BUTTONS[MENU_BUTTON] {
-                            self.menu = true;
-                        }
-                        if let Some(i) = BUTTONS.iter().position(|&x| x == b)
-                            && self.presses.len() < MAX_PRESSES
-                        {
-                            self.presses.push(i);
-                        }
-                    }
-                    gilrs::EventType::AxisChanged(_, v, _) if axis_value(v).abs() > IN_USE => {
-                        self.used = true;
-                    }
-                    _ => {}
+        if let Some(dev) = &mut self.dev {
+            let (disconnected, used, menu, mut presses) = dev.drain();
+            if used {
+                self.used = true;
+            }
+            if menu {
+                self.menu = true;
+            }
+            for p in presses.drain(..) {
+                if self.presses.len() < MAX_PRESSES {
+                    self.presses.push(p);
                 }
+            }
+            if disconnected {
+                log::info!("gamepad disconnected: {}", dev.name);
+                self.dev = None;
+                self.next_scan = Some(Instant::now() + JS_SCAN_INTERVAL);
+            }
+        } else {
+            let now = Instant::now();
+            if self.next_scan.is_none_or(|t| now >= t) {
+                self.dev = LinuxJsDevice::try_open();
+                self.next_scan = Some(now + JS_SCAN_INTERVAL);
             }
         }
         if std::mem::take(&mut self.events.seen) {
@@ -219,84 +307,38 @@ impl Joystick {
         }
     }
 
-    // A gilrs Select press since the last call (Android Select arrives as a window key event instead).
     pub fn take_menu(&mut self) -> bool {
         std::mem::take(&mut self.menu)
     }
 
-    // gilrs button presses since the last call (the game never takes them; the queue is bounded).
     pub fn take_presses(&mut self) -> Vec<usize> {
         std::mem::take(&mut self.presses)
     }
 
-    // Pad input since the last call.
     pub fn take_used(&mut self) -> bool {
         self.pump();
         std::mem::take(&mut self.used)
     }
 
-    // Whether the pump needs a periodic call while the game does not poll (port menu): gilrs has no wake-up.
     pub fn needs_pump(&self) -> bool {
-        #[cfg(any(not(target_os = "linux"), feature = "gamepad-linux"))]
-        return self
-            .gilrs
-            .as_ref()
-            .is_some_and(|g| g.gamepads().next().is_some());
-        #[cfg(not(any(not(target_os = "linux"), feature = "gamepad-linux")))]
-        false
+        self.dev.is_some()
     }
 
-    // Name of the active device: the first connected gilrs gamepad, else the first event-fed one.
     pub fn active_name(&self) -> Option<String> {
-        #[cfg(any(not(target_os = "linux"), feature = "gamepad-linux"))]
-        if let Some((_, pad)) = self.gilrs.as_ref().and_then(|g| g.gamepads().next()) {
-            return Some(pad.name().to_string());
-        }
-        self.events.devices.first().cloned()
+        self.dev
+            .as_ref()
+            .map(|d| d.name.clone())
+            .or_else(|| self.events.devices.first().cloned())
     }
 
-    // Physical input of the first connected gilrs gamepad (`padmap` bits) and its lX/lY, else the event-fed pad.
     pub fn read(&mut self) -> (u32, [i32; 2]) {
         self.pump();
-        #[cfg(any(not(target_os = "linux"), feature = "gamepad-linux"))]
-        if let Some(g) = &mut self.gilrs
-            && let Some((_, pad)) = g.gamepads().next()
-        {
-            use crate::platform::padmap::*;
-            use gilrs::Axis;
-            let mut phys = BUTTONS
-                .iter()
-                .enumerate()
-                .filter(|(_, b)| pad.is_pressed(**b))
-                .fold(0u32, |m, (i, _)| m | 1 << i);
-            // Pads without a mapping report the hat and the triggers as axes; gilrs Y is up-positive.
-            for (axis, sign, bit) in [
-                (Axis::DPadX, -1.0, DPAD_LEFT),
-                (Axis::DPadX, 1.0, DPAD_RIGHT),
-                (Axis::DPadY, 1.0, DPAD_UP),
-                (Axis::DPadY, -1.0, DPAD_DOWN),
-                (Axis::LeftZ, 1.0, LEFT_Z),
-                (Axis::RightZ, 1.0, RIGHT_Z),
-                (Axis::RightStickX, -1.0, RSTICK_LEFT),
-                (Axis::RightStickX, 1.0, RSTICK_RIGHT),
-                (Axis::RightStickY, 1.0, RSTICK_UP),
-                (Axis::RightStickY, -1.0, RSTICK_DOWN),
-            ] {
-                if pad.value(axis) * sign > AXIS_BUTTON {
-                    phys |= 1 << bit;
-                }
-            }
-            // gilrs Y is up-positive, DirectInput lY down-positive.
-            let axis = [
-                axis_value(pad.value(Axis::LeftStickX)),
-                axis_value(-pad.value(Axis::LeftStickY)),
-            ];
-            return (phys, axis);
+        if let Some(dev) = &self.dev {
+            return dev.phys_and_axis();
         }
         (self.events.state.buttons, self.events.state.axis)
     }
 
-    // One poll through the pad map: the state the game maps with th08.cfg, and the word bits the map adds.
     pub fn poll(&mut self) -> (PadState, u16) {
         let (phys, axis) = self.read();
         self.map.apply(phys, axis)
@@ -308,18 +350,8 @@ mod tests {
     use super::*;
     use winit::event::TouchPhase::*;
 
-    // Android keycodes take the gilrs button order, so the game's joystick config means the same buttons.
     #[test]
-    fn android_mapping() {
-        assert_eq!(android_button(96), Some(0));
-        assert_eq!(android_button(97), Some(1));
-        assert_eq!(android_button(99), Some(2));
-        assert_eq!(android_button(100), Some(3));
-        assert_eq!(android_button(102), Some(4));
-        assert_eq!(android_button(109), Some(MENU_BUTTON));
-        assert_eq!(android_button(108), Some(9));
-        assert_eq!(android_button(22), Some(15));
-        assert_eq!(android_button(98), None);
+    fn event_pad_buttons_and_stick() {
         let mut p = EventPad::default();
         p.button(0, true);
         p.button(4, true);

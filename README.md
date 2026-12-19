@@ -59,8 +59,8 @@ This fork is being reorganized to match the same principles as `th06-rs` and `th
 | Non-Linux targets | `Cargo.toml` stripped of Windows/Android/Wasm deps; `build.rs` & `rust-toolchain.toml` removed | **Done** |
 | Platform source cleanup | All `android`, `wasm32`, `windows`, and `macos` `#[cfg]` blocks removed across `src/`, `crates/`, and `tools/` | **Done** |
 | Safety | **0 `unsafe` in `src/`** (1 SSE tool line left in `th08-tools`) | **`#![forbid(unsafe_code)]`** + `#![deny(clippy::unwrap_used, clippy::panic)]` |
-| Audio backend | `cpal` (requires ALSA headers on Linux) | **100% pure-Rust `oxisound-pulse`** (no `alsa-lib`, no `libpulse`, no `cpal`) |
-| Gamepad backend | `gilrs` (links `libudev` on Linux) | **Pure-Rust Linux gamepad** (no `-devel` C deps) |
+| Audio backend | **100% pure-Rust `oxisound-pulse`** (no `alsa-lib`, no `libpulse`, no `cpal`) | **Done** |
+| Gamepad backend | **100% pure-Rust Linux `/dev/input/js*`** plug-and-play reader (no `gilrs`, no `libudev`) | **Done** |
 | CLI & install | Runs directly with game folder argument; launcher UI (`egui`) | Rootless `~/.local` `verify` / `install` workflow + desktop entry & SVG icon |
 | Controls | **WASD + JKLI** active by default alongside classic Touhou bindings | **Done** |
 
@@ -71,7 +71,8 @@ This fork is being reorganized to match the same principles as `th06-rs` and `th
 - **Language:** Rust (Edition 2024).
 - **Windowing & Input:** `winit` 0.30 (Wayland-only via `wayland`, `wayland-dlopen`, `wayland-csd-adwaita`, `rwh_06`; no X11, with automatic CJK+Latin font selection for GNOME/Adwaita CSD window titles rendering `東方永夜抄　～ Imperishable Night. ver 1.00d`).
 - **Graphics:** `wgpu` 30 executing `th08-out` draw command lists on Vulkan / OpenGL (with `egui-wgpu` for the launcher UI).
-- **Audio:** Currently `cpal` (`th08-audio`) decoding WAV BGM from `thbgm.dat`, Ogg Vorbis (`lewton`), and MIDI (`rustysynth`). *Target: replace with pure-Rust `oxisound-pulse` over the PipeWire/PulseAudio Unix socket.*
+- **Audio:** Non-blocking **100% pure-Rust** stereo mixer backed by [`oxisound`](https://crates.io/crates/oxisound) (`oxisound-pulse`), speaking the native PulseAudio/PipeWire IPC protocol directly over Unix sockets with zero C audio libraries (`no alsa-lib`, `no libpulse`, `no cpal`).
+- **Gamepad:** **100% pure-Rust** plug-and-play Linux `/dev/input/js*` reader using non-blocking `std::fs` (zero `gilrs`, zero `libudev`, zero `unsafe`).
 - **Formats & Utilities:** `image` (PNG/JPEG), `zip`, `toml`, `serde_json`, `clap`, `rfd`, `hound`.
 
 ---
