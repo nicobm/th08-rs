@@ -1,38 +1,23 @@
 //! Launcher screen and game-folder flow: an egui settings screen generated from `settings::ENTRIES`.
 
 use crate::i18n::{self, Lang};
-#[cfg(not(target_os = "android"))]
 use crate::platform::keymap;
 use crate::settings;
-#[cfg(not(target_os = "android"))]
 use crate::settings::{Kind, Origin, Settings};
-#[cfg(not(target_os = "android"))]
 use crate::settings_store::{Row, SettingsStore, row_ctl, row_input};
-#[cfg(not(target_os = "android"))]
 use crate::theme;
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::Path;
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 use std::path::PathBuf;
-#[cfg(not(target_os = "android"))]
 use th08_render::gfx::{Gfx, SafeArea};
-#[cfg(not(target_os = "android"))]
 use winit::event::WindowEvent;
-#[cfg(not(target_os = "android"))]
 use winit::keyboard::KeyCode;
-#[cfg(not(target_os = "android"))]
 use winit::window::Window;
 
-#[cfg(not(target_os = "android"))]
 pub use crate::settings_store::Value;
 
-#[cfg(not(target_os = "android"))]
 mod gamepad;
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 mod replay_tab;
-#[cfg(not(target_os = "android"))]
 mod screen;
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 mod stats_tab;
 
 pub fn version_line() -> String {
@@ -44,7 +29,6 @@ pub fn short_version() -> &'static str {
 }
 
 // A game folder holds th08.dat or its repacked th08.pak (any letter case).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn is_game_dir(dir: &Path) -> bool {
     th08_core::content::CONTENT_FILES
         .iter()
@@ -54,7 +38,6 @@ pub fn is_game_dir(dir: &Path) -> bool {
 // Desktop platform dirs, looked up by the entry point and passed to the settings: config =
 // `directories` BaseDirs config dir + th08 ($XDG_CONFIG_HOME/th08 = ~/.config/th08, %APPDATA%\th08,
 // ~/Library/Application Support/th08); saves there, else next to the binary.
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 pub fn desktop_dirs() -> settings::PlatformDirs {
     let base = directories::BaseDirs::new();
     let config = base.as_ref().map(|d| d.config_dir().join("th08"));
@@ -83,21 +66,18 @@ pub fn desktop_dirs() -> settings::PlatformDirs {
 }
 
 // Directory of the running binary (save fallback when there is no config dir; bundled game files).
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn exe_dir() -> Option<PathBuf> {
     Some(std::env::current_exe().ok()?.parent()?.to_path_buf())
 }
 
 // Bundled game files of a local package (packaging/local): `<exe dir>/game` (Windows install), then
 // `$APPDIR/usr/share/th08/game` (AppImage).
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 pub fn bundled_candidates(exe_dir: Option<&Path>, appdir: Option<&Path>) -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = exe_dir.map(|d| d.join("game")).into_iter().collect();
     v.extend(appdir.map(|d| d.join("usr/share/th08/game")));
     v
 }
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn bundled_game_dir() -> Option<PathBuf> {
     let appdir = std::env::var_os("APPDIR").map(PathBuf::from);
     bundled_candidates(exe_dir().as_deref(), appdir.as_deref())
@@ -105,7 +85,6 @@ fn bundled_game_dir() -> Option<PathBuf> {
         .find(|d| is_game_dir(d))
 }
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 #[derive(Debug, PartialEq)]
 enum Choice {
     Configured(PathBuf),
@@ -117,7 +96,6 @@ enum Choice {
 
 // Lookup order: valid CLI / env / launcher folder; invalid CLI/env folder is an error; bundled folder (a package's own
 // data beats the port.cfg folder shared by every build); valid port.cfg folder; folder dialog.
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn choose_game_dir(s: &Settings, bundled: impl FnOnce() -> Option<PathBuf>) -> Choice {
     let mut bundled = Some(bundled);
     if s.origin("game_dir") <= Origin::PortCfg
@@ -142,7 +120,6 @@ fn choose_game_dir(s: &Settings, bundled: impl FnOnce() -> Option<PathBuf>) -> C
 }
 
 // The game folder to run; Ok(None) = dialog cancelled, Err = the folder given on the command line / TH08_DIR is invalid.
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 pub fn resolve_game_dir(s: &Settings) -> Result<Option<PathBuf>, String> {
     match choose_game_dir(s, bundled_game_dir) {
         Choice::Configured(d) => Ok(Some(d)),
@@ -157,12 +134,10 @@ pub fn resolve_game_dir(s: &Settings) -> Result<Option<PathBuf>, String> {
 
 // Launcher screen: show the bundled folder in the `game_dir` row unless the command line / env names one. A build
 // with bundled data never writes `game_dir`: a folder edited on screen applies to that run only.
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 pub fn prefill_bundled_game_dir(s: &mut Settings) {
     prefill_bundled(s, bundled_game_dir);
 }
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn prefill_bundled(s: &mut Settings, bundled: impl FnOnce() -> Option<PathBuf>) {
     if let Choice::Bundled(d) = choose_game_dir(s, bundled) {
         log::info!("bundled game folder: {}", d.display());
@@ -172,7 +147,6 @@ fn prefill_bundled(s: &mut Settings, bundled: impl FnOnce() -> Option<PathBuf>) 
 }
 
 // A start failure's cause in words: a known kind of failure, else the general advice.
-#[cfg(not(target_os = "android"))]
 fn error_cause(lang: Lang, msg: &str) -> &'static str {
     let m = msg.to_lowercase();
     let has = |words: &[&str]| words.iter().any(|w| m.contains(w));
@@ -194,9 +168,7 @@ fn error_cause(lang: Lang, msg: &str) -> &'static str {
 }
 
 // The failure message as the Details block shows it: the home folder as ~.
-#[cfg(not(target_os = "android"))]
 fn error_detail(msg: &str) -> String {
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     if let Some(h) = std::env::var("HOME").ok().filter(|h| h.len() > 1) {
         return msg.replace(&h, "~");
     }
@@ -221,7 +193,6 @@ pub fn cheats_note(lang: Lang, keys: &[&str]) -> Option<String> {
 }
 
 // Folder dialog until a valid folder is picked (saved as port.cfg `game_dir`) or the dialog is cancelled.
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn pick_game_dir(dirs: &settings::PlatformDirs) -> Option<PathBuf> {
     loop {
         let Some(dir) = folder_dialog() else {
@@ -237,7 +208,6 @@ fn pick_game_dir(dirs: &settings::PlatformDirs) -> Option<PathBuf> {
     }
 }
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn not_game_dir_dialog(dir: &std::path::Path) {
     rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Error)
@@ -250,7 +220,6 @@ fn not_game_dir_dialog(dir: &std::path::Path) {
         .show();
 }
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn folder_dialog() -> Option<PathBuf> {
     rfd::FileDialog::new()
         .set_title("Select the Touhou 8 (Imperishable Night) game folder")
@@ -259,7 +228,6 @@ fn folder_dialog() -> Option<PathBuf> {
 
 // Where the game files come from: the `game_dir` row (native), the files picked in the web page, or the APK's
 // bundled assets (Android).
-#[cfg(not(target_os = "android"))]
 pub enum Folder {
     Native,
     Web(Vec<String>),
@@ -267,12 +235,9 @@ pub enum Folder {
 
 // What a screen pass asks the app's Shell to do (app.rs).
 pub enum Action {
-    #[cfg(not(target_os = "android"))]
     Play,
-    #[cfg(not(target_os = "android"))]
     Quit,
     // Error screen: back to the settings (Shell::Error → Setup).
-    #[cfg(not(target_os = "android"))]
     Back,
     // Port menu: back to the paused game.
     Resume,
@@ -285,13 +250,11 @@ pub enum Action {
     // Port menu: back to the game, which then restarts the run through its own pause menu (R).
     Retry,
     // The Fullscreen box was changed on screen; the app applies it to the window.
-    #[cfg(not(target_os = "android"))]
     Fullscreen(bool),
 }
 
 // What the screen shows; one per Shell state that draws with egui (app.rs).
 #[derive(Clone, Debug, PartialEq)]
-#[cfg(not(target_os = "android"))]
 pub enum View {
     Settings,
     // Saved `launcher = off`: the game starts unless Shift is held.
@@ -304,7 +267,6 @@ pub enum View {
 
 // Translation packs on the settings screen: the job manager (None without a config folder) and the installed packs,
 // re-listed when (job generation, game folder) changes.
-#[cfg(not(target_os = "android"))]
 struct Tr {
     manager: Option<crate::translations::Manager>,
     installed: Vec<crate::packs::Installed>,
@@ -313,12 +275,10 @@ struct Tr {
 }
 
 // The launcher: the settings rows plus its saves UI, translation jobs and screens.
-#[cfg(not(target_os = "android"))]
 pub struct Model {
     store: SettingsStore,
     folder: Folder,
     tr: Tr,
-    #[cfg(not(target_os = "android"))]
     saves: SavesUi,
     pub view: View,
     // A touch screen is the main input: no key hints, 48 dp targets.
@@ -329,18 +289,13 @@ pub struct Model {
     capture: Option<&'static str>,
     pad: gamepad::PadUi,
     nav: screen::Nav,
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     update: Update,
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     tab: Tab,
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     rp: replay_tab::ReplayTab,
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     st: stats_tab::StatsTab,
 }
 
 // The settings screen's tabs.
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tab {
     Settings,
@@ -349,7 +304,6 @@ pub enum Tab {
 }
 
 // The update check: started on the first settings screen frame, so never when the launcher is skipped.
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 enum Update {
     Off,
     Pending,
@@ -362,16 +316,12 @@ enum Update {
 }
 
 // Save export / import on the settings screen: the port.cfg box and the last outcome (Ok / Err message).
-#[cfg(not(target_os = "android"))]
 #[derive(Default)]
 struct SavesUi {
     port_cfg: bool,
     status: Option<Result<String, String>>,
-    #[cfg(target_arch = "wasm32")]
-    picker: crate::saves::Picker,
 }
 
-#[cfg(not(target_os = "android"))]
 impl std::ops::Deref for Model {
     type Target = SettingsStore;
 
@@ -380,32 +330,24 @@ impl std::ops::Deref for Model {
     }
 }
 
-#[cfg(not(target_os = "android"))]
 impl std::ops::DerefMut for Model {
     fn deref_mut(&mut self) -> &mut SettingsStore {
         &mut self.store
     }
 }
 
-#[cfg(not(target_os = "android"))]
 impl Model {
     pub fn new(s: &Settings, folder: Folder) -> Self {
-        #[cfg(not(target_arch = "wasm32"))]
         let manager = s
             .dirs
             .config
             .as_deref()
             .map(|c| crate::translations::Manager::new(c, || {}));
-        #[cfg(target_arch = "wasm32")]
-        let manager = Some(crate::translations::Manager::browser());
-        #[cfg(not(target_arch = "wasm32"))]
         let last_error = s
             .dirs
             .config
             .as_deref()
             .and_then(crate::crashlog::last_error);
-        #[cfg(target_arch = "wasm32")]
-        let last_error = None;
         let mut m = Self {
             store: SettingsStore::new(s),
             folder,
@@ -415,25 +357,20 @@ impl Model {
                 seen: None,
                 filter: String::new(),
             },
-            #[cfg(not(target_os = "android"))]
             saves: SavesUi::default(),
             view: View::Settings,
-            touch: cfg!(target_os = "android"),
+            touch: false,
             last_error,
             capture: None,
             pad: gamepad::PadUi::default(),
             nav: screen::Nav::default(),
-            #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
             update: if crate::update::wanted(s) {
                 Update::Pending
             } else {
                 Update::Off
             },
-            #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
             tab: Tab::Settings,
-            #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
             rp: replay_tab::ReplayTab::default(),
-            #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
             st: stats_tab::StatsTab::default(),
         };
         m.refresh_installed();
@@ -480,13 +417,10 @@ impl Model {
 
     fn folder_ok(&self) -> bool {
         match &self.folder {
-            #[cfg(not(target_arch = "wasm32"))]
             Folder::Native => {
                 let v = self.game_dir();
                 !v.is_empty() && is_game_dir(Path::new(&v))
             }
-            #[cfg(target_arch = "wasm32")]
-            Folder::Native => false,
             Folder::Web(names) => th08_core::content::has_content(names),
         }
     }
@@ -506,7 +440,6 @@ impl Model {
     }
 
     fn dismiss_last_error_file(&self) {
-        #[cfg(not(target_arch = "wasm32"))]
         if self.last_error.is_some()
             && let Some(d) = &self.dirs.config
         {
@@ -528,7 +461,6 @@ impl Model {
                     egui::RichText::new(i18n::ui(lang, "last_failed")).strong(),
                 );
                 ui.label(crate::crashlog::headline(report));
-                #[cfg(not(target_arch = "wasm32"))]
                 if let Some(d) = &self.dirs.config {
                     ui.label(
                         egui::RichText::new(
@@ -542,7 +474,6 @@ impl Model {
                     if ui.button(i18n::ui(lang, "copy_report")).clicked() {
                         ui.ctx().copy_text(report.clone());
                     }
-                    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
                     if let Some(d) = &self.dirs.config
                         && ui.button(i18n::ui(lang, "open_folder")).clicked()
                         && let Err(e) = open::that_detached(d)
@@ -560,7 +491,6 @@ impl Model {
     }
 
     // "Version X is available" with What is new / Download, and Update on an installed Windows copy (selfupdate.rs).
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     fn update_ui(&mut self, ui: &mut egui::Ui, lang: Lang) -> Option<Action> {
         use crate::selfupdate::{Fail, Job, Status};
         if matches!(self.update, Update::Pending) {
@@ -680,13 +610,11 @@ impl Model {
     }
 
     fn settings_ui(&mut self, ui: &mut egui::Ui) -> Option<Action> {
-        #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
         self.dropped_ui(ui, self.lang());
         self.settings_screen(ui)
     }
 
     // .rpy files dropped on the window are imported from either tab, which then shows the Replays tab.
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     fn dropped_ui(&mut self, ui: &mut egui::Ui, lang: Lang) {
         let (dropped, hovering) = ui.ctx().input(|i| {
             let d: Vec<PathBuf> = i
@@ -713,12 +641,10 @@ impl Model {
         }
     }
 
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     pub fn tab(&self) -> Tab {
         self.tab
     }
 
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     pub fn set_tab(&mut self, t: Tab) {
         self.tab = t;
         self.forget_replays();
@@ -849,22 +775,10 @@ impl Model {
     // Export / Import of score.dat, th08.cfg, replays and the player rows of port.cfg (saves.rs); shown on the settings
     // screen only, so never while the game runs.
     // `poll_saves` takes the web import picker's zip once it arrives.
-    #[cfg(not(target_os = "android"))]
     fn poll_saves(&mut self, ui: &egui::Ui, lang: Lang) {
-        #[cfg(target_arch = "wasm32")]
-        if let Some(r) = self.saves.picker.take() {
-            self.saves.status = Some(r.and_then(|d| self.import_saves(&d, lang)));
-        }
-        #[cfg(target_arch = "wasm32")]
-        if self.saves.picker.waiting() {
-            ui.ctx()
-                .request_repaint_after(std::time::Duration::from_millis(250));
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         let _ = (ui, lang);
     }
 
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     fn save_store(&self) -> Result<crate::saves::DirStore, String> {
         let save = self.settings().storage_dir().ok_or("no save folder")?;
         Ok(crate::saves::DirStore {
@@ -873,16 +787,8 @@ impl Model {
         })
     }
 
-    #[cfg(target_arch = "wasm32")]
-    fn save_store(&self) -> Result<crate::saves::WebStore, String> {
-        Ok(crate::saves::WebStore {
-            storage: self.settings().storage(),
-            dirs: self.dirs.clone(),
-        })
-    }
 
     // None = the file dialog was cancelled.
-    #[cfg(not(target_os = "android"))]
     fn export_saves(&self, lang: Lang) -> Option<Result<String, String>> {
         let fail = |e: String| i18n::ui_fmt(lang, "saves_export_failed", &[("err", &e)]);
         let t = crate::platform::Clock::default().local_time();
@@ -894,7 +800,6 @@ impl Model {
             Err(e) => return Some(Err(fail(e))),
         };
         let name = crate::saves::export_name(&t);
-        #[cfg(not(target_arch = "wasm32"))]
         let r = {
             let path = rfd::FileDialog::new()
                 .set_title(i18n::ui(lang, "saves_export"))
@@ -905,8 +810,6 @@ impl Model {
                 .map(|()| path.display().to_string())
                 .map_err(|e| format!("{}: {e}", path.display()))
         };
-        #[cfg(target_arch = "wasm32")]
-        let r = crate::saves::download(&name, "application/zip", &out.zip).map(|()| name);
         let n = out.files.to_string();
         Some(
             r.map(|p| i18n::ui_fmt(lang, "saves_exported", &[("n", &n), ("path", &p)]))
@@ -914,7 +817,6 @@ impl Model {
         )
     }
 
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     fn pick_import(&mut self, lang: Lang) -> Option<Result<String, String>> {
         let path = rfd::FileDialog::new()
             .set_title(i18n::ui(lang, "saves_import"))
@@ -933,17 +835,7 @@ impl Model {
         Some(data.map_err(fail).and_then(|d| self.import_saves(&d, lang)))
     }
 
-    // The zip arrives later through the picker (polled in `poll_saves`).
-    #[cfg(target_arch = "wasm32")]
-    fn pick_import(&mut self, lang: Lang) -> Option<Result<String, String>> {
-        self.saves
-            .picker
-            .open()
-            .err()
-            .map(|e| Err(i18n::ui_fmt(lang, "saves_import_failed", &[("err", &e)])))
-    }
 
-    #[cfg(not(target_os = "android"))]
     fn import_saves(&mut self, data: &[u8], lang: Lang) -> Result<String, String> {
         let t = crate::platform::Clock::default().local_time();
         let r = self
@@ -961,7 +853,6 @@ impl Model {
     }
 
     // Rows not edited on screen and not set above port.cfg take the values of a port.cfg just imported.
-    #[cfg(not(target_os = "android"))]
     fn reload_port_cfg(&mut self) {
         let s = Settings::game_environment(self.dirs.clone());
         let bundled = self.bundled;
@@ -980,14 +871,10 @@ impl Model {
 
     // Installed packs, the server's languages and the running download (port-only UI).
     fn translations_ui(&mut self, ui: &mut egui::Ui, lang: Lang) {
-        #[cfg(not(target_arch = "wasm32"))]
         let data = match &self.folder {
             Folder::Native if self.folder_ok() => Some(PathBuf::from(self.game_dir())),
             _ => None,
         };
-        // The browser reads th08.dat / th08.pak from the files picked in the page.
-        #[cfg(target_arch = "wasm32")]
-        let data = matches!(&self.folder, Folder::Web(_) if self.folder_ok()).then_some(());
         let Some(t) = &self.tr.manager else {
             return;
         };
@@ -1030,10 +917,7 @@ impl Model {
             ui.colored_label(ui.visuals().warn_fg_color, i18n::ui(lang, "tr_needs_data"));
         }
         job_ui(ui, lang, &st);
-        #[cfg(not(target_arch = "wasm32"))]
         let dir = t.packs_dir().display().to_string();
-        #[cfg(target_arch = "wasm32")]
-        let dir = i18n::ui(lang, "tr_site_storage").to_string();
         ui.label(
             egui::RichText::new(i18n::ui_fmt(lang, "tr_attribution", &[("dir", &dir)]))
                 .small()
@@ -1041,13 +925,8 @@ impl Model {
         );
         match act {
             Some((true, code)) => {
-                #[cfg(not(target_arch = "wasm32"))]
                 if let Some(d) = data {
                     t.install(&code, crate::translations::Data::Dir(d));
-                }
-                #[cfg(target_arch = "wasm32")]
-                if data.is_some() {
-                    t.install(&code);
                 }
             }
             Some((false, code)) => {
@@ -1059,7 +938,6 @@ impl Model {
 }
 
 // Installed packs with Update / Remove for the downloaded ones; returns (install?, code) of a click.
-#[cfg(not(target_os = "android"))]
 fn installed_ui(
     ui: &mut egui::Ui,
     lang: Lang,
@@ -1123,7 +1001,6 @@ fn installed_ui(
 }
 
 // The server's languages (filtered) with Download / Update.
-#[cfg(not(target_os = "android"))]
 fn server_ui(
     ui: &mut egui::Ui,
     lang: Lang,
@@ -1188,7 +1065,6 @@ fn server_ui(
 }
 
 // The running job's progress, else the last outcome.
-#[cfg(not(target_os = "android"))]
 fn job_ui(ui: &mut egui::Ui, lang: Lang, st: &crate::translations::State) {
     use crate::translations::Outcome;
     if let Some(code) = st.busy.as_deref().filter(|c| !c.is_empty()) {
@@ -1239,7 +1115,6 @@ fn job_ui(ui: &mut egui::Ui, lang: Lang, st: &crate::translations::State) {
 // Edits a copy of the value with egui widgets (text and path rows; the painted rows use `row_ctl`); the row is set
 // (and its dirty flag updated) only when a widget changed it. `extra` = choices after the table's (value, shown
 // name): the installed pack languages for `game_text`.
-#[cfg(not(target_os = "android"))]
 fn value_ui(ui: &mut egui::Ui, r: &mut Row, lang: Lang, extra: &[(String, String)]) {
     let unsettable = r.e.default.is_empty();
     let mut v = r.value.clone();
@@ -1319,7 +1194,6 @@ fn value_ui(ui: &mut egui::Ui, r: &mut Row, lang: Lang, extra: &[(String, String
                     .hint_text(r.e.hint())
                     .desired_width(220.0),
             );
-            #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
             if ui.button(i18n::ui(lang, "browse")).clicked()
                 && let Some(p) = pick_path(r.e, lang)
             {
@@ -1334,7 +1208,6 @@ fn value_ui(ui: &mut egui::Ui, r: &mut Row, lang: Lang, extra: &[(String, String
 }
 
 // The file / folder dialog of a path or file setting.
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn pick_path(e: &settings::Entry, lang: Lang) -> Option<String> {
     let d = rfd::FileDialog::new().set_title(i18n::help(lang, e));
     let picked = if e.key == "soundfont" {
@@ -1348,7 +1221,6 @@ fn pick_path(e: &settings::Entry, lang: Lang) -> Option<String> {
 }
 
 // "set by TH08_STAGE" / "set by --stage" for values from the environment or command line, "changed" after an edit.
-#[cfg(not(target_os = "android"))]
 fn origin_label(ui: &mut egui::Ui, r: &Row, lang: Lang) {
     let set_by = |source: &str| i18n::ui_fmt(lang, "set_by", &[("source", source)]);
     let text = if r.dirty {
@@ -1357,9 +1229,7 @@ fn origin_label(ui: &mut egui::Ui, r: &Row, lang: Lang) {
         match r.origin {
             Origin::Cli => set_by(&format!("--{}", r.e.key.replace('_', "-"))),
             Origin::Launcher => i18n::ui(lang, "changed").into(),
-            Origin::Env if cfg!(target_arch = "wasm32") => set_by(&format!("URL ?{}=", r.e.url())),
             Origin::Env => set_by(r.e.env),
-            Origin::PortCfg if cfg!(target_arch = "wasm32") => i18n::ui(lang, "saved").into(),
             Origin::PortCfg => "port.cfg".into(),
             Origin::Bundled => i18n::ui(lang, "bundled").into(),
             Origin::Default => return,
@@ -1378,14 +1248,12 @@ fn origin_label(ui: &mut egui::Ui, r: &Row, lang: Lang) {
     clippy::cast_sign_loss,
     reason = "the safe rect is inside the window, so its size is non-negative"
 )]
-#[cfg(not(target_os = "android"))]
 fn safe_size(safe: SafeArea, (w, h): (u32, u32)) -> (u32, u32) {
     let [_, _, sw, sh] = safe.rect(w, h);
     (sw as u32, sh as u32)
 }
 
 // The safe area in egui points at `ppp` px per point.
-#[cfg(not(target_os = "android"))]
 fn insets(safe: SafeArea, ppp: f32) -> egui::SafeAreaInsets {
     egui::SafeAreaInsets(egui::epaint::MarginF32 {
         left: safe.left as f32 / ppp,
@@ -1396,13 +1264,11 @@ fn insets(safe: SafeArea, ppp: f32) -> egui::SafeAreaInsets {
 }
 
 // Window px per point for the safe rect: the OS scale (`density`), growing with big windows.
-#[cfg(not(target_os = "android"))]
 fn zoom(size_px: (u32, u32), density: f32, touch: bool) -> f32 {
     crate::platform::ui_scale(size_px.0 as f32, size_px.1 as f32, density, touch)
 }
 
 // egui context and renderer on the game's device, drawing the model.
-#[cfg(not(target_os = "android"))]
 struct Painter {
     model: Model,
     ctx: egui::Context,
@@ -1414,7 +1280,6 @@ struct Painter {
 }
 
 // The launcher in the game window. Dropped before the game loads, freeing its GPU objects.
-#[cfg(not(target_os = "android"))]
 pub struct Screen {
     p: Painter,
     state: egui_winit::State,
@@ -1422,7 +1287,6 @@ pub struct Screen {
     pub repaint_at: Option<web_time::Instant>,
 }
 
-#[cfg(not(target_os = "android"))]
 impl Screen {
     pub fn new(window: &Window, gfx: &Gfx, model: Model) -> Self {
         let p = Painter::new(gfx, model);
@@ -1476,7 +1340,7 @@ impl Screen {
         let ppp = zoom(
             safe_size(gfx.safe, (w, h)),
             window.scale_factor() as f32,
-            cfg!(target_os = "android"),
+            false,
         );
         let z = ppp / window.scale_factor() as f32;
         // egui's zoom-change pass lays out one frame with the old insets: draw once more after it.
@@ -1517,14 +1381,12 @@ impl Screen {
     }
 }
 
-#[cfg(not(target_os = "android"))]
 fn atlas_image(f: &egui::epaint::text::FontsView<'_>) -> egui::ColorImage {
     f.image()
 }
 
 // After a device rebuild the egui renderer is dead and the new one has no font atlas: queue the whole current
 // atlas in place of its owed partial updates (other texture ids are dropped with the old renderer).
-#[cfg(not(target_os = "android"))]
 pub fn resend_atlas(ctx: &egui::Context, pending: &mut egui::TexturesDelta) {
     let font = egui::TextureId::default();
     let options = ctx
@@ -1542,7 +1404,6 @@ pub fn resend_atlas(ctx: &egui::Context, pending: &mut egui::TexturesDelta) {
 }
 
 // The launcher's egui context: theme and fonts.
-#[cfg(not(target_os = "android"))]
 fn new_ctx(model: &Model) -> egui::Context {
     let ctx = egui::Context::default();
     ctx.set_visuals(egui::Visuals::dark());
@@ -1552,7 +1413,6 @@ fn new_ctx(model: &Model) -> egui::Context {
     ctx
 }
 
-#[cfg(not(target_os = "android"))]
 impl Painter {
     fn new(gfx: &Gfx, model: Model) -> Self {
         let ctx = new_ctx(&model);
@@ -1649,11 +1509,9 @@ impl Painter {
 }
 
 // Passes of an offscreen frame, 0.1 s apart: fade-ins and scroll animations have ended by the last.
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 const SHOT_PASSES: u32 = 8;
 
 // Input an offscreen shot feeds before its last pass.
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Probe {
     #[default]
@@ -1664,7 +1522,6 @@ pub enum Probe {
     Keys,
 }
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 #[derive(Clone, Copy, Debug)]
 pub struct ShotOpts {
     // The OS scale.
@@ -1674,7 +1531,6 @@ pub struct ShotOpts {
     pub touch: bool,
 }
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 impl Default for ShotOpts {
     fn default() -> Self {
         Self {
@@ -1685,7 +1541,6 @@ impl Default for ShotOpts {
     }
 }
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn probe_events(probe: Probe, i: u32, screen: egui::Vec2) -> Vec<egui::Event> {
     let key = |key| egui::Event::Key {
         key,
@@ -1706,7 +1561,6 @@ fn probe_events(probe: Probe, i: u32, screen: egui::Vec2) -> Vec<egui::Event> {
 }
 
 // Input of offscreen pass `i` of a w×h px window.
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn shot_input(i: u32, (w, h): (u32, u32), safe: SafeArea, o: &ShotOpts) -> egui::RawInput {
     let ppp = zoom(safe_size(safe, (w, h)), o.density, o.touch);
     let mut raw = egui::RawInput {
@@ -1727,7 +1581,6 @@ fn shot_input(i: u32, (w, h): (u32, u32), safe: SafeArea, o: &ShotOpts) -> egui:
 }
 
 // Offscreen render of the launcher (tests, `launchershot`): a few passes so the layout settles, then read back.
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 pub fn render_image(
     gfx: &Gfx,
     model: Model,
@@ -1755,7 +1608,6 @@ pub fn render_image(
     let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
     let mut enc = None;
     for i in 0..SHOT_PASSES {
-        #[cfg(not(target_os = "android"))]
         if i == 1 {
             s.model.settle_art();
         }
@@ -1771,7 +1623,6 @@ pub fn render_image(
 }
 
 // Lists of one view that an input cannot scroll to their end: finger drags (touch screens), the wheel and keys.
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 pub fn check_reach(
     make: impl Fn() -> Model,
     size: (u32, u32),
@@ -1845,7 +1696,6 @@ pub fn check_reach(
 }
 
 // The last offscreen pass's shapes without a GPU, every stock egui style slot marked (`uicheck`).
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 pub fn check_frame(
     mut model: Model,
     size: (u32, u32),
@@ -1857,7 +1707,6 @@ pub fn check_frame(
     crate::uicheck::mark_stock_slots(&ctx);
     let mut last = None;
     for i in 0..SHOT_PASSES {
-        #[cfg(not(target_os = "android"))]
         if i == 1 {
             model.settle_art();
         }
@@ -1889,7 +1738,7 @@ pub fn check_frame(
     issues
 }
 
-#[cfg(all(test, not(any(target_arch = "wasm32", target_os = "android"))))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::settings::{Audience, ENTRIES, Group};
