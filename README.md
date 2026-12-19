@@ -2,9 +2,9 @@
 
 **Game is 100% playable (bit-exact core) — Linux-only, Wayland-only, pure safe Rust migration in progress!**
 
-A **pure-Rust** port of **Touhou 08 (`東方永夜抄 ～ Imperishable Night`, version 1.00d)** forked from [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs) and being streamlined onto the same **64-bit Linux, Wayland-only, pure safe Rust** philosophy as [nicobm/th06-rs](https://github.com/nicobm/th06-rs) and [nicobm/th07-rs](https://github.com/nicobm/th07-rs).
+A **pure-Rust** implementation of **Touhou 08 (`東方永夜抄 ～ Imperishable Night`, version 1.00d)** — translated from the original decompiled code of [GensokyoClub/th08](https://github.com/GensokyoClub/th08) and forked from [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs) — being streamlined onto the same **64-bit Linux, Wayland-only, pure safe Rust** philosophy as [nicobm/th06-rs](https://github.com/nicobm/th06-rs) and [nicobm/th07-rs](https://github.com/nicobm/th07-rs).
 
-The upstream fork already delivers a clean-room, **bit-exact** Rust reimplementation of the full game (all stages including Extra, all 12 shot types, bombs, Last Spells, spell cards, dialogue, night clock, endings, Music Room, and BGM, verified against 1,010 community replays). This fork's goal is to strip out all non-Rust code and non-Linux targets (Windows, Android, WebAssembly, X11, C/C++ probes and build scripts) so that `th08-rs` runs exclusively as a **native 64-bit Linux Wayland application** with Vulkan/OpenGL (`wgpu`), pure-Rust audio, zero C/C++ game code, and `#![forbid(unsafe_code)]`.
+The repository already delivers a **bit-exact** Rust implementation of the full game (all stages including Extra, all 12 shot types, bombs, Last Spells, spell cards, dialogue, night clock, endings, Music Room, and BGM, verified against 1,010 community replays). This fork's goal is to strip out all non-Rust code and non-Linux targets (Windows, Android, WebAssembly, X11, C/C++ probes and build scripts) so that `th08-rs` runs exclusively as a **native 64-bit Linux Wayland application** with Vulkan/OpenGL (`wgpu`), pure-Rust audio, zero C/C++ game code, and `#![forbid(unsafe_code)]`.
 
 > **Important:** This repository contains **no game data or copyrighted assets**. You must legally own a copy of *Touhou Eiyashou ~ Imperishable Night* (v1.00d, original Japanese edition) by Team Shanghai Alice and supply your own game files (`th08.dat` and `thbgm.dat`).
 
@@ -40,7 +40,7 @@ cargo build --release --bin th08 --no-default-features
 
 ## 1. Overview
 
-**[kauri-off/th08-rs](https://github.com/kauri-off/th08-rs)** is a clean-room Rust reimplementation of `th08.exe` (v1.00d), written against 17 reverse-engineered specifications in [`specs/`](specs/) (~10,000 lines).
+**[GensokyoClub/th08](https://github.com/GensokyoClub/th08)** is the C++ decompilation targeting the original 32-bit Windows executable (`th08.exe` v1.00d). **`th08-rs`** is a **native 64-bit Linux (`x86_64`) Rust implementation** aligned with that decompilation (built on the fork of [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs) and its 17 behavioral specifications in [`specs/`](specs/)) — **not** a static recompilation of the `.exe`.
 
 It preserves:
 
@@ -248,6 +248,7 @@ Released under the **GPL-3.0-or-later** license ([`LICENSE`](LICENSE)). Original
 
 ## 10. Credits and Acknowledgments
 
-- **[kauri-off/th08-rs](https://github.com/kauri-off/th08-rs)** for the clean-room, bit-exact Rust reimplementation and 17 behavioral specifications of Touhou 08.
+- **[GensokyoClub/th08](https://github.com/GensokyoClub/th08)** for the decompilation of Touhou 08 (*Imperishable Night* v1.00d).
+- **[kauri-off/th08-rs](https://github.com/kauri-off/th08-rs)** for the upstream Rust implementation and 17 behavioral specifications that this repository is forked from.
 - **[nicobm/th06-rs](https://github.com/nicobm/th06-rs)** and **[nicobm/th07-rs](https://github.com/nicobm/th07-rs)** for the Linux-only, Wayland-only, pure safe Rust architecture and repository organization.
 - **Team Shanghai Alice (ZUN)** for *Touhou Eiyashou ~ Imperishable Night*.
