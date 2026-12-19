@@ -1,3 +1,7 @@
+> **Historical record.** This handover describes an earlier single-package migration checkpoint. Commit names,
+> binary counts and verification results below are superseded; the current tree has 18 binaries (`th08` plus
+> 17 tools). Do not use this document as a current build guide.
+
 # Handover: single-package migration verification
 
 ## State

@@ -1000,9 +1000,9 @@ pub fn diff_frame(r: &Frame, p: &Frame, o: &Opts) -> FrameDiff {
                         p: Some(it.q),
                     });
                 }
-                for k in 0..6 {
+                for (k, why) in l.why.iter_mut().take(6).enumerate() {
                     if w & (1 << k) != 0 {
-                        l.why[k] += 1;
+                        *why += 1;
                     }
                 }
             }

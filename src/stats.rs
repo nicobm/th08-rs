@@ -433,7 +433,7 @@ pub fn append(path: &Path, events: &[Event], t: u64) -> std::io::Result<()> {
     f.write_all(buf.as_bytes())
 }
 
-// Whatever drops the game (window close, back to the launcher, legacy Android destroy) ends the run.
+// Whatever drops the game (window close, back to the launcher) ends the run.
 impl Drop for Log {
     fn drop(&mut self) {
         self.finish();
@@ -640,151 +640,6 @@ pub fn summarize(events: &[(u64, Event)]) -> Summary {
 pub fn format_time(frames: u64) -> String {
     let secs = frames / 60;
     format!("{}:{:02}:{:02}", secs / 3600, secs / 60 % 60, secs % 60)
-}
-
-fn run_json(r: &RunInfo) -> Value {
-    json!({
-        "t": r.t, "mode": r.mode.map_or("", Mode::key), "shot": r.shot, "diff": r.diff,
-        "stage": r.stage, "score": r.score, "frames": r.frames, "deaths": r.deaths, "bombs": r.bombs,
-        "continues": r.continues, "reason": r.reason.map_or("", EndReason::key),
-    })
-}
-
-pub fn summary_json(s: &Summary) -> Value {
-    json!({
-        "frames": s.frames,
-        "runs": s.runs,
-        "pairs": s.by_pair.iter().map(|((shot, diff), (n, best))| {
-            json!({"shot": shot, "diff": diff, "runs": n, "best": best})
-        }).collect::<Vec<_>>(),
-        "stages": s.per_stage.iter().map(|(d, b)| json!({"deaths": d, "bombs": b})).collect::<Vec<_>>(),
-        "failed": s.failed.iter().map(|c| {
-            json!({"card": c.card, "name": c.name, "attempts": c.attempts, "captures": c.captures})
-        }).collect::<Vec<_>>(),
-        "last": s.last.iter().map(run_json).collect::<Vec<_>>(),
-    })
-}
-
-// The former Android launcher's Stats screen (Stats.kt): summary and score.dat view in one JSON reply. shot / rank / stage
-// are the value texts of the `player`, `rank` and `stage` settings.
-pub mod bridge {
-    use crate::replays::{rank_key, shot_key, stage_key};
-    use crate::scoreview;
-    use serde_json::{Value, json};
-    use std::path::PathBuf;
-
-    fn keys(v: &mut Value) {
-        let n = |v: &Value, k: &str| v[k].as_u64().unwrap_or(0);
-        let shot = shot_key(u8::try_from(n(v, "shot")).unwrap_or(u8::MAX)).unwrap_or("");
-        let rank = rank_key(u8::try_from(n(v, "diff")).unwrap_or(u8::MAX)).unwrap_or("");
-        v["shot_key"] = json!(shot);
-        v["rank_key"] = json!(rank);
-        if v.get("stage").is_some_and(Value::is_u64) {
-            let stage = usize::try_from(n(v, "stage")).unwrap_or(usize::MAX);
-            v["stage_key"] = json!(stage_key(stage).unwrap_or(""));
-        }
-    }
-
-    fn asset_names(_r: &Value) -> Option<Vec<Option<String>>> {
-        None
-    }
-
-    pub fn run(r: &Value) -> Result<Value, String> {
-        let dir = PathBuf::from(r["dir"].as_str().ok_or("no dir")?);
-        let sum = super::summarize(&super::read(&super::path(&dir)));
-        if r["summary"].as_bool() == Some(true) {
-            let last = sum.last.first().map(|run| {
-                let mut run = super::run_json(run);
-                keys(&mut run);
-                run
-            });
-            return Ok(json!({
-                "runs": sum.runs,
-                "frames": sum.frames,
-                "best": sum.by_pair.values().map(|&(_, best)| best).max().unwrap_or(0),
-                "last": last,
-            }));
-        }
-        let game = r["game"].as_str().map(PathBuf::from);
-        let mut s = crate::settings::Settings::game_environment(crate::settings::PlatformDirs {
-            config: Some(dir.clone()),
-            save: Some(dir.clone()),
-            soundfonts: Vec::new(),
-        });
-        // The former launcher's resolved language: `auto` would ask the device locale through the game process's JNI context.
-        if let Some(l) = r["lang"].as_str().and_then(crate::i18n::Lang::from_code) {
-            s.set_from(crate::settings::Origin::Cli, "language", l.code())?;
-        }
-        let ecl = asset_names(r)
-            .or_else(|| game.as_deref().map(scoreview::ecl_names))
-            .unwrap_or_default();
-        let pack = crate::packs::select(&s);
-        let db = pack.as_ref().map(|m| &m.text.db);
-        let sd =
-            scoreview::read_optional(&dir).map(|sd| sd.map(|sd| scoreview::view(&sd, db, &ecl)));
-        let names: Vec<String> = (0..crate::core::scoredat::CARDS)
-            .map(|i| match &sd {
-                Ok(Some(v)) => v.cards[i].name.clone(),
-                _ => scoreview::card_name(u16::try_from(i).unwrap_or(u16::MAX), db, &ecl, b"")
-                    .unwrap_or_default(),
-            })
-            .collect();
-        let mut st = super::summary_json(&sum);
-        for k in ["pairs", "last"] {
-            if let Some(a) = st[k].as_array_mut() {
-                a.iter_mut().for_each(keys);
-            }
-        }
-        if let Some(a) = st["failed"].as_array_mut() {
-            for c in a {
-                let id = usize::try_from(c["card"].as_u64().unwrap_or(0)).unwrap_or(0);
-                if let Some(n) = names.get(id).filter(|n| !n.is_empty()) {
-                    c["name"] = json!(n);
-                }
-            }
-        }
-        let mut out = json!({
-            "stats": st,
-            "on": s.stats,
-            "stage_keys": (0..super::STAGES).map(|i| stage_key(i).unwrap_or("")).collect::<Vec<_>>(),
-            "shot_keys": (0..scoreview::SHOTS)
-                .map(|i| shot_key(u8::try_from(i).unwrap_or(0)).unwrap_or(""))
-                .collect::<Vec<_>>(),
-            "rank_keys": (0..5u8).map(|i| rank_key(i).unwrap_or("")).collect::<Vec<_>>(),
-        });
-        match sd {
-            Ok(Some(v)) => {
-                let mut j = scoreview::view_json(&v);
-                if let Some(a) = j["scores"].as_array_mut() {
-                    a.iter_mut().for_each(keys);
-                    for t in a.iter_mut() {
-                        if let Some(es) = t["entries"].as_array_mut() {
-                            for e in es {
-                                let st = e["stage"].as_u64().unwrap_or(0);
-                                e["stage_key"] = json!(
-                                    usize::try_from(st).ok().and_then(stage_key).unwrap_or("")
-                                );
-                            }
-                        }
-                    }
-                }
-                out["scoredat"] = j;
-            }
-            Ok(None) => {}
-            Err(e) => out["sd_error"] = json!(e),
-        }
-        Ok(out)
-    }
-
-    pub fn handle(req: &str) -> String {
-        let r = serde_json::from_str(req)
-            .map_err(|e| format!("bad request: {e}"))
-            .and_then(|r| run(&r));
-        match r {
-            Ok(v) => v.to_string(),
-            Err(e) => json!({"error": e}).to_string(),
-        }
-    }
 }
 
 #[cfg(test)]
@@ -1039,9 +894,6 @@ mod tests {
         assert_eq!((s.last[0].shot, s.last[0].reason), (4, None));
         assert_eq!((s.last[1].score, s.last[1].continues), (500, 1));
         assert_eq!(s.last[2].deaths, 1);
-        let j = summary_json(&s);
-        assert_eq!(j["runs"], 3);
-        assert_eq!(j["failed"][0]["name"], "c1");
     }
 
     // A crash mid-write leaves a cut last line: it is skipped, and the next append starts on a line of its own.
@@ -1075,24 +927,4 @@ mod tests {
         }
     }
 
-    #[test]
-    fn bridge_summary_and_missing_or_damaged_scores() {
-        let d = tmp("bridge-summary");
-        append(&path(&d), &sample(), 3).unwrap();
-        let req = json!({"dir": d, "lang": "en"});
-        let full = bridge::run(&req).unwrap();
-        assert!(full.get("sd_error").is_none());
-
-        std::fs::write(d.join("score.dat"), b"broken").unwrap();
-        let full = bridge::run(&req).unwrap();
-        assert!(full["sd_error"].as_str().unwrap().contains("score.dat"));
-        assert!(full.get("scoredat").is_none());
-
-        let summary = bridge::run(&json!({"dir": d, "summary": true})).unwrap();
-        assert_eq!(summary["runs"], full["stats"]["runs"]);
-        assert_eq!(summary["frames"], full["stats"]["frames"]);
-        assert_eq!(summary["best"], full["stats"]["pairs"][0]["best"]);
-        assert_eq!(summary["last"], full["stats"]["last"][0]);
-        assert!(summary.get("sd_error").is_none());
-    }
 }

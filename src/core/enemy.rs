@@ -3267,8 +3267,7 @@ mod tests {
     fn kill_non_bosses_sets_sub_only() {
         let mut m = empty_manager();
         std::sync::Arc::get_mut(&mut m.ecl).unwrap().subs = vec![0, 40];
-        for k in 0..2 {
-            let e = &mut m.enemies[k];
+        for e in m.enemies.iter_mut().take(2) {
             (e.flags, e.life, e.death_sub) = (A_ALIVE, 100, 1);
             (e.thresholds, e.timeout) = ([50, -1, -1, -1], 300);
             e.threads[0] = Some(Box::default());
@@ -3369,9 +3368,9 @@ mod tests {
     fn kill_all_popups_and_unlink() {
         let mut anm = AnmManager::default();
         let mut m = empty_manager();
-        for k in 0..4 {
-            m.enemies[k].flags = A_ALIVE;
-            m.enemies[k].life = 100;
+        for e in m.enemies.iter_mut().take(4) {
+            e.flags = A_ALIVE;
+            e.life = 100;
         }
         let e = &mut m.enemies[0];
         e.flags |= A_CANCEL_BONUS;
@@ -3388,8 +3387,7 @@ mod tests {
             2000 + 2030 + 2060 + 2090 + 2120
         );
         assert_eq!(m.enemies[0].final_pos, [11.0, 22.0, 0.0]);
-        for k in 0..3 {
-            let e = &m.enemies[k];
+        for (k, e) in m.enemies.iter().take(3).enumerate() {
             assert_eq!(e.life, 0);
             assert_eq!(
                 (e.root, e.chain_prev, e.chain_next),

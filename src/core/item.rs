@@ -239,8 +239,7 @@ impl ItemManager {
         except: ItemIdx,
         fx: &mut Effects,
     ) {
-        for i in 0..MAX_ITEMS {
-            let it = &mut self.items[i];
+        for (i, it) in self.items.iter_mut().enumerate().take(MAX_ITEMS) {
             if i == except.idx() || !it.alive || !(it.kind == POWER || it.kind == BIG_POWER) {
                 continue;
             }
@@ -250,11 +249,10 @@ impl ItemManager {
             }
             let p = it.pos;
             fx.spawn(anm, rng, 0, p, 1, 0xFFFF_FFFF);
-            let it = &mut self.items[i];
             let mut vm = std::mem::take(&mut it.vm);
             anm.set_script(rng, &mut vm, ANM_SLOT, 0x45);
             vm.flags |= anmvm::F_ZWRITE_OFF;
-            self.items[i].vm = vm;
+            it.vm = vm;
         }
     }
 

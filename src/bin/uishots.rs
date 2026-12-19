@@ -12,7 +12,7 @@ Renders every launcher view and port-menu page × window size × OS scale × lan
 save dir with stats and replays, nested game folder) and runs the layout check; exit 1 when it finds issues.
 Without OUT_DIR the layout check runs on the CPU; with it: PNGs, index.html and sheet_*.png contact sheets.
 --size keeps sizes whose name contains SUBSTR (phone, 1674x738, @2x); --all prints every issue.
---fixture=DIR only copies the fixture's save dir (score.dat, stats.jsonl, replay/) to DIR (for an Android-side check).";
+--fixture=DIR only copies the fixture's save dir (score.dat, stats.jsonl, replay/) to DIR.";
 
 #[derive(Default)]
 struct Args {
@@ -158,12 +158,9 @@ impl Fixture {
     }
 }
 
-// A read-only stand-in for a game file: a symlink (a copy where there are none).
+// A read-only stand-in for a game file.
 fn link(from: &Path, to: &Path) -> std::io::Result<()> {
-    #[cfg(unix)]
-    return std::os::unix::fs::symlink(from, to);
-    #[cfg(not(unix))]
-    return std::fs::copy(from, to).map(drop);
+    std::os::unix::fs::symlink(from, to)
 }
 
 impl Drop for Fixture {
@@ -375,7 +372,7 @@ fn reference(rel: &str) -> Option<image::RgbaImage> {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR"));
     let main = std::process::Command::new("git")
         .args(["rev-parse", "--path-format=absolute", "--git-common-dir"])
-        .current_dir(&repo)
+        .current_dir(repo)
         .output()
         .ok()
         .and_then(|o| String::from_utf8(o.stdout).ok())

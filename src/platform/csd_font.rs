@@ -205,8 +205,7 @@ fn write_csd_fontconfig(base: &Path, font_path: &Path) -> Option<PathBuf> {
 
 /// Writes a fontconfig file pointing at a single verified CJK+Latin font for
 /// Wayland CSD window title bars, returning its path for the caller to put in
-/// `FONTCONFIG_FILE` on the main thread before spawning threads or creating the
-/// `winit` event loop.
+/// `FONTCONFIG_FILE` in a re-executed process.
 pub fn configure(title: &str) -> Option<std::path::PathBuf> {
     if std::env::var_os("FONTCONFIG_FILE").is_some() || title.is_ascii() {
         return None;

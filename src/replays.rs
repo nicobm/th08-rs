@@ -149,7 +149,7 @@ pub fn clean_name(name: &str) -> String {
     format!("{s}.rpy")
 }
 
-// `name` if free in `dir`, else `stem_2.rpy`, `stem_3.rpy`, … (case-insensitive, as on Windows and legacy Android).
+// `name` if free in `dir`, else `stem_2.rpy`, `stem_3.rpy`, … (case-insensitive).
 pub fn free_name(dir: &Path, name: &str) -> String {
     let taken: Vec<String> = std::fs::read_dir(dir)
         .into_iter()
@@ -249,78 +249,6 @@ pub fn rank_label(lang: Lang, d: u8) -> String {
 
 pub fn stage_label(lang: Lang, s: Option<usize>) -> String {
     s.map_or_else(|| "-".into(), |s| word(lang, "stage", stage_key(s), s))
-}
-
-// The former Android launcher's replay list (Replays.kt): one JSON request with an op and the replay folder.
-pub mod bridge {
-    use serde_json::{Value, json};
-    use std::path::{Path, PathBuf};
-
-    fn entry_json(e: &super::Entry) -> Value {
-        let mut v = json!({
-            "file": e.file,
-            "path": e.path.display().to_string(),
-            "modified": e.modified,
-            "size": e.size,
-        });
-        match &e.info {
-            Ok(i) => {
-                v["shot"] = json!(super::shot_key(i.shot).unwrap_or(""));
-                v["rank"] = json!(super::rank_key(i.difficulty).unwrap_or(""));
-                v["stage"] = json!(i.stage.and_then(super::stage_key).unwrap_or(""));
-                v["score"] = json!(i.score);
-                v["date"] = json!(i.date);
-                v["name"] = json!(i.name);
-                v["slowdown"] = json!(i.slowdown);
-                v["practice"] = json!(i.practice);
-            }
-            Err(err) => v["error"] = json!(err),
-        }
-        v
-    }
-
-    // Only a plain file name inside the folder.
-    fn file_in(dir: &Path, r: &Value) -> Result<PathBuf, String> {
-        let f = r["file"].as_str().ok_or("no file")?;
-        if f.is_empty() || f.contains(['/', '\\']) || f.starts_with('.') {
-            return Err(format!("bad file name {f:?}"));
-        }
-        Ok(dir.join(f))
-    }
-
-    fn run(r: &Value) -> Result<Value, String> {
-        let dir = PathBuf::from(r["dir"].as_str().ok_or("no dir")?);
-        match r["op"].as_str().unwrap_or("") {
-            "list" => {
-                let mut v = super::list(&dir);
-                if r["sort"].as_str() == Some("score") {
-                    super::sort(&mut v, super::Sort::Score);
-                }
-                Ok(json!({"replays": v.iter().map(entry_json).collect::<Vec<_>>()}))
-            }
-            "import" => {
-                let src = PathBuf::from(r["src"].as_str().ok_or("no src")?);
-                let data = super::read_limited(&src)?;
-                let name = r["name"].as_str().unwrap_or("replay.rpy");
-                Ok(json!({"file": super::import(&dir, name, &data)?}))
-            }
-            "delete" => {
-                super::delete(&file_in(&dir, r)?)?;
-                Ok(json!({}))
-            }
-            op => Err(format!("unknown op {op:?}")),
-        }
-    }
-
-    pub fn handle(req: &str) -> String {
-        let r = serde_json::from_str(req)
-            .map_err(|e| format!("bad request: {e}"))
-            .and_then(|r| run(&r));
-        match r {
-            Ok(v) => v.to_string(),
-            Err(e) => json!({"error": e}).to_string(),
-        }
-    }
 }
 
 #[cfg(test)]
@@ -455,35 +383,4 @@ mod tests {
         assert!(!p.exists());
     }
 
-    #[test]
-    fn bridge_ops() {
-        let d = tmp("bridge");
-        let src = d.join("in.rpy");
-        std::fs::write(&src, rpy(5, 7, &[0, 8])).unwrap();
-        let rd = d.join("replay");
-        let req = |v: serde_json::Value| {
-            serde_json::from_str::<serde_json::Value>(&bridge::handle(&v.to_string())).unwrap()
-        };
-        let dir = rd.display().to_string();
-        let r = req(
-            serde_json::json!({"op": "import", "dir": dir, "src": src.display().to_string(), "name": "in.rpy"}),
-        );
-        assert_eq!(r["file"], "in.rpy");
-        let r = req(serde_json::json!({"op": "list", "dir": dir, "sort": "score"}));
-        let e = &r["replays"][0];
-        assert_eq!(
-            (&e["shot"], &e["rank"], &e["stage"], &e["score"]),
-            (
-                &serde_json::json!("yukari"),
-                &serde_json::json!("lunatic"),
-                &serde_json::json!("ex"),
-                &serde_json::json!(70)
-            )
-        );
-        let r = req(serde_json::json!({"op": "delete", "dir": dir, "file": "../in.rpy"}));
-        assert!(r["error"].is_string());
-        req(serde_json::json!({"op": "delete", "dir": dir, "file": "in.rpy"}));
-        assert!(!rd.join("in.rpy").exists());
-        assert!(src.exists());
-    }
 }

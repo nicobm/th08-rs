@@ -1932,9 +1932,9 @@ mod tests {
         p.bomb_reimu(&mut anm, b, sys);
         let mut a = -PI;
         let mut differs = 0;
-        for i in 0..16 {
+        for (i, obj) in p.bomb.objs.iter().take(16).enumerate() {
             let d = if i % 2 == 0 { -PI / 60.0 } else { PI / 60.0 };
-            assert_eq!(p.bomb.objs[i].angle, anmvm::wrap_add(a, d), "orb {i}");
+            assert_eq!(obj.angle, anmvm::wrap_add(a, d), "orb {i}");
             differs += u32::from(a != -PI + i as f32 * PI / 8.0);
             a += PI / 8.0;
         }

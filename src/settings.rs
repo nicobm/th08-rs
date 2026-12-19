@@ -61,7 +61,7 @@ pub enum Audience {
     Dev,
 }
 
-// Legacy platform filter metadata for settings screens (bit set: desktop, web, Android); this build reports desktop.
+// Platform filter metadata for settings screens (bit set: desktop, web); this build reports desktop.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Platforms(u8);
 
@@ -69,17 +69,11 @@ impl Platforms {
     pub const NONE: Self = Self(0);
     pub const DESKTOP: Self = Self(1);
     pub const WEB: Self = Self(2);
-    pub const ANDROID: Self = Self(4);
-    pub const ALL: Self = Self(7);
+    pub const ALL: Self = Self(3);
     pub const DESKTOP_WEB: Self = Self(3);
-    // Legacy desktop and Android bits (host files, no browser sandbox).
-    pub const NATIVE: Self = Self(5);
-    // Legacy web and Android bits (touch screens).
-    pub const TOUCH: Self = Self(6);
-    pub const NAMES: [(Self, &'static str); 3] = [
+    pub const NAMES: [(Self, &'static str); 2] = [
         (Self::DESKTOP, "desktop"),
         (Self::WEB, "web"),
-        (Self::ANDROID, "android"),
     ];
 
     // The platform this build runs on.
@@ -87,17 +81,6 @@ impl Platforms {
 
     pub const fn contains(self, p: Self) -> bool {
         p.0 != 0 && self.0 & p.0 == p.0
-    }
-
-    // Inverse of `names`; unknown names are ignored.
-    pub fn from_names<'a>(names: impl IntoIterator<Item = &'a str>) -> Self {
-        let mut bits = 0;
-        for n in names {
-            if let Some((p, _)) = Self::NAMES.iter().find(|(_, m)| *m == n) {
-                bits |= p.0;
-            }
-        }
-        Self(bits)
     }
 
     pub fn names(self) -> Vec<&'static str> {
@@ -199,7 +182,7 @@ type Setter = fn(&mut Settings, &str) -> Result<(), String>;
 // One setting: `key` is the port.cfg key and the `--key` flag (`-` or `_`); `env` the env var; the lower-case name
 // without `TH08_` is retained as a CLI alias (the former web URL parameter name). `default` is the value text
 // ("" = unset). `label`, `summary`, `unit`, `words`, `audience`, `platforms` and `persist` are settings-screen metadata
-// (consumed by the egui launcher; the Android schema generator has been removed).
+// (consumed by the egui launcher).
 pub struct Entry {
     pub key: &'static str,
     pub env: &'static str,
@@ -330,8 +313,6 @@ pub struct Settings {
     pub launcher: bool,
     // Ask GitHub once a day whether a newer release exists (launcher only, release builds only; update.rs).
     pub update_check: bool,
-    // Discord Rich Presence through the local Discord app (discord.rs; Windows and Linux).
-    pub discord: bool,
     // Open the port menu when the window loses focus in a stage.
     pub pause_unfocused: bool,
     pub blit: crate::render::gfx::BlitOptions,
@@ -431,7 +412,6 @@ impl Settings {
             screen_margin: 0,
             launcher: true,
             update_check: true,
-            discord: false,
             pause_unfocused: true,
             blit: crate::render::gfx::BlitOptions {
                 filter: crate::render::gfx::ScaleFilter::Sharp,
@@ -579,7 +559,7 @@ macro_rules! key_entry {
     };
 }
 
-// A Gamepad row: the pad buttons of game input `padmap::INPUTS[$i]`; legacy Android builds also read these, with no screen.
+// A Gamepad row: the pad buttons of game input `padmap::INPUTS[$i]`.
 macro_rules! pad_entry {
     ($i:literal, $env:literal, $label:literal, $summary:literal, $help:literal) => {
         Entry {
@@ -752,7 +732,7 @@ pub const ENTRIES: &[Entry] = &[
         unit: " dp",
         words: &[("0", "Off")],
         audience: Audience::Player,
-        platforms: Platforms::TOUCH,
+        platforms: Platforms::WEB,
         persist: true,
         live: false,
         help: "extra margin on every screen edge in dp, for phones whose cutout / corner insets are wrong",
@@ -793,32 +773,12 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[],
         audience: Audience::Player,
-        platforms: Platforms::NATIVE,
-        persist: true,
-        live: false,
-        help: "ask GitHub at most once a day, from this screen only, whether a newer release exists; nothing is sent but the request itself",
-        set: |s, v| {
-            s.update_check = parse_bool(v)?;
-            Ok(())
-        },
-    },
-    Entry {
-        key: "discord",
-        env: "TH08_DISCORD",
-        kind: Kind::Bool,
-        default: "off",
-        group: Group::Display,
-        label: "Discord status",
-        summary: "Show your game in Discord; talks only to the local app",
-        unit: "",
-        words: &[],
-        audience: Audience::Player,
         platforms: Platforms::DESKTOP,
         persist: true,
         live: false,
-        help: "show the character, difficulty and stage (or replay / menu) in your Discord status; only the Discord app running on this computer is contacted, nothing goes to the internet from the game",
+        help: "reserved for a future release channel; current builds make no update request and this setting only stores the preference",
         set: |s, v| {
-            s.discord = parse_bool(v)?;
+            s.update_check = parse_bool(v)?;
             Ok(())
         },
     },
@@ -836,7 +796,7 @@ pub const ENTRIES: &[Entry] = &[
         platforms: Platforms::ALL,
         persist: true,
         live: true,
-        help: "open the port menu when the window, browser tab or Android app loses focus during a stage (notification shade, split screen)",
+        help: "open the port menu when the window or browser tab loses focus during a stage",
         set: |s, v| {
             s.pause_unfocused = parse_bool(v)?;
             Ok(())
@@ -1564,7 +1524,7 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[],
         audience: Audience::Player,
-        platforms: Platforms::NATIVE,
+        platforms: Platforms::DESKTOP,
         persist: true,
         live: false,
         help: "append play events (runs, deaths, bombs, spell cards, continues, play time) to stats.jsonl in the save folder; local only, never for replays, demos or tool runs",
@@ -1925,7 +1885,7 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::NATIVE,
+        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "save the recording to that replay slot when the game ends",
@@ -1945,7 +1905,7 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::NATIVE,
+        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "input script file or inline `frames:mask,...`",
@@ -2152,7 +2112,7 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("0", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::NATIVE,
+        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "N logic frames per drawn frame, no frame pacing",
@@ -2172,7 +2132,7 @@ pub const ENTRIES: &[Entry] = &[
         unit: " Hz",
         words: &[("", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::NATIVE,
+        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "each present waits for the next tick of an N Hz grid (test pacing on slow displays); pace is logged",
@@ -2298,7 +2258,7 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[],
         audience: Audience::Dev,
-        platforms: Platforms::NATIVE,
+        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "log each frame's flushed sound effect ids",
@@ -2338,7 +2298,7 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::NATIVE,
+        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "tests: result-screen screenshots at those frames",
@@ -2358,7 +2318,7 @@ pub const ENTRIES: &[Entry] = &[
         unit: " frames",
         words: &[],
         audience: Audience::Dev,
-        platforms: Platforms::NATIVE,
+        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "tests: frames per shot type in the scripted player test",
@@ -2381,7 +2341,7 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::NATIVE,
+        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "session tool: RNG call sites of that menu frame",
@@ -2401,7 +2361,7 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::NATIVE,
+        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "session tool: player and items after each calc of menu frames A..B",
@@ -2421,7 +2381,7 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[],
         audience: Audience::Dev,
-        platforms: Platforms::NATIVE,
+        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "session tool: also dump player bullets",
@@ -2441,7 +2401,7 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[],
         audience: Audience::Dev,
-        platforms: Platforms::NATIVE,
+        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "demosync tool: enemies and bullets per frame",
@@ -2461,7 +2421,7 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[],
         audience: Audience::Dev,
-        platforms: Platforms::NATIVE,
+        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "demosync tool: player and items per frame",
@@ -2481,7 +2441,7 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[("", "Off")],
         audience: Audience::Dev,
-        platforms: Platforms::NATIVE,
+        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "demosync tool: effects of that type per frame",
@@ -2501,7 +2461,7 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[],
         audience: Audience::Dev,
-        platforms: Platforms::NATIVE,
+        platforms: Platforms::DESKTOP,
         persist: false,
         live: false,
         help: "tests: print every parsed .sht file",
@@ -3504,12 +3464,12 @@ mod tests {
             Platforms::ALL.contains(Platforms::HERE) && !Platforms::NONE.contains(Platforms::HERE)
         );
         assert!(!Platforms::DESKTOP.contains(Platforms::NONE));
-        assert_eq!(p("vsync").names(), ["desktop", "web", "android"]);
+        assert_eq!(p("vsync").names(), ["desktop", "web"]);
         assert_eq!(p("scale").names(), ["desktop"]);
         assert_eq!(p("fullscreen").names(), ["desktop"]);
         assert_eq!(p("game_dir").names(), ["desktop"]);
-        assert_eq!(p("screen_margin").names(), ["web", "android"]);
-        assert_eq!(p("turbo").names(), ["desktop", "android"]);
+        assert_eq!(p("screen_margin").names(), ["web"]);
+        assert_eq!(p("turbo").names(), ["desktop"]);
         assert!(p("touch_layout").names().is_empty());
         if Platforms::HERE == Platforms::DESKTOP {
             assert!(find("scale").unwrap().shown_on_this_platform());

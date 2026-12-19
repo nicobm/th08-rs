@@ -334,9 +334,8 @@ impl Model {
             Target::Reset => i18n::ui(lang, "help_reset"),
             Target::Back => i18n::ui(lang, "help_error_back"),
             Target::Exit => i18n::ui(lang, "help_error_quit"),
-            Target::Choice("rp_sort") => i18n::ui(lang, "rp_hint"),
+            Target::Choice("rp_sort") | Target::Replay(_) => i18n::ui(lang, "rp_hint"),
             Target::Action(k) | Target::Choice(k) => i18n::ui(lang, k),
-            Target::Replay(_) => i18n::ui(lang, "rp_hint"),
             Target::SavesExport | Target::SavesImport => i18n::ui(lang, "saves_hint"),
             Target::SavesCfg => i18n::ui(lang, "saves_port_cfg_hint"),
         };

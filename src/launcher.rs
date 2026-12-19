@@ -35,9 +35,9 @@ pub fn is_game_dir(dir: &Path) -> bool {
         .any(|n| crate::sources::find_file(dir, n).is_file())
 }
 
-// Desktop platform dirs, looked up by the entry point and passed to the settings: config =
-// `directories` BaseDirs config dir + th08 ($XDG_CONFIG_HOME/th08 = ~/.config/th08, %APPDATA%\th08,
-// ~/Library/Application Support/th08); saves there, else next to the binary.
+// Platform dirs, looked up by the entry point and passed to the settings: config = `directories`
+// BaseDirs config dir + th08 ($XDG_CONFIG_HOME/th08 = ~/.config/th08); saves there, else next to
+// the binary.
 pub fn desktop_dirs() -> settings::PlatformDirs {
     let base = directories::BaseDirs::new();
     let config = base.as_ref().map(|d| d.config_dir().join("th08"));
@@ -48,15 +48,12 @@ pub fn desktop_dirs() -> settings::PlatformDirs {
         "/usr/share/sf2",
         "/usr/local/share/soundfonts",
         "/usr/local/share/sounds/sf2",
-        "/opt/homebrew/share/soundfonts",
-        "C:\\soundfonts",
     ]
     .iter()
     .map(Into::into)
     .collect();
     if let Some(d) = &base {
         soundfonts.push(d.data_dir().join("soundfonts"));
-        soundfonts.push(d.home_dir().join("Library/Audio/Sounds/Banks"));
     }
     settings::PlatformDirs {
         config,
@@ -70,7 +67,7 @@ fn exe_dir() -> Option<PathBuf> {
     Some(std::env::current_exe().ok()?.parent()?.to_path_buf())
 }
 
-// Bundled game files of a local package (packaging/local): `<exe dir>/game` (Windows install), then
+// Bundled game files of a local package: `<exe dir>/game` (local install), then
 // `$APPDIR/usr/share/th08/game` (AppImage).
 pub fn bundled_candidates(exe_dir: Option<&Path>, appdir: Option<&Path>) -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = exe_dir.map(|d| d.join("game")).into_iter().collect();
@@ -226,8 +223,7 @@ fn folder_dialog() -> Option<PathBuf> {
         .pick_folder()
 }
 
-// Where the game files come from: the `game_dir` row (native), legacy web selected files, or legacy Android
-// bundled assets.
+// Where the game files come from: the `game_dir` row (native) or the web browser's selected files.
 pub enum Folder {
     Native,
     Web(Vec<String>),
@@ -487,7 +483,7 @@ impl Model {
         }
     }
 
-    // "Version X is available" with What is new / Download, and Update on an installed Windows copy (selfupdate.rs).
+    // "Version X is available" with What is new / Download rows.
     fn update_ui(&mut self, ui: &mut egui::Ui, lang: Lang) -> Option<Action> {
         if matches!(self.update, Update::Pending) {
             let on = self.row("update_check").value == Value::Bool(true);

@@ -1,5 +1,8 @@
 # Lint subset: worth fixing in a bit-exact port (casts that keep the bits, readability, long fns);
 # ftol / fild casts, float_cmp and spec formula names stay allowed. Thresholds in clippy.toml.
+[lints.rust]
+unsafe_code = "forbid"
+
 [lints.clippy]
 all = { level = "warn", priority = -1 }
 cast_lossless = "warn"
@@ -20,6 +23,12 @@ single_match_else = "warn"
 needless_pass_by_value = "warn"
 match_same_arms = "warn"
 bool_to_int_with_if = "warn"
+# clippy.toml is package-wide, but the fmath/interior-mutability wall is enforced only by
+# the `#![deny(...)]` attributes in src/core and src/formats. Allow it for the app/UI/audio
+# crates (all targets of this package) so those modules keep the original scope.
+disallowed_methods = "allow"
+disallowed_types = "allow"
+disallowed_macros = "allow"
 
 [package]
 name = "th08"
@@ -67,7 +76,6 @@ hound = "3.5.1"
 open = "5.3"
 sys-locale = "0.3.2"
 ab_glyph = "0.2"
-discord-rich-presence = { version = "1.1.0", optional = true }
 
 # Formats and core.
 encoding_rs = "0.8"
@@ -103,18 +111,9 @@ zstd = "0.13"
 liblzma = { version = "0.4.9", features = ["static", "parallel"] }
 
 [features]
-default = ["discord"]
-# Discord Rich Presence over the local IPC socket (discord.rs).
-discord = ["dep:discord-rich-presence"]
+default = []
 # Counts NaNs made in logic (nanprobe.rs) and prints them in th08-replay; off in every shipped build.
 nan-probe = []
-
-[target.'cfg(target_os = "linux")'.dependencies]
-# The window's icon on Wayland (icon/wayland.rs): winit's own Wayland crates, libwayland dlopened as winit does.
-wayland-backend = { version = "0.3.17", features = ["client_system", "dlopen"] }
-wayland-client = "0.31.15"
-wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
-rustix = { version = "1.1.5", default-features = false, features = ["std", "fs"] }
 
 # Debug builds (tests, clippy, tools): line tables only, so panics keep file:line but target/debug stays small.
 [profile.dev]

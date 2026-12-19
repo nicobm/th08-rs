@@ -20,7 +20,7 @@ mod imp {
 
     pub use crate::testkit::game_dir;
 
-    // Exact name first, else a case-insensitive match (as on Windows).
+    // Exact name first, else a case-insensitive match.
     fn find(dir: &std::path::Path, name: &str) -> PathBuf {
         let exact = dir.join(name);
         if exact.exists() {

@@ -8,7 +8,7 @@ use winit::event::TouchPhase;
 // Finger id of the desktop mouse when `touch_mouse` is on.
 pub const MOUSE_ID: u64 = u64::MAX;
 
-// Legacy Android dp: 160 per inch; winit's scale factor is px per dp there (1.0 on a plain desktop).
+// dp: 160 per inch; winit's scale factor is px per dp (1.0 on a plain desktop).
 const DP_PER_MM: f32 = 160.0 / 25.4;
 // Menu swipe length per direction pulse, and the most a tap may move (mm).
 const SWIPE_MM: f32 = 6.0;
@@ -19,9 +19,6 @@ const SCREEN: [f32; 2] = [640.0, 480.0];
 // Diameter range of the layout editor (mm): buttons, the fixed stick.
 pub const BUTTON_MM: [f32; 2] = [6.0, 30.0];
 pub const STICK_MM: [f32; 2] = [12.0, 40.0];
-// Gesture exclusion: the most legacy Android honours per vertical edge, and how near an edge a control must reach (dp).
-const EXCLUSION_DP: f32 = 200.0;
-const EDGE_DP: f32 = 48.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ctl {
@@ -82,20 +79,6 @@ impl Ctl {
     // Controls that do nothing in menus (focus, auto-fire, skip) are hidden there.
     pub fn shown(self, s: Screen) -> bool {
         s != Screen::Menu || !matches!(self, Ctl::Focus | Ctl::Auto | Ctl::Skip)
-    }
-
-    // Order in which controls near an edge get the limited gesture exclusion height.
-    fn edge_rank(self) -> u8 {
-        match self {
-            Ctl::Move | Ctl::Stick => 0,
-            Ctl::Shot => 1,
-            Ctl::Bomb => 2,
-            Ctl::Focus => 3,
-            Ctl::Skip => 4,
-            Ctl::Auto => 5,
-            Ctl::Pause => 6,
-            Ctl::Menu => 7,
-        }
     }
 
     // Size range in the layout editor (mm); the Move zone is sized in fractions instead.
@@ -378,12 +361,7 @@ impl Default for TouchConfig {
 impl TouchConfig {
     // Whether the overlay is drawn and touches are read.
     pub fn active(&self) -> bool {
-        self.mouse
-            || match self.mode {
-                TouchMode::On => true,
-                TouchMode::Off => false,
-                TouchMode::Auto => false,
-            }
+        self.mouse || matches!(self.mode, TouchMode::On)
     }
 }
 
@@ -414,24 +392,6 @@ impl TouchScene {
             TouchScene::Menu => Screen::Menu,
             TouchScene::Play { fire: true, .. } => Screen::Play,
             TouchScene::Play { fire: false, .. } => Screen::Dialogue,
-        }
-    }
-
-    // The keyboard key Back stands for: X (cancel, back one level) in menus, Esc (the game's pause) in play.
-    pub fn back_bit(self) -> u16 {
-        match self {
-            TouchScene::Menu => BOMB,
-            TouchScene::Play { .. } => PAUSE,
-        }
-    }
-
-    // Back for the live game: the pause menu only answers Esc, so Back there resumes instead of sending X.
-    pub fn back_bit_of(w: &crate::core::world::World) -> u16 {
-        let g = &w.game;
-        if g.scene == crate::core::types::SceneId::Game && g.paused != 0 && g.game_over == 0 {
-            PAUSE
-        } else {
-            Self::of(w).back_bit()
         }
     }
 
@@ -854,11 +814,6 @@ impl TouchSource {
         }
     }
 
-    // Legacy Android Back (button, gesture or a pad's Back key): one pulse of the key it stands for in `scene`.
-    pub fn back(&mut self, scene: TouchScene) {
-        self.back_key(scene.back_bit());
-    }
-
     pub fn back_key(&mut self, bit: u16) {
         if !self.failed {
             self.pulse(bit);
@@ -1089,56 +1044,6 @@ impl TouchSource {
             }
         }
         held
-    }
-
-    // Legacy Android system gesture exclusion rects `[left, top, right, bottom]` (window px) in play: the controls
-    // reach within `EDGE_DP` of the safe rect's left or right side, by `Ctl::edge_rank`, cut to `EXCLUSION_DP` of
-    // height per edge around each control's centre and stretched out to the window edge (the gesture starts in the
-    // cutout / bar inset). None in menus.
-    #[expect(clippy::cast_possible_truncation, reason = "window px fit i32")]
-    pub fn exclusion(&self) -> Vec<[i32; 4]> {
-        if self.scene == TouchScene::Menu {
-            return Vec::new();
-        }
-        let dp = self.ppm / DP_PER_MM;
-        let edge = EDGE_DP * dp;
-        let mut placed = self.placed();
-        placed.sort_by_key(|p| p.ctl.edge_rank());
-        let mut out = Vec::new();
-        for left in [true, false] {
-            let mut budget = (EXCLUSION_DP * dp).floor();
-            for p in &placed {
-                let half = if p.ctl == Ctl::Move {
-                    p.half
-                } else {
-                    [p.half[0] * 1.2; 2]
-                };
-                let (x0, x1) = (p.centre[0] - half[0], p.centre[0] + half[0]);
-                let near = if left {
-                    x0 <= self.origin[0] + edge
-                } else {
-                    x1 >= self.origin[0] + self.size[0] - edge
-                };
-                if !near || budget < EDGE_DP * dp / 2.0 {
-                    continue;
-                }
-                let h = (2.0 * half[1]).min(budget).floor();
-                budget -= h;
-                let y0 = p.centre[1] - h / 2.0;
-                let (x0, x1) = if left {
-                    (0.0, x1)
-                } else {
-                    (x0, self.window[0])
-                };
-                out.push([
-                    x0.floor() as i32,
-                    y0.ceil() as i32,
-                    x1.ceil() as i32,
-                    (y0.ceil() + h) as i32,
-                ]);
-            }
-        }
-        out
     }
 
     // Overlay state for the frame being drawn.
@@ -1877,27 +1782,26 @@ mod tests {
         assert_eq!(p.pos, [180.0, 400.0]);
     }
 
-    // Back = one pulse of the key it stands for: X in menus, Esc in play and dialogue; the same words as tapping
-    // those keys, one poll each.
+    // A back pulse is one pulse of the key bit; the same words as tapping those keys, one poll each.
     #[test]
-    fn back_pulses_per_scene() {
+    fn back_pulses() {
         let mut t = src(TouchConfig::default());
-        t.back(TouchScene::Menu);
+        t.back_key(BOMB);
         assert_eq!([t.poll(), t.poll()], [BOMB, 0]);
         t.set_scene(play([0.0; 2]));
-        t.back(play([0.0; 2]));
+        t.back_key(PAUSE);
         assert_eq!([t.poll(), t.poll()], [PAUSE, 0]);
         t.set_scene(dialogue());
-        t.back(dialogue());
+        t.back_key(PAUSE);
         assert_eq!([t.poll(), t.poll()], [PAUSE, 0]);
         // Two quick Backs stay two edges.
         t.set_scene(TouchScene::Menu);
-        t.back(TouchScene::Menu);
-        t.back(TouchScene::Menu);
+        t.back_key(BOMB);
+        t.back_key(BOMB);
         assert_eq!([t.poll(), t.poll(), t.poll(), t.poll()], [BOMB, 0, BOMB, 0]);
         // Unfocused: nothing.
         t.set_focus(false);
-        t.back(TouchScene::Menu);
+        t.back_key(BOMB);
         t.set_focus(true);
         assert_eq!(t.poll(), 0);
 
@@ -1914,10 +1818,10 @@ mod tests {
             ..Default::default()
         };
         let mut words = Vec::new();
-        m.touch.back(TouchScene::Menu);
+        m.touch.back_key(BOMB);
         words.extend([m.poll()[0], m.poll()[0]]);
         m.touch.set_scene(play([0.0; 2]));
-        m.touch.back(play([0.0; 2]));
+        m.touch.back_key(PAUSE);
         words.extend([m.poll()[0], m.poll()[0]]);
         assert_eq!(words, keys);
     }
@@ -1978,43 +1882,6 @@ mod tests {
         assert_eq!(l.landscape[1].x, 0.5);
         assert_eq!(l.landscape.last().unwrap().ctl, Ctl::Menu);
         assert_eq!(l.portrait, TouchLayout::default().portrait);
-    }
-
-    // Exclusion rects: none in menus; in play the movement zone on the left and the near-edge buttons on the right,
-    // at most 200 dp of height per edge.
-    #[test]
-    fn gesture_exclusion() {
-        let mut t = TouchSource::new(TouchConfig::default());
-        t.set_window(2400, 1080, 2.625, SafeArea::default());
-        assert!(t.exclusion().is_empty());
-        t.set_scene(play([0.0; 2]));
-        let ex = t.exclusion();
-        let cap = 200.0 * 2.625;
-        let left: Vec<_> = ex.iter().filter(|r| r[0] <= 0).collect();
-        let right: Vec<_> = ex.iter().filter(|r| r[2] >= 2400).collect();
-        assert_eq!(left.len() + right.len(), ex.len(), "{ex:?}");
-        for side in [&left, &right] {
-            assert!(!side.is_empty());
-            let h: i32 = side.iter().map(|r| r[3] - r[1]).sum();
-            assert!(f64::from(h) <= cap, "{ex:?}");
-        }
-        // Left: the middle of the movement zone; right: SHOT first.
-        let m = t.placed()[0];
-        assert_eq!(m.ctl, Ctl::Move);
-        let r = left[0];
-        assert!((f64::from(r[1] + r[3]) / 2.0 - f64::from(m.centre[1])).abs() <= 1.0);
-        let shot = centre(&t, Ctl::Shot);
-        let r = right[0];
-        assert!(r[1] as f32 <= shot[1] && shot[1] <= r[3] as f32, "{ex:?}");
-        // Portrait too; a cutout inset on the left still covers the movement zone, out to the window edge.
-        t.set_window(1080, 2400, 2.625, SafeArea::default());
-        assert!(!t.exclusion().is_empty());
-        let cut = SafeArea {
-            left: 130,
-            ..SafeArea::default()
-        };
-        t.set_window(2400, 1080, 2.625, cut);
-        assert!(t.exclusion().iter().any(|r| r[0] == 0));
     }
 
     fn fixed_cfg() -> TouchConfig {

@@ -897,10 +897,6 @@ type OpenStream = fn(
     Option<u32>,
 ) -> Result<Box<dyn OutputStream>>;
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "`lost` moves into the producer thread"
-)]
 fn open_stream(
     mixer: Arc<Mutex<Mixer>>,
     lost: Arc<AtomicBool>,

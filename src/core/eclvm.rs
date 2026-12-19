@@ -1635,13 +1635,9 @@ mod tests {
         m.enemies[0].lasers[3] = Some(9);
         ecl_run(&mut m, &mut anm, 0, sys);
         let b = crate::bm!(sys);
-        for k in 5..7 {
-            assert_eq!(
-                (b.lasers[k].state, b.lasers[k].timer.cur),
-                (2, 0),
-                "slot {k}"
-            );
-            assert_eq!(b.lasers[k].timer.frac, 0.0);
+        for (k, l) in b.lasers.iter().enumerate().skip(5).take(2) {
+            assert_eq!((l.state, l.timer.cur), (2, 0), "slot {k}");
+            assert_eq!(l.timer.frac, 0.0);
         }
         assert_eq!((b.lasers[7].state, b.lasers[7].timer.cur), (2, 17));
         assert_eq!(b.lasers[9].state, 1);

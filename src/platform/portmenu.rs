@@ -16,11 +16,11 @@ use crate::settings::Settings;
 use crate::settings_store::Ctl;
 use crate::render::gfx::{BlitOptions, Gfx, SafeArea};
 use winit::event::{ElementState, WindowEvent};
-use winit::keyboard::{KeyCode, NativeKeyCode, PhysicalKey};
+use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::Window;
 
 impl Nav {
-    // Keyboard; Esc, F1 and legacy Android Back go through the app (`PortMenu::back`).
+    // Keyboard; Esc and F1 go through the app (`PortMenu::back`).
     pub fn of_key(k: KeyCode, shift: bool) -> Option<Self> {
         Some(match k {
             KeyCode::ArrowUp => Self::Up,
@@ -53,25 +53,7 @@ impl Nav {
         })
     }
 
-    // Stick / hat edges (axes of ±1000, y down-positive) from `prev` to `now`.
-    fn of_axes(prev: [i32; 2], now: [i32; 2]) -> Vec<Self> {
-        let mut out = Vec::new();
-        for (i, (neg, pos)) in [(Self::Left, Self::Right), (Self::Up, Self::Down)]
-            .into_iter()
-            .enumerate()
-        {
-            if now[i] > STICK_NAV && prev[i] <= STICK_NAV {
-                out.push(pos);
-            } else if now[i] < -STICK_NAV && prev[i] >= -STICK_NAV {
-                out.push(neg);
-            }
-        }
-        out
-    }
 }
-
-// Stick / hat deflection that moves the focus once.
-const STICK_NAV: i32 = 600;
 
 // Where the card goes: the right pillar beside the moved picture, a column over the 4:3 playfield, or the side
 // bars of a wide touch screen.
@@ -93,7 +75,7 @@ pub struct Layout {
     pub picture: SafeArea,
     // The game frame in window px: x, y, w, h.
     pub frame: [f32; 4],
-    // The window's scale factor (legacy Android: dp → px).
+    // The window's scale factor (dp → px).
     pub density: f32,
     pub touch: bool,
     // The layout editor's px per point.
@@ -232,7 +214,6 @@ pub struct PortMenu {
     // Key / pad presses since the last pass.
     navs: Vec<Nav>,
     mods: winit::keyboard::ModifiersState,
-    axes: [i32; 2],
     scene: SceneCard,
     // What the last presented frame showed.
     shown: Option<Shown>,
@@ -366,7 +347,6 @@ impl PortMenu {
             saved: None,
             navs: Vec::new(),
             mods: winit::keyboard::ModifiersState::empty(),
-            axes: [0; 2],
             scene: SceneCard::default(),
             shown: None,
             retry: false,
@@ -408,8 +388,8 @@ impl PortMenu {
         }
     }
 
-    // Esc / legacy Android Back: closes the layout editor, the settings page or the Retry / Quit question; false when
-    // the menu itself should close.
+    // Esc: closes the layout editor, the settings page or the Retry / Quit question; false when the menu itself
+    // should close.
     pub fn back(&mut self) -> bool {
         self.scene.invalidate(&mut self.menu);
         if self.edit.take().is_some() {
@@ -428,16 +408,6 @@ impl PortMenu {
         let n = Nav::of_button(i).filter(|_| self.edit.is_none());
         self.navs.extend(n);
         n.is_some()
-    }
-
-    // The event-fed pad's stick / hat (legacy Android); true when the menu needs a redraw.
-    pub fn pad_axes(&mut self, axes: [i32; 2]) -> bool {
-        let n = Nav::of_axes(std::mem::replace(&mut self.axes, axes), axes);
-        let any = !n.is_empty() && self.edit.is_none();
-        if any {
-            self.navs.extend(n);
-        }
-        any
     }
 
     // The live rows changed since the last call: (key, value text) of every shown row.
@@ -479,9 +449,6 @@ impl PortMenu {
         if let WindowEvent::KeyboardInput { event, .. } = ev {
             let n = match event.physical_key {
                 PhysicalKey::Code(k) => Nav::of_key(k, self.mods.shift_key()),
-                PhysicalKey::Unidentified(NativeKeyCode::Android(c)) => {
-                    crate::joystick::android_button(c).and_then(Nav::of_button)
-                }
                 _ => None,
             };
             if let Some(n) = n {
@@ -1086,9 +1053,6 @@ mod tests {
         assert_eq!(Nav::of_button(1), Some(Nav::Back));
         assert_eq!(Nav::of_button(13), Some(Nav::Down));
         assert_eq!(Nav::of_button(crate::joystick::MENU_BUTTON), None);
-        assert_eq!(Nav::of_axes([0, 0], [1000, 0]), [Nav::Right]);
-        assert_eq!(Nav::of_axes([1000, 0], [1000, 0]), []);
-        assert_eq!(Nav::of_axes([0, 0], [0, -800]), [Nav::Up]);
     }
 
     #[test]
@@ -1096,9 +1060,7 @@ mod tests {
         for nav in [
             Nav::of_key(KeyCode::KeyX, false),
             Nav::of_key(KeyCode::Backspace, false),
-            Nav::of_button(
-                crate::joystick::android_button(crate::joystick::ANDROID_KEYS[1]).unwrap(),
-            ),
+            Nav::of_button(1),
         ] {
             let mut menu = MenuModel::new(model(), Modality::Keys);
             let mut scene = SceneCard {

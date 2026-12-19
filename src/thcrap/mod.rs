@@ -3,6 +3,7 @@
 pub mod build;
 pub mod fontchain;
 pub mod manage;
+#[expect(clippy::module_inception, reason = "module matches its directory")]
 pub mod thcrap;
 pub mod thpatch;
 pub mod vfs;

@@ -14,15 +14,6 @@ pub enum Data {
         name: String,
         bytes: Vec<u8>,
     },
-    // An open file holding the content file at `off..off + len` (legacy Android APK asset descriptor); closed after
-    // reading.
-    #[cfg(unix)]
-    Fd {
-        fd: std::os::fd::OwnedFd,
-        off: u64,
-        len: usize,
-        name: String,
-    },
 }
 
 impl Data {
@@ -30,14 +21,6 @@ impl Data {
         match self {
             Data::Dir(d) => Vanilla::from_game_dir(&d),
             Data::Bytes { name, bytes } => Vanilla::from_bytes(&name, bytes),
-            #[cfg(unix)]
-            Data::Fd { fd, off, len, name } => {
-                use std::os::unix::fs::FileExt as _;
-                let f = std::fs::File::from(fd);
-                let mut b = vec![0; len];
-                f.read_exact_at(&mut b, off)?;
-                Vanilla::from_bytes(&name, b)
-            }
         }
     }
 }
@@ -254,6 +237,20 @@ impl Manager {
     }
 }
 
+// Progress that marks the build step once the download reports its last file.
+struct Building<'a>(&'a Report);
+
+impl Progress for Building<'_> {
+    fn line(&self, s: &str) {
+        self.0.line(s);
+    }
+
+    fn files(&self, done: usize, total: usize) {
+        self.0.files(done, total);
+        lock(&self.0.state).building = done == total;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -290,185 +287,73 @@ mod tests {
             if lang == "thpatch.net" && error == "internal error: 1")
         );
     }
-}
 
-// Progress that marks the build step once the download reports its last file.
-struct Building<'a>(&'a Report);
-
-impl Progress for Building<'_> {
-    fn line(&self, s: &str) {
-        self.0.line(s);
-    }
-
-    fn files(&self, done: usize, total: usize) {
-        self.0.files(done, total);
-        lock(&self.0.state).building = done == total;
-    }
-}
-
-// The former Android settings screen's calls (JNI `Packs.call`): one JSON request, one JSON reply.
-// `{"op": "status" | "list" | "install" | "remove", "config": DIR, "dir": GAME_DIR?, "code": "en"?,
-//   "fd": N?, "off": N?, "len": N?, "name": "th08.pak"?}`; the reply always carries the state and the installed packs.
-pub mod bridge {
-    use super::{Data, Manager, Outcome};
-    use serde_json::{Value, json};
-    use std::path::{Path, PathBuf};
-    use std::sync::Mutex;
-
-    static MANAGER: Mutex<Option<Manager>> = Mutex::new(None);
-
-    fn data(r: &Value) -> Option<Data> {
-        let d = PathBuf::from(r["dir"].as_str()?);
-        crate::launcher::is_game_dir(&d).then_some(Data::Dir(d))
-    }
-
-    fn outcome(o: &Outcome) -> Value {
-        match o {
-            Outcome::Installed { lang, percent } => {
-                json!({"kind": "installed", "lang": lang, "percent": percent})
-            }
-            Outcome::Removed { lang } => json!({"kind": "removed", "lang": lang}),
-            Outcome::Failed { lang, error } => {
-                json!({"kind": "failed", "lang": lang, "error": error})
-            }
-        }
-    }
-
-    fn reply(m: &Manager, game_dir: Option<&Path>, accepted: bool) -> Value {
-        let st = m.state();
-        let server: Option<Vec<Value>> = st.server.as_ref().map(|l| {
-            l.iter()
-                .map(|x| {
-                    json!({"code": x.code(), "title": x.title, "estimate": x.estimate(),
-                           "base": x.base.iter().map(|b| b.strip_prefix("lang_").unwrap_or(b)).collect::<Vec<_>>(),
-                           "revision": x.revision})
+    #[test]
+    fn list_failure_keeps_snapshot_and_allows_retry() {
+        let m = Manager::new(Path::new("/nonexistent"), || {});
+        let fail = || anyhow::bail!("language lang_two: read files.js: connection reset");
+        let snapshot = |revision: &str| {
+            ["lang_one", "lang_two"]
+                .into_iter()
+                .map(|id| ServerLang {
+                    id: id.into(),
+                    title: id.into(),
+                    base: Vec::new(),
+                    text_files: 1,
+                    chain_files: 1,
+                    images: 0,
+                    revision: revision.into(),
                 })
-                .collect()
-        });
-        let installed: Vec<Value> = crate::packs::installed(game_dir, Some(m.config()))
-            .iter()
-            .map(|p| {
-                json!({"id": p.id, "language": p.language, "title": p.title, "revision": p.revision,
-                       "coverage": p.coverage, "managed": p.managed})
-            })
-            .collect();
-        json!({
-            "accepted": accepted,
-            "busy": st.busy,
-            "done": st.files.0,
-            "total": st.files.1,
-            "building": st.building,
-            "line": st.last_line,
-            "server": server,
-            "outcome": st.outcome.as_ref().map(outcome),
-            "generation": st.generation,
-            "installed": installed,
-        })
+                .collect::<Vec<_>>()
+        };
+
+        assert!(m.load_list_with(fail));
+        wait(&m);
+        let failed = m.state();
+        assert!(failed.server.is_none());
+        assert!(matches!(
+            failed.outcome,
+            Some(Outcome::Failed { ref lang, .. }) if lang == "thpatch.net"
+        ));
+
+        assert!(m.load_list_with(move || Ok(snapshot("first"))));
+        wait(&m);
+        let first = m.state();
+        assert_eq!(first.outcome, None);
+        let server = first.server.clone().unwrap();
+        assert_eq!(server.len(), 2);
+        assert_eq!(server[0].code(), "one");
+        assert_eq!(server[1].code(), "two");
+
+        assert!(m.load_list_with(fail));
+        wait(&m);
+        let failed_refresh = m.state();
+        assert_eq!(failed_refresh.server, first.server);
+        assert_eq!(failed_refresh.outcome, failed.outcome);
+
+        assert!(m.load_list_with(move || Ok(snapshot("second"))));
+        wait(&m);
+        let refreshed = m.state();
+        assert_eq!(refreshed.outcome, None);
+        let server = refreshed.server.unwrap();
+        assert_eq!(server.len(), 2);
+        assert_eq!(server[0].revision, "second");
+        assert_eq!(server[1].revision, "second");
     }
 
-    pub fn handle(req: &str) -> String {
-        let r: Value = match serde_json::from_str(req) {
-            Ok(v) => v,
-            Err(e) => return json!({"error": format!("bad request: {e}")}).to_string(),
-        };
-        let Some(config) = r["config"].as_str().map(PathBuf::from) else {
-            return json!({"error": "no config folder"}).to_string();
-        };
-        let mut g = super::lock(&MANAGER);
-        if g.as_ref().is_none_or(|m| m.config() != config) {
-            *g = Some(Manager::new(&config, || {}));
-        }
-        let m = g.as_ref().unwrap();
-        let game_dir = r["dir"].as_str().map(PathBuf::from);
-        let code = r["code"].as_str().unwrap_or("");
-        let accepted = match r["op"].as_str().unwrap_or("status") {
-            "list" => m.load_list(),
-            "install" => data(&r).is_some_and(|d| m.install(code, d)),
-            "remove" => m.remove(code),
-            _ => true,
-        };
-        reply(m, game_dir.as_deref(), accepted).to_string()
-    }
-
-    #[cfg(test)]
-    mod tests {
-        use super::*;
-        use crate::translations::{ServerLang, tests::wait};
-
-        #[test]
-        fn list_failure_keeps_snapshot_and_allows_retry() {
-            let m = Manager::new(Path::new("/nonexistent"), || {});
-            let fail = || anyhow::bail!("language lang_two: read files.js: connection reset");
-            let snapshot = |revision: &str| {
-                ["lang_one", "lang_two"]
-                    .into_iter()
-                    .map(|id| ServerLang {
-                        id: id.into(),
-                        title: id.into(),
-                        base: Vec::new(),
-                        text_files: 1,
-                        chain_files: 1,
-                        images: 0,
-                        revision: revision.into(),
-                    })
-                    .collect::<Vec<_>>()
-            };
-
-            assert!(m.load_list_with(fail));
-            wait(&m);
-            let failed = reply(&m, None, true);
-            assert_eq!(failed["server"], Value::Null);
-            assert_eq!(failed["outcome"]["kind"], "failed");
-            assert_eq!(failed["outcome"]["lang"], "thpatch.net");
-
-            assert!(m.load_list_with(move || Ok(snapshot("first"))));
-            wait(&m);
-            let first = reply(&m, None, true);
-            assert_eq!(first["outcome"], Value::Null);
-            assert_eq!(first["server"].as_array().unwrap().len(), 2);
-            assert_eq!(first["server"][0]["code"], "one");
-            assert_eq!(first["server"][1]["code"], "two");
-
-            assert!(m.load_list_with(fail));
-            wait(&m);
-            let failed_refresh = reply(&m, None, true);
-            assert_eq!(failed_refresh["server"], first["server"]);
-            assert_eq!(failed_refresh["outcome"], failed["outcome"]);
-
-            assert!(m.load_list_with(move || Ok(snapshot("second"))));
-            wait(&m);
-            let refreshed = reply(&m, None, true);
-            assert_eq!(refreshed["outcome"], Value::Null);
-            assert_eq!(refreshed["server"].as_array().unwrap().len(), 2);
-            assert_eq!(refreshed["server"][0]["revision"], "second");
-            assert_eq!(refreshed["server"][1]["revision"], "second");
-        }
-
-        #[test]
-        fn status_and_refusals() {
-            let d = std::env::temp_dir().join(format!("th08-bridge-{}", std::process::id()));
-            std::fs::create_dir_all(d.join("packs/lang_xx")).unwrap();
-            std::fs::write(
-                d.join("packs/lang_xx/pack.toml"),
-                "id = \"lang_xx\"\nlanguage = \"xx\"\ntitle = \"X\"\ncoverage = 50.0\n",
-            )
-            .unwrap();
-            let cfg = d.to_string_lossy().to_string();
-            let v: Value =
-                serde_json::from_str(&handle(&json!({"op": "status", "config": cfg}).to_string()))
-                    .unwrap();
-            assert_eq!(v["installed"][0]["language"], "xx");
-            assert_eq!(v["installed"][0]["managed"], true);
-            assert_eq!(v["installed"][0]["coverage"], 50.0);
-            // No game data: the install is refused before any download.
-            let v: Value = serde_json::from_str(&handle(
-                &json!({"op": "install", "config": cfg, "code": "en", "dir": "/nonexistent"})
-                    .to_string(),
-            ))
-            .unwrap();
-            assert_eq!(v["accepted"], false);
-            assert!(handle("nope").contains("bad request"));
-            std::fs::remove_dir_all(&d).unwrap();
-        }
+    #[test]
+    fn installed_packs_are_listed() {
+        let d = std::env::temp_dir().join(format!("th08-packs-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("packs/lang_xx")).unwrap();
+        std::fs::write(
+            d.join("packs/lang_xx/pack.toml"),
+            "id = \"lang_xx\"\nlanguage = \"xx\"\ntitle = \"X\"\ncoverage = 50.0\n",
+        )
+        .unwrap();
+        let packs = crate::packs::installed(None, Some(&d));
+        assert_eq!(packs[0].language, "xx");
+        assert!(packs[0].managed);
+        assert_eq!(packs[0].coverage, Some(50.0));
+        std::fs::remove_dir_all(&d).unwrap();
     }
 }

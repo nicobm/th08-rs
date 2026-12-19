@@ -582,8 +582,8 @@ impl ScoreDat {
         let mut c = chunk(b"PLST", 0x228, 2);
         put_u32s(&mut c, 0x0C, &self.plst.run_time);
         put_u32s(&mut c, 0x1C, &self.plst.play_time);
-        for b in 0..7 {
-            put_u32s(&mut c, 0x2C + 0x44 * b, &self.plst.counters[b]);
+        for (b, counter) in self.plst.counters.iter().enumerate() {
+            put_u32s(&mut c, 0x2C + 0x44 * b, counter);
         }
         c[0x208..0x228].copy_from_slice(&self.plst.music);
         out.extend(c);

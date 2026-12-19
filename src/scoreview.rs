@@ -1,6 +1,5 @@
 //! score.dat viewer: spell-card history per shot, high-score tables and clear flags, read-only.
 
-use serde_json::{Value, json};
 use std::path::Path;
 use crate::core::scoredat::{C_ATTEMPTS, C_CAPTURES, C_PRACTICE, CARDS, ScoreDat};
 use crate::core::textref::{SpellField, TextRef};
@@ -251,33 +250,6 @@ fn read_file(path: &Path) -> std::io::Result<ScoreDat> {
 pub fn read(save: &Path) -> Result<ScoreDat, String> {
     let path = save.join(FILE);
     read_file(&path).map_err(|e| format!("{}: {e}", path.display()))
-}
-
-pub(crate) fn read_optional(save: &Path) -> Result<Option<ScoreDat>, String> {
-    let path = save.join(FILE);
-    match read_file(&path) {
-        Ok(score) => Ok(Some(score)),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(format!("{}: {e}", path.display())),
-    }
-}
-
-pub fn view_json(v: &View) -> Value {
-    let pairs = |p: &[(u32, u32)]| p.iter().map(|(c, a)| json!([c, a])).collect::<Vec<_>>();
-    json!({
-        "cards": v.cards.iter().map(|c| json!({
-            "id": c.id, "name": c.name, "story": pairs(&c.story), "practice": pairs(&c.practice),
-        })).collect::<Vec<_>>(),
-        "scores": v.scores.iter().map(|((d, s), l)| json!({
-            "diff": d, "shot": s,
-            "entries": l.iter().map(|e| json!({
-                "name": e.name, "score": e.score, "stage": e.stage, "date": e.date,
-                "continues": e.continues, "slowdown": e.slowdown,
-            })).collect::<Vec<_>>(),
-        })).collect::<Vec<_>>(),
-        "clears": v.clears.iter().map(|row| row.iter().map(|c| c.label()).collect::<Vec<_>>())
-            .collect::<Vec<_>>(),
-    })
 }
 
 #[cfg(test)]

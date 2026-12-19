@@ -105,8 +105,7 @@ impl Keyboard {
 pub use touch::TouchSource;
 
 // App-side input mux: per poll, `keys[p]` = the OR of the device words, as Input_Poll ORs keyboard and joystick
-// bits. Legacy Android pads that report buttons as keys plug in here; the Linux joystick pad state goes to core via
-// `RawInput::pads`, which maps it with cfg / ShotSlow.
+// bits. The Linux joystick pad state goes to core via `RawInput::pads`, which maps it with cfg / ShotSlow.
 #[derive(Clone, Debug, Default)]
 pub struct InputMux {
     pub keyboard: Keyboard,
@@ -216,7 +215,6 @@ fn write_atomic_with(
         let _ = std::fs::remove_file(&tmp);
         return res;
     }
-    #[cfg(unix)]
     if let Some(d) = dir {
         let _ = std::fs::File::open(d).and_then(|f| f.sync_all());
     }

@@ -417,66 +417,6 @@ impl Store for DirStore {
     }
 }
 
-// The former Android launcher's save export / import (Saves.kt): one JSON request naming the app's files dir and a zip
-// path in its cache, as the launcher copies the zip to and from the picked document.
-pub mod bridge {
-    use serde_json::{Value, json};
-    use std::path::PathBuf;
-
-    fn run(r: &Value) -> Result<Value, String> {
-        let dir = |k: &str| r[k].as_str().map(PathBuf::from).ok_or(format!("no {k}"));
-        let config = dir("config")?;
-        let t = crate::platform::Clock::default().local_time();
-        let op = r["op"].as_str().unwrap_or("");
-        if op == "name" {
-            return Ok(json!({"name": super::export_name(&t)}));
-        }
-        let mut st = super::DirStore {
-            save: r["save"]
-                .as_str()
-                .map_or_else(|| config.clone(), PathBuf::from),
-            dirs: crate::settings::PlatformDirs {
-                config: Some(config.clone()),
-                save: Some(config),
-                soundfonts: Vec::new(),
-            },
-        };
-        let zip = dir("zip")?;
-        match op {
-            "export" => {
-                let out = super::export(&st, &t)?;
-                crate::platform::write_atomic(&zip, &out.zip).map_err(|e| e.to_string())?;
-                Ok(json!({"files": out.files}))
-            }
-            "import" => {
-                let len = std::fs::metadata(&zip).map_err(|e| e.to_string())?.len();
-                if len > super::MAX_ZIP {
-                    return Err(format!("larger than {} MiB", super::MAX_ZIP >> 20));
-                }
-                let data = std::fs::read(&zip).map_err(|e| e.to_string())?;
-                let with_cfg = r["port_cfg"].as_bool().unwrap_or(false);
-                Ok(match super::import_checked(&mut st, &data, with_cfg, &t) {
-                    Ok(r) => json!({"files": r.files, "replays": r.replays, "port_cfg": r.port_cfg,
-                                    "backup": r.backup}),
-                    Err(e) => json!({"error": e.message, "backup": e.backup}),
-                })
-            }
-            _ => Err(format!("unknown op {op:?}")),
-        }
-    }
-
-    pub fn handle(req: &str) -> String {
-        let r = serde_json::from_str(req)
-            .map_err(|e| format!("bad request: {e}"))
-            .and_then(|r| run(&r));
-        match r {
-            Ok(v) => v.to_string(),
-            Err(e) => json!({"error": e}).to_string(),
-        }
-    }
-
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -652,24 +592,18 @@ mod tests {
         let b = tmp("partial-dst");
         fill(&a, b"A");
         fill(&b, b"B");
-        let zip = b.join("import.zip");
-        std::fs::write(&zip, export(&store(&a), &T).unwrap().zip).unwrap();
+        let zip = export(&store(&a), &T).unwrap().zip;
         let cfg = b.join("save/th08.cfg");
         std::fs::remove_file(&cfg).unwrap();
         std::fs::create_dir(&cfg).unwrap();
-        let req = serde_json::json!({
-            "op": "import", "config": b.join("config"), "save": b.join("save"),
-            "zip": zip, "port_cfg": true,
-        });
-        let reply = || {
-            serde_json::from_str::<serde_json::Value>(&bridge::handle(&req.to_string())).unwrap()
-        };
-        let failed = reply();
-        let error = failed["error"].as_str().unwrap();
-        assert!(error.contains("after replacing 1 save file") && error.contains("th08.cfg"));
+        let failed = import_checked(&mut store(&b), &zip, true, &T).unwrap_err();
+        assert!(
+            failed.message.contains("after replacing 1 save file")
+                && failed.message.contains("th08.cfg")
+        );
         assert_eq!(store(&b).read("score.dat").unwrap(), score(b"A"));
         assert_eq!(store(&b).read("replay/th8_01.rpy").unwrap(), rpy(b"r1-B"));
-        let backup = PathBuf::from(failed["backup"].as_str().unwrap());
+        let backup = PathBuf::from(failed.backup.unwrap());
         let saved = std::fs::read(&backup).unwrap();
         let duplicate = store(&b)
             .keep_backup(
@@ -744,42 +678,4 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    #[test]
-    fn bridge_round_trip() {
-        let a = tmp("bra");
-        fill(&a, b"A");
-        let call = |v: serde_json::Value| -> serde_json::Value {
-            serde_json::from_str(&bridge::handle(&v.to_string())).unwrap()
-        };
-        let zip = a.join("out.zip");
-        let save = a.join("save");
-        let cfg = a.join("config");
-        let v = call(serde_json::json!({"op": "export", "config": cfg, "save": save, "zip": zip}));
-        assert_eq!(v["files"], 4, "{v}");
-        let b = tmp("brb");
-        let v =
-            call(serde_json::json!({"op": "import", "config": b, "zip": zip, "port_cfg": true}));
-        assert_eq!(
-            (v["files"].as_u64(), v["port_cfg"].as_bool()),
-            (Some(3), Some(true)),
-            "{v}"
-        );
-        assert_eq!(std::fs::read(b.join("score.dat")).unwrap(), score(b"A"));
-        assert!(
-            std::fs::read_to_string(b.join("port.cfg"))
-                .unwrap()
-                .contains("scale = 3")
-        );
-        let v = call(serde_json::json!({"op": "import", "config": b, "zip": b.join("score.dat")}));
-        assert!(v["error"].as_str().unwrap().contains("not a zip"), "{v}");
-        assert!(
-            call(serde_json::json!({"op": "name", "config": b}))["name"]
-                .as_str()
-                .unwrap()
-                .starts_with("th08-saves-")
-        );
-        assert!(bridge::handle("nope").contains("bad request"));
-        let _ = std::fs::remove_dir_all(&a);
-        let _ = std::fs::remove_dir_all(&b);
-    }
 }

@@ -7,7 +7,7 @@ It follows the same organizational philosophy as [nicobm/th06-rs](https://github
 - **Linux (`x86_64`) only** — no Windows, Android, macOS, or WebAssembly targets.
 - **Wayland only** — no X11 fallback or SDL.
 - **Pure Rust** — no C/C++ game code, shell/Python build scripts, or non-Rust front ends.
-- **Safe Rust** — the library root, `core`, `out` and `formats` enforce `#![forbid(unsafe_code)]`; only two documented `unsafe` blocks remain in `src/bin/rsqrt_table.rs` (SSE baseline) and `src/bin/th08.rs` (`FONTCONFIG_FILE` setup).
+- **Safe Rust** — `[lints.rust]` forbids `unsafe_code` for every target, and the library root, `core`, `out` and `formats` also enforce `#![forbid(unsafe_code)]`; no `unsafe` blocks remain.
 
 ---
 

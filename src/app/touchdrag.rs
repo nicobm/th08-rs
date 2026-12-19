@@ -182,7 +182,6 @@ fn stage(sens: f32) -> Option<Running> {
         started: None,
         titles: Vec::new(),
         now_playing: None,
-        discord: crate::discord::Rpc::off(),
         stats: None,
         volume: None,
         quit: None,

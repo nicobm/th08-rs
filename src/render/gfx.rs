@@ -250,9 +250,8 @@ pub struct OverlayTarget<'a> {
     pub frame: [f32; 4],
 }
 
-// Port-only: physical px of the window kept clear on each edge (legacy Android display cutout, rounded corners,
-// system bars, the `screen_margin` setting); zero when the platform reports no insets. The frame is letterboxed
-// inside the rest.
+// Port-only: physical px of the window kept clear on each edge (the `screen_margin` setting and any insets the
+// desktop reports); zero when no insets are set. The frame is letterboxed inside the rest.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SafeArea {
     pub left: u32,

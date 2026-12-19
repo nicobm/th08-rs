@@ -520,7 +520,7 @@ impl MenuModel {
         out
     }
 
-    // Esc / legacy Android Back: closes the settings page or the question; false on the plain card.
+    // Esc: closes the settings page or the question; false on the plain card.
     pub fn back(&mut self) -> bool {
         let shown = self.shown();
         let handled = if self.page == Page::Settings {

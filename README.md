@@ -1,16 +1,16 @@
 # th08-rs
 
-**Game is 100% playable (bit-exact core) — Linux-only, Wayland-only, pure safe Rust migration in progress!**
+**Game is 100% playable (bit-exact core) — Linux-only, Wayland-only, pure safe Rust.**
 
-A **pure-Rust** implementation of **Touhou 08 (`東方永夜抄 ～ Imperishable Night`, version 1.00d)** — translated from the original decompiled code of [GensokyoClub/th08](https://github.com/GensokyoClub/th08) and forked from [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs) — being streamlined onto the same **64-bit Linux, Wayland-only, pure safe Rust** philosophy as [nicobm/th06-rs](https://github.com/nicobm/th06-rs) and [nicobm/th07-rs](https://github.com/nicobm/th07-rs).
+A **pure-Rust** implementation of **Touhou 08 (`東方永夜抄 ～ Imperishable Night`, version 1.00d)** — translated from the original decompiled code of [GensokyoClub/th08](https://github.com/GensokyoClub/th08) and forked from [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs) — built to follow the same **64-bit Linux, Wayland-only, pure safe Rust** philosophy as [nicobm/th06-rs](https://github.com/nicobm/th06-rs) and [nicobm/th07-rs](https://github.com/nicobm/th07-rs).
 
-The repository already delivers a **bit-exact** Rust implementation of the full game (all stages including Extra, all 12 shot types, bombs, Last Spells, spell cards, dialogue, night clock, endings, Music Room, and BGM, verified against 1,010 community replays). This fork's goal is to strip out all non-Rust code and non-Linux targets (Windows, Android, WebAssembly, X11, C/C++ probes and build scripts) so that `th08-rs` runs exclusively as a **native 64-bit Linux Wayland application** with Vulkan/OpenGL (`wgpu`), pure-Rust audio and gamepad backends, and zero C/C++ game code.
+The repository delivers a **bit-exact** Rust implementation of the full game (all stages including Extra, all 12 shot types, bombs, Last Spells, spell cards, dialogue, night clock, endings, Music Room, and BGM, verified against 1,010 community replays). This fork is a **native 64-bit Linux Wayland application** with Vulkan/OpenGL (`wgpu`), pure-Rust audio and gamepad backends, and zero C/C++ game code; non-Rust code and non-Linux targets (Windows, Android, WebAssembly, X11) have been removed.
 
 > **Important:** This repository contains **no game data or copyrighted assets**. You must legally own a copy of *Touhou Eiyashou ~ Imperishable Night* (v1.00d, original Japanese edition) by Team Shanghai Alice and supply your own game files (`th08.dat` and `thbgm.dat`).
 
 ## How to build
 
-Currently (while the fork migration is in progress), build and run with Cargo:
+Build and run with Cargo:
 
 ```bash
 cargo build --release --bin th08
@@ -54,7 +54,7 @@ This fork is being reorganized to match the same principles as `th06-rs` and `th
 | Non-Rust directories | `android/`, `web/`, `re/`, `packaging/`, `vendor/` removed; icons moved to `assets/` | **Done** |
 | Non-Linux targets | `Cargo.toml` stripped of Windows/Android/Wasm deps; `build.rs` & `rust-toolchain.toml` removed | **Done** |
 | Platform source cleanup | All `android`, `wasm32`, `windows`, and `macos` `#[cfg]` blocks removed across `src/` and `tools/` | **Done** |
-| Safety | The library, core, out and formats modules enforce `#![forbid(unsafe_code)]`; two documented `unsafe` blocks remain in bins (`rsqrt_table` SSE, `th08` `FONTCONFIG_FILE`) | Keep unsafe limited to those documented platform/tool boundaries |
+| Safety | No `unsafe` blocks remain; `[lints.rust]` forbids `unsafe_code` for every target, and the library root, `core`, `out` and `formats` also enforce `#![forbid(unsafe_code)]` | **Done** |
 | Audio backend | **100% pure-Rust `oxisound-pulse`** (no `alsa-lib`, no `libpulse`, no `cpal`) | **Done** |
 | Gamepad backend | **100% pure-Rust Linux `/dev/input/js*`** plug-and-play reader (no `gilrs`, no `libudev`) | **Done** |
 | CLI & install | Runs directly with game folder argument; launcher UI (`egui`) | Rootless `~/.local` `verify` / `install` workflow + desktop entry & SVG icon |
@@ -79,7 +79,7 @@ Single-package layout (aligned with `th06-rs` and `th07-rs`):
 
 ```text
 th08-rs/
-├── Cargo.toml             # Package manifest (`th08`, v0.2.1; library, 19 binaries and tests)
+├── Cargo.toml             # Package manifest (`th08`, v0.2.1; library, 18 binaries and tests)
 ├── Cargo.lock             # Pinned dependency lockfile
 ├── clippy.toml            # Core floating-point and interior-mutability lint restrictions
 ├── LICENSE                # GPL-3.0-or-later License
@@ -89,7 +89,7 @@ th08-rs/
 ├── docs/                  # Architecture notes, status, decisions & playing guide
 ├── src/
 │   ├── lib.rs             # Crate root; exports all library modules
-│   ├── bin/               # `th08` game entry point plus 18 replay/format/viewer tools
+│   ├── bin/               # `th08` game entry point plus 17 replay/format/viewer tools
 │   ├── formats/           # Parsers & writers for original formats (archive, ANM, ECL, STD, MSG, replay, score.dat)
 │   ├── out/               # Shared draw/resource/text command lists & draw log format
 │   ├── core/              # Pure deterministic game logic (`World`, `Ctx`, `fmath`, emits)
@@ -188,7 +188,7 @@ Run `th08 --help` to see all available flags and settings.
 
 On Linux, saves, replays, and `port.cfg` are currently stored in:
 
-- `~/.config/th08/` *(target: align with `~/.local/share/th08-rs/` and rootless `~/.local` install workflow)*
+- `~/.config/th08/` (or `$XDG_CONFIG_HOME/th08/`); see [docs/PLAYING.md](docs/PLAYING.md#saves-replays-and-settings).
 
 ### Controls
 

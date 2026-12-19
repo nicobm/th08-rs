@@ -44,7 +44,6 @@ struct Running {
     started: Option<crate::nowplaying::Started>,
     titles: Vec<(String, String)>,
     now_playing: Option<(String, Instant)>,
-    discord: crate::discord::Rpc,
     // Play statistics recorder (`stats` on, live game with a save dir).
     stats: Option<crate::stats::Log>,
     // The sound device's port volume (port menu rows).
@@ -113,6 +112,7 @@ async fn failed(
     }
 }
 
+#[expect(clippy::struct_excessive_bools, reason = "independent event-loop flags")]
 struct App {
     shell: Shell,
     // Created at the first `Resumed`, with the event loop's display handle (every device's wgpu instance gets it).
@@ -122,13 +122,12 @@ struct App {
     surface_gen: u32,
     // `surface_gen` when the running start-up step began.
     step_gen: u32,
-    // The start-up step, polled from the event loop so the load never blocks it (legacy Android input ANR).
+    // The start-up step, polled from the event loop so the load never blocks it.
     step: Option<std::pin::Pin<Box<dyn std::future::Future<Output = UserEvent>>>>,
     // The settings Setup edits: the start-up ones, then the ones the last Play used (Back from Error keeps the edits).
     // Direct starts: the final settings, cloned into `Running`.
     setup: Settings,
-    // Known up front for direct starts; legacy web selected files in the page, and legacy Android used bundled
-    // assets. Native launcher: `game_dir` at Play.
+    // Known up front for direct starts; the native launcher reads `game_dir` at Play.
     source: Option<Source>,
     // Show Setup first (else load at once).
     launcher: bool,
@@ -142,22 +141,9 @@ struct App {
     safe_at: Option<Instant>,
     // The refresh rate the window's monitor last reported (Hz), logged on change.
     refresh_hz: Option<Option<f64>>,
-    // Window focus, and whether audio pauses while unfocused: legacy Android only (focus goes at Home / recents,
-    // before `Suspended`); the desktop has the `mute_unfocused` row.
-    focus: Focus,
-    display: Display,
-}
-
-#[derive(Clone, Copy)]
-struct Focus {
+    // Window focus (`mute_unfocused`).
     focused: bool,
-    pause_audio: bool,
-}
-
-impl Focus {
-    fn holds_audio(self) -> bool {
-        self.pause_audio && !self.focused
-    }
+    display: Display,
 }
 
 // Port display: Alt held; the fullscreen state, owned here (`set_fullscreen`).
@@ -224,7 +210,6 @@ async fn load(source: Source, gfx: Gfx, s: Settings) -> anyhow::Result<Box<Runni
         );
         ctx.w.game.persist = false;
     }
-    let discord = s.discord && !s.is_tool_run();
     let stats = s
         .storage_dir()
         .filter(|_| s.stats && s.uses_saves() && !s.is_tool_run())
@@ -244,7 +229,6 @@ async fn load(source: Source, gfx: Gfx, s: Settings) -> anyhow::Result<Box<Runni
         started,
         titles,
         now_playing: None,
-        discord: crate::discord::Rpc::new(discord),
         stats,
         volume: Some(volume),
         quit: None,
@@ -268,7 +252,6 @@ impl ApplicationHandler<UserEvent> for App {
             el.create_window(window_attrs(self.setup.scale, self.display.fullscreen))
                 .expect("window"),
         );
-        crate::icon::created(&window);
         self.window = Some(window.clone());
         let display = el.owned_display_handle();
         self.display_handle = Some(display.clone());
@@ -281,8 +264,8 @@ impl ApplicationHandler<UserEvent> for App {
         });
     }
 
-    // The native window is gone (legacy Android home / screen off): drop the surface, freeze logic, pause audio and write
-    // score.dat from a World clone (the process may be killed in the background; a live save would draw RNG).
+    // The native window is gone (suspended): drop the surface, freeze logic, pause audio and write score.dat from a
+    // World clone (the process may be killed while suspended; a live save would draw RNG).
     fn suspended(&mut self, _: &ActiveEventLoop) {
         log::info!("lifecycle: suspended");
         self.suspended = true;
@@ -464,7 +447,7 @@ impl ApplicationHandler<UserEvent> for App {
             }
             WindowEvent::Moved(_) => self.refresh_display(),
             WindowEvent::Focused(f) => {
-                self.focus.focused = *f;
+                self.focused = *f;
                 if *f {
                     self.refresh_safe(true);
                 }
@@ -472,7 +455,6 @@ impl ApplicationHandler<UserEvent> for App {
             }
             WindowEvent::RedrawRequested => {
                 self.refresh_safe(false);
-                self.refresh_pads();
             }
             _ => {}
         }
@@ -510,10 +492,7 @@ impl App {
             replay_held: false,
             safe_at: None,
             refresh_hz: None,
-            focus: Focus {
-                focused: true,
-                pause_audio: false,
-            },
+            focused: true,
         }
     }
 
@@ -557,8 +536,8 @@ impl App {
         }
     }
 
-    // A device from a start-up step: a native window that went away meanwhile (legacy Android Home during the
-    // load) left it a surface on the old window.
+    // A device from a start-up step: a native window that went away during the load left it a surface on the old
+    // window.
     fn fix_surface(&self, g: &mut Gfx, fix: SurfaceFix) {
         match fix {
             SurfaceFix::Keep => {}
@@ -574,11 +553,9 @@ impl App {
     }
 
 
-    // Where Setup's game files come from: the `game_dir` row (legacy web selected files in the page).
+    // Where Setup's game files come from: the `game_dir` row.
     fn folder(&self) -> Folder {
-        match &self.source {
-            _ => Folder::Native,
-        }
+        Folder::Native
     }
 
     // A screen for `view`, editing `setup`; the box mirrors the window's fullscreen state.
@@ -646,8 +623,8 @@ impl App {
         let replay = matches!(&self.shell, Shell::Running(r) if r.pacer.is_held());
         self.replay_held = replay;
         let menu = matches!(&self.shell, Shell::PortMenu(..));
-        let state = audio_state(self.suspended || self.focus.holds_audio(), menu || replay);
-        let focused = self.focus.focused;
+        let state = audio_state(self.suspended, menu || replay);
+        let focused = self.focused;
         if let Shell::Running(r) | Shell::PortMenu(r, _) = &mut self.shell {
             r.ctx.audio.set_muted(r.settings.mute_unfocused && !focused);
             r.ctx.audio.set_state(state);
@@ -679,8 +656,8 @@ impl App {
         }
     }
 
-    // Re-reads the safe area into the current Gfx: forced on resize / rotation / resume / focus; legacy Android
-    // insets can arrive after the resize, so redraws re-read it too, at most every `SAFE_EVERY`.
+    // Re-reads the safe area into the current Gfx: forced on resize / rotation / resume / focus; insets can arrive
+    // after the resize, so redraws re-read it too, at most every `SAFE_EVERY`.
     fn refresh_safe(&mut self, force: bool) {
         let now = Instant::now();
         if self.window.is_none() || (!force && self.safe_at.is_some_and(|t| now < t + SAFE_EVERY)) {
@@ -702,10 +679,6 @@ impl App {
             self.window().request_redraw();
         }
     }
-
-    // Legacy Android hot-plug: the connected gamepad list, re-read every `SAFE_EVERY`; a device that went away
-    // releases everything the event pad holds.
-    fn refresh_pads(&mut self) {}
 
     // The one fullscreen owner: F11 / Alt+Enter, the launcher's Fullscreen box and the game's restart land here.
     // Setup / Error: the box follows and is saved with the other edits on Play; otherwise port.cfg is written now and
@@ -793,7 +766,7 @@ impl App {
                 if let WindowEvent::Resized(s) = ev {
                     ui.gfx.resize(s.width, s.height);
                 }
-                // A touch stands in for Shift on touch screens (no keyboard at start on legacy Android).
+                // A touch stands in for Shift on touch screens.
                 let shift = match &ev {
                     WindowEvent::Touch(t) => t.phase == winit::event::TouchPhase::Started,
                     WindowEvent::ModifiersChanged(m) => m.state().shift_key(),
@@ -963,27 +936,6 @@ impl App {
         self.window().request_redraw();
     }
 
-    // Back (key or OnBackInvokedCallback): in the game one X / Esc pulse; in the port menu a step back, then resume.
-    fn back(&mut self, el: &ActiveEventLoop) {
-        transition::input();
-        match &mut self.shell {
-            Shell::Running(r) => {
-                let bit = crate::platform::touch::TouchScene::back_bit_of(&r.ctx.w);
-                if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() {
-                    h.input.touch.back_key(bit);
-                }
-            }
-            Shell::PortMenu(_, screen) => {
-                if screen.back() {
-                    self.window().request_redraw();
-                } else {
-                    self.resume_game(el);
-                }
-            }
-            _ => {}
-        }
-    }
-
     fn menu_event(&mut self, el: &ActiveEventLoop, ev: WindowEvent) {
         let window = self.window().clone();
         let Shell::PortMenu(r, screen) = &mut self.shell else {
@@ -1028,12 +980,11 @@ impl App {
                     self.act(el, &a);
                 }
             }
-            // F1 / pad Select close the menu (the layout editor first); Esc / Back go one level back.
+            // F1 closes the menu (the layout editor first); Esc goes one level back.
             WindowEvent::KeyboardInput { event, .. }
                 if event.state == ElementState::Pressed
                     && !event.repeat
-                    && (event.physical_key == PhysicalKey::Code(KeyCode::F1)
-                        || pad_button(&event) == Some(crate::joystick::MENU_BUTTON))
+                    && event.physical_key == PhysicalKey::Code(KeyCode::F1)
                     && !screen.editing() =>
             {
                 log::info!("port menu: close key {:?}", event.physical_key);
@@ -1042,15 +993,17 @@ impl App {
             WindowEvent::KeyboardInput { event, .. }
                 if event.state == ElementState::Pressed
                     && !event.repeat
-                    && (is_back(&event)
-                        || matches!(
-                            event.physical_key,
-                            PhysicalKey::Code(KeyCode::F1 | KeyCode::Escape)
-                        )
-                        || pad_button(&event) == Some(crate::joystick::MENU_BUTTON)) =>
+                    && matches!(
+                        event.physical_key,
+                        PhysicalKey::Code(KeyCode::F1 | KeyCode::Escape)
+                    ) =>
             {
                 log::info!("back: key {:?}", event.physical_key);
-                self.back(el);
+                if screen.back() {
+                    self.window().request_redraw();
+                } else {
+                    self.resume_game(el);
+                }
             }
             ev => {
                 if let WindowEvent::Resized(s) = ev {
@@ -1126,26 +1079,6 @@ impl App {
                             crate::platform::hitbox::cycle(gfx(&mut r.ctx));
                         }
                     }
-                }
-            }
-            // Legacy Android Back (button, gesture, a pad's Back key): one X pulse in menus, one Esc pulse in play and in the
-            // pause menu, through the touch source so replays record it like a key.
-            WindowEvent::KeyboardInput { event, .. } if is_back(&event) => {
-                if event.state == ElementState::Pressed && !event.repeat {
-                    log::info!("back: key {:?}", event.physical_key);
-                    self.back(el);
-                }
-            }
-            // Gamepad buttons (legacy Android keycodes): Select opens the port menu in a stage.
-            WindowEvent::KeyboardInput { event, .. } if pad_button(&event).is_some() => {
-                let i = pad_button(&event).expect("pad button");
-                let down = event.state == ElementState::Pressed;
-                if i == crate::joystick::MENU_BUTTON {
-                    if down && !event.repeat && in_stage(r) {
-                        self.open_port_menu();
-                    }
-                } else if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() {
-                    h.joystick.events.button(i, down);
                 }
             }
             WindowEvent::KeyboardInput { event, .. } => {
@@ -1245,16 +1178,6 @@ fn pad_frame(r: &mut Running) -> bool {
     menu
 }
 
-// The gamepad button index of a legacy Android gamepad keycode event.
-fn pad_button(e: &winit::event::KeyEvent) -> Option<usize> {
-    match e.physical_key {
-        PhysicalKey::Unidentified(winit::keyboard::NativeKeyCode::Android(c)) => {
-            crate::joystick::android_button(c)
-        }
-        _ => None,
-    }
-}
-
 // The layout editor's result: the live overlay takes it now and port.cfg keeps it ("" = the defaults).
 fn save_layout(r: &mut Running, l: crate::platform::touch::TouchLayout) {
     let v = l.cfg_value(r.settings.touch.preset);
@@ -1332,18 +1255,9 @@ fn in_stage(r: &Running) -> bool {
     r.ctx.w.game.scene == crate::core::types::SceneId::Game
 }
 
-// `pause_unfocused`: focus loss in a stage opens the port menu (legacy Android: notification shade, split screen, dialogs).
+// `pause_unfocused`: focus loss in a stage opens the port menu.
 fn pauses_unfocused(r: &Running) -> bool {
     r.settings.pause_unfocused && !r.settings.is_tool_run() && in_stage(r)
-}
-
-// BrowserBack / GoBack key check.
-fn is_back(e: &winit::event::KeyEvent) -> bool {
-    use winit::keyboard::{Key, NamedKey};
-    matches!(
-        e.logical_key,
-        Key::Named(NamedKey::BrowserBack | NamedKey::GoBack)
-    ) || e.physical_key == PhysicalKey::Code(KeyCode::BrowserBack)
 }
 
 // Closing the window mid-game: score.dat is written from a World clone (play time, card history, unlocks since the
@@ -1379,7 +1293,6 @@ fn frame(r: &mut Running, window: &Window) -> Frame {
     }
     follow_replay(r, now);
     follow_practice(r, now);
-    r.discord.observe(&r.ctx.w.game);
     let shot = r.settings.shot;
     let (per_draw, draws) = match r.pacer.poll(now) {
         Tick::Run { per_draw, draws } => (per_draw, draws),
@@ -1905,7 +1818,7 @@ fn update_overlay(ctx: &mut Ctx) {
 // Joystick pump interval while the port menu is open.
 const PAD_PUMP: std::time::Duration = std::time::Duration::from_millis(50);
 
-// Safe-area re-read interval on redraws (`App::refresh_safe`, `App::refresh_pads`).
+// Safe-area re-read interval on redraws (`App::refresh_safe`).
 const SAFE_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
 
 // How long a saved `launcher = off` waits for Shift after the first frame (the window must be mapped and focused for
@@ -2143,7 +2056,6 @@ mod tests {
             started: None,
             titles: Vec::new(),
             now_playing: None,
-            discord: crate::discord::Rpc::off(),
             stats: None,
             volume: None,
             quit: None,
@@ -2187,7 +2099,6 @@ mod tests {
             started: None,
             titles: Vec::new(),
             now_playing: None,
-            discord: crate::discord::Rpc::off(),
             stats: None,
             volume: None,
             quit: None,
@@ -2262,7 +2173,6 @@ mod tests {
             started: None,
             titles: Vec::new(),
             now_playing: None,
-            discord: crate::discord::Rpc::off(),
             stats: None,
             volume: None,
             quit: None,

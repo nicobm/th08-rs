@@ -1398,7 +1398,7 @@ impl ResultScreen {
         self.register_state(&mut ctx.w.game);
         // Captured counts +0x64 per group and character: CATK present (v3) and a story or practice capture (16 §2.4).
         let catk = &ctx.w.game.score.catk;
-        for g in 0..6 {
+        for (g, captured) in self.captured.iter_mut().enumerate() {
             for id in group_cards(int(g)) {
                 let c = &catk[id];
                 if !c.present {
@@ -1407,7 +1407,7 @@ impl ResultScreen {
                 for s in 0..13 {
                     if c.counters[C_CAPTURES][s] != 0 || c.counters[C_PRACTICE + C_CAPTURES][s] != 0
                     {
-                        self.captured[g][s] += 1;
+                        captured[s] += 1;
                     }
                 }
             }

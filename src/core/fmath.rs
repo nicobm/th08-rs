@@ -91,9 +91,9 @@ pub fn atan_f(x: f32) -> f32 {
     probe!(Atan, libm::atan(f64::from(x)) as f32, x)
 }
 
-// `rsqrtss` of the reference CPU (AMD Ryzen 9 7945HX). rsqrt_amd.bin (from `src/bin/rsqrt_table.rs`): runs of equal
-// output over the 2²⁴ inputs of [0.5, 2), each a little-endian u32 pair (first index (exponent − 126)·2²³ + mantissa,
-// output bits); other exponents follow rsqrt(4ᵏx) = 2⁻ᵏ·rsqrt(x), exact on that CPU.
+// `rsqrtss` of the reference CPU (AMD Ryzen 9 7945HX). rsqrt_amd.bin (captured from that CPU): runs of equal output
+// over the 2²⁴ inputs of [0.5, 2), each a little-endian u32 pair (first index (exponent − 126)·2²³ + mantissa, output
+// bits); other exponents follow rsqrt(4ᵏx) = 2⁻ᵏ·rsqrt(x), exact on that CPU.
 const RSQRT_BIN: &[u8] = include_bytes!("rsqrt_amd.bin");
 const RSQRT_RUNS: usize = RSQRT_BIN.len() / 8;
 static RSQRT_START: [u32; RSQRT_RUNS] = rsqrt_column(0);
@@ -195,5 +195,4 @@ mod tests {
         assert!(RSQRT_OUT.iter().all(|o| o & 0x7FF == 0));
     }
 
-    // Native `rsqrtss` comparisons (unsafe intrinsics, not in core): `rsqrt_table --verify` and its bin tests.
 }

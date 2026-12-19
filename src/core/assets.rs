@@ -12,7 +12,7 @@ impl<T: Send + Sync + ?Sized> MaybeSend for T {}
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 // A game data location (game directory).
-// Names are bare file names, matched case-insensitively as on Windows.
+// Names are bare file names, matched case-insensitively.
 pub trait DataSource: MaybeSend {
     // File names available (launcher folder check / file selection).
     fn names(&self) -> Vec<String>;

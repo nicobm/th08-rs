@@ -6,7 +6,6 @@ pub mod app;
 pub mod audio;
 pub mod core;
 pub mod crashlog;
-pub mod discord;
 pub mod formats;
 pub mod i18n;
 pub mod icon;
