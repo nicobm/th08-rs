@@ -25,6 +25,8 @@ pub const FONT_PATHS: &[&str] = &[
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc",
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
     "/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/google-noto-sans-cjk-vf-fonts/NotoSansCJK-VF.ttc",
+    "/usr/share/fonts/google-noto-serif-cjk-vf-fonts/NotoSerifCJK-VF.ttc",
     "/usr/share/fonts/droid/DroidSansJapanese.ttf",
     "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
 ];

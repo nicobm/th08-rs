@@ -529,7 +529,9 @@ mod tests {
 
     // Text with every glyph the UI font has, cut in lines.
     fn all_glyphs(start: usize) -> Vec<String> {
-        let f = crate::ui::text::font(Face::Serif);
+        let Some(f) = crate::ui::text::font(Face::Serif) else {
+            return Vec::new();
+        };
         let map = f.charmap();
         let mut chars: Vec<char> = (0x21..0x9fffu32)
             .filter_map(char::from_u32)
@@ -542,6 +544,9 @@ mod tests {
 
     #[test]
     fn eviction_keeps_the_atlas_size_and_every_glyph_of_the_frame() {
+        if all_glyphs(0).is_empty() {
+            return;
+        }
         let mut p = Prepare::new(4096);
         let page_of = |n: usize| {
             page(
@@ -560,6 +565,9 @@ mod tests {
     #[test]
     fn one_huge_frame_grows_once_then_drops_and_counts() {
         let every = all_glyphs(0);
+        if every.is_empty() {
+            return;
+        }
         let mut p = Prepare::new(4096);
         p.run(&page(&every, 400.0), (1920, 1080));
         assert_eq!(p.atlas.size(), ATLAS_MAX);

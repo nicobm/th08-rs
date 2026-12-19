@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use th08::settings::{self, Origin, Settings};
 
 fn check(home: &Path) {
-    let dirs = th08::launcher::desktop_dirs();
+    let dirs = th08::startup::desktop_dirs();
     assert_eq!(dirs.port_cfg(), Some(home.join("th08/port.cfg")));
     assert_eq!(dirs.save, Some(home.join("th08")));
 

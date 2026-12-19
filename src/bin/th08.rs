@@ -1,4 +1,4 @@
-//! Native entry point: shows the launcher screen or, with `--no-launcher` / tool switches, runs the game directly.
+//! Native entry point: resolves the game folder and runs the game directly.
 
 /// Re-runs this executable with `FONTCONFIG_FILE` in its environment. `exec` replaces the
 /// process, so the event loop never sees a mutated global environment. A failed exec leaves
@@ -24,7 +24,7 @@ fn main() {
     let max = logger.filter();
     th08::crashlog::Tee::install(Box::new(logger), max);
     let mut s = match th08::settings::Settings::game_from_args(
-        th08::launcher::desktop_dirs(),
+        th08::startup::desktop_dirs(),
         std::env::args().skip(1),
     ) {
         Ok(s) => s,
@@ -32,19 +32,11 @@ fn main() {
     };
     th08::crashlog::set_dir(s.dirs.config.as_deref());
     th08::crashlog::install_panic_hook();
-    // A saved `launcher = off` still goes through the launcher window, so Shift held at start-up can open it.
-    let saved_off = !s.launcher && s.origin("launcher") == th08::settings::Origin::PortCfg;
-    if (s.launcher || saved_off) && !s.is_tool_run() {
-        th08::launcher::prefill_bundled_game_dir(&mut s);
-        th08::app::run_launcher(None, s);
-        return;
-    }
-    let dir = match th08::launcher::resolve_game_dir(&s) {
-        Ok(Some(d)) => d,
-        Ok(None) => return,
+    let dir = match th08::startup::resolve_game_dir(&s) {
+        Ok(d) => d,
         Err(e) => {
             eprintln!("{e}");
-            th08::crashlog::report("start-up failure", &e.to_string(), None);
+            th08::crashlog::report("start-up failure", &e, None);
             std::process::exit(1);
         }
     };

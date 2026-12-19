@@ -45,13 +45,13 @@ pub use crate::core::coreconfig::Ending;
 pub enum Origin {
     #[default]
     Default,
-    // The game data bundled with this build (launcher prefill); never written to port.cfg.
+    // The game data bundled with this build; never written to port.cfg.
     Bundled,
     PortCfg,
     Env,
     Cli,
-    // Edited on a settings screen (the egui launcher's Play).
-    Launcher,
+    // Edited from the in-game port menu.
+    Edited,
 }
 
 // Who a settings screen shows an entry to: players, or the developer view only (cheats, tools).
@@ -223,7 +223,7 @@ impl Entry {
 }
 
 // Platform directories given by the entry point; settings.rs never looks them up itself.
-// Desktop: `launcher::desktop_dirs`.
+// Desktop: `startup::desktop_dirs`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PlatformDirs {
     // Holds port.cfg.
@@ -268,8 +268,6 @@ pub struct Settings {
     pub vsync: bool,
     // Extra dp kept clear on every window edge, on top of the platform's safe-area insets (platform/safearea.rs).
     pub screen_margin: u32,
-    // Show the launcher screen before the game (th08 binary only).
-    pub launcher: bool,
     // Open the port menu when the window loses focus in a stage.
     pub pause_unfocused: bool,
     pub blit: crate::render::gfx::BlitOptions,
@@ -365,7 +363,6 @@ impl Settings {
             fullscreen: false,
             vsync: true,
             screen_margin: 0,
-            launcher: true,
             pause_unfocused: true,
             blit: crate::render::gfx::BlitOptions {
                 filter: crate::render::gfx::ScaleFilter::Sharp,
@@ -683,25 +680,6 @@ pub const ENTRIES: &[Entry] = &[
         set: |s, v| {
             let n: u32 = num(v)?;
             s.screen_margin = n.min(200);
-            Ok(())
-        },
-    },
-    Entry {
-        key: "launcher",
-        env: "TH08_LAUNCHER",
-        kind: Kind::Bool,
-        default: "on",
-        group: Group::Display,
-        label: "Show this screen at start",
-        summary: "Show this screen before the game starts",
-        unit: "",
-        words: &[],
-        audience: Audience::Player,
-        persist: true,
-        live: false,
-        help: "show this screen at start; when off, hold Shift while th08 starts (web: ?launcher=1) to see it again",
-        set: |s, v| {
-            s.launcher = parse_bool(v)?;
             Ok(())
         },
     },
@@ -2427,7 +2405,7 @@ fn origin_name(o: Origin) -> &'static str {
         Origin::PortCfg => "port.cfg:",
         Origin::Env => "env:",
         Origin::Cli => "command line:",
-        Origin::Launcher => "settings screen:",
+        Origin::Edited => "settings screen:",
     }
 }
 
@@ -2513,7 +2491,6 @@ pub fn command(dirs: &PlatformDirs) -> clap::Command {
             "Each switch is also an env var (shown), a web URL parameter (name without TH08_, lowercase) and a\n\
              `key = value` line in port.cfg. Priority: command line > env > port.cfg > default.\n\
              Booleans take 1/0, true/false or on/off; `--switch` alone means on, `--no-switch` off.\n\
-             The launcher screen turned off (launcher = off): hold Shift while th08 starts to show it again.\n\
              In the game: F1 port menu, F11 or Alt+Enter fullscreen, F3 hitbox viewer (off → player → all). While a\n\
              replay plays: F5 pause / resume, F6 one frame (pauses), F7 slower, F8 faster (¼× ½× 1× 2× 4× 8×).\n\
              port.cfg: {}{}",
@@ -2580,7 +2557,7 @@ pub fn get() -> &'static Settings {
 }
 
 fn default_dirs() -> PlatformDirs {
-    crate::launcher::desktop_dirs()
+    crate::startup::desktop_dirs()
 }
 
 
@@ -2834,9 +2811,6 @@ mod tests {
                 .is_some()
         );
         assert!(!args(&["--vsync", "0"]).vsync && args(&["--fullscreen", "/g"]).fullscreen);
-        assert!(!args(&["--no-launcher"]).launcher);
-        assert!(args(&["--no-launcher", "--launcher"]).launcher);
-        assert_eq!(args(&["--no-launcher"]).origin("launcher"), Origin::Cli);
     }
 
     #[test]

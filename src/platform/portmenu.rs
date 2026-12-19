@@ -5,7 +5,7 @@ mod scene_card;
 
 use super::hitbox::Hitboxes;
 use crate::i18n::{self, Lang};
-use crate::launcher::{self, Action};
+use crate::startup::{self, Action};
 pub use crate::menu_model::Nav;
 use crate::menu_model::{
     Ask, Context, Effect, Hit, Input, Item, MenuModel, Modality, Page, VOLUME,
@@ -677,7 +677,7 @@ impl Words {
     }
 
     fn notes(&self, m: &MenuState<'_>) -> Vec<String> {
-        let mut v: Vec<String> = launcher::cheats_note(self.lang, m.cheats)
+        let mut v: Vec<String> = startup::cheats_note(self.lang, m.cheats)
             .into_iter()
             .collect();
         if m.no_saves {
@@ -712,7 +712,7 @@ fn team_name(lang: Lang, shot: u8) -> Option<&'static str> {
 }
 
 fn version(lang: Lang) -> String {
-    i18n::ui_fmt(lang, "version", &[("version", launcher::short_version())])
+    i18n::ui_fmt(lang, "version", &[("version", startup::short_version())])
 }
 
 // Key hints: plain glyphs on keyboard, A / B discs on a pad.

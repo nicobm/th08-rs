@@ -551,7 +551,7 @@ fn settings_picture_pointer_edit_redraws_after_the_app_applies_the_blit() {
     assert!(!card.blit_needs_frame(config.blit));
 
     for (key, value) in r.model.live_values() {
-        config.set_from(Origin::Launcher, key, &value).unwrap();
+        config.set_from(Origin::Edited, key, &value).unwrap();
     }
     assert!(card.blit_needs_frame(config.blit));
     assert!(!r.model.take_frame());

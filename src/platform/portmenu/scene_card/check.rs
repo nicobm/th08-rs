@@ -4,12 +4,28 @@ use super::super::{Effect, Input, Page, Shot, ShotAsk, layout as window_layout, 
 use super::*;
 use crate::settings::Settings;
 use crate::settings_store::SettingsStore;
-use crate::uicheck::{Issue, Kind};
 use crate::render::gfx::Gfx;
 use crate::ui::scene::Cmd;
 use crate::ui::text::Shaper;
 use winit::dpi::PhysicalPosition;
 use winit::event::{DeviceId, ElementState, MouseButton, WindowEvent};
+
+/// Layout problems found in a menu scene by the test harness.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Kind {
+    Clipped,
+    Overlap,
+    NoFocus,
+    TwoFocus,
+    Unreachable,
+}
+
+#[derive(Clone, Debug)]
+pub struct Issue<R = Rect> {
+    pub kind: Kind,
+    pub what: String,
+    pub rect: R,
+}
 
 pub struct Rig {
     shot: Shot,

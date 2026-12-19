@@ -4,6 +4,7 @@ use crate::ui::wrap::{latin_dots, pieces};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::OnceLock;
 use swash::FontRef;
 use swash::shape::ShapeContext;
 use swash::text::{Codepoint, Script};
@@ -63,12 +64,28 @@ pub struct Shaped {
 
 const SHAPE_CACHE: usize = 4096;
 
-pub fn font(face: Face) -> FontRef<'static> {
-    let data = match face {
+fn font_data(face: Face) -> Option<&'static [u8]> {
+    let bundled = match face {
         Face::Serif => SERIF_FONT,
         Face::Sans | Face::OverlaySans => SANS_FONT,
     };
-    FontRef::from_index(data, 0).expect("the shipped UI font parses")
+    if !bundled.is_empty() {
+        return Some(bundled);
+    }
+    static SYSTEM: OnceLock<Option<&'static [u8]>> = OnceLock::new();
+    *SYSTEM.get_or_init(|| {
+        let configured = std::env::var("TH08_FONT").ok();
+        let data = crate::render::text::system_font(configured.as_deref());
+        if data.is_none() {
+            log::warn!("no system UI font found (set TH08_FONT); UI text stays blank");
+        }
+        data
+    })
+}
+
+// The bundled UI font, or the first readable system CJK font (`TH08_FONT`, then `FONT_PATHS`).
+pub fn font(face: Face) -> Option<FontRef<'static>> {
+    font_data(face).and_then(|data| FontRef::from_index(data, 0))
 }
 
 #[derive(Default)]
@@ -161,7 +178,12 @@ fn shape_uncached(
     face: Face,
     fallback: Option<FontRef<'static>>,
 ) -> Shaped {
-    let primary = font(face);
+    let Some(primary) = font(face) else {
+        return Shaped {
+            glyphs: Vec::new(),
+            width: 0.0,
+        };
+    };
     let text = covered(&latin_dots(text), primary, fallback);
     let map = primary.charmap();
     let other = fallback.map(|f| f.charmap());
@@ -198,7 +220,14 @@ impl Measure for Shaper {
     }
 
     fn line(&self, face: Face, size: f32) -> LineMetrics {
-        let m = font(face).metrics(&[]).scale(size);
+        let Some(font) = font(face) else {
+            return LineMetrics {
+                ascent: size * 0.88,
+                descent: size * 0.12,
+                height: size,
+            };
+        };
+        let m = font.metrics(&[]).scale(size);
         LineMetrics {
             ascent: m.ascent,
             descent: m.descent,
@@ -255,6 +284,9 @@ mod tests {
 
     #[test]
     fn real_fonts_cover_en_ru_ja_and_measure_linearly() {
+        if font(Face::Serif).is_none() {
+            return;
+        }
         let s = Shaper::new();
         for t in ["Master volume", "Громкость музыки", "音量の設定"] {
             let one = s.width(t, Face::Serif, 10.0);
@@ -269,13 +301,23 @@ mod tests {
 
     #[test]
     fn characters_outside_the_font_shape_as_a_question_mark() {
+        if font(Face::Serif).is_none() {
+            return;
+        }
         let s = Shaper::new();
         for face in [Face::Serif, Face::Sans] {
             let odd = s.shape("Pad 手柄\u{1F3AE}ẞ", face);
             assert!(odd.glyphs.iter().all(|g| g.id != 0), "{face:?}");
             assert_eq!(
                 odd.width,
-                s.shape(&covered("Pad 手柄\u{1F3AE}ẞ", font(face), None), face)
+                s.shape(
+                    &covered(
+                        "Pad 手柄\u{1F3AE}ẞ",
+                        font(face).expect("system font checked above"),
+                        None,
+                    ),
+                    face,
+                )
                     .width
             );
         }
@@ -283,6 +325,9 @@ mod tests {
 
     #[test]
     fn ellipsis_follows_the_script() {
+        if font(Face::Serif).is_none() {
+            return;
+        }
         let s = Shaper::new();
         assert_eq!(
             s.shape("Quit…", Face::Serif).glyphs.len(),

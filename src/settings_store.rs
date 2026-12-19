@@ -407,14 +407,14 @@ impl SettingsStore {
         self.row("game_dir").value.text()
     }
 
-    // The final settings: unchanged rows keep their origin, edited ones come from the launcher.
+    // The final settings: unchanged rows keep their origin, edited ones come from the port menu.
     pub fn settings(&self) -> Settings {
         let values: Vec<(&'static Entry, String, Origin)> = self
             .rows
             .iter()
             .filter(|r| !r.value.is_unset())
             .map(|r| {
-                let o = if r.dirty { Origin::Launcher } else { r.origin };
+                let o = if r.dirty { Origin::Edited } else { r.origin };
                 (r.e, r.value.text(), o)
             })
             .collect();

@@ -196,7 +196,9 @@ mod tests {
         let view = t.create_view(&wgpu::TextureViewDescriptor::default());
         frame(&mut gfx, &view, &scene(0));
         let before = gfx.scene_renderer().expect("renderer").made();
-        let f = crate::ui::text::font(Face::Serif);
+        let Some(f) = crate::ui::text::font(Face::Serif) else {
+            return;
+        };
         let map = f.charmap();
         let all: Vec<char> = (0x21..0x9fffu32)
             .filter_map(char::from_u32)

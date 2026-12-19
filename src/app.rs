@@ -1,12 +1,12 @@
 //! Window and message loop on winit (00 §1, §2: WinMain 0x4418C0, `Frame_Run` 0x441E70 pacing); plus debug run modes.
 
-use crate::launcher::Action;
-use crate::launcher::{Folder, Screen, View};
 use crate::pacer::{Pacer, Tick};
 use crate::platform::transition;
 use crate::settings::Settings;
+use crate::startup::Action;
 use crate::transport::{Action as Transp, Transport};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use crate::core::assets::Source;
 use crate::core::game::{AudioState, Ctx};
 use crate::core::task::Flow;
@@ -14,7 +14,7 @@ use crate::render::gfx::Gfx;
 use web_time::Instant;
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, OwnedDisplayHandle};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::Fullscreen;
 use winit::window::{Window, WindowId};
@@ -61,49 +61,27 @@ struct ReplayTransport {
     label_until: Option<Instant>,
 }
 
-// An egui screen on a device of its own (launcher, error, loading frame).
-struct Ui {
-    gfx: Box<Gfx>,
-    screen: Screen,
-}
-
-// The port shell around the game. Loading(device) → Setup | Loading(game); Setup → Loading(game) on Play;
-// Loading(game) → Running | Error; Error → Setup on Back; Running ⇄ PortMenu on F1 /
+// The port shell around the game. Loading(game) → Running; Running ⇄ PortMenu on F1 /
 // pad Select or a resume from the background (in a stage); Quit / close from any state.
 enum Shell {
-    // The launcher screen (also the saved `launcher = off` wait).
-    Setup(Box<Ui>),
-    // A start-up step runs: the window's device, then th08.dat / audio (its one "Loading" frame is already drawn).
+    // A start-up step runs: the window's device, its "Loading" frame, then th08.dat / audio.
     Loading,
     Running(Box<Running>),
     // The port menu over the game's last frame; the game's pacer is suspended and its audio held.
     PortMenu(Box<Running>, Box<crate::platform::portmenu::PortMenu>),
-    Error(Box<Ui>),
 }
 
 enum UserEvent {
     Ready(Box<Running>),
-    // The window's GPU device is ready.
-    Gfx(Box<Gfx>),
-    // Start-up failed; `gfx` is a fresh device for the error screen (None: no GPU, a message box instead).
-    Failed { msg: String, gfx: Option<Box<Gfx>> },
+    // Start-up failed; shown in a message box.
+    Failed { msg: String },
 }
 
-// The `Failed` event for a start-up error: the error screen needs a new device, the failed load consumed the old one.
-async fn failed(
-    window: Arc<Window>,
-    display: OwnedDisplayHandle,
-    e: anyhow::Error,
-    vsync: Option<bool>,
-) -> UserEvent {
+// The `Failed` event for a start-up error.
+async fn failed(e: anyhow::Error) -> UserEvent {
     log::error!("startup failed: {e:#}");
-    let gfx = match vsync {
-        Some(v) => Gfx::new(window, display, v).await.ok().map(Box::new),
-        None => None,
-    };
     UserEvent::Failed {
         msg: format!("{e:#}"),
-        gfx,
     }
 }
 
@@ -112,22 +90,16 @@ struct App {
     shell: Shell,
     // Created at the first `Resumed`, with the event loop's display handle (every device's wgpu instance gets it).
     window: Option<Arc<Window>>,
-    display_handle: Option<OwnedDisplayHandle>,
     // Bumped at each `Suspended`: a device made before the native window changed has a dead surface.
-    surface_gen: u32,
+    surface_gen: Arc<AtomicU32>,
     // `surface_gen` when the running start-up step began.
     step_gen: u32,
     // The start-up step, polled from the event loop so the load never blocks it.
     step: Option<std::pin::Pin<Box<dyn std::future::Future<Output = UserEvent>>>>,
-    // The settings Setup edits: the start-up ones, then the ones the last Play used (Back from Error keeps the edits).
-    // Direct starts: the final settings, cloned into `Running`.
+    // The start-up settings, cloned into `Running`.
     setup: Settings,
-    // Known up front for direct starts; the native launcher reads `game_dir` at Play.
-    source: Option<Source>,
-    // Show Setup first (else load at once).
-    launcher: bool,
-    // Saved `launcher = off`: when the game starts unless Shift was held (set at the first Waiting redraw).
-    auto_at: Option<Instant>,
+    // The game data for this direct start.
+    source: Source,
     // Between `Suspended` and the next `Resumed` (no surface, no logic frames).
     suspended: bool,
     // The game's audio was last synced with a paused replay.
@@ -248,12 +220,26 @@ impl ApplicationHandler<UserEvent> for App {
         );
         self.window = Some(window.clone());
         let display = el.owned_display_handle();
-        self.display_handle = Some(display.clone());
         let vsync = self.setup.vsync;
+        let s = self.setup.clone();
+        let source = self.source.clone();
+        let surface_gen = self.surface_gen.clone();
+        let start_gen = surface_gen.load(Ordering::Relaxed);
         self.spawn(el, async move {
-            match Gfx::new(window.clone(), display.clone(), vsync).await {
-                Ok(g) => UserEvent::Gfx(Box::new(g)),
-                Err(e) => failed(window, display, e, None).await,
+            let mut g = match Gfx::new(window.clone(), display.clone(), vsync).await {
+                Ok(g) => g,
+                Err(e) => return failed(e).await,
+            };
+            // A suspend while the device was being made leaves no usable surface until `fix_surface` in `Ready`.
+            if surface_gen.load(Ordering::Relaxed) == start_gen {
+                g.safe = crate::platform::safearea::read(&window, s.screen_margin);
+                if !s.is_tool_run() {
+                    draw_loading(&window, &mut g, &s);
+                }
+            }
+            match load(source, g, s).await {
+                Ok(r) => UserEvent::Ready(r),
+                Err(e) => failed(e).await,
             }
         });
     }
@@ -263,7 +249,7 @@ impl ApplicationHandler<UserEvent> for App {
     fn suspended(&mut self, _: &ActiveEventLoop) {
         log::info!("lifecycle: suspended");
         self.suspended = true;
-        self.surface_gen = self.surface_gen.wrapping_add(1);
+        self.surface_gen.fetch_add(1, Ordering::Relaxed);
         if let Shell::PortMenu(_, m) = &self.shell {
             m.save();
         }
@@ -274,7 +260,6 @@ impl ApplicationHandler<UserEvent> for App {
                 let n = r.ctx.save_from_clone().len();
                 log::info!("suspend: score.dat saved from a World clone ({n} bytes)");
             }
-            Shell::Setup(ui) | Shell::Error(ui) => ui.gfx.detach(),
             Shell::Loading => {}
         }
         self.sync_audio();
@@ -282,7 +267,11 @@ impl ApplicationHandler<UserEvent> for App {
 
 
     fn user_event(&mut self, el: &ActiveEventLoop, ev: UserEvent) {
-        let fix = surface_fix(self.step_gen, self.surface_gen, self.suspended);
+        let fix = surface_fix(
+            self.step_gen,
+            self.surface_gen.load(Ordering::Relaxed),
+            self.suspended,
+        );
         match ev {
             UserEvent::Ready(mut r) => {
                 self.fix_surface(gfx(&mut r.ctx), fix);
@@ -306,38 +295,7 @@ impl ApplicationHandler<UserEvent> for App {
                 self.refresh_display();
                 self.sync_audio();
             }
-            UserEvent::Gfx(mut gfx) => {
-                self.fix_surface(&mut gfx, fix);
-                self.refresh_display();
-                gfx.safe = self.read_safe();
-                if self.launcher {
-                    let view = {
-                        let m = crate::launcher::Model::new(&self.setup, self.folder());
-                        if !self.setup.launcher && m.can_play() && m.last_error().is_none() {
-                            View::Waiting
-                        } else {
-                            View::Settings
-                        }
-                    };
-                    self.shell = Shell::Setup(self.ui(gfx, view));
-                    return;
-                }
-                let source = self.source.clone().expect("direct start has a source");
-                let s = self.setup.clone();
-                self.start_load(
-                    el,
-                    gfx,
-                    s,
-                    source,
-                    None,
-                );
-            }
-            UserEvent::Failed { msg, mut gfx } => {
-                if let Some(g) = &mut gfx {
-                    self.fix_surface(g, fix);
-                }
-                self.failed(el, msg, gfx);
-            }
+            UserEvent::Failed { msg } => self.report_failure(el, msg),
         }
     }
 
@@ -382,31 +340,7 @@ impl ApplicationHandler<UserEvent> for App {
             }
             return el.set_control_flow(ControlFlow::WaitUntil(Instant::now() + PAD_PUMP));
         }
-        {
-            let (waiting, repaint_at) = match &self.shell {
-                Shell::Setup(ui) | Shell::Error(ui) => (
-                    ui.screen.model().view == View::Waiting,
-                    ui.screen.repaint_at,
-                ),
-                _ => (false, None),
-            };
-            if let Some(t) = self.auto_at
-                && waiting
-            {
-                if t <= Instant::now() {
-                    return self.play(el);
-                }
-                return el.set_control_flow(ControlFlow::WaitUntil(t));
-            }
-            match repaint_at {
-                Some(t) if t <= Instant::now() => {
-                    self.window().request_redraw();
-                    el.set_control_flow(ControlFlow::Wait);
-                }
-                Some(t) => el.set_control_flow(ControlFlow::WaitUntil(t)),
-                None => el.set_control_flow(ControlFlow::Wait),
-            }
-        }
+        el.set_control_flow(ControlFlow::Wait);
     }
 
     fn window_event(&mut self, el: &ActiveEventLoop, _: WindowId, ev: WindowEvent) {
@@ -453,7 +387,6 @@ impl ApplicationHandler<UserEvent> for App {
                     el.exit();
                 }
             }
-            Shell::Setup(_) | Shell::Error(_) => self.ui_event(el, ev),
             Shell::Running(_) => self.game_event(el, ev),
             Shell::PortMenu(..) => self.menu_event(el, ev),
         }
@@ -461,12 +394,11 @@ impl ApplicationHandler<UserEvent> for App {
 }
 
 impl App {
-    fn new(source: Option<Source>, s: Settings, launcher: bool) -> Self {
+    fn new(source: Source, s: Settings) -> Self {
         App {
             shell: Shell::Loading,
             window: None,
-            display_handle: None,
-            surface_gen: 0,
+            surface_gen: Arc::new(AtomicU32::new(0)),
             step_gen: 0,
             step: None,
             display: Display {
@@ -475,8 +407,6 @@ impl App {
             },
             setup: s,
             source,
-            launcher,
-            auto_at: None,
             suspended: false,
             replay_held: false,
             safe_at: None,
@@ -489,10 +419,6 @@ impl App {
         self.window.as_ref().expect("window")
     }
 
-    fn display_handle(&self) -> OwnedDisplayHandle {
-        self.display_handle.clone().expect("display handle")
-    }
-
     // Runs a start-up step; its event arrives as a user event. Native: polled from `about_to_wait` between window
     // events.
     fn spawn(
@@ -500,7 +426,7 @@ impl App {
         el: &ActiveEventLoop,
         fut: impl std::future::Future<Output = UserEvent> + 'static,
     ) {
-        self.step_gen = self.surface_gen;
+        self.step_gen = self.surface_gen.load(Ordering::Relaxed);
         {
             self.step = Some(Box::pin(fut));
             self.poll_step(el);
@@ -542,33 +468,6 @@ impl App {
     }
 
 
-    // Where Setup's game files come from: the `game_dir` row.
-    fn folder(&self) -> Folder {
-        Folder::Native
-    }
-
-    // A screen for `view`, editing `setup`; the box mirrors the window's fullscreen state.
-    fn screen(&self, gfx: &Gfx, view: View) -> Screen {
-        let mut model = crate::launcher::Model::new(&self.setup, self.folder());
-        if model.settings().fullscreen != self.display.fullscreen
-        {
-            model.set_fullscreen(self.display.fullscreen);
-        }
-        model.view = view;
-        model.attach_pad();
-        Screen::new(self.window(), gfx, model)
-    }
-
-    fn ui(&self, mut gfx: Box<Gfx>, view: View) -> Box<Ui> {
-        let screen = self.screen(&gfx, view);
-        if self.suspended {
-            gfx.detach();
-        }
-        self.window().request_redraw();
-        Box::new(Ui { gfx, screen })
-    }
-
-
     // A second `Resumed`: a new surface for the native window on the same device. In a stage the port
     // menu opens over the last frame (the player is not dropped into live play); elsewhere the pacer deadline restarts
     // at now (no catch-up). Audio resumes unless the port menu holds the game.
@@ -581,7 +480,6 @@ impl App {
         let window = self.window().clone();
         let res = match &mut self.shell {
             Shell::Running(r) | Shell::PortMenu(r, _) => gfx(&mut r.ctx).attach(window.clone()),
-            Shell::Setup(ui) | Shell::Error(ui) => ui.gfx.attach(window.clone()),
             Shell::Loading => Ok(()),
         };
         if let Err(e) = res {
@@ -656,7 +554,6 @@ impl App {
         let safe = self.read_safe();
         let g = match &mut self.shell {
             Shell::Running(r) | Shell::PortMenu(r, _) => gfx(&mut r.ctx),
-            Shell::Setup(ui) | Shell::Error(ui) => &mut ui.gfx,
             Shell::Loading => return,
         };
         if g.safe != safe {
@@ -669,19 +566,13 @@ impl App {
         }
     }
 
-    // The one fullscreen owner: F11 / Alt+Enter, the launcher's Fullscreen box and the game's restart land here.
-    // Setup / Error: the box follows and is saved with the other edits on Play; otherwise port.cfg is written now and
-    // the game's th08.cfg window mode follows.
+    // The one fullscreen owner: F11 / Alt+Enter and the game's restart land here. port.cfg is written now and the
+    // game's th08.cfg window mode follows.
     fn set_fullscreen(&mut self, on: bool) {
         {
             self.display.fullscreen = on;
             self.window()
                 .set_fullscreen(on.then_some(Fullscreen::Borderless(None)));
-            if let Shell::Setup(ui) | Shell::Error(ui) = &mut self.shell {
-                ui.screen.model_mut().set_fullscreen(on);
-                self.window().request_redraw();
-                return;
-            }
             crate::settings::save_port_cfg(
                 &self.setup.dirs,
                 "fullscreen",
@@ -695,16 +586,6 @@ impl App {
 
     fn act(&mut self, el: &ActiveEventLoop, a: &Action) {
         match a {
-            Action::Play => self.play(el),
-            Action::Quit => el.exit(),
-            Action::Fullscreen(on) => self.set_fullscreen(*on),
-            Action::Back => {
-                if let Shell::Error(mut ui) = std::mem::replace(&mut self.shell, Shell::Loading) {
-                    ui.screen.model_mut().view = View::Settings;
-                    self.shell = Shell::Setup(ui);
-                    self.window().request_redraw();
-                }
-            }
             Action::Resume => self.resume_game(el),
             Action::QuitToTitle | Action::Retry => {
                 use crate::platform::quittitle::Quit;
@@ -734,129 +615,16 @@ impl App {
         }
     }
 
-    // Setup / Error events: egui input, the redraw pass and its action, Shift during the Waiting screen.
-    fn ui_event(&mut self, el: &ActiveEventLoop, ev: WindowEvent) {
-        let window = self.window().clone();
-        let (Shell::Setup(ui) | Shell::Error(ui)) = &mut self.shell else {
-            return;
-        };
-        match ev {
-            WindowEvent::CloseRequested => el.exit(),
-            WindowEvent::RedrawRequested => match ui.screen.redraw(&window, &mut ui.gfx) {
-                // Saved `launcher = off`: Shift may still open the screen for a moment after the first frame.
-                None if ui.screen.model().view == View::Waiting => {
-                    self.auto_at
-                        .get_or_insert_with(|| Instant::now() + AUTO_WAIT);
-                }
-                None => {}
-                Some(a) => self.act(el, &a),
-            },
-            ev => {
-                if let WindowEvent::Resized(s) = ev {
-                    ui.gfx.resize(s.width, s.height);
-                }
-                let shift = match &ev {
-                    WindowEvent::ModifiersChanged(m) => m.state().shift_key(),
-                    WindowEvent::KeyboardInput { event, .. } => matches!(
-                        event.physical_key,
-                        PhysicalKey::Code(KeyCode::ShiftLeft | KeyCode::ShiftRight)
-                    ),
-                    _ => false,
-                };
-                let model = ui.screen.model_mut();
-                if shift && model.view == View::Waiting {
-                    model.view = View::Settings;
-                    window.request_redraw();
-                }
-                if ui.screen.on_event(&window, &ev) {
-                    window.request_redraw();
-                }
-            }
-        }
-    }
-
-    // Play: save the edited settings, apply the display settings, draw the Loading frame, drop egui (and its GPU
-    // objects) and load the game on the same device exactly as without the launcher.
-    fn play(&mut self, el: &ActiveEventLoop) {
-        let Shell::Setup(ui) = std::mem::replace(&mut self.shell, Shell::Loading) else {
-            return;
-        };
-        let Ui {
-            mut gfx,
-            mut screen,
-        } = *ui;
-        screen.model().save();
-        let s = screen.model().settings();
-        el.set_control_flow(ControlFlow::Wait);
-        if s.vsync != self.setup.vsync {
-            gfx.set_vsync(s.vsync);
-        }
-        if s.scale != self.setup.scale && !s.fullscreen {
-            let k = f64::from(s.scale);
-            let _ = self
-                .window()
-                .request_inner_size(winit::dpi::LogicalSize::new(640.0 * k, 480.0 * k));
-        }
-        // Native: the `game_dir` row; legacy web: the source given at start.
-        let source = self.source.clone().unwrap_or_else(|| {
-            crate::sources::native(s.game_dir.clone().expect("Play needs a game folder"))
-        });
-        screen.model_mut().view = View::Loading;
-        self.setup = s.clone();
-        self.start_load(el, gfx, s, source, Some(screen));
-    }
-
-    // Shell::Loading: one "Loading" frame (unless tool runs), then the screen and its GPU objects are dropped and the
-    // game loads on this device.
-    fn start_load(
-        &mut self,
-        el: &ActiveEventLoop,
-        mut gfx: Box<Gfx>,
-        s: Settings,
-        source: Source,
-        screen: Option<Screen>,
-    ) {
-        let window = self.window().clone();
-        gfx.safe = crate::platform::safearea::read(&window, s.screen_margin);
-        if !self.suspended {
-            if let Some(mut screen) = screen {
-                screen.redraw(&window, &mut gfx);
-            } else if !s.is_tool_run() {
-                draw_loading(&window, &mut gfx, &s);
-            }
-        }
-        self.shell = Shell::Loading;
-        {
-            self.auto_at = None;
-        }
-        el.set_control_flow(ControlFlow::Wait);
-        let (display, vsync) = (self.display_handle(), s.vsync);
-        self.spawn(el, async move {
-            match load(source, *gfx, s).await {
-                Ok(r) => UserEvent::Ready(r),
-                Err(e) => failed(window, display, e, Some(vsync)).await,
-            }
-        });
-    }
-
-    // A start-up error: Shell::Error (Back returns to Setup), or a message box and exit when there is no GPU. Tool
-    // runs only log it and exit.
-    fn failed(&mut self, el: &ActiveEventLoop, msg: String, gfx: Option<Box<Gfx>>) {
+    // A start-up error: a message box and exit. Tool runs only log it and exit.
+    fn report_failure(&mut self, el: &ActiveEventLoop, msg: String) {
         let tool = self.setup.is_tool_run();
         if !tool {
             crate::crashlog::report("start-up failure", &msg, None);
         }
-        if let Some(mut gfx) = gfx
-            && !tool
-        {
-            gfx.safe = self.read_safe();
-            self.shell = Shell::Error(self.ui(gfx, View::Error(msg)));
-            return;
-        }
         if tool {
             std::process::exit(1);
         }
-        message_box(&format!("The game could not start:\n{msg}"));
+        message_box(&format!("El juego no pudo iniciarse:\n{msg}"));
         el.exit();
     }
 
@@ -924,6 +692,8 @@ impl App {
             return;
         };
         match ev {
+            // The pause menu is keyboard/pad only: pointer, touch and gesture input never reaches it.
+            ev if is_pointer_event(&ev) => {}
             WindowEvent::CloseRequested => {
                 screen.save();
                 close(r, el);
@@ -1097,7 +867,7 @@ fn pad_frame(r: &mut Running) -> bool {
 
 // A port menu row's value into a game's settings (the row widgets only give values the entry accepts).
 fn apply_row(s: &mut Settings, key: &str, v: &str) {
-    if let Err(e) = s.set_from(crate::settings::Origin::Launcher, key, v) {
+    if let Err(e) = s.set_from(crate::settings::Origin::Edited, key, v) {
         log::warn!("port menu: {key} = {v}: {e}");
     }
 }
@@ -1137,9 +907,27 @@ fn audio_state(background: bool, stopped: bool) -> AudioState {
 fn is_user_input(ev: &WindowEvent) -> bool {
     match ev {
         WindowEvent::KeyboardInput { event, .. } => event.state == ElementState::Pressed,
-        WindowEvent::MouseInput { .. } => true,
         _ => false,
     }
+}
+
+// Mouse, touch, and touchpad/gesture events: ignored while the port menu is open.
+fn is_pointer_event(ev: &WindowEvent) -> bool {
+    matches!(
+        ev,
+        WindowEvent::CursorMoved { .. }
+            | WindowEvent::CursorEntered { .. }
+            | WindowEvent::CursorLeft { .. }
+            | WindowEvent::MouseWheel { .. }
+            | WindowEvent::MouseInput { .. }
+            | WindowEvent::PinchGesture { .. }
+            | WindowEvent::PanGesture { .. }
+            | WindowEvent::DoubleTapGesture { .. }
+            | WindowEvent::RotationGesture { .. }
+            | WindowEvent::TouchpadPressure { .. }
+            | WindowEvent::AxisMotion { .. }
+            | WindowEvent::Touch(_)
+    )
 }
 
 // In a stage (scene game): where pad Select and a resume from the background open the port menu.
@@ -1660,10 +1448,6 @@ const PAD_PUMP: std::time::Duration = std::time::Duration::from_millis(50);
 // Safe-area re-read interval on redraws (`App::refresh_safe`).
 const SAFE_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
 
-// How long a saved `launcher = off` waits for Shift after the first frame (the window must be mapped and focused for
-// the modifier state to arrive).
-const AUTO_WAIT: std::time::Duration = std::time::Duration::from_millis(500);
-
 fn draw_loading(window: &Window, gfx: &mut Gfx, settings: &Settings) {
     use crate::ui::scene::{Color, Face, Rect, Scene, Text};
     use crate::ui::text::Measure;
@@ -1750,25 +1534,19 @@ fn surface_fix(made_at: u32, now: u32, suspended: bool) -> SurfaceFix {
 
 // Game window that loads at once with these final settings (owned by the game, not installed globally).
 pub fn run(source: Source, s: Settings) {
-    run_app(Some(source), s, false);
-}
-
-// Game window that shows the launcher screen first. Native: `source` None (the folder comes from the screen);
-// legacy web: the files picked in the page.
-pub fn run_launcher(source: Option<Source>, s: Settings) {
-    run_app(source, s, true);
+    run_app(source, s);
 }
 
 // Runs the app on the winit event loop.
-fn run_app(source: Option<Source>, s: Settings, launcher: bool) {
+fn run_app(source: Source, s: Settings) {
     let el = EventLoop::<UserEvent>::with_user_event()
         .build()
         .expect("event loop");
-    run_on(el, source, s, launcher);
+    run_on(el, source, s);
 }
 
-fn run_on(el: EventLoop<UserEvent>, source: Option<Source>, s: Settings, launcher: bool) {
-    let mut app = App::new(source, s, launcher);
+fn run_on(el: EventLoop<UserEvent>, source: Source, s: Settings) {
+    let mut app = App::new(source, s);
     el.run_app(&mut app).expect("run");
 }
 

@@ -1,5 +1,5 @@
-//! Launcher and port-menu languages: system locale detection, built-in English UI strings and system CJK font
-//! installation. The ja/ru string tables and bundled fonts were removed with `i18n/` in `0fd3ff8`.
+//! Port-menu languages: system locale detection and built-in English UI strings.
+//! The ja/ru string tables and bundled fonts were removed with `i18n/` in `0fd3ff8`.
 
 use crate::settings::{ENTRIES, Entry, Group};
 use std::collections::HashMap;
@@ -426,12 +426,13 @@ fn parse(text: &str) -> Table {
 fn table(lang: Lang) -> Option<&'static Table> {
     static JA: OnceLock<Table> = OnceLock::new();
     static RU: OnceLock<Table> = OnceLock::new();
+    let text = source(lang)?;
     let cell = match lang {
         Lang::Ja => &JA,
         Lang::Ru => &RU,
         Lang::En => return None,
     };
-    Some(cell.get_or_init(|| parse(source(lang).unwrap())))
+    Some(cell.get_or_init(|| parse(text)))
 }
 
 // The translation of `id`, or the English text when the table has none.
@@ -515,25 +516,6 @@ pub fn source_strings() -> Vec<(String, &'static str)> {
     v
 }
 
-// The system CJK face, appended as a fallback for glyphs the proportional UI face lacks (user paths, replay names).
-fn cjk_font(font: Option<&str>) -> Option<egui::FontData> {
-    crate::render::text::system_font(font).map(egui::FontData::from_static)
-}
-
-// `font` = the `font` setting, tried before the system font paths.
-pub fn install_fonts(ctx: &egui::Context, font: Option<&str>) {
-    let mut fonts = egui::FontDefinitions::default();
-    if let Some(data) = cjk_font(font) {
-        fonts
-            .font_data
-            .insert("cjk".into(), std::sync::Arc::new(data));
-        for fam in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
-            fonts.families.entry(fam).or_default().push("cjk".into());
-        }
-    }
-    ctx.set_fonts(fonts);
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -557,7 +539,6 @@ mod tests {
         assert_eq!(label(Lang::En, e), "Difficulty");
         assert_eq!(word(Lang::En, e, "hard"), Some("Hard"));
         assert_eq!(word(Lang::Ru, e, "zz"), None);
-        assert_eq!(ui(Lang::En, "play"), "Play");
         assert_eq!(
             ui_fmt(Lang::En, "set_by", &[("source", "--stage")]),
             "set by --stage"

@@ -132,7 +132,7 @@ pub fn report_text(kind: &str, msg: &str, backtrace: Option<&str>, tail: &[Strin
     let mut t = format!(
         "th08 last error\ntime: {}\nversion: {}\nplatform: {}-{}\n\n{kind}:\n{msg}\n",
         now(),
-        crate::launcher::version_line(),
+        crate::startup::version_line(),
         std::env::consts::OS,
         std::env::consts::ARCH,
     );

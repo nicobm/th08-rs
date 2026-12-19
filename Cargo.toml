@@ -75,10 +75,6 @@ name = "hirescmp"
 path = "tools/bin/hirescmp.rs"
 
 [[bin]]
-name = "launchershot"
-path = "tools/bin/launchershot.rs"
-
-[[bin]]
 name = "pack-check"
 path = "tools/bin/pack-check.rs"
 
@@ -106,10 +102,6 @@ path = "tools/bin/stdview.rs"
 name = "th08-replay"
 path = "tools/bin/th08-replay.rs"
 
-[[bin]]
-name = "uishots"
-path = "tools/bin/uishots.rs"
-
 [[test]]
 name = "port_cfg"
 path = "tools/port_cfg.rs"
@@ -129,16 +121,11 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 directories = "6"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 pollster = "1.0.1"
-egui = { version = "0.37", default-features = false, features = ["default_fonts"] }
-egui-wgpu = { version = "0.37", default-features = false }
-egui-winit = { version = "0.37", default-features = false, features = ["clipboard", "wayland"] }
 clap = { version = "4.6", default-features = false, features = ["std", "help", "usage", "error-context", "suggestions", "color", "string"] }
 # No RUST_LOG `/regex` filter: keeps regex out of the binary.
 env_logger = { version = "0.11.11", default-features = false, features = ["auto-color", "humantime"] }
 rfd = "0.17"
 hound = "3.5.1"
-# "Open folder" on the launcher's last-error notice.
-open = "5.3"
 sys-locale = "0.3.2"
 ab_glyph = "0.2"
 

@@ -98,7 +98,7 @@ fn main() -> anyhow::Result<()> {
         ..Shot::default()
     };
     args.retain(|a| !OWN.iter().any(|o| a.starts_with(o)));
-    let s = th08::settings::Settings::from_args(th08::launcher::desktop_dirs().tool(), args)
+    let s = th08::settings::Settings::from_args(th08::startup::desktop_dirs().tool(), args)
         .unwrap_or_else(|e| e.exit());
     let dir = th08::settings::test_game_dir().ok_or_else(|| anyhow::anyhow!("set TH08_DIR"))?;
     let mut gfx = pollster::block_on(th08::render::gfx::Gfx::headless())?;

@@ -217,7 +217,7 @@ impl Atlas {
                 id,
                 sub,
             } => {
-                let f = if fallback { fallback_font? } else { font(face) };
+                let f = if fallback { fallback_font? } else { font(face)? };
                 self.glyph(f, id, sub, size, ring)
             }
             Shape::Arrow { dir } => arrow(dir, size, ring),
