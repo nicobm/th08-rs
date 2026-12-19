@@ -1,7 +1,6 @@
 [workspace]
 members = [".", "crates/th08-formats", "crates/th08-out", "crates/th08-core", "crates/th08-render", "crates/th08-ui", "crates/th08-audio", "crates/th08-thcrap", "crates/th08-repack", "crates/th08-tools", "crates/th08-replay", "crates/th08-testkit", "xtask"]
 resolver = "3"
-exclude = ["vendor"]
 
 # Lint subset: worth fixing in a bit-exact port (casts that keep the bits, readability, long fns);
 # ftol / fild casts, float_cmp and spec formula names stay allowed. Thresholds in clippy.toml.
@@ -57,7 +56,7 @@ toml = "1.1"
 th08-thcrap = { path = "crates/th08-thcrap" }
 web-time = "1.1.0"
 wgpu = "30"
-winit = "0.30"
+winit = { version = "0.30", default-features = false, features = ["wayland", "wayland-dlopen", "wayland-csd-adwaita", "rwh_06"] }
 # Presentation packs (packs.rs) and save backups (saves.rs) as .zip.
 zip = { version = "9", default-features = false, features = ["deflate"] }
 
@@ -67,9 +66,6 @@ default = ["gamepad-linux", "discord"]
 discord = ["dep:discord-rich-presence"]
 # Joystick on Linux (gilrs links libudev); `--no-default-features` builds without it where libudev-dev is missing.
 gamepad-linux = ["dep:gilrs"]
-
-[target.'cfg(not(target_os = "linux"))'.dependencies]
-gilrs = "0.11.2"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gilrs = { version = "0.11.2", optional = true }
@@ -83,9 +79,6 @@ rustix = { version = "1.1.5", default-features = false, features = ["std", "fs"]
 th08-testkit = { path = "crates/th08-testkit" }
 # i18n.rs test: the web CJK subset font covers ja.toml.
 ab_glyph = "0.2"
-
-[build-dependencies]
-winresource = { version = "0.1.34", default-features = false }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 directories = "6"
@@ -101,7 +94,7 @@ egui = { version = "0.37", default-features = false, features = ["default_fonts"
 egui-wgpu = { version = "0.37", default-features = false }
 
 [target.'cfg(not(any(target_arch = "wasm32", target_os = "android")))'.dependencies]
-egui-winit = { version = "0.37", default-features = false, features = ["clipboard", "wayland", "x11"] }
+egui-winit = { version = "0.37", default-features = false, features = ["clipboard", "wayland"] }
 clap = { version = "4.6", default-features = false, features = ["std", "help", "usage", "error-context", "suggestions", "color", "string"] }
 # No RUST_LOG `/regex` filter: keeps regex out of the binary.
 env_logger = { version = "0.11.11", default-features = false, features = ["auto-color", "humantime"] }
@@ -113,31 +106,8 @@ sys-locale = "0.3.2"
 # The Windows launcher's update download check (selfupdate.rs).
 sha2 = "0.10"
 
-[target.'cfg(target_os = "android")'.dependencies]
-android_logger = { version = "0.15.1", default-features = false }
-# Safe-area insets from the NativeActivity's WindowInsets (platform/safearea.rs).
-jni = "0.22.4"
-ndk-context = "0.1.1"
-# Import of picked game files into <internal>/game (gameimport.rs).
-th08-repack = { path = "crates/th08-repack", features = ["device"] }
-# _exit for the end of the :game process (lib.rs).
-libc = "0.2"
-winit = { version = "0.30", features = ["android-native-activity"] }
-
 [target.'cfg(any(windows, target_os = "linux"))'.dependencies]
 discord-rich-presence = { version = "1.1.0", optional = true }
-
-[target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_System_Console", "Win32_System_Registry"] }
-
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-console_error_panic_hook = "0.1.7"
-console_log = "1.1.0"
-egui-winit = { version = "0.37", default-features = false }
-js-sys = "0.3.106"
-wasm-bindgen = "0.2.129"
-wasm-bindgen-futures = "0.4.79"
-web-sys = { version = "0.3.106", features = ["Window", "Document", "HtmlCanvasElement", "HtmlInputElement", "Element", "File", "FileList", "Location", "UrlSearchParams", "Blob", "Event", "console", "CanvasRenderingContext2d", "ImageData", "TextMetrics", "Storage", "Navigator", "HtmlAnchorElement", "Url", "BlobPropertyBag", "EventTarget", "Response", "StorageManager", "FileSystemDirectoryHandle", "FileSystemFileHandle", "FileSystemGetDirectoryOptions", "FileSystemGetFileOptions", "FileSystemWritableFileStream"] }
 
 # Debug builds (tests, clippy, tools): line tables only, so panics keep file:line but target/debug stays small.
 [profile.dev]
@@ -152,7 +122,3 @@ opt-level = 2
 inherits = "release"
 lto = "fat"
 codegen-units = 1
-
-# Android: android-activity with a motion-event hook (gamepad hat axes, which winit drops); see vendor/README.md.
-[patch.crates-io]
-android-activity = { path = "vendor/android-activity" }

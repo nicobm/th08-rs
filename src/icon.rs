@@ -1,13 +1,13 @@
-//! The window's icon: winit's on Windows / X11, `xdg-toplevel-icon-v1` on Wayland (`wayland.rs`), from th08.ico.
+//! The window's icon: `xdg-toplevel-icon-v1` on Wayland (`wayland.rs`), from `assets/th08.ico`.
 
 use winit::window::{Icon, Window, WindowAttributes};
 
 #[cfg(target_os = "linux")]
 mod wayland;
 
-const ICO: &[u8] = include_bytes!("../packaging/windows/th08.ico");
+const ICO: &[u8] = include_bytes!("../assets/th08.ico");
 
-// Wayland app_id / X11 WM_CLASS: the .desktop file's name, so a desktop shell can match it to that icon.
+// Wayland app_id: the .desktop file's name, so a desktop shell can match it to that icon.
 #[cfg(target_os = "linux")]
 const APP_ID: &str = "th08";
 
@@ -35,11 +35,8 @@ pub fn sizes() -> Vec<(u32, Vec<u8>)> {
 
 pub fn attrs(attrs: WindowAttributes) -> WindowAttributes {
     #[cfg(target_os = "linux")]
-    let attrs = {
-        let attrs =
-            winit::platform::wayland::WindowAttributesExtWayland::with_name(attrs, APP_ID, APP_ID);
-        winit::platform::x11::WindowAttributesExtX11::with_name(attrs, APP_ID, APP_ID)
-    };
+    let attrs =
+        winit::platform::wayland::WindowAttributesExtWayland::with_name(attrs, APP_ID, APP_ID);
     let icon = sizes().pop().and_then(|(edge, rgba)| {
         Icon::from_rgba(rgba, edge, edge)
             .inspect_err(|e| log::warn!("window icon: {e}"))
