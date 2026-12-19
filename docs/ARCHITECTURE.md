@@ -5,14 +5,15 @@ plans in [arch/](arch/ARCH_SUMMARY.md); behaviour itself is described only by th
 
 ## Package and modules
 
-The repository is one Cargo package (`th08`): a library crate in `src/lib.rs`, the game entry point and tools in
-`src/bin/`, and integration tests in `tools/`. Modules in the library mirror the former workspace crates:
+The repository is one Cargo package (`th08`): a library crate in `src/lib.rs`, the game entry point in `src/bin/`,
+and the tool binaries in `tools/bin/` with their support libraries and integration tests in `tools/`. Modules in
+the library mirror the former workspace crates:
 
 ```
 formats ─► out ─┬──────────────► render ─┬──────────────┐
 (parsers) (output)             (wgpu)    │              ▼
-                 └─► core ─┬───────────────► thcrap ──► th08 (app)
-                    (logic) ├─► audio ─┬─────────────►  (root modules and bins)
+                 └─► core ─┬──────────────► th08 (app)
+                    (logic) ├─► audio ─┬──► (root modules and bins)
                             │          └─► repack
                             └─► replay (headless runner, core only)
 ```
@@ -27,14 +28,13 @@ formats ─► out ─┬──────────────► render �
 | `src/core` | all game logic: `World`, the frame driver `Ctx`, every ported subsystem, the emits that turn state into draw commands, `fmath` | window, GPU, sound device, file system, clocks, threads |
 | `src/render` | `Gfx`: executes the `DrawCmd` / `ResCmd` lists on wgpu; text rasterising and translated text (`textdb`); port-menu renderer | game state |
 | `src/audio` | `Audio`: executes the core's `SoundCmd`s on pure-Rust `oxisound-pulse`; WAV BGM from `thbgm.dat`, MIDI sequencer and synth | game state |
-| `src/thcrap` | thpatch translations → presentation packs (download, key mapping, fonts, build, install) | logic |
 | `src/repack` | `th08.pak` / `thbgm.pak` from the `.dat` files | logic |
 | `src/replay` | sessions and demos played on `core` alone (`MemHost`, no render / audio), per-row trace hashes | — |
-| `src/tools` | trace, draw-log and comparison helpers behind the tool binaries | — |
+| `tools/lib` | trace, draw-log and comparison helpers behind the tool binaries | — |
 | `src/ui` | port-menu scenes, text shaping, atlas and batching, with no GPU types | GPU |
 | app modules in `src/` | winit window and event loop, launcher, settings, `Host` implementation, data sources, pacer, input, port menu and overlays | logic |
-| `src/bin/` | `th08` plus replay, viewer, repack, screenshot and comparison tools (see [`tools/README.md`](../tools/README.md)) | — |
-| `src/testkit.rs` | test support: tests that need game data or a GPU print `skipped: <test>: <why>`, or fail under `TH08_REQUIRE_DATA=1` | everything else |
+| `src/bin/`, `tools/bin/` | `th08` plus the 16 replay, viewer, repack, screenshot and comparison tools (see [`tools/README.md`](../tools/README.md)) | — |
+| `tools/testkit.rs` | test support: tests that need game data or a GPU print `skipped: <test>: <why>`, or fail under `TH08_REQUIRE_DATA=1` | everything else |
 
 ## One frame
 
@@ -44,8 +44,8 @@ formats ─► out ─┬──────────────► render �
 3. `Ctx::draw` runs the draw chain: each draw node's draw-phase step updates logic state that the original changes
    while drawing, then its emit (`src/core/emit/`) reads a read-only `View` of the `World` and records
    `DrawCmd`s / `ResCmd`s into the `Recorder`.
-4. At Present the `Renderer` (`Gfx`) executes the recorded list. Port-only layers (touch overlay, hitboxes, port
-   menu, replay transport HUD; `src/platform/`) use Scene and draw after the game frame, outside the core.
+4. At Present the `Renderer` (`Gfx`) executes the recorded list. Port-only layers (hitboxes, port menu, replay
+   transport HUD; `src/platform/`) use Scene and draw after the game frame, outside the core.
 
 `World` holds all deterministic state and is `Clone`; `worldclone.rs` tests that a clone continues like the
 original.
@@ -65,14 +65,14 @@ original.
   and render scale and to install the port's Scene layers in `Gfx.hud` / `Gfx.overlay`, which draw on the window
   after the blit, never into the frame.
 - **Saves**: `score.dat`, `th08.cfg` and replays go through `Host`; `src/saves.rs` zips and restores them.
-- **Translations** (`src/packs.rs`, `src/render/textdb.rs`, `src/thcrap`): a pack replaces presentation text,
+- **Translations** (`src/packs.rs`, `src/render/textdb.rs`): a local presentation pack replaces presentation text,
   fonts and images only; logic keys are refused ([arch/I18N.md](arch/I18N.md)).
 
 ## How determinism is kept and checked
 
 - Logic floats use only `src/core/fmath.rs` (pinned transcendentals, the AMD `rsqrtss` model).
-  `clippy.toml` at the repository root bans the std `sin` / `cos` / `atan2` / … and interior-mutability types, and
-  `src/core/mod.rs` denies the matching clippy lints, so an emit holding `&World` cannot change logic state.
+  The package `[lints]` table and the `#![deny(...)]` attributes in `src/core/mod.rs` ban the std
+  `sin` / `cos` / `atan2` / … and interior-mutability types, so an emit holding `&World` cannot change logic state.
 - `cargo test` runs the unit tests, including the formatting and core determinism tests; data-dependent tests
   report their skips unless `TH08_REQUIRE_DATA=1`.
 - Pixels: `hirescmp --scale 1 --save` / `--ref` compares the 640×480 frames of two builds; the renderer tests check

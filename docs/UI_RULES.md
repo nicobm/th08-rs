@@ -4,7 +4,7 @@ Sizes are mock-up points: 1 pt = 1 px at 1920×1080 (`portmenu::layout`). On a t
 
 The port menu builds Scene commands and hit regions in `src/platform/portmenu/scene_card.rs` and its
 `settings` module. `MenuModel` handles focus, navigation, settings changes and confirmations. `SceneRenderer`
-draws the commands on the game's GPU device, also used by the layout editor and gameplay overlays.
+draws the commands on the game's GPU device.
 
 **Grid.** A page has one label column and one value column. Label column = the widest unbreakable label piece + 24,
 at least 440 pt on wide panes (42 % of the content under 720 pt), at most 50 %. On a phone it is the longest whole label + 16, between 30 % and 36 % of the content, so sliders keep a long track; a label longer than that wraps between words. Values start at the value
@@ -58,5 +58,5 @@ quick settings in the right; on touch Resume keeps its band and tick.
 | Drag | scroll a list and change nothing; sideways on a slider track (past 8 pt) sets it |
 
 Run `uishots --only=portmenu` to check Scene layouts across window sizes, scales and languages. Pass an output
-directory to render PNGs. Scene tests exercise pointer and key input, compact tabs, scroll, the editor and GPU
+directory to render PNGs. Scene tests exercise pointer and key input, compact tabs, scroll and GPU
 resource reuse. The former Android `menu_check` emulator harness and its `SCENE_SCROLL` hook have been removed.

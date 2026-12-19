@@ -3,7 +3,7 @@
 The port contains no game data. You need your own copy of 東方永夜抄 ~ Imperishable Night; the port reads its data
 files and nothing else.
 
-## Downloads
+## Install
 
 This fork does not publish packaged builds or installers. Build the Linux x86-64 binary from source with Cargo; see
 [How to build](../README.md#how-to-build).
@@ -31,27 +31,23 @@ Nothing to copy. On the first start the launcher asks for the game folder: pick 
 | `port.cfg` (launcher settings) | `~/.config/th08/` (`$XDG_CONFIG_HOME/th08/`) |
 | `score.dat`, `th08.cfg` | same folder |
 | replays (`replay/`) | `~/.config/th08/replay/` |
-| downloaded translations (`packs/`) | `~/.config/th08/packs/` |
+| presentation packs (`packs/`) | `~/.config/th08/packs/` |
 
 - The `save_dir` setting (`th08 --help`) moves `score.dat`, `th08.cfg` and the replays elsewhere.
 - With any cheat setting on, `score.dat` and replays are not written (the launcher says so).
 
-## Translations
+## Game text
 
-The game text is the original Japanese by default. To get another language, open the **Translations** panel in the
-launcher's Language section and download one: the port fetches the translation from Touhou Patch Center
-(thpatch.net) and builds the pack on your device from your own game data, so the game folder must be set first.
-Then pick it in **Game text language** (or leave it at "Same as the screens"). Installed packs can be updated and
-removed in the same panel.
+The game text is the original Japanese by default. To use another language, put a local presentation pack in
+`~/.config/th08/packs/` or `<game folder>/packs/` (a folder or a `.zip` file) and select its language in
+**Game text language** (or leave it at "Same as the screens"). Packs are discovered from those folders; there is
+no download, install or update workflow.
 
-The launcher and the in-game port menu themselves come in Japanese, English and Russian (**Language** setting).
+English is the only bundled UI text table; the Japanese and Russian UI tables are not shipped.
 
 ## Updates
 
-The port does not check for updates or install updates in current builds. The launcher still saves the
-**Check for updates** setting (`update_check` in `port.cfg`) for a future release channel, but no release feed is
-enabled, so no update request is made. Only translation downloads (and the launcher's translation panel) contact the
-network.
+The port has no update check, update feed, or update setting, and it does not access the network.
 
 ## Controls
 
@@ -62,4 +58,5 @@ network.
 ## Legal
 
 This is an unofficial fan project, not affiliated with Team Shanghai Alice. It contains no game data; play it only
-with a copy of Touhou 8 you own. Translations are by Touhou Patch Center and its contributors (CC BY-SA 4.0).
+with a copy of Touhou 8 you own. Presentation packs may contain translations by Touhou Patch Center and its
+contributors (CC BY-SA 4.0).

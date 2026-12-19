@@ -79,9 +79,8 @@ Single-package layout (aligned with `th06-rs` and `th07-rs`):
 
 ```text
 th08-rs/
-├── Cargo.toml             # Package manifest (`th08`, v0.2.1; library, 18 binaries and tests)
+├── Cargo.toml             # Package manifest (`th08`, v0.2.1; library, 17 binaries and tests)
 ├── Cargo.lock             # Pinned dependency lockfile
-├── clippy.toml            # Core floating-point and interior-mutability lint restrictions
 ├── LICENSE                # GPL-3.0-or-later License
 ├── assets/
 │   └── th08-rs.svg        # Scalable launcher icon
@@ -89,19 +88,21 @@ th08-rs/
 ├── docs/                  # Architecture notes, status, decisions & playing guide
 ├── src/
 │   ├── lib.rs             # Crate root; exports all library modules
-│   ├── bin/               # `th08` game entry point plus 17 replay/format/viewer tools
+│   ├── bin/               # `th08` game entry point
 │   ├── formats/           # Parsers & writers for original formats (archive, ANM, ECL, STD, MSG, replay, score.dat)
 │   ├── out/               # Shared draw/resource/text command lists & draw log format
 │   ├── core/              # Pure deterministic game logic (`World`, `Ctx`, `fmath`, emits)
 │   ├── render/            # `wgpu` renderer executing `out` command lists + text rasterizing
 │   ├── audio/             # Audio output executing `SoundCmd`s (pure-Rust `oxisound-pulse`, WAV BGM, MIDI synth)
-│   ├── thcrap/            # Translation pack builder (thpatch support)
 │   ├── repack/            # `.dat` → `.pak` repacker
 │   ├── replay/            # Headless replay/session runner (core only)
-│   ├── tools/             # Trace, draw-log & comparison library support
-│   ├── testkit.rs         # Test helpers for data/GPU-dependent tests
 │   └── …                  # App, launcher, settings, platform, input, pacer, UI and save helpers
-├── tools/                 # Integration test (`port_cfg.rs`); pure-Rust helpers
+├── tools/                 # Tool binaries, support libraries and integration test
+│   ├── bin/               # 16 replay, format, viewer and screenshot tools
+│   ├── lib/               # Trace, draw-log, pack-check and session helpers
+│   ├── testkit.rs         # Test helpers for data/GPU-dependent tests
+│   ├── port_cfg.rs        # Integration test for the port configuration format
+│   └── README.md
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the module dependency graph and frame pipeline.

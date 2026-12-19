@@ -1,16 +1,17 @@
 # Tools
 
-Headless replay, format, screenshot and comparison tools are binaries in [`src/bin`](../src/bin), run from the
+Headless replay, format, screenshot and comparison tools are binaries in [`tools/bin`](bin), run from the
 single root package with `cargo run --release --bin NAME -- …`. Every bin has a one-line `//!` header and prints
 usage on `--help` or bad arguments.
 
 **Who:** *all* = any contributor; *data* = needs your own game files (`TH08_DIR` or a game folder); *GPU* = needs
 a working wgpu adapter.
 
-The only files in this directory are [`port_cfg.rs`](port_cfg.rs), an integration test for the port's configuration
-format, and this README. Test support that needs game data or a GPU lives in [`src/testkit.rs`](../src/testkit.rs).
+This directory holds `bin/`, `lib/`, [`testkit.rs`](testkit.rs), an integration test in
+[`port_cfg.rs`](port_cfg.rs), and this README. Test support that needs game data or a GPU lives in
+[`testkit.rs`](testkit.rs).
 
-## Bins (`src/bin/`)
+## Bins (`tools/bin/`)
 
 | Bin | Who | What |
 |---|---|---|
@@ -30,7 +31,6 @@ format, and this README. Test support that needs game data or a GPU lives in [`s
 | `stdview` | data | Prints an `.std` file: header, objects, quads, instances and script |
 | `datdump` | data | Extracts every `th08.dat` entry |
 | `repack` | data | Builds `th08.pak` / `thbgm.pak`; `--table` writes the core's vanilla sha256 table |
-| `thcrap-import` | data | Converts a Touhou Patch Center language into a local presentation pack |
 | `pack-check` | all | Checks missing glyphs, per-site overflow and unknown keys of a presentation pack |
 
 The `th08` binary's settings/CLI is generated from the typed table in [`src/settings.rs`](../src/settings.rs); no

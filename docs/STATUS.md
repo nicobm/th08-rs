@@ -12,11 +12,10 @@
 - Platform: native 64-bit Linux (Wayland, with Vulkan/OpenGL through `wgpu`), built locally from source with
   `cargo build --release`; there is no packaged binary release or installer; player guide in
   [PLAYING.md](PLAYING.md).
-- Input: keyboard, pure-Rust Linux gamepads (`/dev/input/js*`), and the touch overlay with a layout editor in the
-  port menu (move, resize, opacity, show / hide; landscape and portrait).
-- Launcher with every port setting (egui); launcher text in Japanese, English and Russian.
-- Translated game text: the launcher's Translations panel downloads a Touhou Patch Center translation and builds a
-  presentation pack on the device from the player's game data ([arch/I18N.md](arch/I18N.md)).
+- Input: keyboard and pure-Rust Linux gamepads (`/dev/input/js*`).
+- Launcher with every port setting (egui); English is the only bundled launcher text table.
+- Translated game text: original Japanese plus local presentation packs selected with `game_text`
+  ([arch/I18N.md](arch/I18N.md)).
 - Optional repacked game data (`.pak`, Vorbis BGM) for smaller local packages
   ([arch/ASSETS_FORMAT.md](arch/ASSETS_FORMAT.md)).
 - The idiomatic rewrite is done up to and including the module pass: one cloneable `World`, drawing as a command
@@ -30,9 +29,8 @@
 - Draw-log-only differences that are invisible on screen and accepted ([PARITY_POLICY.md](PARITY_POLICY.md)):
   sub-pixel float rounding of orbit stars, particles and glyph snapping; the frame on which a loader finishes; the
   host FPS digits; the HUD repaints the whole side panel instead of only the changed rows.
-- Port-only additions (launcher, port settings, port menu, touch overlay, translations) are not part of the original.
+- Port-only additions (launcher, port settings, port menu, presentation packs) are not part of the original.
 
 ## Next
 
-- Translations: per-screen layout tuning of translated text ([arch/I18N.md](arch/I18N.md)).
 - Optional renderer rewrite (the last step of the rewrite plan), checked by image comparison.

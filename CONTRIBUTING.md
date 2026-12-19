@@ -41,7 +41,7 @@ cargo clippy --all-targets --all-features -- -D warnings
 cargo test
 ```
 
-For headless replay/logic verification tools, see the binaries in [`src/bin`](src/bin) and [`tools/README.md`](tools/README.md).
+For headless replay/logic verification tools, see the binaries in [`tools/bin`](tools/bin) and [`tools/README.md`](tools/README.md).
 
 ---
 

@@ -87,7 +87,7 @@ that implements it. The numbered specs stay the source of truth.
 - File names carry `data/` or `data/end/` prefixes; the port strips directories for the archive lookup. 14 files: `end0N{a,b,c}.end` (bad / 6A / 6B, N = team), `staff00.end` (6B), `staff00b.end` (6A). Pictures are 640×480 (`end*.jpg`) or 640×720 (`staff*.jpg`, scrolled by `@v` / `@V`).
 - `@F` falls through into `@R`, so the loaded file's first line is skipped; both staff files start with a dummy `@R`.
 
-## Draw log — source: specs/data/drawlog/FORMAT.md (writer src/out/drawfmt.rs; reader, diff and reports src/tools/drawlog.rs)
+## Draw log — source: specs/data/drawlog/FORMAT.md (writer src/out/drawfmt.rs; reader, diff and reports tools/lib/drawlog.rs)
 - Writer: one `F` per presented frame (sampled after the draw), `T`/`S`/`V` before a primitive when changed in the frame; `R` exactly when the formatted values satisfy the rectangle rule, else `Q`; untextured = `T -` + `-` UVs; numbers: xy 2, z/rhw 4, uv 5 decimals, trailing zeros removed. Port vertices are converted back from clip space: x = (ndc.x + 1)·320 − 0.5 (the port's +0.5 wgpu shift removed), z = z/w, rhw = 1/w.
 - Labels: `AnmManager::load` labels each entry `<file>#<index>` with the ANM header size; `Recorder::load_image(name, …)` (src/out/drawlist.rs) labels images by file name. Unlabelled textures log as `?<id hex> 0 0`.
 - Port specifics: atest always `ge4`, ztest `le` (stage) / `always`, blend `alpha` / `add` only; Clear → `C tz <colour>` / `C z ff000000`.

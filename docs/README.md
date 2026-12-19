@@ -5,7 +5,7 @@ Reference documents for the port. Behaviour itself is described only in the numb
 
 | Document | Contents |
 |---|---|
-| [PLAYING.md](PLAYING.md) | for players: downloads, where the game files go, saves, translations, controls |
+| [PLAYING.md](PLAYING.md) | for players: install, where the game files go, saves, presentation packs, controls |
 | [STATUS.md](STATUS.md) | what works, known differences from the original, what is next |
 | [DECISIONS.md](DECISIONS.md) | technical choices (libraries, rendering, assets, timing) and why |
 | [PARITY_POLICY.md](PARITY_POLICY.md) | what "identical to the original" means for logic and for drawing |
@@ -15,12 +15,12 @@ Reference documents for the port. Behaviour itself is described only in the numb
 | [arch/ARCH_SUMMARY.md](arch/ARCH_SUMMARY.md) | design record (historical): the rewrite plan and its day-0 decisions |
 | [arch/ARCH_D_MOBILE.md](arch/ARCH_D_MOBILE.md) | design record (historical): the dropped Android and mobile web plan |
 | [arch/ASSETS_FORMAT.md](arch/ASSETS_FORMAT.md) | the repacked game-data format (`.pak`, Vorbis BGM) |
-| [arch/I18N.md](arch/I18N.md) | translated game text and the multilingual launcher |
+| [arch/I18N.md](arch/I18N.md) | design record: translated game text and local presentation packs |
 | [arch/I18N_STRINGS.md](arch/I18N_STRINGS.md), [arch/I18N_QUESTIONS.md](arch/I18N_QUESTIONS.md) | inventory of displayed strings, open i18n points |
 | [research/RE_SPEC_METHODS.md](research/RE_SPEC_METHODS.md) | how other projects document reverse-engineering results |
 
 Elsewhere in the repository:
 
 - [`../CONTRIBUTING.md`](../CONTRIBUTING.md): how to contribute, the clean-room rule, checks and recipes, commit style.
-- [`../tools/README.md`](../tools/README.md): every script and tool bin, and who can run it.
+- [`../tools/README.md`](../tools/README.md): every tool binary and support library, and who can run it.
 - [`../specs/`](../specs/): the specifications, the only source of truth for behaviour.

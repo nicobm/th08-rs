@@ -16,10 +16,8 @@ specs/data/drawlog/demos/*.drawlog.xz
 *.png
 *.jpg
 /CLAUDE.local.md
-# I18N G3: thcrap-import caches and packs (default under /target); never commit anything from thpatch.
 *.jpeg
 *.bmp
 *.webp
 /packs/
-/thcrap/
 lang_*/

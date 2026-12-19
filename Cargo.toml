@@ -23,9 +23,9 @@ single_match_else = "warn"
 needless_pass_by_value = "warn"
 match_same_arms = "warn"
 bool_to_int_with_if = "warn"
-# clippy.toml is package-wide, but the fmath/interior-mutability wall is enforced only by
-# the `#![deny(...)]` attributes in src/core and src/formats. Allow it for the app/UI/audio
-# crates (all targets of this package) so those modules keep the original scope.
+# The fmath/interior-mutability wall is enforced by the `#![deny(...)]` attributes in
+# src/core and src/formats. Allow it for the app/UI/audio crates (all targets of this
+# package) so those modules keep the original scope.
 disallowed_methods = "allow"
 disallowed_types = "allow"
 disallowed_macros = "allow"
