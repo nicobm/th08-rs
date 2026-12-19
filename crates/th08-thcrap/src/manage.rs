@@ -299,7 +299,6 @@ mod tests {
         }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn replay_fetch_rounds<T>(
         fixture: &impl Fn(&str) -> Vec<u8>,
         job: impl Fn(&Client) -> Result<T>,
@@ -321,7 +320,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
     fn browser_catalog_and_install_manifest_rounds_fit_at_language_bound() {
         let max = thpatch::MAX_LANGUAGE_LAYERS;
         for (layers, advertise_all) in [(max, false), (max + 1, false), (max + 1, true)] {

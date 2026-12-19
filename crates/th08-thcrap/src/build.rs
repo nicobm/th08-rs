@@ -115,13 +115,8 @@ fn font_report(
         writeln!(t, "  {b}")?;
     }
     // Per script: characters from the chain, from the system font only, from no font.
-    #[cfg(not(target_arch = "wasm32"))]
     let sys = th08_render::text::Raster::new(None, Vec::new());
-    #[cfg(not(target_arch = "wasm32"))]
     let system_has = |c: char| sys.has_glyph(c).1 == Some(true);
-    // The browser draws what the pack fonts lack with its own fonts, which cannot be asked here.
-    #[cfg(target_arch = "wasm32")]
-    let system_has = |_: char| true;
     let mut per: std::collections::BTreeMap<&str, (usize, usize, usize)> =
         std::collections::BTreeMap::new();
     let mut none = Vec::new();
