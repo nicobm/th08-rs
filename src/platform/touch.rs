@@ -1,14 +1,14 @@
 //! Touch overlay input: fingers on the overlay controls → the keyboard's input word bits; core never sees touches.
 
-use th08_core::input::*;
-use th08_core::player::CLAMP;
-use th08_render::gfx::SafeArea;
+use crate::core::input::*;
+use crate::core::player::CLAMP;
+use crate::render::gfx::SafeArea;
 use winit::event::TouchPhase;
 
 // Finger id of the desktop mouse when `touch_mouse` is on.
 pub const MOUSE_ID: u64 = u64::MAX;
 
-// Android dp: 160 per inch; winit's scale factor is px per dp there (1.0 on a plain desktop).
+// Legacy Android dp: 160 per inch; winit's scale factor is px per dp there (1.0 on a plain desktop).
 const DP_PER_MM: f32 = 160.0 / 25.4;
 // Menu swipe length per direction pulse, and the most a tap may move (mm).
 const SWIPE_MM: f32 = 6.0;
@@ -19,7 +19,7 @@ const SCREEN: [f32; 2] = [640.0, 480.0];
 // Diameter range of the layout editor (mm): buttons, the fixed stick.
 pub const BUTTON_MM: [f32; 2] = [6.0, 30.0];
 pub const STICK_MM: [f32; 2] = [12.0, 40.0];
-// Gesture exclusion: the most Android honours per vertical edge, and how near an edge a control must reach (dp).
+// Gesture exclusion: the most legacy Android honours per vertical edge, and how near an edge a control must reach (dp).
 const EXCLUSION_DP: f32 = 200.0;
 const EDGE_DP: f32 = 48.0;
 
@@ -322,7 +322,7 @@ fn parse_control(item: &str) -> Result<Control, String> {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TouchMode {
-    // On touch platforms (Android).
+    // On touch devices.
     #[default]
     Auto,
     On,
@@ -426,17 +426,17 @@ impl TouchScene {
     }
 
     // Back for the live game: the pause menu only answers Esc, so Back there resumes instead of sending X.
-    pub fn back_bit_of(w: &th08_core::world::World) -> u16 {
+    pub fn back_bit_of(w: &crate::core::world::World) -> u16 {
         let g = &w.game;
-        if g.scene == th08_core::types::SceneId::Game && g.paused != 0 && g.game_over == 0 {
+        if g.scene == crate::core::types::SceneId::Game && g.paused != 0 && g.game_over == 0 {
             PAUSE
         } else {
             Self::of(w).back_bit()
         }
     }
 
-    pub fn of(w: &th08_core::world::World) -> Self {
-        use th08_core::types::SceneId;
+    pub fn of(w: &crate::core::world::World) -> Self {
+        use crate::core::types::SceneId;
         let g = &w.game;
         let Some(p) = w.player.as_deref() else {
             return Self::Menu;
@@ -456,7 +456,7 @@ impl TouchScene {
             fire: !w
                 .msg
                 .as_deref()
-                .is_some_and(th08_core::msg::Dialogue::active),
+                .is_some_and(crate::core::msg::Dialogue::active),
         }
     }
 }
@@ -854,7 +854,7 @@ impl TouchSource {
         }
     }
 
-    // Android Back (button, gesture or a pad's Back key): one pulse of the key it stands for in `scene`.
+    // Legacy Android Back (button, gesture or a pad's Back key): one pulse of the key it stands for in `scene`.
     pub fn back(&mut self, scene: TouchScene) {
         self.back_key(scene.back_bit());
     }
@@ -1091,7 +1091,7 @@ impl TouchSource {
         held
     }
 
-    // Android system gesture exclusion rects `[left, top, right, bottom]` (window px) in play: the controls that
+    // Legacy Android system gesture exclusion rects `[left, top, right, bottom]` (window px) in play: the controls
     // reach within `EDGE_DP` of the safe rect's left or right side, by `Ctl::edge_rank`, cut to `EXCLUSION_DP` of
     // height per edge around each control's centre and stretched out to the window edge (the gesture starts in the
     // cutout / bar inset). None in menus.
@@ -1189,7 +1189,7 @@ fn eight_way(d: [f32; 2], dead: f32) -> u16 {
     if len(d[0], d[1]) < dead {
         return 0;
     }
-    let a = th08_core::fmath::atan2_f(d[1], d[0]).to_degrees();
+    let a = crate::core::fmath::atan2_f(d[1], d[0]).to_degrees();
     let sector = (((a + 360.0 + 22.5) % 360.0) / 45.0) as u32;
     [
         RIGHT,
@@ -1586,7 +1586,7 @@ mod tests {
         let mut p = Sim::new(start);
         t.set_scene(play(p.pos));
         t.touch(1, TouchPhase::Started, 100.0, 300.0);
-        let (s, c) = th08_core::fmath::sin_cos_f(20f32.to_radians());
+        let (s, c) = crate::core::fmath::sin_cos_f(20f32.to_radians());
         // 120 px in 8 frames.
         let mut words = Vec::new();
         for i in 1..=60 {

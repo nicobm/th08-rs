@@ -6,10 +6,12 @@ use web_time::Instant;
 // Frame_Run deadline step, 1/60 s.
 pub const FRAME: f64 = 1.0 / 60.0;
 
-// Port pacing for hosts that tick only at requestAnimationFrame (web): a frame is due up to RAF_EARLY before its
+// Port pacing for legacy web hosts that tick only at requestAnimationFrame: a frame is due up to RAF_EARLY before its
 // deadline, and a frame up to RAF_LATE late keeps the grid instead of dropping, so rAF jitter around a grid point
 // does not drop frames in bursts. Native re-polls every ≤ 1 ms and keeps the exact Frame_Run test.
+#[cfg(test)]
 const RAF_EARLY: f64 = 0.002;
+#[cfg(test)]
 const RAF_LATE: f64 = 0.004;
 
 // Port pacing for displays below 60 Hz: once presents come steadily slower than CATCH_HZ (and the display does not
@@ -229,7 +231,7 @@ impl Pacer {
         }
     }
 
-    // The refresh rate the display reports (None: unknown, e.g. the web).
+    // The refresh rate the display reports (None: unknown, e.g. for legacy web).
     pub fn set_display_hz(&mut self, hz: Option<f64>) {
         self.catch.display_hz = hz;
     }
@@ -486,7 +488,7 @@ mod tests {
     }
 
     // Logic frames per second over `secs` of a host whose presents block until the next vblank of an `hz` display
-    // (Fifo); `raf`: polls come only at vblanks with ±1 ms jitter (web), else every ≤ 1 ms while waiting (native).
+    // (Fifo); `raf`: polls come only at vblanks with ±1 ms jitter (legacy web), else every ≤ 1 ms while waiting (native).
     // `work`: host time per logic frame reported to the pacer. The first 2 s are warm-up.
     fn cadence(raf: bool, hz: f64, work: f64, display: Option<f64>, secs: f64) -> f64 {
         let mut p = Pacer::with_epoch(Instant::now(), 0);

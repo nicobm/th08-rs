@@ -1,6 +1,6 @@
 //! Window safe area: `screen_margin` insets around the game viewport.
 
-pub use th08_render::gfx::SafeArea;
+pub use crate::render::gfx::SafeArea;
 use winit::window::Window;
 
 // Insets of the window plus `margin_dp` (dp, × the scale factor) on every edge.

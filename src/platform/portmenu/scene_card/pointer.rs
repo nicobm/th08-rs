@@ -3,7 +3,7 @@
 use super::{ACCEPT, CARD_LIST, KEEP, LESS, MORE, PICK, ROW, TRACK_TAG, settings, target};
 use crate::menu_model::{Effect, Hit, Input, MenuModel, Modality, Page, Target};
 use crate::settings_store::CtlOut;
-use th08_ui::scene::{Hit as Region, Scene};
+use crate::ui::scene::{Hit as Region, Scene};
 use web_time::Instant;
 use winit::dpi::PhysicalPosition;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent};

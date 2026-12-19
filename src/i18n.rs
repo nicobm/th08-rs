@@ -1,4 +1,5 @@
-//! Launcher and port-menu languages: ja / ru string tables, system locale detection and the launcher fallback fonts.
+//! Launcher and port-menu languages: system locale detection, built-in English UI strings and system CJK font
+//! installation. The ja/ru string tables and bundled fonts were removed with `i18n/` in `0fd3ff8`.
 
 use crate::settings::{ENTRIES, Entry, Group};
 use std::collections::HashMap;
@@ -578,9 +579,9 @@ pub fn source_strings() -> Vec<(String, &'static str)> {
     v
 }
 
-// The system CJK face, last in the sans chain: glyphs the bundled UI face lacks (user paths, replay names).
+// The system CJK face, appended as a fallback for glyphs the proportional UI face lacks (user paths, replay names).
 fn cjk_font(font: Option<&str>) -> Option<egui::FontData> {
-    th08_render::text::system_font(font).map(egui::FontData::from_static)
+    crate::render::text::system_font(font).map(egui::FontData::from_static)
 }
 
 // `font` = the `font` setting, tried before the system font paths.

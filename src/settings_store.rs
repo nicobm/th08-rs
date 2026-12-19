@@ -433,7 +433,7 @@ impl SettingsStore {
         )
     }
 
-    // port.cfg / localStorage changes: every `persist` row edited on screen, removed when back at its default; the
+    // port.cfg changes: every `persist` row edited on screen, removed when back at its default; the
     // other rows (and the game folder of a build with bundled data) apply to this run only.
     pub fn changes(&self) -> Vec<(&'static str, Option<String>)> {
         self.rows

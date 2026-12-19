@@ -1,12 +1,15 @@
 # I18N_STRINGS — inventory of every displayed string (run G0 of I18N.md §4)
 
-RE / docs run, 2026-11-04. Read-only: specs 00–16 + structs.md, port source (`crates/th08-core`, `th08-render`), `re/`
-dumps (`re/extracted/dat`, `re/tools/msgdump.py`), th08.exe 1.00d (string reads only) and a **local thcrap install**
+RE / docs run, 2026-11-04. Read-only: specs 00–16 + structs.md, the then-current port source (the former
+`th08-core` crate and renderer), local `re/` analysis dumps (`re/extracted/dat`, `re/tools/msgdump.py`; not in this
+repository), th08.exe 1.00d (string reads only) and a **local thcrap install**
 `<game dir>/thcrap/repos/` (`nmlgc/base_tsa`,
 `nmlgc/script_latin`, `thpatch/lang_en`; **no `lang_ru` locally**). Below, `<thcrap>` = that `repos/` dir.
 Open points: [I18N_QUESTIONS.md](I18N_QUESTIONS.md).
 
-Line numbers are for commit 7a218b6. Port paths are relative to `crates/th08-core/src/` unless written in full.
+Line numbers are for commit 7a218b6. Paths in this historical inventory are relative to the former
+`crates/th08-core/src/` unless written in full; that directory is now `src/core/` (and renderer references are
+under `src/render/`). The `crates/` workspace and `re/` dumps are not part of the current tree.
 
 ## 0. Results in one screen
 

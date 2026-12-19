@@ -573,8 +573,8 @@ impl Model {
     fn ask_video(&mut self, path: PathBuf) {
         let s = self.settings();
         let scale = match s.render_scale {
-            th08_render::gfx::RenderScale::Fixed(k) => k.clamp(1, 3),
-            th08_render::gfx::RenderScale::Auto => 2,
+            crate::render::gfx::RenderScale::Fixed(k) => k.clamp(1, 3),
+            crate::render::gfx::RenderScale::Auto => 2,
         };
         self.rp.video_ask = Some(VideoAsk {
             path,
@@ -867,13 +867,13 @@ mod tests {
         let root = std::env::temp_dir().join(format!("th08-replaytab-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
-        let mut r = th08_core::replay::Replay::default();
-        r.stages[0] = Some(th08_core::replay::StageRecord {
+        let mut r = crate::core::replay::Replay::default();
+        r.stages[0] = Some(crate::core::replay::StageRecord {
             inputs: vec![0, 1],
             ..Default::default()
         });
         let src = root.join("mine.rpy");
-        std::fs::write(&src, r.encode(&mut th08_core::rng::Rng::seeded(1))).unwrap();
+        std::fs::write(&src, r.encode(&mut crate::core::rng::Rng::seeded(1))).unwrap();
         std::fs::write(root.join("junk.rpy"), b"junk").unwrap();
         let mut s = Settings::default();
         s.dirs = PlatformDirs {
@@ -900,7 +900,7 @@ mod tests {
     // The launcher's export job runs on its own thread: 60 frames of demo 0 as PNG + WAV, then a job cancelled at once.
     #[test]
     fn video_job_runs_and_cancels() {
-        let Some(dir) = th08_testkit::need(crate::settings::test_game_dir(), th08_testkit::NO_DATA)
+        let Some(dir) = crate::testkit::need(crate::settings::test_game_dir(), crate::testkit::NO_DATA)
         else {
             return;
         };

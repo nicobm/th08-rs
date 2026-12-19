@@ -7,22 +7,15 @@ It follows the same organizational philosophy as [nicobm/th06-rs](https://github
 - **Linux (`x86_64`) only** — no Windows, Android, macOS, or WebAssembly targets.
 - **Wayland only** — no X11 fallback or SDL.
 - **Pure Rust** — no C/C++ game code, shell/Python build scripts, or non-Rust front ends.
-- **Safe Rust** — keep `unsafe` strictly out of game logic and app code.
+- **Safe Rust** — the library root, `core`, `out` and `formats` enforce `#![forbid(unsafe_code)]`; only two documented `unsafe` blocks remain in `src/bin/rsqrt_table.rs` (SSE baseline) and `src/bin/th08.rs` (`FONTCONFIG_FILE` setup).
 
 ---
 
 ## Prerequisites (Linux)
 
 - Rust toolchain (`cargo` / `rustc`) and standard system linker (`gcc`).
-- Temporary build deps (until `cpal` and `gilrs` are replaced with pure-Rust backends):
-  - **Fedora:** `gcc pkgconf-pkg-config alsa-lib-devel` (optional: `systemd-devel` for `gilrs`)
-  - **Debian / Ubuntu:** `gcc pkg-config libasound2-dev` (optional: `libudev-dev` for `gilrs`)
-  - **Arch:** `gcc pkgconf alsa-lib` (optional: `systemd-libs` for `gilrs`)
-  - **Void:** `gcc pkg-config alsa-lib-devel` (optional: `eudev-libudev-devel` for `gilrs`)
-  - **Alpine (`musl`):** `gcc musl-dev pkgconf alsa-lib-dev` (optional: `eudev-dev` for `gilrs`)
 - Runtime libraries: `wayland-libs`, `libxkbcommon`, `mesa-vulkan-drivers` (or distro equivalents).
-
-Use `--no-default-features` to build without `gilrs` / `libudev`.
+- Audio and gamepad input use pure-Rust backends (`oxisound-pulse` over PipeWire/PulseAudio and Linux `/dev/input/js*`), so no C audio, libudev or pkg-config packages are required.
 
 ---
 
@@ -30,9 +23,9 @@ Use `--no-default-features` to build without `gilrs` / `libudev`.
 
 The behavioral specifications under [`specs/`](specs/) describe the exact behavior of `th08.exe` (v1.00d).
 
-- Keep `th08-core` deterministic: use `th08-core/src/fmath.rs` instead of platform-dependent floating-point transcendentals.
-- Keep `th08-core` and `th08-out` free of windowing, GPU, audio, or filesystem dependencies.
-- Keep `th08-formats` pure (bytes in, structs out; no IO, no `unsafe`).
+- Keep `src/core` deterministic: use `src/core/fmath.rs` instead of platform-dependent floating-point transcendentals.
+- Keep `src/core` and `src/out` free of windowing, GPU, audio, or filesystem dependencies.
+- Keep `src/formats` pure (bytes in, structs out; no IO, no `unsafe`).
 - Do not commit game data (`th08.dat`, `thbgm.dat`, `.rpy`, `score.dat`, `.xz` dumps) or copyrighted assets.
 
 ---
@@ -43,11 +36,12 @@ Run these before submitting changes:
 
 ```bash
 cargo fmt --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo check --all-features --all-targets
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test
 ```
 
-For headless replay/logic verification tools, see [`crates/th08-tools`](crates/th08-tools) and [`tools/README.md`](tools/README.md).
+For headless replay/logic verification tools, see the binaries in [`src/bin`](src/bin) and [`tools/README.md`](tools/README.md).
 
 ---
 

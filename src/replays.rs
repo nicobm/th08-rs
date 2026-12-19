@@ -1,10 +1,10 @@
-//! Replay browser: lists, imports, exports and deletes the .rpy files of the save dir's replay folder.
+//! Replay file browser: lists, imports, exports and deletes the .rpy files of the save dir's replay folder.
 
 use crate::i18n::{self, Lang};
 use crate::settings::{self, Kind};
 use std::path::{Path, PathBuf};
 
-// What the browser shows of a replay's info block.
+// What the UI shows of a replay's info block.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Info {
     pub shot: u8,
@@ -42,7 +42,7 @@ pub fn dir(save: &Path) -> PathBuf {
 }
 
 pub fn info(data: &[u8]) -> Result<Info, String> {
-    let r = th08_core::replay::parse(data, None).map_err(|e| e.to_string())?;
+    let r = crate::core::replay::parse(data, None).map_err(|e| e.to_string())?;
     Ok(Info {
         shot: r.shot(),
         difficulty: r.difficulty(),
@@ -149,7 +149,7 @@ pub fn clean_name(name: &str) -> String {
     format!("{s}.rpy")
 }
 
-// `name` if free in `dir`, else `stem_2.rpy`, `stem_3.rpy`, … (case-insensitive, for Windows and Android).
+// `name` if free in `dir`, else `stem_2.rpy`, `stem_3.rpy`, … (case-insensitive, as on Windows and legacy Android).
 pub fn free_name(dir: &Path, name: &str) -> String {
     let taken: Vec<String> = std::fs::read_dir(dir)
         .into_iter()
@@ -251,7 +251,7 @@ pub fn stage_label(lang: Lang, s: Option<usize>) -> String {
     s.map_or_else(|| "-".into(), |s| word(lang, "stage", stage_key(s), s))
 }
 
-// The Android launcher's replay list (Replays.kt): one JSON request with an op and the replay folder.
+// The former Android launcher's replay list (Replays.kt): one JSON request with an op and the replay folder.
 pub mod bridge {
     use serde_json::{Value, json};
     use std::path::{Path, PathBuf};
@@ -320,12 +320,13 @@ pub mod bridge {
             Ok(v) => v.to_string(),
             Err(e) => json!({"error": e}).to_string(),
         }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use th08_core::replay::{Replay, StageRecord};
+    use crate::core::replay::{Replay, StageRecord};
 
     fn tmp(tag: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("th08-replays-{tag}-{}", std::process::id()));
@@ -348,7 +349,7 @@ mod tests {
                 ..Default::default()
             });
         }
-        r.encode(&mut th08_core::rng::Rng::seeded(1))
+        r.encode(&mut crate::core::rng::Rng::seeded(1))
     }
 
     fn set_mtime(p: &Path, secs: u64) {

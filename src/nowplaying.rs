@@ -1,9 +1,9 @@
 //! "Now playing" toast: notes BGM starts on their way to the sound device and names them by the music-room titles.
 
 use std::sync::{Arc, Mutex};
-use th08_core::game::AudioOut;
-use th08_core::sound::{MidiCmd, SoundCmd, WavCmd};
-use th08_core::textref::TextRef;
+use crate::core::game::AudioOut;
+use crate::core::sound::{MidiCmd, SoundCmd, WavCmd};
+use crate::core::textref::TextRef;
 
 // The sound device with a note of the last BGM file started (basename without extension).
 pub struct Watch {
@@ -47,7 +47,7 @@ fn stem(name: &str) -> &str {
 }
 
 impl AudioOut for Watch {
-    fn load(&mut self, archive: th08_core::content::PresentView<'_>) {
+    fn load(&mut self, archive: crate::core::content::PresentView<'_>) {
         self.inner.load(archive);
     }
     fn midi_available(&mut self) -> bool {
@@ -77,7 +77,7 @@ impl AudioOut for Watch {
     fn ensure_started(&mut self) {
         self.inner.ensure_started();
     }
-    fn set_state(&mut self, s: th08_core::game::AudioState) {
+    fn set_state(&mut self, s: crate::core::game::AudioState) {
         self.inner.set_state(s);
     }
     fn set_muted(&mut self, m: bool) {
@@ -86,8 +86,8 @@ impl AudioOut for Watch {
 }
 
 // Track titles by file stem: the pack's translation of music-room entry i, else its Shift-JIS title.
-pub fn titles(musiccmt: &[u8], pack: &th08_render::textdb::TextDb) -> Vec<(String, String)> {
-    th08_core::musicroom::parse_musiccmt(musiccmt)
+pub fn titles(musiccmt: &[u8], pack: &crate::render::textdb::TextDb) -> Vec<(String, String)> {
+    crate::core::musicroom::parse_musiccmt(musiccmt)
         .iter()
         .enumerate()
         .map(|(i, e)| {
@@ -118,7 +118,7 @@ mod tests {
         assert_eq!(stem("bgm/th08_00.mid"), "th08_00");
         assert_eq!(stem("th08_01.wav"), "th08_01");
         let bytes = b"@bgm/th08_00.mid\nOne \nNo.1\n@bgm/th08_01.mid\nTwo\nNo.2\n";
-        let mut db = th08_render::textdb::TextDb::new();
+        let mut db = crate::render::textdb::TextDb::new();
         db.insert("music/1/title".into(), "Translated".into());
         let t = titles(bytes, &db);
         assert_eq!(title(&t, "th08_00"), Some("One"));
@@ -129,7 +129,7 @@ mod tests {
     struct Null;
 
     impl AudioOut for Null {
-        fn load(&mut self, _: th08_core::content::PresentView<'_>) {}
+        fn load(&mut self, _: crate::core::content::PresentView<'_>) {}
         fn midi_available(&mut self) -> bool {
             false
         }

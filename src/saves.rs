@@ -2,7 +2,7 @@
 
 use std::io::{Cursor, Read, Write};
 
-use th08_core::host::LocalTime;
+use crate::core::host::LocalTime;
 
 pub const MANIFEST: &str = "manifest.json";
 pub const FORMAT: u64 = 1;
@@ -18,7 +18,7 @@ const FILES: [(&str, u64); 4] = [
     (MANIFEST, 4 << 10),
 ];
 
-// Where the save files live: a save dir and config dir natively, localStorage on the web.
+// Where the save files live: native directories given by the entry point.
 pub trait Store {
     // "score.dat", "th08.cfg" or "replay/<name>.rpy".
     fn read(&self, name: &str) -> Option<Vec<u8>>;
@@ -228,7 +228,7 @@ pub fn validate(data: &[u8]) -> Result<Archive, String> {
         return Err(format!("unknown save format {}", m["format"]));
     }
     if let Some(s) = &a.score {
-        th08_core::scoredat::ScoreDat::parse(s, None).map_err(|e| format!("score.dat: {e}"))?;
+        crate::core::scoredat::ScoreDat::parse(s, None).map_err(|e| format!("score.dat: {e}"))?;
     }
     if let Some((n, e)) = a
         .replays
@@ -241,9 +241,9 @@ pub fn validate(data: &[u8]) -> Result<Archive, String> {
 }
 
 // Why a replay cannot be read; a well-formed slow-mode replay is kept (the game itself refuses to play it).
-pub fn replay_error(r: &[u8]) -> Option<th08_core::replay::ReplayError> {
-    match th08_core::replay::parse(r, None) {
-        Ok(_) | Err(th08_core::replay::ReplayError::SlowMode) => None,
+pub fn replay_error(r: &[u8]) -> Option<crate::core::replay::ReplayError> {
+    match crate::core::replay::parse(r, None) {
+        Ok(_) | Err(crate::core::replay::ReplayError::SlowMode) => None,
         Err(e) => Some(e),
     }
 }
@@ -417,7 +417,7 @@ impl Store for DirStore {
     }
 }
 
-// The Android launcher's save export / import (Saves.kt): one JSON request naming the app's files dir and a zip
+// The former Android launcher's save export / import (Saves.kt): one JSON request naming the app's files dir and a zip
 // path in its cache, as the launcher copies the zip to and from the picked document.
 pub mod bridge {
     use serde_json::{Value, json};
@@ -501,19 +501,19 @@ mod tests {
 
     // A real score.dat whose LSNM name is `tag`, and a real replay whose user block is `tag`.
     fn score(tag: &[u8]) -> Vec<u8> {
-        let mut s = th08_core::scoredat::ScoreDat::default();
+        let mut s = crate::core::scoredat::ScoreDat::default();
         s.lsnm[..tag.len()].copy_from_slice(tag);
-        s.encode(&mut th08_core::rng::Rng::seeded(1))
+        s.encode(&mut crate::core::rng::Rng::seeded(1))
     }
 
     fn rpy(tag: &[u8]) -> Vec<u8> {
-        let mut r = th08_core::replay::Replay::default();
-        r.stages[0] = Some(th08_core::replay::StageRecord {
+        let mut r = crate::core::replay::Replay::default();
+        r.stages[0] = Some(crate::core::replay::StageRecord {
             inputs: vec![0, 1],
             ..Default::default()
         });
         r.user = tag.to_vec();
-        r.encode(&mut th08_core::rng::Rng::seeded(1))
+        r.encode(&mut crate::core::rng::Rng::seeded(1))
     }
 
     fn store(root: &Path) -> DirStore {
@@ -694,7 +694,7 @@ mod tests {
         let big = vec![0u8; (1 << 20) + 1];
         let mut body = vec![0u8; 0x1C];
         body.extend_from_slice(b"TH8K\x01\0\x01\0\x01\0\0\0");
-        let short_chunk = th08_core::scoredat::encode_container(&body, [0, 0]);
+        let short_chunk = crate::core::scoredat::encode_container(&body, [0, 0]);
         let cases: Vec<(&str, Vec<u8>)> = vec![
             (
                 "traversal",

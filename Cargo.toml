@@ -1,10 +1,6 @@
-[workspace]
-members = [".", "crates/th08-formats", "crates/th08-out", "crates/th08-core", "crates/th08-render", "crates/th08-ui", "crates/th08-audio", "crates/th08-thcrap", "crates/th08-repack", "crates/th08-tools", "crates/th08-replay", "crates/th08-testkit"]
-resolver = "3"
-
 # Lint subset: worth fixing in a bit-exact port (casts that keep the bits, readability, long fns);
 # ftol / fild casts, float_cmp and spec formula names stay allowed. Thresholds in clippy.toml.
-[workspace.lints.clippy]
+[lints.clippy]
 all = { level = "warn", priority = -1 }
 cast_lossless = "warn"
 cast_possible_wrap = "warn"
@@ -34,30 +30,21 @@ rust-version = "1.98"
 description = "Clean-room reimplementation of Touhou 8: Imperishable Night"
 default-run = "th08"
 
-[lints]
-workspace = true
-
 [lib]
-crate-type = ["cdylib", "rlib"]
+path = "src/lib.rs"
 
 [[test]]
 name = "port_cfg"
 path = "tools/port_cfg.rs"
 
 [dependencies]
-th08-audio = { path = "crates/th08-audio" }
-th08-core = { path = "crates/th08-core" }
-th08-formats = { path = "crates/th08-formats" }
-th08-render = { path = "crates/th08-render" }
+# Engine and app.
 anyhow = "1.0.104"
-th08-ui = { path = "crates/th08-ui" }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 log = "0.4.34"
 semver = "1"
 serde_json = "1"
 toml = "1.1"
-# Translation download / import from the settings screens (translations.rs).
-th08-thcrap = { path = "crates/th08-thcrap" }
 web-time = "1.1.0"
 wgpu = "30"
 winit = { version = "0.30", default-features = false, features = ["wayland", "wayland-dlopen", "wayland-csd-adwaita", "rwh_06"] }
@@ -82,10 +69,45 @@ sys-locale = "0.3.2"
 ab_glyph = "0.2"
 discord-rich-presence = { version = "1.1.0", optional = true }
 
+# Formats and core.
+encoding_rs = "0.8"
+midly = { version = "0.5.3", default-features = false, features = ["std"] }
+# th08.pak decode (pack.rs): pure Rust with no C toolchain; the zstd encoder lives in the repack tool.
+ruzstd = "0.9"
+sha2 = "0.10"
+thiserror = "2"
+bitflags = "2.13.2"
+bytemuck = { version = "1.25.2", features = ["derive"] }
+libm = "=0.2.16"
+
+# UI.
+budoux-phf-rs = { version = "0.1.10", default-features = false, features = ["std", "ja"] }
+swash = "0.2"
+
+# Audio.
+oxisound = { version = "0.2.1", default-features = false, features = ["pulse"] }
+# thbgm.pak tracks (bgm.rs): pure-Rust Ogg Vorbis decode on every target.
+lewton = "0.10"
+rustysynth = "1.3.8"
+
+# thcrap: translation download / import from the settings screens (translations.rs).
+# UTC timestamps only: no time zone database.
+jiff = { version = "0.2", default-features = false, features = ["std"] }
+ttf-parser = "0.25"
+crc32fast = "1.5"
+
+# Repack tool: C encoders for zstd content (level 19; the game decodes with ruzstd).
+zstd = "0.13"
+
+# Tools.
+liblzma = { version = "0.4.9", features = ["static", "parallel"] }
+
 [features]
 default = ["discord"]
 # Discord Rich Presence over the local IPC socket (discord.rs).
 discord = ["dep:discord-rich-presence"]
+# Counts NaNs made in logic (nanprobe.rs) and prints them in th08-replay; off in every shipped build.
+nan-probe = []
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # The window's icon on Wayland (icon/wayland.rs): winit's own Wayland crates, libwayland dlopened as winit does.
@@ -93,9 +115,6 @@ wayland-backend = { version = "0.3.17", features = ["client_system", "dlopen"] }
 wayland-client = "0.31.15"
 wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
 rustix = { version = "1.1.5", default-features = false, features = ["std", "fs"] }
-
-[dev-dependencies]
-th08-testkit = { path = "crates/th08-testkit" }
 
 # Debug builds (tests, clippy, tools): line tables only, so panics keep file:line but target/debug stays small.
 [profile.dev]

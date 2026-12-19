@@ -1,9 +1,9 @@
 //! Port menu "Quit to title" / "Give up and retry": Esc then Q / R pulses into the game's input, so its own pause menu acts (12 §3 shortcut keys).
 
-use th08_core::gamemgr::GameFlags;
-use th08_core::input::{KEY_Q, KEY_R, PAUSE};
-use th08_core::types::SceneId;
-use th08_core::world::World;
+use crate::core::gamemgr::GameFlags;
+use crate::core::input::{KEY_Q, KEY_R, PAUSE};
+use crate::core::types::SceneId;
+use crate::core::world::World;
 
 // Frames to wait after a pulse before sending again, and the most frames before giving up.
 const SETTLE: u32 = 30;

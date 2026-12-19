@@ -14,13 +14,13 @@ use crate::menu_model::{
 };
 use crate::settings::Settings;
 use crate::settings_store::Ctl;
-use th08_render::gfx::{BlitOptions, Gfx, SafeArea};
+use crate::render::gfx::{BlitOptions, Gfx, SafeArea};
 use winit::event::{ElementState, WindowEvent};
 use winit::keyboard::{KeyCode, NativeKeyCode, PhysicalKey};
 use winit::window::Window;
 
 impl Nav {
-    // Keyboard; Esc, F1 and Android Back go through the app (`PortMenu::back`).
+    // Keyboard; Esc, F1 and legacy Android Back go through the app (`PortMenu::back`).
     pub fn of_key(k: KeyCode, shift: bool) -> Option<Self> {
         Some(match k {
             KeyCode::ArrowUp => Self::Up,
@@ -93,7 +93,7 @@ pub struct Layout {
     pub picture: SafeArea,
     // The game frame in window px: x, y, w, h.
     pub frame: [f32; 4],
-    // The window's scale factor (Android: dp → px).
+    // The window's scale factor (legacy Android: dp → px).
     pub density: f32,
     pub touch: bool,
     // The layout editor's px per point.
@@ -242,7 +242,7 @@ pub struct PortMenu {
 
 #[derive(Default)]
 struct SceneCard {
-    shown: Option<th08_ui::scene::Scene>,
+    shown: Option<crate::ui::scene::Scene>,
     shown_blit: Option<BlitOptions>,
     pointer: scene_card::pointer::Pointer,
     effects: Vec<Effect>,
@@ -408,7 +408,7 @@ impl PortMenu {
         }
     }
 
-    // Esc / Android Back: closes the layout editor, the settings page or the Retry / Quit question; false when
+    // Esc / legacy Android Back: closes the layout editor, the settings page or the Retry / Quit question; false when
     // the menu itself should close.
     pub fn back(&mut self) -> bool {
         self.scene.invalidate(&mut self.menu);
@@ -430,7 +430,7 @@ impl PortMenu {
         n.is_some()
     }
 
-    // The event-fed pad's stick / hat (Android); true when the menu needs a redraw.
+    // The event-fed pad's stick / hat (legacy Android); true when the menu needs a redraw.
     pub fn pad_axes(&mut self, axes: [i32; 2]) -> bool {
         let n = Nav::of_axes(std::mem::replace(&mut self.axes, axes), axes);
         let any = !n.is_empty() && self.edit.is_none();
@@ -748,10 +748,10 @@ pub struct StageLine {
     pub shot: u8,
 }
 
-pub fn stage_line(w: &th08_core::world::World) -> Option<StageLine> {
+pub fn stage_line(w: &crate::core::world::World) -> Option<StageLine> {
     const STAGES: [&str; 9] = ["1", "2", "3", "4A", "4B", "5", "6A", "6B", "Extra"];
     let g = &w.game;
-    if g.scene != th08_core::types::SceneId::Game {
+    if g.scene != crate::core::types::SceneId::Game {
         return None;
     }
     Some(StageLine {
@@ -1115,10 +1115,10 @@ mod tests {
         }
     }
 
-    fn resume_scene(scale: f32, x: f32) -> th08_ui::scene::Scene {
-        let mut scene = th08_ui::scene::Scene::new(scale);
+    fn resume_scene(scale: f32, x: f32) -> crate::ui::scene::Scene {
+        let mut scene = crate::ui::scene::Scene::new(scale);
         scene.hit(
-            th08_ui::scene::Rect::new(x, 0.0, 20.0, 20.0),
+            crate::ui::scene::Rect::new(x, 0.0, 20.0, 20.0),
             (Item::Resume as u32) << 8,
         );
         scene

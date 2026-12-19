@@ -2,9 +2,9 @@
 
 use serde_json::{Value, json};
 use std::path::Path;
-use th08_core::scoredat::{C_ATTEMPTS, C_CAPTURES, C_PRACTICE, CARDS, ScoreDat};
-use th08_core::textref::{SpellField, TextRef};
-use th08_render::textdb::TextDb;
+use crate::core::scoredat::{C_ATTEMPTS, C_CAPTURES, C_PRACTICE, CARDS, ScoreDat};
+use crate::core::textref::{SpellField, TextRef};
+use crate::render::textdb::TextDb;
 
 pub const FILE: &str = "score.dat";
 // Shot types 0..12; index 12 of the counters is the total.
@@ -88,7 +88,7 @@ pub fn ecl_names(dir: &Path) -> Vec<Option<String>> {
         .map_or_else(|| vec![None; CARDS], names_from_content)
 }
 
-fn names_from_content(view: &th08_core::content::LogicView) -> Vec<Option<String>> {
+fn names_from_content(view: &crate::core::content::LogicView) -> Vec<Option<String>> {
     let mut out = vec![None; CARDS];
     let names: Vec<String> = view
         .present()
@@ -101,7 +101,7 @@ fn names_from_content(view: &th08_core::content::LogicView) -> Vec<Option<String
         let Some(ecl) = view
             .read(&n)
             .ok()
-            .and_then(|d| th08_formats::ecl::parse(d).ok())
+            .and_then(|d| crate::formats::ecl::parse(d).ok())
         else {
             continue;
         };
@@ -110,15 +110,15 @@ fn names_from_content(view: &th08_core::content::LogicView) -> Vec<Option<String
                 && slot.is_none()
                 && !name.is_empty()
             {
-                *slot = Some(th08_formats::sjis::decode(&name));
+                *slot = Some(crate::formats::sjis::decode(&name));
             }
         }
     }
     out
 }
 
-fn content(dir: &Path) -> Option<th08_core::content::LogicView> {
-    use th08_core::content::{CONTENT_FILES, CONTENT_PACK};
+fn content(dir: &Path) -> Option<crate::core::content::LogicView> {
+    use crate::core::content::{CONTENT_FILES, CONTENT_PACK};
     let path = CONTENT_FILES
         .iter()
         .map(|n| crate::sources::find_file(dir, n))
@@ -130,18 +130,18 @@ fn content(dir: &Path) -> Option<th08_core::content::LogicView> {
     content_bytes(raw, pack)
 }
 
-fn content_bytes(raw: Vec<u8>, pack: bool) -> Option<th08_core::content::LogicView> {
-    use th08_core::content::{Content, LogicView};
+fn content_bytes(raw: Vec<u8>, pack: bool) -> Option<crate::core::content::LogicView> {
+    use crate::core::content::{Content, LogicView};
     let c = if pack {
-        Content::Pack(th08_formats::pack::Pack::from_bytes(raw).ok()?)
+        Content::Pack(crate::formats::pack::Pack::from_bytes(raw).ok()?)
     } else {
-        Content::Archive(th08_formats::archive::Archive::from_bytes(raw).ok()?)
+        Content::Archive(crate::formats::archive::Archive::from_bytes(raw).ok()?)
     };
     Some(LogicView::new(c))
 }
 
 // Every op-122 block of every sub, in file order.
-fn spell_blocks(ecl: &th08_formats::ecl::Ecl) -> Vec<(i16, Vec<u8>)> {
+fn spell_blocks(ecl: &crate::formats::ecl::Ecl) -> Vec<(i16, Vec<u8>)> {
     let mut out = Vec::new();
     for &start in &ecl.subs {
         let mut off = start;
@@ -150,7 +150,7 @@ fn spell_blocks(ecl: &th08_formats::ecl::Ecl) -> Vec<(i16, Vec<u8>)> {
                 break;
             }
             if ins.op == 122 {
-                let b = th08_formats::ecl::SpellBlock::parse(ecl.bytes(&ins));
+                let b = crate::formats::ecl::SpellBlock::parse(ecl.bytes(&ins));
                 out.push((b.id, b.name));
             }
             off += ins.size;
@@ -181,7 +181,7 @@ pub fn card_name(
         return Some(n.clone());
     }
     let s = cstr(stored);
-    (!s.is_empty()).then(|| th08_formats::sjis::decode(s))
+    (!s.is_empty()).then(|| crate::formats::sjis::decode(s))
 }
 
 pub fn view(sd: &ScoreDat, db: Option<&TextDb>, ecl: &[Option<String>]) -> View {
@@ -289,7 +289,7 @@ mod tests {
         let mut db = TextDb::new();
         db.insert("spell/1/name".into(), "Firefly".into());
         let ecl = vec![Some("ecl0".into()), Some("ecl1".into()), None];
-        let sjis = th08_formats::sjis::encode("蛍火").0;
+        let sjis = crate::formats::sjis::encode("蛍火").0;
         assert_eq!(
             card_name(1, Some(&db), &ecl, b"").as_deref(),
             Some("Firefly")
@@ -308,7 +308,7 @@ mod tests {
 
     #[test]
     fn game_data_names() {
-        let Some(dir) = th08_testkit::game_dir() else {
+        let Some(dir) = crate::testkit::game_dir() else {
             return;
         };
         let n = ecl_names(&dir);

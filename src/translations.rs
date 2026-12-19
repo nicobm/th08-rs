@@ -3,9 +3,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use th08_thcrap::Progress;
-use th08_thcrap::manage::{self, ServerLang};
-use th08_thcrap::{thcrap::Vanilla, thpatch::Client};
+use crate::thcrap::Progress;
+use crate::thcrap::manage::{self, ServerLang};
+use crate::thcrap::{thcrap::Vanilla, thpatch::Client};
 
 // Where the importer reads the vanilla text (it maps the translation's keys through th08.dat / th08.pak).
 pub enum Data {
@@ -14,7 +14,8 @@ pub enum Data {
         name: String,
         bytes: Vec<u8>,
     },
-    // An open file holding the content file at `off..off + len` (an APK asset's descriptor); closed after reading.
+    // An open file holding the content file at `off..off + len` (legacy Android APK asset descriptor); closed after
+    // reading.
     #[cfg(unix)]
     Fd {
         fd: std::os::fd::OwnedFd,
@@ -305,7 +306,7 @@ impl Progress for Building<'_> {
     }
 }
 
-// The Android settings screen's calls (JNI `Packs.call`): one JSON request, one JSON reply.
+// The former Android settings screen's calls (JNI `Packs.call`): one JSON request, one JSON reply.
 // `{"op": "status" | "list" | "install" | "remove", "config": DIR, "dir": GAME_DIR?, "code": "en"?,
 //   "fd": N?, "off": N?, "len": N?, "name": "th08.pak"?}`; the reply always carries the state and the installed packs.
 pub mod bridge {

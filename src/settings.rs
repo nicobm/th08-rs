@@ -1,4 +1,4 @@
-//! Port settings: one typed struct from command-line flags > env vars / URL params > `port.cfg` (web: localStorage) > defaults.
+//! Port settings: one typed struct from command-line flags > env vars > `port.cfg` > defaults.
 
 use std::path::PathBuf;
 use std::sync::OnceLock;
@@ -38,7 +38,7 @@ impl Hitboxes {
     }
 }
 
-pub use th08_core::coreconfig::Ending;
+pub use crate::core::coreconfig::Ending;
 
 // Where a value came from, highest priority last.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -61,7 +61,7 @@ pub enum Audience {
     Dev,
 }
 
-// Platforms whose settings screen shows an entry (bit set: desktop, web, Android).
+// Legacy platform filter metadata for settings screens (bit set: desktop, web, Android); this build reports desktop.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Platforms(u8);
 
@@ -72,9 +72,9 @@ impl Platforms {
     pub const ANDROID: Self = Self(4);
     pub const ALL: Self = Self(7);
     pub const DESKTOP_WEB: Self = Self(3);
-    // Desktop and Android (host files, no browser sandbox).
+    // Legacy desktop and Android bits (host files, no browser sandbox).
     pub const NATIVE: Self = Self(5);
-    // Web and Android (touch screens).
+    // Legacy web and Android bits (touch screens).
     pub const TOUCH: Self = Self(6);
     pub const NAMES: [(Self, &'static str); 3] = [
         (Self::DESKTOP, "desktop"),
@@ -153,7 +153,7 @@ impl Group {
         Group::Tools,
     ];
 
-    // Stable id: settings_schema `group`, i18n table `group.<id>`.
+    // Stable id: i18n table `group.<id>` (formerly the removed schema's `group` field).
     pub fn id(self) -> &'static str {
         match self {
             Group::GameData => "game_data",
@@ -196,9 +196,10 @@ const I64_MIN: i64 = i64::MIN;
 
 type Setter = fn(&mut Settings, &str) -> Result<(), String>;
 
-// One setting: `key` is the port.cfg key and the `--key` flag (`-` or `_`); `env` the env var; the web URL param
-// is `env` without `TH08_`, lowercase. `default` is the value text ("" = unset). `label`, `summary`, `unit`,
-// `words`, `audience`, `platforms` and `persist` are for settings screens (egui launcher, Android launcher via `settings_schema`).
+// One setting: `key` is the port.cfg key and the `--key` flag (`-` or `_`); `env` the env var; the lower-case name
+// without `TH08_` is retained as a CLI alias (the former web URL parameter name). `default` is the value text
+// ("" = unset). `label`, `summary`, `unit`, `words`, `audience`, `platforms` and `persist` are settings-screen metadata
+// (consumed by the egui launcher; the Android schema generator has been removed).
 pub struct Entry {
     pub key: &'static str,
     pub env: &'static str,
@@ -214,7 +215,7 @@ pub struct Entry {
     pub words: &'static [(&'static str, &'static str)],
     pub audience: Audience,
     pub platforms: Platforms,
-    // Saved to port.cfg / localStorage when edited on a screen; false = this run only.
+    // Saved to port.cfg when edited on a screen; false = this run only.
     pub persist: bool,
     // Shown in the in-game port menu and applied to the held game; only presentation rows that need no restart.
     // The menu only writes `Settings`: the row must also be wired in `app::apply_live` (test `live_rows_are_wired`).
@@ -280,7 +281,7 @@ impl Entry {
 }
 
 // Platform directories given by the entry point; settings.rs never looks them up itself.
-// Desktop: `launcher::desktop_dirs`; web: none (port.cfg and saves live in localStorage).
+// Desktop: `launcher::desktop_dirs`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PlatformDirs {
     // Holds port.cfg.
@@ -331,10 +332,10 @@ pub struct Settings {
     pub update_check: bool,
     // Discord Rich Presence through the local Discord app (discord.rs; Windows and Linux).
     pub discord: bool,
-    // Open the port menu when the window / tab loses focus in a stage (desktop, web).
+    // Open the port menu when the window loses focus in a stage.
     pub pause_unfocused: bool,
-    pub blit: th08_render::gfx::BlitOptions,
-    pub render_scale: th08_render::gfx::RenderScale,
+    pub blit: crate::render::gfx::BlitOptions,
+    pub render_scale: crate::render::gfx::RenderScale,
     pub hitboxes: Hitboxes,
     pub keys: crate::platform::keymap::KeyMap,
     pub pads: crate::platform::padmap::PadMap,
@@ -347,7 +348,7 @@ pub struct Settings {
     pub now_playing: bool,
     // Play statistics into the save dir's stats.jsonl.
     pub stats: bool,
-    pub volume: th08_audio::audio::PortVolume,
+    pub volume: crate::audio::audio::PortVolume,
     pub mute_unfocused: bool,
     pub audio_buffer: Option<u32>,
     // Touch overlay rows.
@@ -432,11 +433,11 @@ impl Settings {
             update_check: true,
             discord: false,
             pause_unfocused: true,
-            blit: th08_render::gfx::BlitOptions {
-                filter: th08_render::gfx::ScaleFilter::Sharp,
+            blit: crate::render::gfx::BlitOptions {
+                filter: crate::render::gfx::ScaleFilter::Sharp,
                 ..Default::default()
             },
-            render_scale: th08_render::gfx::RenderScale::default(),
+            render_scale: crate::render::gfx::RenderScale::default(),
             hitboxes: Hitboxes::Off,
             keys: crate::platform::keymap::KeyMap::default(),
             pads: crate::platform::padmap::PadMap::default(),
@@ -445,7 +446,7 @@ impl Settings {
             input_opacity: 0.8,
             now_playing: false,
             stats: true,
-            volume: th08_audio::audio::PortVolume::default(),
+            volume: crate::audio::audio::PortVolume::default(),
             mute_unfocused: true,
             audio_buffer: None,
             touch: crate::platform::touch::TouchConfig::default(),
@@ -498,7 +499,7 @@ impl Settings {
     }
 }
 
-// Empty means off: a cleared env var (`TH08_INVULN=`) or URL param never turns a switch on. `--switch` alone is
+// Empty means off: a cleared env var (`TH08_INVULN=`) never turns a switch on. `--switch` alone is
 // clap's "on".
 pub fn parse_bool(v: &str) -> Result<bool, String> {
     match v.trim().to_ascii_lowercase().as_str() {
@@ -578,7 +579,7 @@ macro_rules! key_entry {
     };
 }
 
-// A Gamepad row: the pad buttons of game input `padmap::INPUTS[$i]`; read on Android too (no screen there).
+// A Gamepad row: the pad buttons of game input `padmap::INPUTS[$i]`; legacy Android builds also read these, with no screen.
 macro_rules! pad_entry {
     ($i:literal, $env:literal, $label:literal, $summary:literal, $help:literal) => {
         Entry {
@@ -861,7 +862,7 @@ pub const ENTRIES: &[Entry] = &[
         live: true,
         help: "window scaling: smooth (bilinear), sharp (crisp pixels with smooth edges) or nearest",
         set: |s, v| {
-            use th08_render::gfx::ScaleFilter;
+            use crate::render::gfx::ScaleFilter;
             s.blit.filter = match v.trim() {
                 "smooth" => ScaleFilter::Smooth,
                 "sharp" => ScaleFilter::Sharp,
@@ -912,7 +913,7 @@ pub const ENTRIES: &[Entry] = &[
         live: true,
         help: "internal resolution: 2× or 3× gives sharper rotated sprites, 3D backgrounds and text on large screens; auto picks the largest that fits the window; 1 is the original picture",
         set: |s, v| {
-            use th08_render::gfx::RenderScale;
+            use crate::render::gfx::RenderScale;
             s.render_scale = match v.trim() {
                 "auto" => RenderScale::Auto,
                 n => match n.parse::<u32>() {
@@ -1069,7 +1070,7 @@ pub const ENTRIES: &[Entry] = &[
         live: true,
         help: "recolours the window picture for colour-vision deficiencies, or raises its contrast",
         set: |s, v| {
-            use th08_render::gfx::ColorFilter;
+            use crate::render::gfx::ColorFilter;
             s.blit.color = match v.trim() {
                 "off" => ColorFilter::Off,
                 "protan" => ColorFilter::Protan,
@@ -1680,7 +1681,7 @@ pub const ENTRIES: &[Entry] = &[
         live: false,
         help: "start a game at that stage (also stageN[.std], idx:N)",
         set: |s, v| {
-            s.stage = Some(th08_core::stage::parse_stage_arg(v).ok_or("unknown stage")?);
+            s.stage = Some(crate::core::stage::parse_stage_arg(v).ok_or("unknown stage")?);
             Ok(())
         },
     },
@@ -1747,7 +1748,7 @@ pub const ENTRIES: &[Entry] = &[
         live: false,
         help: "shot type 0-11 or a name (reimu&yukari, ry, marisa, ...) for --stage/--ending",
         set: |s, v| {
-            s.player = Some(th08_core::player::parse_shot(v).ok_or("unknown shot type")?);
+            s.player = Some(crate::core::player::parse_shot(v).ok_or("unknown shot type")?);
             Ok(())
         },
     },
@@ -1774,7 +1775,7 @@ pub const ENTRIES: &[Entry] = &[
         live: false,
         help: "difficulty for --stage/--ending (also e/n/h/l/x, 0-4)",
         set: |s, v| {
-            s.rank = Some(th08_core::enemy::parse_difficulty(v).ok_or("unknown difficulty")?);
+            s.rank = Some(crate::core::enemy::parse_difficulty(v).ok_or("unknown difficulty")?);
             Ok(())
         },
     },
@@ -2625,8 +2626,8 @@ impl Settings {
     }
 
     // The switches the game core reads (`Ctx::core`); the rest stays host / tool side.
-    pub fn core(&self) -> th08_core::coreconfig::CoreConfig {
-        th08_core::coreconfig::CoreConfig {
+    pub fn core(&self) -> crate::core::coreconfig::CoreConfig {
+        crate::core::coreconfig::CoreConfig {
             seed: self.seed,
             stage: self.stage,
             stage_frame: self.stage_frame,
@@ -2666,8 +2667,8 @@ impl Settings {
         self.save_dir.clone().or_else(|| self.dirs.save.clone())
     }
 
-    // The game window's host: winit keyboard, gilrs joystick, the save storage.
-    pub fn app_host(&self) -> Box<dyn th08_core::host::Host> {
+    // The game window's host: winit keyboard, Linux joystick, the save storage.
+    pub fn app_host(&self) -> Box<dyn crate::core::host::Host> {
         Box::new(crate::platform::AppHost::new(
             self.storage(),
             self.touch.clone(),
@@ -2677,8 +2678,8 @@ impl Settings {
     }
 
     // Audio output for `audio::Audio`: port volume, buffer size and the MIDI SoundFont lookup (`soundfont`, then the platform's soundfont dirs).
-    pub fn audio(&self) -> th08_audio::audio::AudioConfig {
-        th08_audio::audio::AudioConfig {
+    pub fn audio(&self) -> crate::audio::audio::AudioConfig {
+        crate::audio::audio::AudioConfig {
             soundfont: self.soundfont.clone(),
             soundfont_dirs: self.dirs.soundfonts.clone(),
             volume: self.volume,
@@ -2690,14 +2691,14 @@ impl Settings {
     // (its SoundFont probe sets `midi_ready` as in the game), `tool_host`, no draw log.
     pub fn tool_io(
         &self,
-        renderer: impl th08_core::drawlist::Renderer + 'static,
-        source: &th08_core::assets::Source,
-    ) -> th08_core::game::Io {
-        let mut renderer: Box<dyn th08_core::drawlist::Renderer> = Box::new(renderer);
+        renderer: impl crate::core::drawlist::Renderer + 'static,
+        source: &crate::core::assets::Source,
+    ) -> crate::core::game::Io {
+        let mut renderer: Box<dyn crate::core::drawlist::Renderer> = Box::new(renderer);
         let overlay = self.mount_pack(renderer.as_mut());
-        th08_core::game::Io {
+        crate::core::game::Io {
             renderer,
-            audio: Box::new(th08_audio::audio::Audio::new(source.clone(), self.audio())),
+            audio: Box::new(crate::audio::audio::Audio::new(source.clone(), self.audio())),
             host: self.tool_host(),
             drawlog: None,
             overlay,
@@ -2707,13 +2708,13 @@ impl Settings {
     // The selected presentation pack (packs.rs) into the renderer (when it is a `Gfx`); its images for `Io::overlay`.
     pub fn mount_pack(
         &self,
-        renderer: &mut dyn th08_core::drawlist::Renderer,
-    ) -> Option<std::sync::Arc<th08_core::content::Overlay>> {
+        renderer: &mut dyn crate::core::drawlist::Renderer,
+    ) -> Option<std::sync::Arc<crate::core::content::Overlay>> {
         let m = crate::packs::select(self)?;
         let overlay = m.overlay();
         if let Some(g) = renderer
             .as_any_mut()
-            .downcast_mut::<th08_render::gfx::Gfx>()
+            .downcast_mut::<crate::render::gfx::Gfx>()
         {
             g.set_pack(m.text);
         }
@@ -2721,7 +2722,7 @@ impl Settings {
     }
 
     // Tools and tests: no devices, scripted / recorded input (`platform::ToolHost`).
-    pub fn tool_host(&self) -> Box<dyn th08_core::host::Host> {
+    pub fn tool_host(&self) -> Box<dyn crate::core::host::Host> {
         Box::new(crate::platform::ToolHost::new(self.storage()))
     }
 
@@ -2735,7 +2736,7 @@ impl Settings {
             || self.slot_test.is_some()
     }
 
-    // Defaults < env vars / URL params: tests and tools never read the user's port.cfg / localStorage.
+    // Defaults < env vars: tests and tools never read the user's port.cfg.
     pub fn from_environment(dirs: PlatformDirs) -> Self {
         Self {
             dirs,
@@ -2766,7 +2767,7 @@ impl Settings {
         .collect()
     }
 
-    // The game (native binary, web build): defaults < port.cfg (web: localStorage) < env vars / URL params.
+    // The game: defaults < port.cfg < env vars.
     pub fn game_environment(dirs: PlatformDirs) -> Self {
         let mut s = Self {
             dirs,
@@ -2892,7 +2893,7 @@ fn join_bool_values(args: impl IntoIterator<Item = String>) -> Vec<String> {
     out
 }
 
-// The `th08` command line, one flag per `ENTRIES` row (`--key`, `--k_e_y` and the URL name as aliases), grouped by
+// The `th08` command line, one flag per `ENTRIES` row (`--key`, `--k_e_y` and the former URL name as CLI aliases), grouped by
 // `Group` in `--help`.
 pub fn command(dirs: &PlatformDirs) -> clap::Command {
     use clap::{Arg, ArgAction, Command};
@@ -2963,7 +2964,7 @@ pub fn command(dirs: &PlatformDirs) -> clap::Command {
 
 static SETTINGS: OnceLock<Settings> = OnceLock::new();
 
-// Defaults + env / URL, never port.cfg, with the tool dirs: no config dir, saves only in an explicit `save_dir`.
+// Defaults + env vars, never port.cfg, with the tool dirs: no config dir, saves only in an explicit `save_dir`.
 // Used by tools and tests only; the entry points pass their `Settings` down.
 pub fn get() -> &'static Settings {
     SETTINGS.get_or_init(|| Settings::from_environment(default_dirs().tool()))
@@ -3037,7 +3038,7 @@ pub fn save_port_cfg(dirs: &PlatformDirs, key: &str, value: &str) {
     write_port_cfg(dirs, &[(key, Some(value))]);
 }
 
-// Sets (Some) or removes (None) port.cfg keys in one write; web: localStorage items.
+// Sets (Some) or removes (None) port.cfg keys in one write.
 pub fn write_port_cfg(dirs: &PlatformDirs, changes: &[(&str, Option<&str>)]) {
     if let Err(e) = try_write_port_cfg(dirs, changes) {
         log::error!("{e}");
@@ -3081,7 +3082,7 @@ pub fn try_write_port_cfg(
 }
 
 
-// The saved player rows (port.cfg, web: localStorage) as `key = value` lines in table order; the last line of a key
+// The saved player rows (port.cfg) as `key = value` lines in table order; the last line of a key
 // wins, as when it is read.
 pub fn player_port_cfg(dirs: &PlatformDirs) -> String {
     let saved = read_port_cfg(dirs);

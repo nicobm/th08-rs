@@ -5,9 +5,9 @@ use super::*;
 use crate::settings::Settings;
 use crate::settings_store::SettingsStore;
 use crate::uicheck::{Issue, Kind};
-use th08_render::gfx::Gfx;
-use th08_ui::scene::Cmd;
-use th08_ui::text::Shaper;
+use crate::render::gfx::Gfx;
+use crate::ui::scene::Cmd;
+use crate::ui::text::Shaper;
 use winit::dpi::PhysicalPosition;
 use winit::event::{DeviceId, Touch, TouchPhase, WindowEvent};
 

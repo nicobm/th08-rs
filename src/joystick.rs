@@ -1,14 +1,14 @@
 //! Pure-Rust Linux joystick backend for `Input_PollJoystick` 0x43D120 (15 §1.1).
 //!
 //! Reads the standard Linux joystick ABI (`/dev/input/js0..js7`) directly in
-//! non-blocking mode using `std::fs` — zero `gilrs`, zero `libudev`, zero C
+//! non-blocking mode using `std::fs` — zero external gamepad library, zero `libudev`, zero C
 //! dependencies, zero `unsafe`, and plug-and-play hot-plugging.
 
 use std::fs::{File, OpenOptions};
 use std::io::Read;
 use std::os::unix::fs::OpenOptionsExt;
 use std::time::{Duration, Instant};
-use th08_core::input::PadState;
+use crate::core::input::PadState;
 
 const O_NONBLOCK: i32 = 0o4000;
 const JS_EVENT_BUTTON: u8 = 0x01;
@@ -31,11 +31,7 @@ const IN_USE: i32 = 300;
 // Hat axis value (−1..1) that counts as a d-pad press.
 const HAT_DEAD: f32 = 0.5;
 
-// Deflection (−1..1) past which an axis bound as a button is down.
-#[cfg(any(not(target_os = "linux"), feature = "gamepad-linux"))]
-const AXIS_BUTTON: f32 = 0.5;
-
-// Gamepad button index of an Android keycode.
+// Gamepad button index of a legacy Android keycode.
 pub fn android_button(code: u32) -> Option<usize> {
     ANDROID_KEYS.iter().position(|&k| k == code)
 }
@@ -45,7 +41,7 @@ fn axis_value(v: f32) -> i32 {
     (v.clamp(-1.0, 1.0) * 1000.0) as i32
 }
 
-// A gamepad fed by window events (Android key and joystick motion events).
+// A gamepad fed by window events (legacy Android key and joystick motion events).
 #[derive(Clone, Debug, Default)]
 pub struct EventPad {
     // Buttons, and lX/lY: the stick, with a pressed hat direction at full deflection over it.
@@ -53,7 +49,7 @@ pub struct EventPad {
     stick: [i32; 2],
     // Hat direction per axis: −1, 0 or 1.
     hat: [i32; 2],
-    // Connected gamepad names (Android: InputDevice enumeration).
+    // Connected gamepad names (legacy Android: InputDevice enumeration).
     pub devices: Vec<String>,
     // Any button or stick input seen since the last release.
     seen: bool,
@@ -69,7 +65,7 @@ impl EventPad {
         self.seen = true;
     }
 
-    // Stick deflection, −1..1 per axis, y down-positive (Android AXIS_Y, like DirectInput lY).
+    // Stick deflection, −1..1 per axis, y down-positive (legacy Android AXIS_Y, like DirectInput lY).
     pub fn stick(&mut self, x: f32, y: f32) {
         self.stick = [axis_value(x), axis_value(y)];
         self.seen |= self.stick.iter().any(|v| v.abs() > IN_USE);
@@ -110,7 +106,7 @@ impl EventPad {
     }
 }
 
-// Splits winit touch events on Android: joystick motion arrives as `Touch` moves of a device with no pointer down (a
+// Splits winit touch events on legacy Android: joystick motion arrives as `Touch` moves of a device with no pointer down (a
 // screen always sends a press first; a stick never does), with the raw AXIS_X / AXIS_Y as the location.
 #[derive(Clone, Debug)]
 pub struct StickFilter<D> {
@@ -365,15 +361,15 @@ mod tests {
     // The default thresholds (600) see a full deflection as Right / Up.
     #[test]
     fn stick_through_config() {
-        let cfg = th08_core::config::Config::default();
+        let cfg = crate::core::config::Config::default();
         let mut p = EventPad::default();
         p.stick(1.0, -1.0);
         p.button(0, true);
         let mut c = 0;
-        let bits = th08_core::input::joystick_bits(&cfg, &p.state, &mut c);
+        let bits = crate::core::input::joystick_bits(&cfg, &p.state, &mut c);
         assert_eq!(
-            bits & (th08_core::input::RIGHT | th08_core::input::UP | th08_core::input::SHOT),
-            th08_core::input::RIGHT | th08_core::input::UP | th08_core::input::SHOT
+            bits & (crate::core::input::RIGHT | crate::core::input::UP | crate::core::input::SHOT),
+            crate::core::input::RIGHT | crate::core::input::UP | crate::core::input::SHOT
         );
     }
 
@@ -394,15 +390,15 @@ mod tests {
     }
 
     fn dirs(p: &EventPad) -> u16 {
-        use th08_core::input::{DOWN, LEFT, RIGHT, UP};
-        let cfg = th08_core::config::Config::default();
-        th08_core::input::joystick_bits(&cfg, &p.state, &mut 0) & (UP | DOWN | LEFT | RIGHT)
+        use crate::core::input::{DOWN, LEFT, RIGHT, UP};
+        let cfg = crate::core::config::Config::default();
+        crate::core::input::joystick_bits(&cfg, &p.state, &mut 0) & (UP | DOWN | LEFT | RIGHT)
     }
 
     // Hat values past the dead zone are full d-pad presses, y down-positive; inside it nothing is pressed.
     #[test]
     fn hat_bits() {
-        use th08_core::input::{DOWN, LEFT, RIGHT, UP};
+        use crate::core::input::{DOWN, LEFT, RIGHT, UP};
         let mut p = EventPad::default();
         for (x, y, bits) in [
             (0.0, -1.0, UP),
@@ -422,7 +418,7 @@ mod tests {
     // A centred hat releases its direction; the stick shows again, a device going away clears the hat.
     #[test]
     fn hat_release() {
-        use th08_core::input::{LEFT, UP};
+        use crate::core::input::{LEFT, UP};
         let mut p = EventPad::default();
         p.hat(0.0, -1.0);
         assert_eq!(dirs(&p), UP);
@@ -441,16 +437,16 @@ mod tests {
     // Hat, stick and buttons (d-pad keys arrive as arrow keys) together: the hat wins on its axis, buttons stay.
     #[test]
     fn hat_with_stick_and_buttons() {
-        use th08_core::input::{DOWN, RIGHT, SHOT};
+        use crate::core::input::{DOWN, RIGHT, SHOT};
         let mut p = EventPad::default();
         p.button(0, true);
         p.stick(1.0, -1.0);
         p.hat(0.0, 1.0);
         assert_eq!(p.state.axis, [1000, 1000]);
         assert_eq!(dirs(&p), RIGHT | DOWN);
-        let cfg = th08_core::config::Config::default();
+        let cfg = crate::core::config::Config::default();
         assert_ne!(
-            th08_core::input::joystick_bits(&cfg, &p.state, &mut 0) & SHOT,
+            crate::core::input::joystick_bits(&cfg, &p.state, &mut 0) & SHOT,
             0
         );
         p.stick(0.2, 0.0);

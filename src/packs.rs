@@ -5,10 +5,10 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use th08_core::content::Overlay;
-use th08_core::drawlist::TextSite;
-use th08_render::text::Overflow;
-use th08_render::textdb::{PackText, TextDb};
+use crate::core::content::Overlay;
+use crate::core::drawlist::TextSite;
+use crate::render::text::Overflow;
+use crate::render::textdb::{PackText, TextDb};
 
 use crate::settings::Settings;
 
@@ -86,6 +86,27 @@ pub fn select(s: &Settings) -> Option<Mounted> {
             None
         }
     }
+}
+
+// The game text language code: `game_text`, `follow` = the screen language.
+pub fn game_text(s: &Settings) -> String {
+    s.game_text
+        .clone()
+        .unwrap_or_else(|| crate::i18n::resolve(s.language).code().to_string())
+}
+
+// An installed pack as the settings screens list it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Installed {
+    pub id: String,
+    pub language: String,
+    pub title: String,
+    pub revision: String,
+    // Translated share of the vanilla slots (0–100) recorded at import.
+    pub coverage: Option<f64>,
+    pub path: std::path::PathBuf,
+    // In `<config folder>/packs`: installed by a settings screen, so it can be updated and removed there.
+    pub managed: bool,
 }
 
 // Every pack of the pack folders (both, name order); `config` = the config folder.
@@ -298,7 +319,7 @@ fn read_zip_capped(
     Ok(out)
 }
 
-// A pack folder's files as a zip (the browser keeps each pack as one zip); text deflated, images and fonts stored.
+// A pack folder's files as a zip (test helpers build one archive per pack); text deflated, images and fonts stored.
 pub fn write_zip(files: &[(String, Vec<u8>)]) -> anyhow::Result<Vec<u8>> {
     use std::io::Write;
     use zip::write::SimpleFileOptions;

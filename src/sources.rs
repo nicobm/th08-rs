@@ -1,7 +1,7 @@
 //! Concrete game data source (local game directory) implementing `assets::DataSource`.
 
 use anyhow::Result;
-use th08_core::assets::{BoxFuture, DataSource, Source};
+use crate::core::assets::{BoxFuture, DataSource, Source};
 
 // Game directory as a `Source`.
 pub fn native(dir: std::path::PathBuf) -> Source {

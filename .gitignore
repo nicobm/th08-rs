@@ -1,7 +1,6 @@
 /target
-# Local dev state outside target/ (arch_check reference and config, agent task log): never committed.
+# Local dev state outside target/ (reference data and config, agent task log): never committed.
 /devdata/
-/web/dist/
 /.playwright-mcp/
 __pycache__/
 re/ghidra/
@@ -14,12 +13,9 @@ specs/data/drawlog/demos/*.drawlog.xz
 # not published: process history, personal packaging, screenshots of the original game
 /docs/briefs/
 /docs/archive/
-/packaging/local/
 *.png
 *.jpg
-!/packaging/**/*.png
 /CLAUDE.local.md
-/tools/fmath_xplat/target/
 # I18N G3: thcrap-import caches and packs (default under /target); never commit anything from thpatch.
 *.jpeg
 *.bmp

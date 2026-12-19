@@ -8,13 +8,13 @@ use crate::settings;
 // A capture with no button press ends after this long.
 const TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
 
-// How often the section polls the pad while it is open (gilrs has no wake-up); faster while capturing.
+// How often the section polls the pad while it is open (the reader has no wake-up); faster while capturing.
 const POLL: std::time::Duration = std::time::Duration::from_millis(500);
 const POLL_CAPTURE: std::time::Duration = std::time::Duration::from_millis(30);
 
 #[derive(Default)]
 pub(super) struct PadUi {
-    // The window's own gamepad reader (desktop launcher); None = no pad source (tools, web, Android).
+    // The window's own gamepad reader (desktop launcher); None = no pad source (tools and legacy inputs).
     joystick: Option<crate::joystick::Joystick>,
     // Physical input of the last poll, for press edges.
     prev: u32,

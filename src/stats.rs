@@ -4,8 +4,8 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use th08_core::types::SceneId;
-use th08_core::world::World;
+use crate::core::types::SceneId;
+use crate::core::world::World;
 
 pub const FILE: &str = "stats.jsonl";
 pub const VERSION: u64 = 1;
@@ -213,7 +213,7 @@ pub struct PlayerSnap {
 
 impl Snap {
     pub fn of(w: &World) -> Snap {
-        use th08_core::gamemgr::GameFlags;
+        use crate::core::gamemgr::GameFlags;
         let g = &w.game;
         let mode = if g.spell_practice() {
             Mode::Spell
@@ -242,7 +242,7 @@ impl Snap {
             spell: enemies.and_then(|e| {
                 let s = e.g.spell.as_ref()?;
                 let id = u16::try_from(s.id).ok()?;
-                Some((id, th08_formats::sjis::decode(&s.name)))
+                Some((id, crate::formats::sjis::decode(&s.name)))
             }),
             captured: enemies.is_some_and(|e| e.g.spell_captured),
         }
@@ -433,7 +433,7 @@ pub fn append(path: &Path, events: &[Event], t: u64) -> std::io::Result<()> {
     f.write_all(buf.as_bytes())
 }
 
-// Whatever drops the game (window close, back to the launcher, Android destroy) ends the run.
+// Whatever drops the game (window close, back to the launcher, legacy Android destroy) ends the run.
 impl Drop for Log {
     fn drop(&mut self) {
         self.finish();
@@ -665,7 +665,7 @@ pub fn summary_json(s: &Summary) -> Value {
     })
 }
 
-// The Android launcher's Stats screen (Stats.kt): summary and score.dat view in one JSON reply. shot / rank / stage
+// The former Android launcher's Stats screen (Stats.kt): summary and score.dat view in one JSON reply. shot / rank / stage
 // are the value texts of the `player`, `rank` and `stage` settings.
 pub mod bridge {
     use crate::replays::{rank_key, shot_key, stage_key};
@@ -711,7 +711,7 @@ pub mod bridge {
             save: Some(dir.clone()),
             soundfonts: Vec::new(),
         });
-        // The launcher's resolved language: `auto` would ask the device locale through the game process's JNI context.
+        // The former launcher's resolved language: `auto` would ask the device locale through the game process's JNI context.
         if let Some(l) = r["lang"].as_str().and_then(crate::i18n::Lang::from_code) {
             s.set_from(crate::settings::Origin::Cli, "language", l.code())?;
         }
@@ -722,7 +722,7 @@ pub mod bridge {
         let db = pack.as_ref().map(|m| &m.text.db);
         let sd =
             scoreview::read_optional(&dir).map(|sd| sd.map(|sd| scoreview::view(&sd, db, &ecl)));
-        let names: Vec<String> = (0..th08_core::scoredat::CARDS)
+        let names: Vec<String> = (0..crate::core::scoredat::CARDS)
             .map(|i| match &sd {
                 Ok(Some(v)) => v.cards[i].name.clone(),
                 _ => scoreview::card_name(u16::try_from(i).unwrap_or(u16::MAX), db, &ecl, b"")
@@ -784,6 +784,7 @@ pub mod bridge {
             Ok(v) => v.to_string(),
             Err(e) => json!({"error": e}).to_string(),
         }
+    }
 }
 
 #[cfg(test)]

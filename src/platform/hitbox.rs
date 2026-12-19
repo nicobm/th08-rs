@@ -1,15 +1,15 @@
 //! Hitbox viewer: the collision shapes of the player, bullets, lasers and enemies, drawn after the blit.
 
 use super::overlay::circle;
-use th08_core::bullet::{Bullet, Laser, LaserFlags};
-use th08_core::drawlist::PLAYFIELD;
-use th08_core::enemy::{Enemy, EnemyFlags};
-use th08_core::game::Ctx;
-use th08_core::player::Player;
-use th08_core::world::World;
-use th08_render::gfx::{Gfx, Overlay, OverlayLayout};
-use th08_ui::scene::{Color, Polygon, Rect, Ring, Scene};
-use th08_ui::text::Measure;
+use crate::core::bullet::{Bullet, Laser, LaserFlags};
+use crate::core::drawlist::PLAYFIELD;
+use crate::core::enemy::{Enemy, EnemyFlags};
+use crate::core::game::Ctx;
+use crate::core::player::Player;
+use crate::core::world::World;
+use crate::render::gfx::{Gfx, Overlay, OverlayLayout};
+use crate::ui::scene::{Color, Polygon, Rect, Ring, Scene};
+use crate::ui::text::Measure;
 use winit::keyboard::KeyCode;
 
 // Desktop key that cycles the mode in the game (never bindable, `keymap.rs`).
@@ -95,7 +95,7 @@ pub fn laser_shape(l: &Laser) -> Option<Shape> {
     }
     let o = [l.origin[0], l.origin[1]];
     let cx = o[0] + l.tail + len / 2.0;
-    let (sn, cs) = th08_core::fmath::sin_cos_f(l.angle);
+    let (sn, cs) = crate::core::fmath::sin_cos_f(l.angle);
     let at = |x: f32, y: f32| {
         let (dx, dy) = (x - o[0], y - o[1]);
         [o[0] + cs * dx - sn * dy, o[1] + sn * dx + cs * dy]
@@ -267,24 +267,24 @@ pub fn update(ctx: &mut Ctx) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use th08_core::anmmgr::AnmManager;
-    use th08_core::bullet::BulletManager;
-    use th08_core::game::Sys;
+    use crate::core::anmmgr::AnmManager;
+    use crate::core::bullet::BulletManager;
+    use crate::core::game::Sys;
 
     // Owned stand-ins of the `Sys` fields.
     #[derive(Default)]
     struct Parts {
-        sound: th08_core::sound::Queue,
-        fx: th08_core::effect::Effects,
+        sound: crate::core::sound::Queue,
+        fx: crate::core::effect::Effects,
         flags: u32,
-        rank: th08_core::gamemgr::Rank,
-        ov: th08_core::ascii::Overlays,
-        panel: th08_core::hud::Panel,
-        areas: th08_core::bomb::AreaQueue,
+        rank: crate::core::gamemgr::Rank,
+        ov: crate::core::ascii::Overlays,
+        panel: crate::core::hud::Panel,
+        areas: crate::core::bomb::AreaQueue,
         timer_pause: i32,
         load_frames: i32,
-        gui: th08_core::gui::Queue,
-        rng: th08_core::rng::Rng,
+        gui: crate::core::gui::Queue,
+        rng: crate::core::rng::Rng,
     }
 
     // A point player (hit box size 0) at `pos`; `debug_invuln` stops Player_Die after the hit is counted.
@@ -328,7 +328,7 @@ mod tests {
     fn mgr() -> BulletManager {
         BulletManager::new(
             &mut AnmManager::default(),
-            &mut th08_core::rng::Rng::default(),
+            &mut crate::core::rng::Rng::default(),
         )
     }
 
@@ -425,7 +425,7 @@ mod tests {
     // the player position, bit for bit.
     fn fingerprint(ctx: &Ctx) -> Vec<i64> {
         let w = &ctx.w;
-        let mut v = th08_core::trace::demo_sample(ctx, 0).to_vec();
+        let mut v = crate::core::trace::demo_sample(ctx, 0).to_vec();
         let bits = |v: &mut Vec<i64>, f: &[f32]| v.extend(f.iter().map(|x| i64::from(x.to_bits())));
         if let Some(p) = w.player.as_deref() {
             bits(&mut v, &p.pos);
@@ -449,15 +449,15 @@ mod tests {
     }
 
     fn stage_ctx() -> Option<Ctx> {
-        let dir = th08_testkit::need(crate::settings::test_game_dir(), th08_testkit::NO_DATA)?;
-        let gfx = th08_testkit::need(
+        let dir = crate::testkit::need(crate::settings::test_game_dir(), crate::testkit::NO_DATA)?;
+        let gfx = crate::testkit::need(
             pollster::block_on(Gfx::headless()).ok(),
-            th08_testkit::NO_GPU,
+            crate::testkit::NO_GPU,
         )?;
         let src = crate::sources::native(dir);
         let s = crate::settings::get();
         let mut core = s.core();
-        core.stage = th08_core::stage::parse_stage_arg("1");
+        core.stage = crate::core::stage::parse_stage_arg("1");
         core.stage_frame = 1700;
         core.invuln = true;
         core.seed = Some(1234);
@@ -486,13 +486,13 @@ mod tests {
         use crate::i18n::Lang;
         use crate::platform::overlay::{Corner, InputView, TouchOverlay, TransportOverlay};
         use crate::platform::touch::{Ctl, Placed};
-        use th08_core::drawlist::{Recorder, Renderer};
-        use th08_render::gfx::SafeArea;
-        use th08_ui::scene::Face;
+        use crate::core::drawlist::{Recorder, Renderer};
+        use crate::render::gfx::SafeArea;
+        use crate::ui::scene::Face;
 
-        let Some(mut g) = th08_testkit::need(
+        let Some(mut g) = crate::testkit::need(
             pollster::block_on(Gfx::headless()).ok(),
-            th08_testkit::NO_GPU,
+            crate::testkit::NO_GPU,
         ) else {
             return;
         };
@@ -524,14 +524,14 @@ mod tests {
         ));
         let mut hud = TransportOverlay::new(Lang::En);
         hud.view.inputs = Some(InputView {
-            word: th08_core::input::UP,
+            word: crate::core::input::UP,
             corner: Corner::BottomRight,
             opacity: 1.0,
         });
         hud.view.strip_scale = Some(1.0);
         hud.view.label = Some("Paused".into());
         let title = "蠢々秋月　～ Mooned Insect";
-        let fallback = th08_render::text::system_font(None).is_some();
+        let fallback = crate::render::text::system_font(None).is_some();
         g.set_font(None);
         if fallback {
             let measure = g.scene_renderer().unwrap().measure();
@@ -603,7 +603,7 @@ mod tests {
                 }
             }
             for c in [&mut a, &mut b] {
-                th08_core::ascii::apply_pending_captures(&mut c.w.anm, &mut c.rec);
+                crate::core::ascii::apply_pending_captures(&mut c.w.anm, &mut c.rec);
             }
             assert_eq!(fingerprint(&a), fingerprint(&b), "frame {f}");
         }

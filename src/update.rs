@@ -6,8 +6,8 @@ use std::path::Path;
 pub const LATEST_URL: &str = "https://api.github.com/repos/nicobm/th08-rs/releases/latest";
 const STATE_FILE: &str = "update_check.json";
 const DAY_SECS: u64 = 24 * 60 * 60;
-// Test-only: a release JSON file read instead of the network, without the channel and the daily gate (desktop: this
-// env var; Android outside the release channel: `<files>/update_test.json`).
+// Test-only: a release JSON file read instead of the network, without the channel and the daily gate (this env var;
+// legacy Android outside the release channel: `<files>/update_test.json`).
 const JSON_ENV: &str = "TH08_UPDATE_JSON";
 
 #[derive(Clone, Debug, PartialEq)]

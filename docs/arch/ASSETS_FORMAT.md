@@ -1,5 +1,10 @@
 # ASSETS — a smaller format for the shipped game data (research report)
 
+**Current repository state.** This is the original research report and implementation record. The project was
+later reduced to one native Linux package: the paths below name the surviving files under `src/`, while APK,
+Windows, AppImage, `xtask`, Android/Gradle and the other packaging scripts mentioned in the AS3 record no longer
+exist. The pack reader/writer, `repack` binary, `.pak` preference and progressive BGM decode remain.
+
 Research report, 2026-11-03. Question: the personal APK is ~511 MB (th08.dat 46.8 MB + thbgm.dat
 450.0 MB of raw PCM + code). Can it be cut several times without touching logic?
 
@@ -143,7 +148,7 @@ Per-track rows are in `results/bgm_<variant>.txt`. Findings:
   44.1 → 48 → 44.1 gave lag 0 on some tracks and 1 on others (sub-sample phase of two resamplers). Keeping 48 kHz and
   scaling the loop points by 160/147 gives a non-integer loop length (≤ 0.5 sample @ 48 kHz error per wrap). Either
   way the loop is no longer the original sample. Decoding is also 1.8× slower than lewton. The only pure-Rust decoder
-  (opus-pure 0.2.2) is new, while lewton is mature and wasm-proven. **Opus rejected** under the sample-exact
+  (opus-pure 0.2.2) is new, while lewton is mature and portable pure Rust. **Opus rejected** under the sample-exact
   constraint.
 - Decode cost: Vorbis q4 decodes the largest track (th08_15, 3 min) in 0.40 s on one thread here. Expect it to be
   several times slower on a phone (not measured: no device; the emulator is x86 and not representative). That is a
@@ -227,7 +232,8 @@ Per-file zstd instead of 16 MB frames adds 4.4 MB to P2–P5. Desktop/AppImage/N
 
 **Ship P2:** a repacked `th08.pak` (every th08.dat entry byte-identical, zstd) plus `thbgm.pak` (Ogg Vorbis q4 per
 track, padded encode, truncated to thbgm.fmt's `loop_end` on decode). P3 is the same code with `-q 3` if 6 MB more
-matter. Raw `th08.dat` / `thbgm.dat` stay supported side by side: the user's game folder and arch_check use them.
+matter. Raw `th08.dat` / `thbgm.dat` stay supported side by side: the user's game folder and the original trace
+harness use them.
 
 ### 3.1 Container (port-only format, not a spec format; written only by the repack tool)
 
@@ -246,27 +252,27 @@ matter. Raw `th08.dat` / `thbgm.dat` stay supported side by side: the user's gam
   table. Hashes only, no game data. If the table must not be committed, the pack holds the hashes and the check is
   "pack hashes equal the hashes of the archive it came from", done at repack time.
 
-### 3.2 Crates (pure Rust on every target; C only in the repack tool)
-- Decode: `ruzstd` 0.8 (pure Rust; 0.21 s for all .anm; works on wasm32 and Android without a C toolchain), `lewton`
+### 3.2 Dependencies (pure Rust except the repack tool's encoder)
+- Decode: `ruzstd` 0.8 (pure Rust; 0.21 s for all .anm), `lewton`
   0.10 + its `ogg` (pure Rust Vorbis, sample-exact start measured), `sha2` (already in Cargo.lock) for the optional
   load-time check.
-- Repack tool (desktop only): `zstd` (C, level 19 with long matching), Vorbis encoding through ffmpeg/`oggenc` as an
+- Repack tool: `zstd` (C, level 19 with long matching), Vorbis encoding through ffmpeg/`oggenc` as an
   external program. There is no mature pure-Rust Vorbis encoder; the tool is personal and desktop-only, so an
-  external encoder is acceptable. Or `vorbis_rs` (libvorbis bindings) inside the tool. Never in the game binary.
+  external encoder is acceptable. Never in the game binary.
 
 ### 3.3 Where it plugs in
-- **DataSource / content (ARCH_D_MOBILE §2.3, ARCH_SUMMARY day-0 decision 6).** A `Pack` reader in a new `th08-formats::pack` reads the
+- **DataSource / content (ARCH_D_MOBILE §2.3, ARCH_SUMMARY day-0 decision 6).** A `Pack` reader in `src/formats/pack.rs` reads the
   manifest by range and then frames on demand through `Source::read_range`. Keep an LRU of 1–2 decoded frames.
-  Startup today does `Archive::from_bytes(source.read("th08.dat"))` (`game.rs:284`). It becomes a `Content` enum
+  Startup today does `Archive::from_bytes(source.read("th08.dat"))` (`src/core/game.rs:284`). It becomes a `Content` enum
   `{ Archive, Pack }` behind `LogicView::new`, chosen by `names()` (prefer `th08.pak`, else `th08.dat`).
   `LogicView::read` and `PresentView::read` keep their signatures and return the same bytes, so **no core caller
   changes**, anmmgr included (textures stay inside the .anm bytes). The fingerprint stays vanilla (empty) when every
   Logic entry's `src_sha256` equals the vanilla table. A mismatch is treated as a Logic override: it changes the
   fingerprint and lands in `meta.txt` (ARCH_SUMMARY day-0 decision 9). A broken repack is therefore visible, never silent.
-- **thbgm header probe (02 §1, `game.rs:296`).** `read_range("thbgm.dat", 0, 16)` keeps working when only
+- **thbgm header probe (02 §1, `src/core/game.rs:296`).** `read_range("thbgm.dat", 0, 16)` keeps working when only
   `thbgm.pak` exists: the BGM source answers with the stored original header (`ZWAV`, 1, 0x800, 0), so `config::load`
   makes the same decision.
-- **Audio (`th08-audio/src/audio.rs:510–533` `play_wav`).** Put a `BgmSource` in front of it: `Raw` (range read of
+- **Audio (`src/audio/audio.rs:510–533` `play_wav`).** Put a `BgmSource` in front of it: `Raw` (range read of
   thbgm.dat as today) or `Vorbis` (range read of the track's Ogg stream from the pack, then lewton). Output is the
   same `Vec<[f32; 2]>`, cut or zero-padded to `t.length` = thbgm.fmt `loop_end`. `Music::new` / `track_frame` /
   the 4.0 s ring logic stay as they are, so 02 §3 behaviour is untouched. SE and MIDI read unchanged bytes through
@@ -282,16 +288,15 @@ matter. Raw `th08.dat` / `thbgm.dat` stay supported side by side: the user's gam
   transient compressed track is at most 3.2 MB, against 31.7 MB of raw PCM today.
 
 ### 3.5 Repack tool and checks
-- `crates/th08-tools/src/bin/repack.rs` (desktop only): `repack <game dir> <out dir> [--vorbis-q 4]`. It writes
+- `src/bin/repack.rs` (desktop only): `repack <game dir> <out dir> [--vorbis-q 4]`. It writes
   `th08.pak` and `thbgm.pak` (personal output under `target/` or the packaging staging dir, never committed). It
   verifies itself: every pack entry decodes to `src_sha256`; every track decodes to exactly `loop_end` frames with
   lag 0, using the `bgmcheck` metrics from this report as asserts (seam SNR ≥ global SNR − 1 dB, junction RMS ≤ 1.5×
   global).
-- `tools/android/build_apk.sh --data` and the Gradle `GameData` task (`android/app/build.gradle.kts:69–90`) accept
-  the `.pak` pair (`noCompress += "pak"`). `ApkAssetSource` already does ranged fd reads, so nothing else changes.
-  The AppImage and NSIS scripts get the same switch.
-- **arch_check / traces stay valid:** arch_check keeps running from the original game folder (`TH08_DIR`), so its
-  T/D references are untouched. Add one pack item: `session` on 2 sessions + demo 0 with `TH08_DIR` pointing at a
+- The Android/AppImage/NSIS packaging scripts that used to stage the `.pak` pair were removed by the Linux-only
+  cleanup; the launcher and `DirSource` still accept a folder holding only the `.pak` files.
+- **Trace checks stay valid:** the trace tools keep running from the original game folder (`TH08_DIR`). Run
+  `session` on 2 sessions + demo 0 with `TH08_DIR` pointing at a
   folder holding only the two `.pak` files. Expect identical trace **and** draw hash, because content bytes, texture
   sizes and the BGM header are identical. Audio is not in any trace. A core unit test reads every entry through
   `Content::Pack` and `Content::Archive` and compares them (skipped without game data, like `testdata.rs`).
@@ -309,27 +314,25 @@ matter. Raw `th08.dat` / `thbgm.dat` stay supported side by side: the user's gam
 
 | run | deliverables | files | order / check |
 |---|---|---|---|
-| **AS1** pack format + repack — **DONE 2026-11-04** (see "AS1 result" below) | (1) `th08-formats::pack` reader/writer (header, manifest, zstd frames via ruzstd decode / zstd encode behind a tool-only feature) with unit tests; (2) `repack` bin: th08.pak from th08.dat + self-verify; (3) vanilla Logic sha256 table + `Content::{Archive, Pack}` under `LogicView::new`, fingerprint rule | formats/pack.rs (new), tools/bin/repack.rs (new), core/content.rs, game.rs:284 (one line) | **after 11p** (11p owns drawlist/anmmgr/game load paths and refreshes the D reference). Check T D on the normal set + the new pack item (identical) |
-| **AS2** BGM pack — **DONE 2026-11-04** (see "AS2 result" below) | (1) thbgm.pak writer in `repack` (padded encode, Vorbis q4, header + loop table, self-check of lag/seam/length); (2) `BgmSource { Raw, Vorbis }` in th08-audio, lewton decode cut to `loop_end`, header probe answered from the pack; (3) samples as `[i16; 2]` | tools/bin/repack.rs, audio.rs, game.rs:296 (probe via source) | after AS1; ∥ the Android runs that do not touch audio.rs. Check T D identical (pack item); bgmcheck metrics in the repack self-check |
-| **AS3** packaging — **DONE 2026-11-04** (see "AS3 result" below) | (1) build_apk.sh / Gradle `GameData` + `noCompress "pak"`, prefer `.pak`, launcher folder check accepts `.pak`; (2) AppImage / NSIS staging use the packs; (3) progressive BGM decode (growing buffer, first ring first) | tools/android/*, android/app/build.gradle.kts, packaging scripts, src/sources.rs / launcher folder check, audio.rs | after AS2; Android emulator only (headless, `adb -s emulator-NNNN`): install, start, title BGM starts (logcat "bgm" timing), APK size recorded |
+| **AS1** pack format + repack — **DONE 2026-11-04** (see "AS1 result" below) | (1) `formats::pack` reader/writer (header, manifest, zstd frames via ruzstd decode / zstd encode behind a tool-only feature) with unit tests; (2) `repack` bin: th08.pak from th08.dat + self-verify; (3) vanilla Logic sha256 table + `Content::{Archive, Pack}` under `LogicView::new`, fingerprint rule | src/formats/pack.rs, src/bin/repack.rs, src/core/content.rs, src/core/game.rs | **after 11p**. Check T D on the normal set + the new pack item (identical) |
+| **AS2** BGM pack — **DONE 2026-11-04** (see "AS2 result" below) | (1) thbgm.pak writer in `repack` (padded encode, Vorbis q4, header + loop table, self-check of lag/seam/length); (2) `BgmSource { Raw, Vorbis }` in `audio`, lewton decode cut to `loop_end`, header probe answered from the pack; (3) samples as `[i16; 2]` | src/bin/repack.rs, src/audio/audio.rs, src/core/game.rs | after AS1. Check T D identical (pack item); bgmcheck metrics in the repack self-check |
+| **AS3** packaging — **DONE 2026-11-04** (see "AS3 result" below) | (1) packaging scripts and Gradle `GameData` + `noCompress "pak"`, prefer `.pak`, launcher folder check accepts `.pak`; (2) AppImage / NSIS staging use the packs; (3) progressive BGM decode (growing buffer, first ring first) | packaging scripts (since removed), src/launcher.rs, src/sources.rs, src/audio/bgm.rs | after AS2; original check was a headless Android emulator run (target since removed) |
 
-Ordering against step 11: the plan only needs `LogicView` / `PresentView` (already in place) and the one-line load
-in `game.rs:284`. It does not depend on 11p's image work, but it touches `game.rs` and `audio.rs`, which 11j/11o
-own. Running it after 11p avoids merge conflicts and keeps the 11p D refresh clean. If the APK size is needed
-sooner, AS1 + AS2 can run right after 11o while 11p is pending: they touch neither `drawlist.rs` nor `camera.rs`. AS3
-comes after the current Android runs (launcher/Compose, safe area, touch) have landed.
+The Android and packaging parts of AS3 no longer exist in this tree; the surviving behavior is pack preference in
+the launcher and `DirSource`, and progressive BGM decoding.
 
 **Schedule (orchestrator, 2026-11-04):** AS1 starts right after step-11 wave 1 is merged (needs 11b's formats work), in
 parallel with wave 2 (only `game.rs` one-line overlap with 11j); AS2 right after AS1 (audio crate, no step-11 run touches
 it before 11o); AS3 right after AS2, then the small personal APK. 11p later refreshes the D reference as planned.
+The Android and packaging parts of this schedule are historical.
 
 ### AS1 result (2026-11-04)
 
-**Files.** `crates/th08-formats/src/pack.rs` (new: `Pack` reader, `write`, `layer_of`, `sha256`; deps `ruzstd` 0.8 +
-`sha2` 0.10, pure Rust); `crates/th08-formats/src/archive.rs` (`ArchiveError::Pack` variant);
-`crates/th08-tools/src/bin/repack.rs` (new; `zstd` 0.13 C encoder, tool only); `crates/th08-core/src/content.rs`
-(`Content::{Archive, Pack}`, `Content::load`, pack fingerprint rule); `crates/th08-core/src/vanilla.rs` (new: 217
-Logic-entry sha256s, generated by `repack --table`); `game.rs` load line (+ the now unused `Archive` import removed).
+**Files.** `src/formats/pack.rs` (`Pack` reader, `write`, `layer_of`, `sha256`; deps `ruzstd` 0.8 +
+`sha2` 0.10, pure Rust); `src/formats/archive.rs` (`ArchiveError::Pack` variant);
+`src/bin/repack.rs` (`zstd` 0.13 C encoder, tool only); `src/core/content.rs`
+(`Content::{Archive, Pack}`, `Content::load`, pack fingerprint rule); `src/core/vanilla.rs` (217
+Logic-entry sha256s, generated by `repack --table`); `src/core/game.rs` load line (+ the now unused `Archive` import removed).
 
 **API.** `Pack::from_bytes(Vec<u8>)`, `read(name)` (case-insensitive, first read of each entry checked against its
 manifest sha256), `names()` (th08.dat table order), `entries()`, `frames()`, `entry(name)`, `kind()`.
@@ -351,9 +354,9 @@ its pack hash (none when missing). Unit-tested: original repack → vanilla; one
 process and +45 MB peak (each cache miss decodes 16 MB; 2 frames cached). golden: dat 25.1 / 22.0 s, pack 24.0 s (noise).
 
 **Proof (pack item, manual).** Dir `target/pack/game/` with only `th08.pak` and a symlink to the original `thbgm.dat`;
-arch_check's `run_item` (full: trace, report, draw hash) run with `TH08_DIR` set to it for s_golden, s_selftest1,
+the original trace harness's `run_item` (full: trace, report, draw hash) run with `TH08_DIR` set to it for s_golden, s_selftest1,
 d_0 and p_gensokyou_th8_udAr02: all four digests equal `target/arch_ref/digests.txt` (16 MB and 4 MB packs both).
-A permanent arch_check item can reuse that: `TH08_DIR=<pack dir>` for those items, compare with the same reference.
+A permanent trace item can reuse that: `TH08_DIR=<pack dir>` for those items, compare with the same reference.
 
 **Deviations.** (1) Default frames 4 MB, not 16 MB (+1.4 MB file, but start-up equal to th08.dat and lower RSS).
 (2) Header: manifest length u32 (32 bytes did not fit offset + length u64 + 8-byte hash). (3) Codec is per frame,
@@ -363,12 +366,12 @@ demand with a 2-frame cache; `Source::read_range` streaming can come with AS3 if
 
 ### AS2 result (2026-11-04)
 
-**Files.** `crates/th08-formats/src/pack.rs` (`Codec::Vorbis`, `Index` = header + manifest parsed without the frame
-data, `BgmInfo` trailer, `BgmTrack` + `write_bgm`, `Pack::stored`/`index`); `crates/th08-core/src/content.rs`
-(`BGM_PACK`, `bgm_pack_index`, `bgm_header`); `game.rs` probe line (`content::bgm_header(&source)`);
-`crates/th08-audio/src/bgm.rs` (new: `BgmSource { Raw, Vorbis }`, `decode_vorbis`, `pcm_frames`, `fit`; dep
-`lewton` 0.10, pure Rust); `audio.rs` (`Music` samples `[i16; 2]`, BGM source resolved on the first play command);
-`crates/th08-tools/src/bin/repack.rs` (`--only content|bgm`, `--vorbis-q Q`, `--ffmpeg PATH`; `mod bgm`).
+**Files.** `src/formats/pack.rs` (`Codec::Vorbis`, `Index` = header + manifest parsed without the frame
+data, `BgmInfo` trailer, `BgmTrack` + `write_bgm`, `Pack::stored`/`index`); `src/core/content.rs`
+(`BGM_PACK`, `bgm_pack_index`, `bgm_header`); `src/core/game.rs` probe line (`content::bgm_header(&source)`);
+`src/audio/bgm.rs` (`BgmSource { Raw, Vorbis }`, `decode_vorbis`, `pcm_frames`, `fit`; dep
+`lewton` 0.10, pure Rust); `src/audio/audio.rs` (`Music` samples `[i16; 2]`, BGM source resolved on the first play
+command); `src/bin/repack.rs` (`--only content|bgm`, `--vorbis-q Q`, `--ffmpeg PATH`; `mod bgm`).
 
 **Format.** Same T8PK layout, kind 2. One `Vorbis` frame per thbgm.fmt track in fmt order (`size` = decoded PCM bytes
 before the cut); per entry name = fmt name, layer Present, `size` = `loop_end`·4, sha256 of thbgm.dat PCM
@@ -398,7 +401,7 @@ These match the §2.1 "Vorbis q4 pad" row. Every track is then read back from th
 th08_14). The machine was at load 33–42 during these runs, against 3.6 s for §2.1 on a quiet machine. Peak RAM per
 track is now `loop_end`·4 B as `[i16; 2]` (th08_15: 31.7 MB, was 63.5 MB as f32) plus the ≤ 3.2 MB Ogg stream.
 
-**Proof (pack item).** Dir `target/pack/game_bgm/` holds only `th08.pak` + `thbgm.pak` (no .dat). arch_check's
+**Proof (pack item).** Dir `target/pack/game_bgm/` holds only `th08.pak` + `thbgm.pak` (no .dat). The original trace harness's
 `run_item` (full: trace, report, draw hash) with `TH08_DIR` = that dir for s_golden, s_selftest1, d_0 and
 p_gensokyou_th8_udAr02: all four digests equal `target/arch_ref/digests.txt`. Unit tests: `pack::bgm_pack_roundtrip`
 (writer / reader / manifest-only index); `content::bgm_header_probe` (pack header wins, dat fallback, broken-pack
@@ -408,22 +411,20 @@ fallback, missing → None, content pack under the BGM name rejected); the audio
 SNR − 1 dB", because it fails per track on content alone (e.g. th08_07: seam 15.8 dB vs global 20.6 dB). An 8192-frame
 window's SNR follows the local loudness, and the seam splice does not change a single sample. A local bound (the same
 splice 8× wider) also fails on content (th08_07, th08_19, th08_20). Seam SNR and that local SNR stay in the printed
-report. (2) No lpSNR (it was only a diagnostic in §2.1). (3) Vorbis is not decoded inside `th08-formats`:
+report. (2) No lpSNR (it was only a diagnostic in §2.1). (3) Vorbis is not decoded inside `formats`:
 `Pack::read` on a Vorbis frame returns a `Decode` error, and the audio crate decodes. (4) BGM decode is still
 synchronous per play command on the loader thread (progressive decode is AS3).
 
 ### AS3 result (2026-11-04)
 
-**Files.** `xtask/src/assets.rs` (`--assets packed`: repack cached in `<target>/pack/` with `dist.stamp`),
-`xtask/src/util.rs` (`personal_target`, `TH08_TARGET`), `xtask/src/android.rs` (packed allowed),
-`android/app/build.gradle.kts` (`gameFiles` prefers the `.pak` pair, `noCompress += listOf("dat", "pak")`),
-`LauncherActivity.kt` (`checkData`: th08.pak or th08.dat, two lines), `tools/android/build_apk.sh` (`--packed DIR`),
-`tools/android/run_debug.sh` (`PACKED=DIR`), `crates/th08-core/src/content.rs` (`CONTENT_PACK`, `CONTENT_FILES`,
+**Files.** Surviving in the current tree: `src/core/content.rs` (`CONTENT_PACK`, `CONTENT_FILES`,
 `has_content`), `src/launcher.rs` (`is_game_dir` / `folder_ok` accept th08.pak; test `pack_folder_is_game_dir`),
-`src/sources.rs` (`ApkAssetSource::new` accepts th08.pak), `crates/th08-audio/src/bgm.rs` (`Pcm`, `PcmWriter`,
-`BgmSource::stream`, `decode_vorbis_into`), `audio.rs` (`Music` over `Arc<Pcm>`, progressive `play_wav`).
+`src/sources.rs` (`DirSource`; the Android asset source is gone), `src/audio/bgm.rs` (`Pcm`, `PcmWriter`,
+`BgmSource::stream`, `decode_vorbis_into`), `src/audio/audio.rs` (`Music` over `Arc<Pcm>`, progressive `play_wav`).
+The removed packaging files were `xtask/src/assets.rs`, `xtask/src/util.rs`, `xtask/src/android.rs`,
+`android/app/build.gradle.kts`, `LauncherActivity.kt`, `tools/android/build_apk.sh` and `tools/android/run_debug.sh`.
 
-**Packed staging.** `cargo xtask dist --target T --assets packed [--data DIR]` runs `repack` into
+**Packed staging (historical; `xtask` no longer exists).** `cargo xtask dist --target T --assets packed [--data DIR]` ran `repack` into
 `<target>/pack/.dist-tmp`, renames `th08.pak` / `thbgm.pak` into `<target>/pack/` (so links like `pack/game_bgm/`
 stay valid) and writes `dist.stamp` = path, size, mtime of th08.dat / thbgm.dat + sha256 of `repack.rs`,
 `formats/pack.rs`, `audio/bgm.rs`. A matching stamp reuses the packs ("reusing … (dist.stamp matches)"). AppImage
@@ -441,7 +442,7 @@ play / release). Raw thbgm.dat reads the first ring by range, then 1 MiB ranges.
 and stop/unpause logic are unchanged (ring tests pass on `Pcm`). New unit tests: `pcm_writer_blocks_cut_and_pad`,
 `pcm_writer_stops`. repack's read-back (all 21 tracks through `BgmSource::read` → `stream`) = checked decode.
 
-**Sizes (personal, `target/dist/`).**
+**Sizes (historical packaged artifacts, `target/dist/`; these targets have since been removed).**
 
 | package | bytes | raw-assets build |
 |---|---|---|
@@ -452,7 +453,7 @@ and stop/unpause logic are unchanged (ring tests pass on `Pcm`). New unit tests:
 
 APK entries `assets/th08.pak` / `assets/thbgm.pak` are Stored (unzip -v).
 
-**Emulator (headless th08dbg, `adb -s emulator-5584`, x86_64, SwiftShader).** Release APK (keystore via xtask)
+**Emulator (historical; headless th08dbg, `adb -s emulator-5584`, x86_64, SwiftShader).** Release APK (keystore via xtask)
 installed and started; Compose launcher shows "Game data: Included in this app"; Play → logcat `game files bundled in
 the APK: ["settings_schema.json", "th08.pak", "thbgm.pak"]`, `APK asset th08.pak … thbgm.pak` opened as fds. **BGM
 start latency** (play command → Music playing): title `th08_01.wav: first 176400 frames after 7.4 ms`, whole track
@@ -464,4 +465,4 @@ Cargo.toml) for dist outputs, the pack cache and the game-data guard, so a workt
 checkout's target/. (2) The cache lives directly in `target/pack/` (not `target/dist/packs/<name>`), shared by all
 targets. (3) Desktop BGM latency not measured in the game window: there is no mute switch and the run would open the
 real audio device; desktop uses the same code path. (4) Messages / i18n strings still say "th08.dat" (L2 owns
-i18n). (5) wasm keeps decoding on the page's thread (spawn_local, as before), now with the ring published first.
+i18n). (5) the former web build kept decoding on the page's thread, now with the ring published first.

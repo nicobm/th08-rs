@@ -7,7 +7,7 @@
 
 use super::*;
 use crate::platform::touch::{Ctl, Movement};
-use th08_core::player::CLAMP;
+use crate::core::player::CLAMP;
 use winit::event::TouchPhase;
 
 // Landscape 20:9 phone: 2400×1080 px at 2.625 px per dp; the picture is 1440×1080 (scale 2.25).
@@ -164,7 +164,7 @@ fn stage(sens: f32) -> Option<Running> {
     s.touch.sens = sens;
     s.touch.autofire = false;
     s.save_dir = None;
-    let mut io = s.tool_io(th08_core::drawlist::NullRenderer, &src);
+    let mut io = s.tool_io(crate::core::drawlist::NullRenderer, &src);
     io.host = s.app_host();
     let ctx = pollster::block_on(Ctx::load_with(src.clone(), io, s.core(), true)).unwrap();
     let mut r = Running {
@@ -187,11 +187,11 @@ fn stage(sens: f32) -> Option<Running> {
         volume: None,
         quit: None,
     };
-    touch(&mut r).set_window(WIN.0, WIN.1, WIN.2, th08_render::gfx::SafeArea::default());
+    touch(&mut r).set_window(WIN.0, WIN.1, WIN.2, crate::render::gfx::SafeArea::default());
     for _ in 0..400 {
         frame(&mut r);
     }
-    assert_eq!(r.ctx.w.game.scene, th08_core::types::SceneId::Game);
+    assert_eq!(r.ctx.w.game.scene, crate::core::types::SceneId::Game);
     Some(r)
 }
 

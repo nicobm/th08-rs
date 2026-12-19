@@ -6,7 +6,7 @@
   Port visible differences and spec-backed fixes that take a few lines (z values, 0.5 px offsets).
   Skip changes that only matter to the log and need architecture work: HUD dirty-row repaint with a kept back buffer
   (12 §5.3), probe batch truncation (specs/data/drawlog/FORMAT.md §3).
-- **No trace-fitting hacks** in `src/` or `crates/`. Original quirks documented in the specs are ported. Unexplained differences
+- **No trace-fitting hacks** in `src/`. Original quirks documented in the specs are ported. Unexplained differences
   get a `// SPEC-GAP:` or stay accepted.
 - **Final idiomatic refactor:** logic keeps its arithmetic and call order; quirks are isolated in small named helpers.
   The renderer may be rewritten freely while it stays visually identical. Regression checks then compare the port

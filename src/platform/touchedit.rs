@@ -3,9 +3,9 @@
 use super::overlay::label;
 use super::touch::{Control, Ctl, Screen, TouchConfig, TouchLayout, TouchSource};
 use crate::i18n::{self, Lang};
-use th08_render::gfx::{BlitOptions, SafeArea};
-use th08_ui::scene::{Arrow, Color, Dir, Face, Hit, Polygon, Rect, Ring, Round, Scene, Text};
-use th08_ui::text::Measure;
+use crate::render::gfx::{BlitOptions, SafeArea};
+use crate::ui::scene::{Arrow, Color, Dir, Face, Hit, Polygon, Rect, Ring, Round, Scene, Text};
+use crate::ui::text::Measure;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, Touch, TouchPhase, WindowEvent};
 use winit::keyboard::{KeyCode, ModifiersState, PhysicalKey};
 
@@ -908,7 +908,7 @@ fn intersect(a: Rect, b: Rect) -> Option<Rect> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use th08_ui::text::Shaper;
+    use crate::ui::text::Shaper;
     use winit::dpi::{PhysicalPosition, PhysicalSize};
     use winit::event::DeviceId;
 
@@ -974,7 +974,7 @@ mod tests {
         let size = (3840, 2160);
         let mut edit = TouchEdit::new(TouchConfig::default());
         edit.set_window(size, 1.0, SafeArea::default(), 1.0);
-        let mut prep = th08_ui::prepare::Prepare::new(4096);
+        let mut prep = crate::ui::prepare::Prepare::new(4096);
         let scene = edit.scene(Lang::En, &prep.shaper);
         assert!(scene.hits.iter().any(|hit| hit.tag == MOVE));
         prep.run(&scene, size);

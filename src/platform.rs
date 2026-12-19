@@ -28,9 +28,9 @@ pub mod touch;
 pub mod touchedit;
 pub mod transition;
 
-use th08_core::host::{Host, LocalTime, MAX_PLAYERS, RawInput, Words};
+use crate::core::host::{Host, LocalTime, MAX_PLAYERS, RawInput, Words};
 #[cfg(test)]
-use th08_core::input::*;
+use crate::core::input::*;
 use winit::keyboard::KeyCode;
 
 // Word bits of key `k` under the original table.
@@ -105,8 +105,8 @@ impl Keyboard {
 pub use touch::TouchSource;
 
 // App-side input mux: per poll, `keys[p]` = the OR of the device words, as Input_Poll ORs keyboard and joystick
-// bits. Gamepads that report buttons as keys (Android) plug in here as further sources; the gilrs pad state goes to
-// core via `RawInput::pads`, which maps it with cfg / ShotSlow.
+// bits. Legacy Android pads that report buttons as keys plug in here; the Linux joystick pad state goes to core via
+// `RawInput::pads`, which maps it with cfg / ShotSlow.
 #[derive(Clone, Debug, Default)]
 pub struct InputMux {
     pub keyboard: Keyboard,
@@ -130,7 +130,7 @@ impl InputMux {
 }
 
 // Save storage (the original writes next to th08.exe): never the game directory.
-// Native: `save_dir`, None = no saves. Web: localStorage (hex).
+// `save_dir`, None = no saves.
 #[derive(Clone, Debug, Default)]
 pub struct Storage {
     save_dir: Option<std::path::PathBuf>,
@@ -161,7 +161,7 @@ impl Storage {
         }
     }
 
-    // Result state 12 creates the directory `replay`; web storage has no directories.
+    // Result state 12 creates the directory `replay`.
     pub fn mkdir(&self, name: &str) {
         if let Some(dir) = &self.save_dir
             && let Err(e) = std::fs::create_dir_all(dir.join(name))
@@ -306,7 +306,7 @@ fn read_path(storage: &Storage, path: &str) -> Option<Vec<u8>> {
     storage.read(path)
 }
 
-// The game window's host: the input mux (fed by the event loop), the first gilrs gamepad, platform storage.
+// The game window's host: the input mux (fed by the event loop), the Linux joystick, platform storage.
 #[derive(Default)]
 pub struct AppHost {
     pub input: InputMux,
@@ -464,7 +464,7 @@ impl Host for ToolHost {
 }
 
 // Tools and tests: the `ToolHost` of a context loaded with `Settings::tool_host`.
-pub fn tool_host(ctx: &mut th08_core::game::Ctx) -> &mut ToolHost {
+pub fn tool_host(ctx: &mut crate::core::game::Ctx) -> &mut ToolHost {
     ctx.host_as().expect("not a ToolHost")
 }
 

@@ -151,7 +151,7 @@ pub fn report_text(kind: &str, msg: &str, backtrace: Option<&str>, tail: &[Strin
     t
 }
 
-// Writes `last_error.txt` (native) or shows the text in the page (web); returns the file written.
+// Writes `last_error.txt`; returns the file written.
 pub fn report(kind: &str, msg: &str, backtrace: Option<&str>) -> Option<std::path::PathBuf> {
     let tail: Vec<String> = state().tail.iter().cloned().collect();
     let text = report_text(kind, msg, backtrace, &tail);

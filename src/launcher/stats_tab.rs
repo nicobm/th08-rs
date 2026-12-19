@@ -59,7 +59,7 @@ impl Model {
         };
         let names = match &view {
             Ok(v) => v.cards.iter().map(|c| c.name.clone()).collect(),
-            Err(_) => (0..th08_core::scoredat::CARDS)
+            Err(_) => (0..crate::core::scoredat::CARDS)
                 .map(|i| {
                     let id = u16::try_from(i).unwrap_or(u16::MAX);
                     scoreview::card_name(id, db, &ecl, b"").unwrap_or_default()

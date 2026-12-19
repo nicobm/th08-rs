@@ -6,9 +6,9 @@ use super::{
 };
 use crate::menu_model::ListGeometry;
 use std::ops::Range;
-use th08_render::gfx::SafeArea;
-use th08_ui::scene::{Arrow, Color, Dir, Face, Rect, Ring, Round, Scene, Text};
-use th08_ui::text::{Measure, wrap_lines};
+use crate::render::gfx::SafeArea;
+use crate::ui::scene::{Arrow, Color, Dir, Face, Rect, Ring, Round, Scene, Text};
+use crate::ui::text::{Measure, wrap_lines};
 
 pub mod check;
 pub(super) mod pointer;

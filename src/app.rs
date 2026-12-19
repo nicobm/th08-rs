@@ -7,16 +7,14 @@ use crate::platform::transition;
 use crate::settings::Settings;
 use crate::transport::{Action as Transp, Transport};
 use std::sync::Arc;
-use th08_core::assets::Source;
-use th08_core::game::{AudioState, Ctx};
-use th08_core::task::Flow;
-use th08_render::gfx::Gfx;
+use crate::core::assets::Source;
+use crate::core::game::{AudioState, Ctx};
+use crate::core::task::Flow;
+use crate::render::gfx::Gfx;
 use web_time::Instant;
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, WindowEvent};
-use winit::event_loop::{
-    ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy, OwnedDisplayHandle,
-};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, OwnedDisplayHandle};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::Fullscreen;
 use winit::window::{Window, WindowId};
@@ -30,12 +28,12 @@ struct Running {
     vsync_epoch: Instant,
     settings: Settings,
     // The touch overlay while a gamepad is in use; back on the next touch.
-    hidden_overlay: Option<Box<dyn th08_render::gfx::Overlay>>,
+    hidden_overlay: Option<Box<dyn crate::render::gfx::Overlay>>,
     replay: ReplayTransport,
     // A save failure or screenshot toast and when it goes.
     toast: Option<(String, Instant)>,
-    // A screenshot whose frame copy is still in flight (web maps the buffer asynchronously).
-    snapshot: Option<th08_render::gfx::Readback>,
+    // A screenshot whose frame copy is still in flight (readback completes asynchronously).
+    snapshot: Option<crate::render::gfx::Readback>,
     // When the event loop next wakes the game for a redraw (None: on the next request only).
     wake: Option<Instant>,
     // While held: the last picture must be presented again (hold, resize, transport input, port menu closed).
@@ -50,7 +48,7 @@ struct Running {
     // Play statistics recorder (`stats` on, live game with a save dir).
     stats: Option<crate::stats::Log>,
     // The sound device's port volume (port menu rows).
-    volume: Option<th08_audio::audio::VolumeHandle>,
+    volume: Option<crate::audio::audio::VolumeHandle>,
     // "Quit to title" from the port menu: input pulses still to send (quittitle.rs).
     quit: Option<crate::platform::quittitle::Quit>,
 }
@@ -116,7 +114,6 @@ async fn failed(
 }
 
 struct App {
-    proxy: EventLoopProxy<UserEvent>,
     shell: Shell,
     // Created at the first `Resumed`, with the event loop's display handle (every device's wgpu instance gets it).
     window: Option<Arc<Window>>,
@@ -125,13 +122,13 @@ struct App {
     surface_gen: u32,
     // `surface_gen` when the running start-up step began.
     step_gen: u32,
-    // Native: the start-up step, polled from the event loop so the load never blocks it (Android input ANR).
+    // The start-up step, polled from the event loop so the load never blocks it (legacy Android input ANR).
     step: Option<std::pin::Pin<Box<dyn std::future::Future<Output = UserEvent>>>>,
     // The settings Setup edits: the start-up ones, then the ones the last Play used (Back from Error keeps the edits).
     // Direct starts: the final settings, cloned into `Running`.
     setup: Settings,
-    // Known up front for direct starts, web (the files picked in the page) and Android bundled assets; native
-    // launcher: `game_dir` at Play.
+    // Known up front for direct starts; legacy web selected files in the page, and legacy Android used bundled
+    // assets. Native launcher: `game_dir` at Play.
     source: Option<Source>,
     // Show Setup first (else load at once).
     launcher: bool,
@@ -145,14 +142,10 @@ struct App {
     safe_at: Option<Instant>,
     // The refresh rate the window's monitor last reported (Hz), logged on change.
     refresh_hz: Option<Option<f64>>,
-    // Window focus, and whether audio pauses while unfocused: Android only (focus goes at Home / recents, before
-    // `Suspended`); the desktop has the `mute_unfocused` row.
+    // Window focus, and whether audio pauses while unfocused: legacy Android only (focus goes at Home / recents,
+    // before `Suspended`); the desktop has the `mute_unfocused` row.
     focus: Focus,
     display: Display,
-    // Android joystick motion among the touch events.
-    sticks: crate::joystick::StickFilter<winit::event::DeviceId>,
-    // Last gamepad list read (`refresh_pads`).
-    pads_at: Option<Instant>,
 }
 
 #[derive(Clone, Copy)]
@@ -181,16 +174,16 @@ async fn load(source: Source, gfx: Gfx, s: Settings) -> anyhow::Result<Box<Runni
     let font = {
         let f = s.font.clone();
         std::thread::spawn(move || {
-            th08_render::text::system_font(f.as_deref());
+            crate::render::text::system_font(f.as_deref());
         })
     };
-    th08_core::assets::yield_now().await;
-    let mut renderer: Box<dyn th08_core::drawlist::Renderer> = Box::new(gfx);
+    crate::core::assets::yield_now().await;
+    let mut renderer: Box<dyn crate::core::drawlist::Renderer> = Box::new(gfx);
     let overlay = s.mount_pack(renderer.as_mut());
-    th08_core::assets::yield_now().await;
-    let device = th08_audio::audio::Audio::new(source.clone(), s.audio());
+    crate::core::assets::yield_now().await;
+    let device = crate::audio::audio::Audio::new(source.clone(), s.audio());
     let volume = device.volume_handle();
-    let mut audio: Box<dyn th08_core::game::AudioOut> = Box::new(device);
+    let mut audio: Box<dyn crate::core::game::AudioOut> = Box::new(device);
     let mut started = None;
     // The port menu can switch `now_playing` on: the game watches BGM starts unless it is a tool run.
     if s.now_playing || !s.is_tool_run() {
@@ -198,8 +191,8 @@ async fn load(source: Source, gfx: Gfx, s: Settings) -> anyhow::Result<Box<Runni
         audio = Box::new(w);
         started = Some(st);
     }
-    th08_core::assets::yield_now().await;
-    let io = th08_core::game::Io {
+    crate::core::assets::yield_now().await;
+    let io = crate::core::game::Io {
         renderer,
         audio,
         host: s.app_host(),
@@ -209,7 +202,7 @@ async fn load(source: Source, gfx: Gfx, s: Settings) -> anyhow::Result<Box<Runni
     let mut ctx = Ctx::load_with(source, io, s.core(), s.uses_saves()).await?;
     {
         while !font.is_finished() {
-            th08_core::assets::yield_now().await;
+            crate::core::assets::yield_now().await;
         }
         let _ = font.join();
     }
@@ -288,7 +281,7 @@ impl ApplicationHandler<UserEvent> for App {
         });
     }
 
-    // The native window is gone (Android home / screen off): drop the surface, freeze logic, pause audio and write
+    // The native window is gone (legacy Android home / screen off): drop the surface, freeze logic, pause audio and write
     // score.dat from a World clone (the process may be killed in the background; a live save would draw RNG).
     fn suspended(&mut self, _: &ActiveEventLoop) {
         log::info!("lifecycle: suspended");
@@ -400,7 +393,7 @@ impl ApplicationHandler<UserEvent> for App {
         if matches!(self.shell, Shell::Loading) {
             return;
         }
-        // The game does not poll in the port menu: gilrs is pumped here for Select (resume) and menu navigation.
+        // The game does not poll in the port menu: the joystick is pumped here for Select (resume) and menu navigation.
         if let Shell::PortMenu(r, menu) = &mut self.shell
             && let Some(h) = r.ctx.host_as::<crate::platform::AppHost>()
             && h.joystick.needs_pump()
@@ -497,14 +490,8 @@ impl ApplicationHandler<UserEvent> for App {
 }
 
 impl App {
-    fn new(
-        el: &EventLoop<UserEvent>,
-        source: Option<Source>,
-        s: Settings,
-        launcher: bool,
-    ) -> Self {
+    fn new(source: Option<Source>, s: Settings, launcher: bool) -> Self {
         App {
-            proxy: el.create_proxy(),
             shell: Shell::Loading,
             window: None,
             display_handle: None,
@@ -523,8 +510,6 @@ impl App {
             replay_held: false,
             safe_at: None,
             refresh_hz: None,
-            sticks: crate::joystick::StickFilter::default(),
-            pads_at: None,
             focus: Focus {
                 focused: true,
                 pause_audio: false,
@@ -541,7 +526,7 @@ impl App {
     }
 
     // Runs a start-up step; its event arrives as a user event. Native: polled from `about_to_wait` between window
-    // events; web: on the JS event loop.
+    // events.
     fn spawn(
         &mut self,
         el: &ActiveEventLoop,
@@ -572,8 +557,8 @@ impl App {
         }
     }
 
-    // A device from a start-up step: a native window that went away meanwhile (Android Home during the load) left
-    // it a surface on the old window.
+    // A device from a start-up step: a native window that went away meanwhile (legacy Android Home during the
+    // load) left it a surface on the old window.
     fn fix_surface(&self, g: &mut Gfx, fix: SurfaceFix) {
         match fix {
             SurfaceFix::Keep => {}
@@ -588,25 +573,8 @@ impl App {
         }
     }
 
-    // The device of the current shell, if any.
-    fn current_gfx(&mut self) -> Option<&mut Gfx> {
-        match &mut self.shell {
-            Shell::Running(r) | Shell::PortMenu(r, _) => Some(gfx(&mut r.ctx)),
-            Shell::Setup(ui) | Shell::Error(ui) => Some(&mut ui.gfx),
-            Shell::Loading => None,
-        }
-    }
 
-    // score.dat from a World clone (no RNG draws) while a game is loaded.
-    fn save_clone(&mut self, why: &str) {
-        if let Shell::Running(r) | Shell::PortMenu(r, _) = &mut self.shell {
-            let n = r.ctx.save_from_clone().len();
-            log::info!("{why}: score.dat saved from a World clone ({n} bytes)");
-        }
-    }
-
-
-    // Where Setup's game files come from: the `game_dir` row (native) or the files picked in the web page.
+    // Where Setup's game files come from: the `game_dir` row (legacy web selected files in the page).
     fn folder(&self) -> Folder {
         match &self.source {
             _ => Folder::Native,
@@ -711,8 +679,8 @@ impl App {
         }
     }
 
-    // Re-reads the safe area into the current Gfx: forced on resize / rotation / resume / focus; Android insets can
-    // arrive after the resize, so redraws re-read it too, at most every `SAFE_EVERY`.
+    // Re-reads the safe area into the current Gfx: forced on resize / rotation / resume / focus; legacy Android
+    // insets can arrive after the resize, so redraws re-read it too, at most every `SAFE_EVERY`.
     fn refresh_safe(&mut self, force: bool) {
         let now = Instant::now();
         if self.window.is_none() || (!force && self.safe_at.is_some_and(|t| now < t + SAFE_EVERY)) {
@@ -735,20 +703,13 @@ impl App {
         }
     }
 
-    fn host(&mut self) -> Option<&mut crate::platform::AppHost> {
-        match &mut self.shell {
-            Shell::Running(r) | Shell::PortMenu(r, _) => r.ctx.host_as(),
-            _ => None,
-        }
-    }
-
-    // Android hot-plug: the connected gamepad list, re-read every `SAFE_EVERY`; a device that went away releases
-    // everything the event pad holds.
+    // Legacy Android hot-plug: the connected gamepad list, re-read every `SAFE_EVERY`; a device that went away
+    // releases everything the event pad holds.
     fn refresh_pads(&mut self) {}
 
     // The one fullscreen owner: F11 / Alt+Enter, the launcher's Fullscreen box and the game's restart land here.
     // Setup / Error: the box follows and is saved with the other edits on Play; otherwise port.cfg is written now and
-    // the game's th08.cfg window mode follows. The web window cannot go fullscreen: the mode stays windowed.
+    // the game's th08.cfg window mode follows.
     fn set_fullscreen(&mut self, on: bool) {
         {
             self.display.fullscreen = on;
@@ -832,7 +793,7 @@ impl App {
                 if let WindowEvent::Resized(s) = ev {
                     ui.gfx.resize(s.width, s.height);
                 }
-                // A touch stands in for Shift on touch screens (no keyboard at start on Android).
+                // A touch stands in for Shift on touch screens (no keyboard at start on legacy Android).
                 let shift = match &ev {
                     WindowEvent::Touch(t) => t.phase == winit::event::TouchPhase::Started,
                     WindowEvent::ModifiersChanged(m) => m.state().shift_key(),
@@ -876,7 +837,7 @@ impl App {
                 .window()
                 .request_inner_size(winit::dpi::LogicalSize::new(640.0 * k, 480.0 * k));
         }
-        // Native: the `game_dir` row; web: the source given at start.
+        // Native: the `game_dir` row; legacy web: the source given at start.
         let source = self.source.clone().unwrap_or_else(|| {
             crate::sources::native(s.game_dir.clone().expect("Play needs a game folder"))
         });
@@ -976,18 +937,6 @@ impl App {
             open_began.elapsed().as_micros() - built,
         );
         self.window().request_redraw();
-    }
-
-    // The event-fed pad's stick / hat moves the port menu's focus (Android).
-    fn menu_pad_axes(&mut self) {
-        let window = self.window().clone();
-        if let Shell::PortMenu(r, menu) = &mut self.shell
-            && let Some(h) = r.ctx.host_as::<crate::platform::AppHost>()
-            && menu.pad_axes(h.joystick.events.state.axis)
-        {
-            transition::input();
-            window.request_redraw();
-        }
     }
 
     // Resume: the menu's GPU objects go, the pacer deadline restarts at now (the time in the menu is not caught up).
@@ -1179,7 +1128,7 @@ impl App {
                     }
                 }
             }
-            // Android Back (button, gesture, a pad's Back key): one X pulse in menus, one Esc pulse in play and in the
+            // Legacy Android Back (button, gesture, a pad's Back key): one X pulse in menus, one Esc pulse in play and in the
             // pause menu, through the touch source so replays record it like a key.
             WindowEvent::KeyboardInput { event, .. } if is_back(&event) => {
                 if event.state == ElementState::Pressed && !event.repeat {
@@ -1187,7 +1136,7 @@ impl App {
                     self.back(el);
                 }
             }
-            // Gamepad buttons (Android keycodes): Select opens the port menu in a stage.
+            // Gamepad buttons (legacy Android keycodes): Select opens the port menu in a stage.
             WindowEvent::KeyboardInput { event, .. } if pad_button(&event).is_some() => {
                 let i = pad_button(&event).expect("pad button");
                 let down = event.state == ElementState::Pressed;
@@ -1280,7 +1229,7 @@ impl App {
     }
 }
 
-// After a game frame: gamepad use hides the touch overlay; a gilrs Select (in a stage) or the touch MENU control
+// After a game frame: gamepad use hides the touch overlay; a joystick Select (in a stage) or the touch MENU control
 // asks for the port menu.
 fn pad_frame(r: &mut Running) -> bool {
     let stage = in_stage(r);
@@ -1296,7 +1245,7 @@ fn pad_frame(r: &mut Running) -> bool {
     menu
 }
 
-// The gamepad button index of an Android gamepad keycode event.
+// The gamepad button index of a legacy Android gamepad keycode event.
 fn pad_button(e: &winit::event::KeyEvent) -> Option<usize> {
     match e.physical_key {
         PhysicalKey::Unidentified(winit::keyboard::NativeKeyCode::Android(c)) => {
@@ -1347,7 +1296,7 @@ fn refresh_overlays(r: &mut Running, (lang, _): (crate::i18n::Lang, bool)) {
     }
     let g = gfx(&mut r.ctx);
     g.hud = Some(Box::new(TransportOverlay::new(new_lang)));
-    let touch = || -> Box<dyn th08_render::gfx::Overlay> { Box::new(TouchOverlay::new(new_lang)) };
+    let touch = || -> Box<dyn crate::render::gfx::Overlay> { Box::new(TouchOverlay::new(new_lang)) };
     if g.overlay.is_some() {
         g.overlay = Some(touch());
     }
@@ -1380,10 +1329,10 @@ fn is_user_input(ev: &WindowEvent) -> bool {
 
 // In a stage (scene game): where pad Select and a resume from the background open the port menu.
 fn in_stage(r: &Running) -> bool {
-    r.ctx.w.game.scene == th08_core::types::SceneId::Game
+    r.ctx.w.game.scene == crate::core::types::SceneId::Game
 }
 
-// `pause_unfocused`: focus loss in a stage opens the port menu (Android: notification shade, split screen, dialogs).
+// `pause_unfocused`: focus loss in a stage opens the port menu (legacy Android: notification shade, split screen, dialogs).
 fn pauses_unfocused(r: &Running) -> bool {
     r.settings.pause_unfocused && !r.settings.is_tool_run() && in_stage(r)
 }
@@ -1400,8 +1349,8 @@ fn is_back(e: &winit::event::KeyEvent) -> bool {
 // Closing the window mid-game: score.dat is written from a World clone (play time, card history, unlocks since the
 // last save point). Tool `replay_save`: the recording is still written.
 fn close(r: &mut Running, el: &ActiveEventLoop) {
-    if r.ctx.core.replay_save.is_some() && r.ctx.w.game.scene == th08_core::types::SceneId::Game {
-        th08_core::replay::finish(&mut r.ctx);
+    if r.ctx.core.replay_save.is_some() && r.ctx.w.game.scene == crate::core::types::SceneId::Game {
+        crate::core::replay::finish(&mut r.ctx);
     }
     close_save(r);
     el.exit();
@@ -1503,7 +1452,7 @@ fn frame(r: &mut Running, window: &Window) -> Frame {
         sim_vsync(r.vsync_epoch, f64::from(hz));
     }
     pace_log(r, now);
-    th08_core::ascii::apply_pending_captures(&mut r.ctx.w.anm, &mut r.ctx.rec);
+    crate::core::ascii::apply_pending_captures(&mut r.ctx.w.anm, &mut r.ctx.rec);
     window.request_redraw();
     Frame::Continue
 }
@@ -1643,7 +1592,7 @@ fn quit_step(r: &mut Running) {
 // A replay (not an attract demo) is playing.
 fn replay_active(ctx: &Ctx) -> bool {
     let g = &ctx.w.game;
-    g.replay() && g.rpy.is_some() && !g.has(th08_core::gamemgr::GameFlags::DEMO)
+    g.replay() && g.rpy.is_some() && !g.has(crate::core::gamemgr::GameFlags::DEMO)
 }
 
 // Playback started: the transport starts at the `replay_rate` setting; ended: back to 1× and the final score logged.
@@ -1689,8 +1638,8 @@ fn apply_transport(r: &mut Running, now: Instant) {
 
 // Live practice (stage or spell practice): slow motion may be set in a stage and stays through retry,
 // reload and the next stage.
-fn practice_live(g: &th08_core::gamemgr::Game, set: bool) -> bool {
-    use th08_core::types::SceneId;
+fn practice_live(g: &crate::core::gamemgr::Game, set: bool) -> bool {
+    use crate::core::types::SceneId;
     let scene_ok = if set {
         g.scene == SceneId::Game
     } else {
@@ -1953,7 +1902,7 @@ fn update_overlay(ctx: &mut Ctx) {
     }
 }
 
-// gilrs pump interval while the port menu is open.
+// Joystick pump interval while the port menu is open.
 const PAD_PUMP: std::time::Duration = std::time::Duration::from_millis(50);
 
 // Safe-area re-read interval on redraws (`App::refresh_safe`, `App::refresh_pads`).
@@ -1964,8 +1913,8 @@ const SAFE_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
 const AUTO_WAIT: std::time::Duration = std::time::Duration::from_millis(500);
 
 fn draw_loading(window: &Window, gfx: &mut Gfx, settings: &Settings) {
-    use th08_ui::scene::{Color, Face, Rect, Scene, Text};
-    use th08_ui::text::Measure;
+    use crate::ui::scene::{Color, Face, Rect, Scene, Text};
+    use crate::ui::text::Measure;
     let size = window.inner_size();
     gfx.resize(size.width, size.height);
     let (w, h) = gfx.surface_size();
@@ -2057,13 +2006,13 @@ pub fn run(source: Source, s: Settings) {
     run_app(Some(source), s, false);
 }
 
-// Game window that shows the launcher screen first. Native: `source` None (the folder comes from the screen); web:
-// the files picked in the page.
+// Game window that shows the launcher screen first. Native: `source` None (the folder comes from the screen);
+// legacy web: the files picked in the page.
 pub fn run_launcher(source: Option<Source>, s: Settings) {
     run_app(source, s, true);
 }
 
-// Android: the game on the NativeActivity's event loop, never a settings screen: the Compose launcher is the only one,
+// Runs the app on the winit event loop.
 fn run_app(source: Option<Source>, s: Settings, launcher: bool) {
     let el = EventLoop::<UserEvent>::with_user_event()
         .build()
@@ -2072,7 +2021,7 @@ fn run_app(source: Option<Source>, s: Settings, launcher: bool) {
 }
 
 fn run_on(el: EventLoop<UserEvent>, source: Option<Source>, s: Settings, launcher: bool) {
-    let mut app = App::new(&el, source, s, launcher);
+    let mut app = App::new(source, s, launcher);
     el.run_app(&mut app).expect("run");
 }
 
@@ -2081,7 +2030,7 @@ fn gfx(ctx: &mut Ctx) -> &mut Gfx {
     gfx_rec(ctx).0
 }
 
-fn gfx_rec(ctx: &mut Ctx) -> (&mut Gfx, &mut th08_core::drawlist::Recorder) {
+fn gfx_rec(ctx: &mut Ctx) -> (&mut Gfx, &mut crate::core::drawlist::Recorder) {
     let g = ctx
         .renderer
         .as_any_mut()
@@ -2091,8 +2040,8 @@ fn gfx_rec(ctx: &mut Ctx) -> (&mut Gfx, &mut th08_core::drawlist::Recorder) {
 }
 
 // `TH08_DRAWLOG` in the game: plain text only (`.xz` logs are written by the tools, which own liblzma).
-fn open_drawlog(v: &str) -> Option<th08_core::drawfmt::Writer> {
-    let (path, range) = th08_core::drawfmt::parse_spec(v);
+fn open_drawlog(v: &str) -> Option<crate::core::drawfmt::Writer> {
+    let (path, range) = crate::core::drawfmt::parse_spec(v);
     if path.ends_with(".xz") {
         log::error!(
             "TH08_DRAWLOG={path}: the game writes plain text; use the session / drawrun tools for .xz logs"
@@ -2100,7 +2049,7 @@ fn open_drawlog(v: &str) -> Option<th08_core::drawfmt::Writer> {
         return None;
     }
     match std::fs::File::create(path) {
-        Ok(f) => Some(th08_core::drawfmt::Writer::stream(
+        Ok(f) => Some(crate::core::drawfmt::Writer::stream(
             Box::new(std::io::BufWriter::new(f)),
             range,
         )),
@@ -2160,11 +2109,11 @@ mod tests {
 
     // A `Running` over the game files that plays demo 0's record as an ordinary replay; None without TH08_DIR.
     fn running(tag: &str) -> Option<Running> {
-        let dir = th08_testkit::need(crate::settings::test_game_dir(), th08_testkit::NO_DATA)?;
+        let dir = crate::testkit::need(crate::settings::test_game_dir(), crate::testkit::NO_DATA)?;
         let src = crate::sources::native(dir);
         let base = crate::settings::get().clone();
         let load = |s: &Settings| {
-            let io = s.tool_io(th08_core::drawlist::NullRenderer, &src);
+            let io = s.tool_io(crate::core::drawlist::NullRenderer, &src);
             pollster::block_on(Ctx::load_with(src.clone(), io, s.core(), false)).unwrap()
         };
         let bytes = load(&base).archive.read("demorpy0.rpy").unwrap();
@@ -2205,13 +2154,13 @@ mod tests {
     // `<save dir>/screenshots/`, equal to the frame `capture` renders; the window-size variant scales it.
     #[test]
     fn screenshot_saves_frame() {
-        let Some(dir) = th08_testkit::need(crate::settings::test_game_dir(), th08_testkit::NO_DATA)
+        let Some(dir) = crate::testkit::need(crate::settings::test_game_dir(), crate::testkit::NO_DATA)
         else {
             return;
         };
-        let Some(g) = th08_testkit::need(
+        let Some(g) = crate::testkit::need(
             pollster::block_on(Gfx::headless()).ok(),
-            th08_testkit::NO_GPU,
+            crate::testkit::NO_GPU,
         ) else {
             return;
         };
@@ -2295,7 +2244,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&saves);
         std::fs::create_dir_all(&saves).unwrap();
         s.save_dir = Some(saves.clone());
-        let mut io = s.tool_io(th08_core::drawlist::NullRenderer, &src);
+        let mut io = s.tool_io(crate::core::drawlist::NullRenderer, &src);
         io.host = s.app_host();
         let ctx = pollster::block_on(Ctx::load_with(src.clone(), io, s.core(), true)).unwrap();
         let r = Running {
@@ -2323,7 +2272,7 @@ mod tests {
 
     #[test]
     fn quit_to_title() {
-        let Some(dir) = th08_testkit::need(crate::settings::test_game_dir(), th08_testkit::NO_DATA)
+        let Some(dir) = crate::testkit::need(crate::settings::test_game_dir(), crate::testkit::NO_DATA)
         else {
             return;
         };
@@ -2337,7 +2286,7 @@ mod tests {
             step(&mut r);
         }
         let scene = |r: &Running| r.ctx.w.game.scene;
-        assert_eq!(scene(&r), th08_core::types::SceneId::Game);
+        assert_eq!(scene(&r), crate::core::types::SceneId::Game);
         assert!(crate::platform::quittitle::available(&r.ctx.w));
         let score = || std::fs::read(saves.join("score.dat")).ok();
         let before = score();
@@ -2353,7 +2302,7 @@ mod tests {
         assert!(paused, "the pause menu never opened");
         assert_eq!(
             scene(&r),
-            th08_core::types::SceneId::Menu,
+            crate::core::types::SceneId::Menu,
             "after {n} frames"
         );
         assert!(!crate::platform::quittitle::available(&r.ctx.w));
@@ -2365,11 +2314,11 @@ mod tests {
         for _ in 0..120 {
             step(&mut r);
         }
-        assert_eq!(scene(&r), th08_core::types::SceneId::Menu);
+        assert_eq!(scene(&r), crate::core::types::SceneId::Menu);
         // The pause-menu quit saves (Result_Register(2)): only the PLST play statistics (15 §2.9) and the
         // container header may differ; scores, clears and card history stay as they were.
-        let old = th08_formats::scoredat::decode_container(&before.unwrap()).unwrap();
-        let new = th08_formats::scoredat::decode_container(&score().unwrap()).unwrap();
+        let old = crate::formats::scoredat::decode_container(&before.unwrap()).unwrap();
+        let new = crate::formats::scoredat::decode_container(&score().unwrap()).unwrap();
         assert_eq!(old.len(), new.len());
         let plst = old.windows(4).position(|w| w == b"PLST").unwrap();
         let header = old.windows(4).position(|w| w == b"HSCR").unwrap();
@@ -2386,8 +2335,8 @@ mod tests {
     // starts the run again (12 §3 state 10: scene 10 / 11, back in the stage scene within the frame).
     #[test]
     fn retry_restarts() {
-        use th08_core::types::SceneId;
-        let Some(dir) = th08_testkit::need(crate::settings::test_game_dir(), th08_testkit::NO_DATA)
+        use crate::core::types::SceneId;
+        let Some(dir) = crate::testkit::need(crate::settings::test_game_dir(), crate::testkit::NO_DATA)
         else {
             return;
         };
@@ -2401,7 +2350,7 @@ mod tests {
             step(&mut r);
         }
         let scene = |r: &Running| r.ctx.w.game.scene;
-        assert_eq!(scene(&r), th08_core::types::SceneId::Game);
+        assert_eq!(scene(&r), crate::core::types::SceneId::Game);
         r.quit = Some(crate::platform::quittitle::Quit::new(
             crate::platform::quittitle::Exit::Retry,
         ));
@@ -2428,9 +2377,9 @@ mod tests {
     fn scene_card_retry_and_quit() {
         use crate::menu_model::{Effect, Item};
         use crate::platform::portmenu::{Shot, scene_check};
-        use th08_core::types::SceneId;
-        use th08_render::gfx::SafeArea;
-        let Some(dir) = th08_testkit::need(crate::settings::test_game_dir(), th08_testkit::NO_DATA)
+        use crate::core::types::SceneId;
+        use crate::render::gfx::SafeArea;
+        let Some(dir) = crate::testkit::need(crate::settings::test_game_dir(), crate::testkit::NO_DATA)
         else {
             return;
         };
@@ -2486,7 +2435,7 @@ mod tests {
         (
             w.frame,
             w.skip_counter,
-            th08_core::trace::demo_sample(&r.ctx, 0),
+            crate::core::trace::demo_sample(&r.ctx, 0),
         )
     }
 
@@ -2510,7 +2459,7 @@ mod tests {
             present(&mut a, 1, 1);
             want.push(state(&a));
         }
-        assert!(replay_active(&a.ctx) && a.ctx.w.game.scene == th08_core::types::SceneId::Game);
+        assert!(replay_active(&a.ctx) && a.ctx.w.game.scene == crate::core::types::SceneId::Game);
         for k in 0..N / 4 {
             present(&mut b, 1, 4);
             assert_eq!(state(&b), want[4 * k + 3], "4× batch {k}");
@@ -2539,7 +2488,7 @@ mod tests {
     // The start-up load yields to the event loop: a no-op-waker poll comes back pending before it is ready.
     #[test]
     fn yield_now_is_pending_once() {
-        let mut f = std::pin::pin!(th08_core::assets::yield_now());
+        let mut f = std::pin::pin!(crate::core::assets::yield_now());
         let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
         assert!(f.as_mut().poll(&mut cx).is_pending());
         assert!(f.as_mut().poll(&mut cx).is_ready());
@@ -2554,7 +2503,7 @@ mod tests {
         for _ in 0..900 {
             present(&mut r, 1, 1);
         }
-        assert_eq!(r.ctx.w.game.scene, th08_core::types::SceneId::Game);
+        assert_eq!(r.ctx.w.game.scene, crate::core::types::SceneId::Game);
         let before = state(&r);
         let rng = r.ctx.w.rng.clone();
         // Test loads skip the save files; a real run writes them, so this one does too.
@@ -2580,8 +2529,8 @@ mod tests {
     // and never offered for a normal run or a replay.
     #[test]
     fn practice_slow_scope() {
-        use th08_core::gamemgr::{Game, GameFlags};
-        use th08_core::types::SceneId;
+        use crate::core::gamemgr::{Game, GameFlags};
+        use crate::core::types::SceneId;
         let mut g = Game::default();
         g.scene = SceneId::Game;
         assert!(!practice_live(&g, true));

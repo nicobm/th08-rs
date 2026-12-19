@@ -1,6 +1,6 @@
 //! Keyboard remapping: one settings row per game input over the Input_Poll DIK default table (11 §7, 0x43D970).
 
-use th08_core::input::*;
+use crate::core::input::*;
 use winit::keyboard::KeyCode;
 
 // The keys a row may hold, by W3C `code` name; port-only keys (F1–F12, Alt, the system keys) are not bindable.

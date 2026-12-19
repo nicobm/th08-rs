@@ -8,7 +8,7 @@ use crate::settings_store::{Row, SettingsStore, row_ctl, row_input};
 use crate::theme;
 use std::path::Path;
 use std::path::PathBuf;
-use th08_render::gfx::{Gfx, SafeArea};
+use crate::render::gfx::{Gfx, SafeArea};
 use winit::event::WindowEvent;
 use winit::keyboard::KeyCode;
 use winit::window::Window;
@@ -30,7 +30,7 @@ pub fn short_version() -> &'static str {
 
 // A game folder holds th08.dat or its repacked th08.pak (any letter case).
 pub fn is_game_dir(dir: &Path) -> bool {
-    th08_core::content::CONTENT_FILES
+    crate::core::content::CONTENT_FILES
         .iter()
         .any(|n| crate::sources::find_file(dir, n).is_file())
 }
@@ -226,8 +226,8 @@ fn folder_dialog() -> Option<PathBuf> {
         .pick_folder()
 }
 
-// Where the game files come from: the `game_dir` row (native), the files picked in the web page, or the APK's
-// bundled assets (Android).
+// Where the game files come from: the `game_dir` row (native), legacy web selected files, or legacy Android
+// bundled assets.
 pub enum Folder {
     Native,
     Web(Vec<String>),
@@ -418,7 +418,7 @@ impl Model {
                 let v = self.game_dir();
                 !v.is_empty() && is_game_dir(Path::new(&v))
             }
-            Folder::Web(names) => th08_core::content::has_content(names),
+            Folder::Web(names) => crate::core::content::has_content(names),
         }
     }
 
@@ -720,7 +720,7 @@ impl Model {
 
     // Export / Import of score.dat, th08.cfg, replays and the player rows of port.cfg (saves.rs); shown on the settings
     // screen only, so never while the game runs.
-    // `poll_saves` takes the web import picker's zip once it arrives.
+    // `poll_saves` takes the legacy web import picker's zip once it arrives.
     fn poll_saves(&mut self, ui: &egui::Ui, lang: Lang) {
         let _ = (ui, lang);
     }
@@ -950,7 +950,7 @@ fn installed_ui(
 fn server_ui(
     ui: &mut egui::Ui,
     lang: Lang,
-    list: &[th08_thcrap::manage::ServerLang],
+    list: &[crate::thcrap::manage::ServerLang],
     tr: &Tr,
     can_install: bool,
 ) -> Option<(bool, String)> {
@@ -965,7 +965,7 @@ fn server_ui(
                 .striped(true)
                 .spacing([12.0, 3.0])
                 .show(ui, |ui| {
-                    let mut shown: Vec<&th08_thcrap::manage::ServerLang> = list
+                    let mut shown: Vec<&crate::thcrap::manage::ServerLang> = list
                         .iter()
                         .filter(|l| {
                             f.is_empty() || l.id.contains(&f) || l.title.to_lowercase().contains(&f)
@@ -1707,8 +1707,8 @@ mod tests {
         assert!(!is_game_dir(&d));
         std::fs::write(d.join("TH08.PAK"), b"").unwrap();
         assert!(is_game_dir(&d));
-        assert!(th08_core::content::has_content(&["thbgm.pak", "th08.pak"]));
-        assert!(!th08_core::content::has_content(&[
+        assert!(crate::core::content::has_content(&["thbgm.pak", "th08.pak"]));
+        assert!(!crate::core::content::has_content(&[
             "thbgm.pak",
             "thbgm.dat"
         ]));

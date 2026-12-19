@@ -3,9 +3,9 @@
 use super::touch::{Ctl, Screen, TouchView};
 use crate::i18n::{self, Lang};
 use crate::transport::Action;
-use th08_render::gfx::{Overlay, OverlayLayout};
-use th08_ui::scene::{Color, Face, Polygon, Rect, Ring, Round, Scene, Text};
-use th08_ui::text::{LineMetrics, Measure, wrap_lines};
+use crate::render::gfx::{Overlay, OverlayLayout};
+use crate::ui::scene::{Color, Face, Polygon, Rect, Ring, Round, Scene, Text};
+use crate::ui::text::{LineMetrics, Measure, wrap_lines};
 
 pub(crate) fn label(lang: Lang, c: Ctl, s: Screen) -> &'static str {
     let id = match (c, s) {
@@ -269,7 +269,7 @@ fn input_shapes(
     lang: Lang,
     measure: &dyn Measure,
 ) {
-    use th08_core::input::{BOMB, DOWN, FOCUS, LEFT, PAUSE, RIGHT, SHOT, UP};
+    use crate::core::input::{BOMB, DOWN, FOCUS, LEFT, PAUSE, RIGHT, SHOT, UP};
     let a = v.opacity;
     let u = (safe[3] / 32.0).clamp(10.0, 36.0);
     let (w, h) = (u * 9.6, u * 3.4);

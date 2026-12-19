@@ -2,8 +2,8 @@
 
 use std::sync::mpsc;
 use std::time::Duration;
-use th08_core::gamemgr::{Game, GameFlags};
-use th08_core::types::SceneId;
+use crate::core::gamemgr::{Game, GameFlags};
+use crate::core::types::SceneId;
 
 pub const DISCORD_APP_ID: &str = "1568337388198035587";
 // Discord accepts one activity update per 15 s.
@@ -494,15 +494,15 @@ mod tests {
     // fake sink gets through the limiter at 60 fps of fake time.
     #[test]
     fn replay_presence_sequence() {
-        use th08_core::game::Ctx;
-        let Some(dir) = th08_testkit::need(crate::settings::test_game_dir(), th08_testkit::NO_DATA)
+        use crate::core::game::Ctx;
+        let Some(dir) = crate::testkit::need(crate::settings::test_game_dir(), crate::testkit::NO_DATA)
         else {
             return;
         };
         let src = crate::sources::native(dir);
         let base = crate::settings::get().clone();
         let load = |s: &crate::settings::Settings| {
-            let io = s.tool_io(th08_core::drawlist::NullRenderer, &src);
+            let io = s.tool_io(crate::core::drawlist::NullRenderer, &src);
             pollster::block_on(Ctx::load_with(src.clone(), io, s.core(), false)).unwrap()
         };
         let tmp = std::env::temp_dir().join(format!("th08_discord_{}", std::process::id()));
@@ -549,7 +549,7 @@ mod tests {
                 break;
             }
             was_replay |= replay;
-            if !matches!(ctx.calc(), th08_core::task::Flow::Continue) {
+            if !matches!(ctx.calc(), crate::core::task::Flow::Continue) {
                 break;
             }
         }

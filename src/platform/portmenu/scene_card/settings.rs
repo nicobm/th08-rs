@@ -4,7 +4,7 @@ use super::*;
 use crate::i18n;
 use crate::menu_model::{Cursor, ListGeometry, Target};
 use crate::settings::Group;
-use th08_ui::wrap::unbreakable;
+use crate::ui::wrap::unbreakable;
 
 const ROWS: u32 = 0x10000;
 const TABS: u32 = 0x20000;

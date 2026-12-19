@@ -4,7 +4,7 @@
 
 A **pure-Rust** implementation of **Touhou 08 (`東方永夜抄 ～ Imperishable Night`, version 1.00d)** — translated from the original decompiled code of [GensokyoClub/th08](https://github.com/GensokyoClub/th08) and forked from [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs) — being streamlined onto the same **64-bit Linux, Wayland-only, pure safe Rust** philosophy as [nicobm/th06-rs](https://github.com/nicobm/th06-rs) and [nicobm/th07-rs](https://github.com/nicobm/th07-rs).
 
-The repository already delivers a **bit-exact** Rust implementation of the full game (all stages including Extra, all 12 shot types, bombs, Last Spells, spell cards, dialogue, night clock, endings, Music Room, and BGM, verified against 1,010 community replays). This fork's goal is to strip out all non-Rust code and non-Linux targets (Windows, Android, WebAssembly, X11, C/C++ probes and build scripts) so that `th08-rs` runs exclusively as a **native 64-bit Linux Wayland application** with Vulkan/OpenGL (`wgpu`), pure-Rust audio, zero C/C++ game code, and `#![forbid(unsafe_code)]`.
+The repository already delivers a **bit-exact** Rust implementation of the full game (all stages including Extra, all 12 shot types, bombs, Last Spells, spell cards, dialogue, night clock, endings, Music Room, and BGM, verified against 1,010 community replays). This fork's goal is to strip out all non-Rust code and non-Linux targets (Windows, Android, WebAssembly, X11, C/C++ probes and build scripts) so that `th08-rs` runs exclusively as a **native 64-bit Linux Wayland application** with Vulkan/OpenGL (`wgpu`), pure-Rust audio and gamepad backends, and zero C/C++ game code.
 
 > **Important:** This repository contains **no game data or copyrighted assets**. You must legally own a copy of *Touhou Eiyashou ~ Imperishable Night* (v1.00d, original Japanese edition) by Team Shanghai Alice and supply your own game files (`th08.dat` and `thbgm.dat`).
 
@@ -17,11 +17,7 @@ cargo build --release --bin th08
 cargo run --release -- "/path/to/TH08 - Imperishable Night"
 ```
 
-If `libudev-dev` is not installed on your system, build without the optional `gilrs` Linux gamepad feature:
-
-```bash
-cargo build --release --bin th08 --no-default-features
-```
+The default build needs no C audio, gamepad, or windowing libraries: audio uses pure-Rust `oxisound-pulse` and gamepads use the Linux `/dev/input/js*` ABI directly.
 
 ## Index
 
@@ -44,9 +40,9 @@ cargo build --release --bin th08 --no-default-features
 
 It preserves:
 
-- **Bit-exact 2004 gameplay logic**: deterministic `World` state, pinned floating-point math (`th08-core/src/fmath.rs`), frame-by-frame and RNG-call-by-RNG-call parity with the original v1.00d executable (verified upstream across demos, recorded sessions, and 1,010 community `.rpy` replays).
-- **2004 on-disk binary formats**: `th08.dat` / `thbgm.dat` archives, `.ANM` / `.STD` / `.ECL` / `.MSG` parsers, `.rpy` replays, `score.dat`, and `th08.cfg` — all isolated inside the pure-Rust `th08-formats` crate with no IO or `unsafe`.
-- **Decoupled core architecture**: `th08-core` has zero dependency on windowing, GPU, audio devices, or the filesystem; rendering is recorded as command lists (`th08-out`) executed by `th08-render` (`wgpu`).
+- **Bit-exact 2004 gameplay logic**: deterministic `World` state, pinned floating-point math (`src/core/fmath.rs`), frame-by-frame and RNG-call-by-RNG-call parity with the original v1.00d executable (verified upstream across demos, recorded sessions, and 1,010 community `.rpy` replays).
+- **2004 on-disk binary formats**: `th08.dat` / `thbgm.dat` archives, `.ANM` / `.STD` / `.ECL` / `.MSG` parsers, `.rpy` replays, `score.dat`, and `th08.cfg` — isolated in the pure-Rust `src/formats` module with no IO or `unsafe`.
+- **Decoupled core architecture**: `src/core` has zero dependency on windowing, GPU, audio devices, or the filesystem; rendering is recorded as command lists (`src/out`) and executed by `src/render` (`wgpu`).
 
 ### Fork Alignment Roadmap (matching `th06-rs` & `th07-rs`)
 
@@ -57,8 +53,8 @@ This fork is being reorganized to match the same principles as `th06-rs` and `th
 | Display server | **Wayland-only** (`winit` & `egui-winit` with X11 disabled) | **Done** |
 | Non-Rust directories | `android/`, `web/`, `re/`, `packaging/`, `vendor/` removed; icons moved to `assets/` | **Done** |
 | Non-Linux targets | `Cargo.toml` stripped of Windows/Android/Wasm deps; `build.rs` & `rust-toolchain.toml` removed | **Done** |
-| Platform source cleanup | All `android`, `wasm32`, `windows`, and `macos` `#[cfg]` blocks removed across `src/`, `crates/`, and `tools/` | **Done** |
-| Safety | **0 `unsafe` in `src/`** (1 SSE tool line left in `th08-tools`) | **`#![forbid(unsafe_code)]`** + `#![deny(clippy::unwrap_used, clippy::panic)]` |
+| Platform source cleanup | All `android`, `wasm32`, `windows`, and `macos` `#[cfg]` blocks removed across `src/` and `tools/` | **Done** |
+| Safety | The library, core, out and formats modules enforce `#![forbid(unsafe_code)]`; two documented `unsafe` blocks remain in bins (`rsqrt_table` SSE, `th08` `FONTCONFIG_FILE`) | Keep unsafe limited to those documented platform/tool boundaries |
 | Audio backend | **100% pure-Rust `oxisound-pulse`** (no `alsa-lib`, no `libpulse`, no `cpal`) | **Done** |
 | Gamepad backend | **100% pure-Rust Linux `/dev/input/js*`** plug-and-play reader (no `gilrs`, no `libudev`) | **Done** |
 | CLI & install | Runs directly with game folder argument; launcher UI (`egui`) | Rootless `~/.local` `verify` / `install` workflow + desktop entry & SVG icon |
@@ -70,7 +66,7 @@ This fork is being reorganized to match the same principles as `th06-rs` and `th
 
 - **Language:** Rust (Edition 2024).
 - **Windowing & Input:** `winit` 0.30 (Wayland-only via `wayland`, `wayland-dlopen`, `wayland-csd-adwaita`, `rwh_06`; no X11, with automatic CJK+Latin font selection for GNOME/Adwaita CSD window titles rendering `東方永夜抄　～ Imperishable Night. ver 1.00d`).
-- **Graphics:** `wgpu` 30 executing `th08-out` draw command lists on Vulkan / OpenGL (with `egui-wgpu` for the launcher UI).
+- **Graphics:** `wgpu` 30 executing `src/out` draw command lists on Vulkan / OpenGL (with `egui-wgpu` for the launcher UI).
 - **Audio:** Non-blocking **100% pure-Rust** stereo mixer backed by [`oxisound`](https://crates.io/crates/oxisound) (`oxisound-pulse`), speaking the native PulseAudio/PipeWire IPC protocol directly over Unix sockets with zero C audio libraries (`no alsa-lib`, `no libpulse`, `no cpal`).
 - **Gamepad:** **100% pure-Rust** plug-and-play Linux `/dev/input/js*` reader using non-blocking `std::fs` (zero `gilrs`, zero `libudev`, zero `unsafe`).
 - **Formats & Utilities:** `image` (PNG/JPEG), `zip`, `toml`, `serde_json`, `clap`, `rfd`, `hound`.
@@ -79,33 +75,36 @@ This fork is being reorganized to match the same principles as `th06-rs` and `th
 
 ## 3. Project Layout
 
-Current workspace layout (as forked from `kauri-off/th08-rs`):
+Single-package layout (aligned with `th06-rs` and `th07-rs`):
 
 ```text
 th08-rs/
-├── Cargo.toml             # Workspace manifest (package `th08`, v0.2.1)
+├── Cargo.toml             # Package manifest (`th08`, v0.2.1; library, 19 binaries and tests)
 ├── Cargo.lock             # Pinned dependency lockfile
+├── clippy.toml            # Core floating-point and interior-mutability lint restrictions
 ├── LICENSE                # GPL-3.0-or-later License
 ├── assets/
 │   └── th08-rs.svg        # Scalable launcher icon
 ├── specs/                 # 17 behavioral specifications (source of truth for game logic)
 ├── docs/                  # Architecture notes, status, decisions & playing guide
-├── crates/
-│   ├── th08-formats/      # Parsers & writers for original formats (archive, ANM, ECL, STD, MSG, replay, score.dat)
-│   ├── th08-out/          # Shared draw/resource/text command lists & draw log format
-│   ├── th08-core/         # Pure deterministic game logic (`World`, `Ctx`, `fmath`, emits)
-│   ├── th08-render/       # `wgpu` renderer executing `th08-out` command lists + text rasterizing
-│   ├── th08-audio/        # Audio output executing `SoundCmd`s (`cpal`, WAV BGM, MIDI synth)
-│   ├── th08-thcrap/       # Translation pack builder (thpatch support)
-│   ├── th08-repack/       # `.dat` → `.pak` repacker
-│   ├── th08-replay/       # Headless replay/session runner (`th08-core` only)
-│   ├── th08-tools/        # Trace, draw-log & comparison utilities
-│   └── th08-testkit/      # Test helpers for data/GPU-dependent tests
-├── src/                   # `th08` binary: winit event loop, launcher, settings, Host & platform layer
-├── tools/                 # Pure-Rust tests & helpers (`port_cfg.rs`, `fmath_xplat/`)
+├── src/
+│   ├── lib.rs             # Crate root; exports all library modules
+│   ├── bin/               # `th08` game entry point plus 18 replay/format/viewer tools
+│   ├── formats/           # Parsers & writers for original formats (archive, ANM, ECL, STD, MSG, replay, score.dat)
+│   ├── out/               # Shared draw/resource/text command lists & draw log format
+│   ├── core/              # Pure deterministic game logic (`World`, `Ctx`, `fmath`, emits)
+│   ├── render/            # `wgpu` renderer executing `out` command lists + text rasterizing
+│   ├── audio/             # Audio output executing `SoundCmd`s (pure-Rust `oxisound-pulse`, WAV BGM, MIDI synth)
+│   ├── thcrap/            # Translation pack builder (thpatch support)
+│   ├── repack/            # `.dat` → `.pak` repacker
+│   ├── replay/            # Headless replay/session runner (core only)
+│   ├── tools/             # Trace, draw-log & comparison library support
+│   ├── testkit.rs         # Test helpers for data/GPU-dependent tests
+│   └── …                  # App, launcher, settings, platform, input, pacer, UI and save helpers
+├── tools/                 # Integration test (`port_cfg.rs`); pure-Rust helpers
 ```
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the crate dependency graph and frame pipeline.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the module dependency graph and frame pipeline.
 
 ---
 
@@ -130,11 +129,11 @@ The authentic v1.00d release of Touhou 08 is in **Japanese** (Shift-JIS). Provid
 - **Audio:** PipeWire or PulseAudio (standard on modern Linux desktops; pure-Rust `oxisound-pulse` needs zero C audio libraries).
 - **Game Data:** Your own legal copy of *Touhou 08 v1.00d* (see [Section 4](#4-required-game-assets-v100d-japanese)).
 
-### What Each Package Does (in plain language)
+### What Each Component Does (in plain language)
 
 Cargo manages all Rust libraries automatically, and **`th08-rs` requires zero C/C++ `-devel` packages (`alsa-lib-devel`, `libasound2-dev`, `libudev-dev`, `pkg-config`, SDL, X11 headers)** to compile.
 
-| Package | Needed For | What It Does |
+| Component | Needed For | What It Does |
 | :--- | :--- | :--- |
 | **`cargo` / `rust`** | Build | Downloads the pure-Rust crates and compiles `th08`. |
 | **`gcc`** *(+ `musl-dev` on Alpine)* | Build | Provides the standard system linker (`cc`/`ld`) that Cargo uses to produce the final Linux binary. No C/C++ game code is compiled. |
@@ -204,30 +203,28 @@ Both ergonomic **WASD + JKLI** and classic Touhou bindings are active simultaneo
 | Fast-forward dialogue (Skip) | `I` | `Left Ctrl` / `Right Ctrl` |
 | Pause (in-game) | `Esc` | — |
 
-**Gamepad support:** USB/Bluetooth gamepads are supported on Linux when built with the default `gamepad-linux` feature (`gilrs`).
+**Gamepad support:** USB/Bluetooth gamepads are supported on Linux through the pure-Rust `/dev/input/js*` reader, with no optional feature or `libudev` dependency.
 
 ---
 
 ## 7. Testing & Verification
 
-Workspace checks currently used in this repository:
+Package checks used in this repository:
 
 ```bash
 cargo fmt --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo check --all-features --all-targets
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test
 ```
 
-For full check levels, determinism verification (`tools/arch_check`, `tools/core_deps`, `tools/emit_rule`), and replay checks, see [CONTRIBUTING.md](CONTRIBUTING.md#checks) and [tools/README.md](tools/README.md).
-
-*Planned alignment:* enforce `#![forbid(unsafe_code)]`, `#![deny(clippy::unwrap_used, clippy::panic)]`, and `cargo audit` across the entire Linux-only workspace.
+For headless replay/session checks and tool usage, see [CONTRIBUTING.md](CONTRIBUTING.md#checks) and [tools/README.md](tools/README.md).
 
 ---
 
 ## 8. Troubleshooting
 
-- **Missing `libudev` when building on Linux:** Run with `--no-default-features` (or `--no-default-features --features discord`) to skip `gilrs`.
-- **Missing ALSA headers when building on Linux:** Install `alsa-lib-devel` (Fedora/Void), `libasound2-dev` (Debian/Ubuntu), or `alsa-lib-dev` (Alpine) until `cpal` is replaced with pure-Rust `oxisound-pulse`.
+- **Audio device unavailable:** The pure-Rust `oxisound-pulse` backend talks to PipeWire or PulseAudio over the user socket; make sure `XDG_RUNTIME_DIR` is set and a PipeWire/PulseAudio server is running.
 - **Wayland / XKB errors in minimal containers:** Launch the compiled binary directly on the host session instead of inside the build container.
 - **Additional docs:** See [docs/PLAYING.md](docs/PLAYING.md) and [docs/STATUS.md](docs/STATUS.md).
 

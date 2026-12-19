@@ -1,6 +1,6 @@
 //! Gamepad remapping: one settings row per game input over the physical pad buttons; the defaults leave th08.cfg in charge.
 
-use th08_core::input::*;
+use crate::core::input::*;
 
 // Physical pad input bit: 0–15 = the joystick's button order (South, East, West, North, LB, RB, LT, RT, Select,
 // Start, L3, R3, D-pad up / down / left / right), 16–21 = axes used as buttons.
@@ -221,11 +221,11 @@ impl PadMap {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use th08_core::config::Config;
+    use crate::core::config::Config;
 
     fn bits(m: &PadMap, phys: u32, axis: [i32; 2]) -> u16 {
         let (pad, word) = m.apply(phys, axis);
-        th08_core::input::joystick_bits(&Config::default(), &pad, &mut 0) | word
+        crate::core::input::joystick_bits(&Config::default(), &pad, &mut 0) | word
     }
 
     // The default rows are th08.cfg's default pad fields: buttons reach the game unchanged, the d-pad also steers.

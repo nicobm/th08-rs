@@ -21,7 +21,7 @@ choices never wrap. Selected word white, others dim, no box.
 
 **Narrow panes.** A row stacks its control under the label when a label piece is wider than the label column, or
 when the stepper with its widest word does not fit. A word is never broken inside; Japanese breaks only between BudouX
-phrases, with kinsoku (`th08-ui` `wrap.rs`).
+phrases, with kinsoku (`src/ui/wrap.rs`).
 
 **Targets.** Every tap target on touch is at least 48 dp tall; steppers, choices and tabs also 48 dp wide. Exception:
 the list's paging margin.
@@ -59,5 +59,4 @@ quick settings in the right; on touch Resume keeps its band and tick.
 
 Run `uishots --only=portmenu` to check Scene layouts across window sizes, scales and languages. Pass an output
 directory to render PNGs. Scene tests exercise pointer and key input, compact tabs, scroll, the editor and GPU
-resource reuse. `tools/android/menu_check` checks input-to-present transitions on an emulator. With
-`SCENE_SCROLL=1` it also checks compact tabs and scroll inertia.
+resource reuse. The former Android `menu_check` emulator harness and its `SCENE_SCROLL` hook have been removed.

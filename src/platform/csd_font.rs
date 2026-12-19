@@ -203,23 +203,17 @@ fn write_csd_fontconfig(base: &Path, font_path: &Path) -> Option<PathBuf> {
     Some(conf_path)
 }
 
-/// Points `FONTCONFIG_FILE` at a single verified CJK+Latin font for Wayland CSD
-/// window title bars. Must be called on the main thread before spawning threads
-/// or creating the `winit` event loop.
-pub fn configure(title: &str) {
+/// Writes a fontconfig file pointing at a single verified CJK+Latin font for
+/// Wayland CSD window title bars, returning its path for the caller to put in
+/// `FONTCONFIG_FILE` on the main thread before spawning threads or creating the
+/// `winit` event loop.
+pub fn configure(title: &str) -> Option<std::path::PathBuf> {
     if std::env::var_os("FONTCONFIG_FILE").is_some() || title.is_ascii() {
-        return;
+        return None;
     }
-    let Some(font_path) = find_cjk_latin_font(title) else {
-        return;
-    };
+    let font_path = find_cjk_latin_font(title)?;
     let base = std::env::temp_dir().join(format!("th08-csd-font-{}", std::process::id()));
-    if let Some(conf_path) = write_csd_fontconfig(&base, &font_path) {
-        // SAFETY: called once at process startup in `main` before any threads are spawned.
-        unsafe {
-            std::env::set_var("FONTCONFIG_FILE", &conf_path);
-        }
-    }
+    write_csd_fontconfig(&base, &font_path)
 }
 
 #[cfg(test)]

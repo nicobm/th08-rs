@@ -81,8 +81,8 @@ fn load_art(dir: std::path::PathBuf) -> std::sync::mpsc::Receiver<Option<egui::C
     std::thread::spawn(move || {
         let img = (|| {
             let src = crate::sources::native(dir);
-            let content = pollster::block_on(th08_core::content::Content::load(&src)).ok()?;
-            let view = th08_core::content::LogicView::new(content);
+            let content = pollster::block_on(crate::core::content::Content::load(&src)).ok()?;
+            let view = crate::core::content::LogicView::new(content);
             let bytes = view.present().read("title00.png").ok()?;
             let rgba = image::load_from_memory(&bytes).ok()?.to_rgba8();
             let (w, h) = rgba.dimensions();

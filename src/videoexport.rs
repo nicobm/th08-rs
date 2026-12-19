@@ -8,9 +8,9 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use th08_core::game::Ctx;
-use th08_core::types::SceneId;
-use th08_render::gfx::Gfx;
+use crate::core::game::Ctx;
+use crate::core::types::SceneId;
+use crate::render::gfx::Gfx;
 
 pub const FPS: u32 = 60;
 // Boot frames allowed before the playback must have started.
@@ -193,9 +193,9 @@ fn run(
     let src = crate::sources::native(dir.to_path_buf());
     let mut g = pollster::block_on(Gfx::headless())?;
     g.offscreen = true;
-    g.render_scale = th08_render::gfx::RenderScale::Fixed(o.scale);
-    g.blit_options = th08_render::gfx::BlitOptions {
-        filter: th08_render::gfx::ScaleFilter::Nearest,
+    g.render_scale = crate::render::gfx::RenderScale::Fixed(o.scale);
+    g.blit_options = crate::render::gfx::BlitOptions {
+        filter: crate::render::gfx::ScaleFilter::Nearest,
         ..Default::default()
     };
     if o.hitboxes != Hitboxes::Off {
@@ -205,20 +205,20 @@ fn run(
         let lang = crate::i18n::resolve(s.language);
         g.hud = Some(Box::new(TransportOverlay::new(lang)));
     }
-    let mut renderer: Box<dyn th08_core::drawlist::Renderer> = Box::new(g);
+    let mut renderer: Box<dyn crate::core::drawlist::Renderer> = Box::new(g);
     let overlay = s.mount_pack(renderer.as_mut());
-    let (audio, mut mix) = th08_audio::audio::Audio::offline(src.clone(), s.audio(), o.rate);
+    let (audio, mut mix) = crate::audio::audio::Audio::offline(src.clone(), s.audio(), o.rate);
     // No save dir: the game's own defaults (th08.cfg, score.dat) and nothing written.
     let mut host = crate::platform::ToolHost::new(crate::platform::Storage::new(None));
     host.clock.set_virtual(true);
-    let io = th08_core::game::Io {
+    let io = crate::core::game::Io {
         renderer,
         audio: Box::new(audio),
         host: Box::new(host),
         drawlog: None,
         overlay,
     };
-    let core = th08_core::coreconfig::CoreConfig {
+    let core = crate::core::coreconfig::CoreConfig {
         font: s.font.clone(),
         ..Default::default()
     };
@@ -227,7 +227,7 @@ fn run(
         Source::File(p) => (read_replay(p)?, None),
         Source::Demo(n) => (ctx.archive.read(&format!("demorpy{n}.rpy"))?, Some(*n)),
     };
-    let r = th08_core::replay::parse(&bytes, ctx.w.game.ver_list.get())?;
+    let r = crate::core::replay::parse(&bytes, ctx.w.game.ver_list.get())?;
     if let Some(st) = o.stage {
         anyhow::ensure!(
             r.stages.get(st).is_some_and(Option::is_some),
@@ -238,7 +238,7 @@ fn run(
     }
     let total = estimate(&r, o);
     anyhow::ensure!(
-        th08_core::replay::start_playback(&mut ctx.w.game, r, o.stage, demo),
+        crate::core::replay::start_playback(&mut ctx.w.game, r, o.stage, demo),
         "the replay has no stage"
     );
     let (mut run_frames, mut video, mut written, mut samples) = (0u64, None::<u64>, 0u64, 0u64);
@@ -261,7 +261,7 @@ fn run(
                 anyhow::ensure!(run_frames < BOOT_LIMIT, "the replay did not start");
                 continue;
             }
-            Some(_) if !playing || flow != th08_core::task::Flow::Continue => break,
+            Some(_) if !playing || flow != crate::core::task::Flow::Continue => break,
             Some(n) => n + 1,
         };
         video = Some(i);
@@ -334,7 +334,7 @@ fn read_replay(p: &Path) -> Result<Vec<u8>> {
 }
 
 // The stage records present, 1-based ("1 2 3 4 5 6").
-pub fn stage_list(r: &th08_core::replay::Replay) -> String {
+pub fn stage_list(r: &crate::core::replay::Replay) -> String {
     let v: Vec<String> = (0..r.stages.len())
         .filter(|&i| r.stages[i].is_some())
         .map(|i| (i + 1).to_string())
@@ -343,7 +343,7 @@ pub fn stage_list(r: &th08_core::replay::Replay) -> String {
 }
 
 // Frames the export will write, from the input records (each holds one word per frame), clipped to the range.
-fn estimate(r: &th08_core::replay::Replay, o: &Options) -> u64 {
+fn estimate(r: &crate::core::replay::Replay, o: &Options) -> u64 {
     let n: usize = match o.stage {
         Some(s) => r.stages[s].as_ref().map_or(0, |x| x.inputs.len()),
         None => r.stages.iter().flatten().map(|x| x.inputs.len()).sum(),
@@ -629,9 +629,9 @@ mod tests {
 
     #[test]
     fn range_estimate() {
-        let mut r = th08_core::replay::Replay::default();
+        let mut r = crate::core::replay::Replay::default();
         for (s, n) in [(0, 100), (1, 50)] {
-            r.stages[s] = Some(th08_core::replay::StageRecord {
+            r.stages[s] = Some(crate::core::replay::StageRecord {
                 inputs: vec![0; n],
                 ..Default::default()
             });

@@ -58,8 +58,8 @@ pub const XL: f32 = 24.0;
 pub const RADIUS: u8 = 0;
 pub const RADIUS_PANEL: u8 = 0;
 
-// The menu face: Noto Serif CJK JP SemiBold, cut to the glyphs of the UI tables (`tools/i18n_font_subset`).
-pub use th08_ui::text::SERIF_FONT;
+// The bundled menu face was removed with i18n/ in 0fd3ff8; this now re-exports an empty slice.
+pub use crate::ui::text::SERIF_FONT;
 
 pub fn serif_family() -> FontFamily {
     FontFamily::Name("serif".into())
@@ -383,7 +383,7 @@ pub fn balanced(p: &Painter, text: &str, font: FontId, color: Color32, w: f32) -
     wrap(p, text.to_string(), font, color, hi.ceil())
 }
 
-pub use th08_ui::wrap::{is_ja, pieces, unbreakable};
+pub use crate::ui::wrap::{is_ja, pieces, unbreakable};
 
 // Text wrapped at `w` as `Painter::layout` does, except that text with Japanese in it breaks only between
 // `pieces` (a piece wider than `w` still wraps inside).
