@@ -61,10 +61,6 @@ pub struct Texture {
 // Port-only: how slot `TexId.0` was made and changed since, replayed by `Gfx::rebuild` after a
 // device loss. ANM entries arrive as `ResCmd::Create` pixels, .jpg / .png as `ResCmd::CreateImage` decoded here
 // once; both keep the uploaded `rgba`.
-#[cfg_attr(
-    target_arch = "wasm32",
-    expect(dead_code, reason = "no rebuild on the web")
-)]
 struct Provenance {
     w: u32,
     h: u32,
@@ -78,10 +74,6 @@ struct Provenance {
     texts: Vec<th08_out::drawlist::TextCmd>,
 }
 
-#[cfg_attr(
-    target_arch = "wasm32",
-    expect(dead_code, reason = "no rebuild on the web")
-)]
 enum Edit {
     Write {
         at: [u32; 2],
@@ -736,26 +728,6 @@ async fn request_device(adapter: &wgpu::Adapter) -> anyhow::Result<(wgpu::Device
         .await?)
 }
 
-// Web: a lost WebGL context (GPU process restart, too many contexts) marks the device lost and wakes the event loop;
-// WebGPU reports it through the device-lost callback.
-#[cfg(target_arch = "wasm32")]
-fn watch_context_loss(window: &Arc<winit::window::Window>, flag: Arc<AtomicBool>) {
-    use wasm_bindgen::JsCast;
-    use winit::platform::web::WindowExtWebSys;
-    let Some(canvas) = window.canvas() else {
-        return;
-    };
-    let w = window.clone();
-    let cb = wasm_bindgen::closure::Closure::<dyn FnMut(web_sys::Event)>::new(move |_| {
-        log::warn!("webglcontextlost");
-        flag.store(true, Ordering::Release);
-        w.request_redraw();
-    });
-    let _ =
-        canvas.add_event_listener_with_callback("webglcontextlost", cb.as_ref().unchecked_ref());
-    cb.forget();
-}
-
 // A fresh flag per device, so the old device's late callback cannot trigger a second rebuild.
 fn watch_loss(device: &wgpu::Device) -> Arc<AtomicBool> {
     let lost = Arc::new(AtomicBool::new(false));
@@ -1202,13 +1174,7 @@ impl Gfx {
     ) -> anyhow::Result<Self> {
         let size = window.inner_size();
         let desc = wgpu::InstanceDescriptor::new_with_display_handle(Box::new(display));
-        // Windows: DX12 by default for stability; `WGPU_BACKEND` picks another backend.
-        #[cfg(windows)]
-        let desc = wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::DX12,
-            ..desc
-        };
-        let instance = wgpu::util::new_instance_with_webgpu_detection(desc.with_env()).await;
+        let instance = wgpu::Instance::new(desc.with_env());
         let surface = instance.create_surface(window.clone())?;
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {
@@ -1244,14 +1210,11 @@ impl Gfx {
         };
         surface.configure(&device, &config);
         let mut g = Self::build(instance, Some(surface), device, queue, config);
-        #[cfg(target_arch = "wasm32")]
-        watch_context_loss(&window, g.lost.clone());
         g.window = Some(window);
         Ok(g)
     }
 
     // Offscreen device for tests and tools: renders only into the 640x480 frame.
-    #[cfg(not(target_arch = "wasm32"))]
     pub async fn headless() -> anyhow::Result<Self> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let adapter = instance
@@ -1356,7 +1319,6 @@ impl Gfx {
     // Before each submit: a lost device is replaced (native); the web keeps the dead one and the app reloads the
     // page (`is_lost`). Callers presenting on their own (launcher) call it first, then compare `generation`.
     pub fn recover_if_lost(&mut self) {
-        #[cfg(not(target_arch = "wasm32"))]
         if self.lost.load(Ordering::Acquire) {
             match self.rebuild() {
                 Ok(()) => log::warn!("device rebuilt (generation {})", self.generation),
@@ -1371,7 +1333,6 @@ impl Gfx {
 
     // Device loss: a new device and surface on the same instance and window, pipelines and frame
     // made again, every live slot uploaded from its provenance with its edits replayed. Captures come back black.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn rebuild(&mut self) -> anyhow::Result<()> {
         // The old swapchain goes while its device still exists; reconfiguring it onto a new device crashes (Vulkan).
         self.surface = None;
@@ -1402,7 +1363,6 @@ impl Gfx {
     }
 
     // Base pixels of every slot first, then each slot's edits in order (copies read the rebuilt sources).
-    #[cfg(not(target_arch = "wasm32"))]
     fn reupload(&mut self) {
         for (i, p) in self.prov.iter().enumerate() {
             let Some(p) = p else {
@@ -1680,8 +1640,7 @@ impl Gfx {
             h: height,
             scale: 1,
             format,
-            // The web never rebuilds (`recover_if_lost`): no second copy of the pixels there.
-            rgba: rgba.filter(|_| cfg!(not(target_arch = "wasm32"))).cloned(),
+            rgba: rgba.cloned(),
             edits: Vec::new(),
             texts: Vec::new(),
         };
@@ -1695,9 +1654,6 @@ impl Gfx {
 
     // Appends an edit to slot `id`'s provenance, dropping earlier ones it fully covers (bounded by distinct rects).
     fn push_edit(&mut self, id: TexId, e: Edit) {
-        if cfg!(target_arch = "wasm32") {
-            return;
-        }
         if let Some(Some(p)) = self.prov.get_mut(id.index()) {
             let r = e.rect();
             p.edits.retain(|o| !rect_within(o.rect(), r));
@@ -2387,7 +2343,6 @@ impl Gfx {
         }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn set_scene_font(&mut self) {
         if let Some(r) = &mut self.scene {
             r.set_fallback(crate::text::system_font(self.font.as_deref()));
@@ -2512,13 +2467,11 @@ impl Gfx {
     }
 
     // The last rendered frame at its own scale (RGBA, 640k × 480k).
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn read_frame(&self) -> image::RgbaImage {
         self.read_texture(encoder(&self.device), &self.gpu.frame)
     }
 
     // The last rendered frame blitted at its own size (640k × 480k) with the overlays painted over it, like the window.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn read_frame_overlaid(&mut self) -> image::RgbaImage {
         let (w, h) = (self.gpu.frame.width(), self.gpu.frame.height());
         let t = self.device.create_texture(&wgpu::TextureDescriptor {
@@ -2600,7 +2553,6 @@ impl Gfx {
     }
 
     // Renders the pending batches at 640x480 into memory, optionally scaled to `size` like the window (RGBA).
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn capture(&mut self, rec: &mut Recorder, size: Option<(u32, u32)>) -> image::RgbaImage {
         self.submit(rec);
         let mut enc = encoder(&self.device);
@@ -2628,7 +2580,6 @@ impl Gfx {
     }
 
     // Submits `enc` plus a copy of `src` (surface format) and reads it back as RGBA.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn read_texture(
         &self,
         mut enc: wgpu::CommandEncoder,
@@ -2993,7 +2944,6 @@ impl th08_out::drawlist::Renderer for Gfx {
     fn set_font(&mut self, font: Option<&str>) {
         self.font = font.map(str::to_owned);
         self.text = None;
-        #[cfg(not(target_arch = "wasm32"))]
         self.set_scene_font();
     }
 
@@ -3123,12 +3073,9 @@ pub struct Readback {
 }
 
 impl Readback {
-    // The image once mapped (native: waits for it; web: None until the browser has mapped the buffer).
+    // Waits for the GPU buffer map and returns the image.
     pub fn poll(&self, device: &wgpu::Device) -> Option<Result<image::RgbaImage, String>> {
-        #[cfg(not(target_arch = "wasm32"))]
         let _ = device.poll(wgpu::PollType::wait_indefinitely());
-        #[cfg(target_arch = "wasm32")]
-        let _ = device.poll(wgpu::PollType::Poll);
         match self.state.load(std::sync::atomic::Ordering::Acquire) {
             0 => None,
             2 => Some(Err("the frame could not be read back".into())),
