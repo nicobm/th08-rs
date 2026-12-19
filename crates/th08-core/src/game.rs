@@ -50,7 +50,7 @@ pub enum AudioState {
     Closed,
 }
 
-// The sound device that executes the frame's `SoundCmd` stream (13 §1, 02 §3–§5); `audio::Audio` (cpal) in the
+// The sound device that executes the frame's `SoundCmd` stream (13 §1, 02 §3–§5); `audio::Audio` (`oxisound-pulse`) in the
 // app and tools.
 pub trait AudioOut {
     // Sound_LoadSE (13 §1.1) and the archive's MIDI files + boot slot 30 (02 §5), at start-up.

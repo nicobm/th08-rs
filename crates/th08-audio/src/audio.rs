@@ -1,8 +1,7 @@
 //! Audio back end: thbgm.dat BGM streaming (02 §1–§4), MIDI music mode and the SE voices (13 §1).
 #![allow(clippy::disallowed_methods)]
 
-use anyhow::{Context, Result};
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use anyhow::Result;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -869,14 +868,28 @@ impl Stats {
     }
 }
 
-// An open output; dropping it closes the device stream.
+// An open output; dropping it stops the producer thread and closes the PulseAudio/PipeWire socket.
 trait OutputStream {
     fn start(&self) -> Result<()>;
 }
 
-impl OutputStream for cpal::Stream {
+struct PulseStream {
+    stop: Arc<AtomicBool>,
+    handle: Option<std::thread::JoinHandle<()>>,
+}
+
+impl OutputStream for PulseStream {
     fn start(&self) -> Result<()> {
-        Ok(self.play()?)
+        Ok(())
+    }
+}
+
+impl Drop for PulseStream {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Release);
+        if let Some(h) = self.handle.take() {
+            let _ = h.join();
+        }
     }
 }
 
@@ -887,11 +900,9 @@ type OpenStream = fn(
     Option<u32>,
 ) -> Result<Box<dyn OutputStream>>;
 
-// Android: with cpal's `realtime` feature the AAudio stream asks for the LowLatency performance mode (fast mixer /
-// MMAP path, buffer ≈ 2 bursts, tuned up by cpal on underruns) instead of the default deep-buffer path.
 #[expect(
     clippy::needless_pass_by_value,
-    reason = "`lost` moves into the error callback"
+    reason = "`lost` moves into the producer thread"
 )]
 fn open_stream(
     mixer: Arc<Mutex<Mixer>>,
@@ -899,76 +910,56 @@ fn open_stream(
     stats: Arc<Stats>,
     buffer: Option<u32>,
 ) -> Result<Box<dyn OutputStream>> {
-    let host = cpal::default_host();
-    let pick = |want: &str| {
-        host.output_devices().ok()?.find(|d| {
-            d.id()
-                .map(|i| format!("{i:?}").contains(want))
-                .unwrap_or(false)
-        })
-    };
-    let dev = pick("pipewire")
-        .or_else(|| pick("pulse"))
-        .or_else(|| host.default_output_device())
-        .context("no output device")?;
-    let def = dev.default_output_config()?;
-    let channels = def.channels() as usize;
-    let mut cfg: cpal::StreamConfig = def.config();
-    let want = 44100;
-    if dev
-        .supported_output_configs()?
-        .any(|c| c.channels() == 2 && c.min_sample_rate() <= want && c.max_sample_rate() >= want)
-    {
-        cfg.sample_rate = want;
-        cfg.channels = 2;
-    }
-    let channels = if cfg.channels == 2 { 2 } else { channels };
-    if let Some(n) = buffer {
-        cfg.buffer_size = cpal::BufferSize::Fixed(n);
-    }
-    lock(&mixer).out_rate = f64::from(cfg.sample_rate);
-    stats
-        .rate
-        .store(u64::from(cfg.sample_rate), Ordering::Relaxed);
-    let cb_stats = stats.clone();
-    let err_stats = stats.clone();
-    let stream = dev.build_output_stream(
-        cfg,
-        move |out: &mut [f32], _| {
-            cb_stats.on_callback((out.len() / channels) as u64);
-            render_guarded(&mixer, out, channels);
-        },
-        move |e| {
-            match e.kind() {
-                cpal::ErrorKind::Xrun => {
-                    err_stats.xruns.fetch_add(1, Ordering::Relaxed);
-                    return;
+    use oxisound::{OxiSoundError, StreamConfig};
+    let rate = 44_100u32;
+    let channels = 2usize;
+    let chunk_frames = buffer.unwrap_or(512).max(128) as usize;
+    let config = StreamConfig::builder()
+        .sample_rate(rate)
+        .channels(channels as u16)
+        .buffer_size(chunk_frames as u32)
+        .buffer_capacity_secs(0.08)
+        .build();
+    let mut stream =
+        oxisound::pulse_output(config).map_err(|e| anyhow::anyhow!("oxisound-pulse open: {e}"))?;
+    lock(&mixer).out_rate = f64::from(rate);
+    stats.rate.store(u64::from(rate), Ordering::Relaxed);
+    let stop = Arc::new(AtomicBool::new(false));
+    let thread_stop = stop.clone();
+    let handle = std::thread::Builder::new()
+        .name("th08-audio".to_owned())
+        .spawn(move || {
+            let mut buf = vec![0.0f32; chunk_frames * channels];
+            while !thread_stop.load(Ordering::Acquire) {
+                stats.on_callback(chunk_frames as u64);
+                render_guarded(&mixer, &mut buf, channels);
+                loop {
+                    if thread_stop.load(Ordering::Acquire) {
+                        return;
+                    }
+                    match stream.write(&buf) {
+                        Ok(()) => break,
+                        Err(OxiSoundError::Overrun(_)) => {
+                            stats.xruns.fetch_add(1, Ordering::Relaxed);
+                            std::thread::sleep(std::time::Duration::from_millis(4));
+                        }
+                        Err(e) => {
+                            log::warn!("audio error: {e}");
+                            lost.store(true, Ordering::Relaxed);
+                            return;
+                        }
+                    }
                 }
-                // No real-time thread priority (emulator, most non-system apps): informational.
-                cpal::ErrorKind::RealtimeDenied => return log::info!("audio: {e}"),
-                _ => {}
             }
-            log::warn!("audio error: {e}");
-            if matches!(
-                e.kind(),
-                cpal::ErrorKind::DeviceNotAvailable
-                    | cpal::ErrorKind::StreamInvalidated
-                    | cpal::ErrorKind::HostUnavailable
-            ) {
-                lost.store(true, Ordering::Relaxed);
-            }
-        },
-        None,
-    )?;
-    stream.play()?;
-    let burst = stream.buffer_size().unwrap_or(0);
+        })?;
     log::info!(
-        "audio: stream {} Hz × {channels}, buffer {:?}, callback / burst {burst} frames = {:.1} ms",
-        cfg.sample_rate,
-        cfg.buffer_size,
-        f64::from(burst) * 1000.0 / f64::from(cfg.sample_rate)
+        "audio: oxisound-pulse {rate} Hz × {channels}, chunk {chunk_frames} frames = {:.1} ms",
+        chunk_frames as f64 * 1000.0 / f64::from(rate)
     );
-    Ok(Box::new(stream))
+    Ok(Box::new(PulseStream {
+        stop,
+        handle: Some(handle),
+    }))
 }
 
 // th08.dat from TH08_DIR for the audio / MIDI tests (core's testdata.rs is test-only in core).

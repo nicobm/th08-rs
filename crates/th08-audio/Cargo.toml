@@ -12,7 +12,7 @@ workspace = true
 th08-core = { path = "../th08-core" }
 th08-formats = { path = "../th08-formats" }
 anyhow = "1.0.104"
-cpal = "0.18.2"
+oxisound = { version = "0.2.1", default-features = false, features = ["pulse"] }
 hound = "3.5.1"
 # thbgm.pak tracks (bgm.rs): pure-Rust Ogg Vorbis decode on every target.
 lewton = "0.10"
