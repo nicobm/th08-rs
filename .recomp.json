@@ -1,0 +1,23 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Touhou Eiyashou ~ Imperishable Night",
+  "wikidata": "Q3235489",
+  "system": "PC (Windows)",
+  "type": "port",
+  "project": "th08-rs",
+  "status": "in-progress",
+  "targets": ["Linux"],
+  "approach": "Pure-Rust port of Touhou 08 v1.00d (aligned with GensokyoClub/th08's decompilation and forked from kauri-off/th08-rs). Being streamlined for native 64-bit Linux, Wayland-only, wgpu (Vulkan/OpenGL), pure safe Rust, and zero non-Linux targets.",
+  "original": {
+    "region": "Japan",
+    "revision": "1.00d"
+  },
+  "maintainers": [
+    { "name": "nicobm", "link": "https://github.com/nicobm" }
+  ],
+  "links": [
+    { "label": "GitHub", "url": "https://github.com/nicobm/th08-rs" }
+  ],
+  "tags": ["rust", "touhou", "linux", "wayland", "vulkan", "source-port"],
+  "notes": "Bit-exact Touhou 08 v1.00d (original Japanese edition) Rust implementation forked from kauri-off/th08-rs and aligned with GensokyoClub/th08. Currently in progress removing remaining non-Linux/non-Rust code and unsafe blocks to match th06-rs and th07-rs (Linux x86_64, Wayland-only, pure safe Rust). Users must supply their own game files (th08.dat and thbgm.dat); the repo includes no assets."
+}
