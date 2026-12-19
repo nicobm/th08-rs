@@ -127,32 +127,30 @@ The authentic v1.00d release of Touhou 08 is in **Japanese** (Shift-JIS). Provid
 
 - **OS:** Any 64-bit (`x86_64`) Linux distribution (Fedora, Debian, Ubuntu, Arch, Void, Alpine, openSUSE, NixOS, SteamOS, etc.).
 - **Display & Graphics:** A Wayland desktop session with a Vulkan-capable GPU driver (or OpenGL fallback via `wgpu`).
-- **Audio:** PipeWire or PulseAudio (via ALSA compatibility while `cpal` is still in use).
+- **Audio:** PipeWire or PulseAudio (standard on modern Linux desktops; pure-Rust `oxisound-pulse` needs zero C audio libraries).
 - **Game Data:** Your own legal copy of *Touhou 08 v1.00d* (see [Section 4](#4-required-game-assets-v100d-japanese)).
 
 ### What Each Package Does (in plain language)
 
-> **Note:** Until `cpal` and `gilrs` are replaced with pure-Rust backends (matching `th06-rs` / `th07-rs`), building on Linux still requires ALSA development headers (`alsa-lib-devel` / `libasound2-dev`), `pkg-config`, and optionally `udev` headers (`systemd-devel` / `libudev-dev`) for gamepad support (`--no-default-features` skips `libudev`).
+Cargo manages all Rust libraries automatically, and **`th08-rs` requires zero C/C++ `-devel` packages (`alsa-lib-devel`, `libasound2-dev`, `libudev-dev`, `pkg-config`, SDL, X11 headers)** to compile.
 
 | Package | Needed For | What It Does |
 | :--- | :--- | :--- |
-| **`rustup` / `cargo`** | Build | Installs Rust and builds `th08`. |
-| **`gcc`** *(+ `musl-dev` on Alpine)* | Build | Standard system linker (`cc`/`ld`) used by Cargo. |
-| **`pkg-config` + ALSA dev headers** | Build *(temporary)* | Required by `cpal` on Linux until replaced with pure-Rust `oxisound-pulse`. |
-| **`udev` dev headers** | Build *(optional)* | Required by `gilrs` unless building with `--no-default-features`. |
+| **`cargo` / `rust`** | Build | Downloads the pure-Rust crates and compiles `th08`. |
+| **`gcc`** *(+ `musl-dev` on Alpine)* | Build | Provides the standard system linker (`cc`/`ld`) that Cargo uses to produce the final Linux binary. No C/C++ game code is compiled. |
 | **`wayland-libs`** (`libwayland-client0` / `wayland`) | Running the game | Opens and displays a native Wayland window (loaded dynamically via `dlopen`). |
 | **`libxkbcommon`** (`libxkbcommon0`) | Running the game | Translates keyboard layouts and key presses on Wayland. |
 | **`mesa-vulkan-drivers`** (`vulkan-icd-loader` / `vulkan-loader`) | Running the game | GPU driver library for Vulkan rendering. |
 
 ### Packages by Distribution
 
-| Distribution | Current Build Packages | Runtime Libraries |
+| Distribution | Build Packages | Runtime Libraries |
 | :--- | :--- | :--- |
-| **Fedora / Workstation / Silverblue** | `gcc` `pkgconf-pkg-config` `alsa-lib-devel` *(opt: `systemd-devel`)* | `wayland-libs` `libxkbcommon` `mesa-vulkan-drivers` |
-| **Debian / Ubuntu** | `gcc` `pkg-config` `libasound2-dev` *(opt: `libudev-dev`)* | `libwayland-client0` `libxkbcommon0` `mesa-vulkan-drivers` |
-| **Arch Linux** | `gcc` `pkgconf` `alsa-lib` *(opt: `systemd-libs`)* | `wayland` `libxkbcommon` `vulkan-icd-loader` |
-| **Void Linux** | `gcc` `pkg-config` `alsa-lib-devel` *(opt: `eudev-libudev-devel`)* | `wayland` `libxkbcommon` |
-| **Alpine Linux (`musl`)** | `gcc` `musl-dev` `pkgconf` `alsa-lib-dev` *(opt: `eudev-dev`)* | `libxkbcommon` `wayland-libs-client` `vulkan-loader` `mesa-vulkan-dri3` |
+| **Fedora / Workstation / Silverblue** | `cargo` `gcc` | `wayland-libs` `libxkbcommon` `mesa-vulkan-drivers` |
+| **Debian / Ubuntu** | `cargo` `gcc` | `libwayland-client0` `libxkbcommon0` `mesa-vulkan-drivers` |
+| **Arch Linux** | `rust` `gcc` | `wayland` `libxkbcommon` `vulkan-icd-loader` |
+| **Void Linux** | `rust` `gcc` | `wayland` `libxkbcommon` |
+| **Alpine Linux (`musl`)** | `rust` `cargo` `gcc` `musl-dev` | `libxkbcommon` `wayland-libs-client` `vulkan-loader` `mesa-vulkan-dri3` |
 
 ### Building Cleanly with Distrobox or Fedora `toolbox` (Optional)
 
@@ -162,16 +160,16 @@ On immutable/atomic distributions (Fedora Silverblue, Bazzite, SteamOS) you can 
   ```bash
   distrobox create -n th08-build --image fedora:latest
   distrobox enter th08-build
-  sudo dnf install -y gcc pkgconf-pkg-config alsa-lib-devel
-  cargo build --release --bin th08 --no-default-features
+  sudo dnf install -y cargo gcc
+  cargo build --release --bin th08
   exit
   ```
 - **Using Fedora `toolbox`:**
   ```bash
   toolbox create
   toolbox enter
-  sudo dnf install -y gcc pkgconf-pkg-config alsa-lib-devel
-  cargo build --release --bin th08 --no-default-features
+  sudo dnf install -y cargo gcc
+  cargo build --release --bin th08
   exit
   ```
 
