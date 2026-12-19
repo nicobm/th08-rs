@@ -141,8 +141,6 @@ hound = "3.5.1"
 open = "5.3"
 sys-locale = "0.3.2"
 ab_glyph = "0.2"
-# Gamepads with hotplug and per-layout mappings (src/joystick.rs).
-gilrs = "0.11"
 
 # Formats and core.
 encoding_rs = "0.8"
