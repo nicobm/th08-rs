@@ -457,12 +457,8 @@ pub const UI: &[(&str, &str)] = &[
 
 type Table = HashMap<String, String>;
 
-fn source(lang: Lang) -> Option<&'static str> {
-    match lang {
-        Lang::Ja => Some(include_str!("../i18n/ja.toml")),
-        Lang::Ru => Some(include_str!("../i18n/ru.toml")),
-        Lang::En => None,
-    }
+fn source(_lang: Lang) -> Option<&'static str> {
+    None
 }
 
 // `[entry.scale] label = …` → `entry.scale.label`; nested tables (words) join the same way.
@@ -593,24 +589,10 @@ fn cjk_font(_: Option<&str>) -> Option<egui::FontData> {
     None
 }
 
-// The helper face of every script: a Noto Sans CJK JP Regular subset (OFL) of the UI tables, Latin and Cyrillic
-// included, so help lines never mix weights; `tools/i18n_font_subset` makes it.
-#[cfg(not(target_os = "android"))]
-const UI_SANS: &[u8] = include_bytes!("../i18n/fonts/NotoSansJP-launcher.otf");
-
 // `font` = the `font` setting, tried before the system font paths.
 #[cfg(not(target_os = "android"))]
 pub fn install_fonts(ctx: &egui::Context, font: Option<&str>) {
     let mut fonts = egui::FontDefinitions::default();
-    fonts.font_data.insert(
-        "ui_sans".into(),
-        std::sync::Arc::new(egui::FontData::from_static(UI_SANS)),
-    );
-    fonts
-        .families
-        .entry(egui::FontFamily::Proportional)
-        .or_default()
-        .insert(0, "ui_sans".into());
     if let Some(data) = cjk_font(font) {
         fonts
             .font_data
@@ -619,73 +601,12 @@ pub fn install_fonts(ctx: &egui::Context, font: Option<&str>) {
             fonts.families.entry(fam).or_default().push("cjk".into());
         }
     }
-    crate::theme::add_serif(&mut fonts);
     ctx.set_fonts(fonts);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::BTreeSet;
-
-    fn placeholders(s: &str) -> BTreeSet<&str> {
-        s.match_indices('{')
-            .filter_map(|(i, _)| Some(&s[i + 1..i + 1 + s[i + 1..].find('}')?]))
-            .collect()
-    }
-
-    // Every source id is translated in ja and ru, with the same placeholders, and no table holds a stale id.
-    #[test]
-    fn tables_complete() {
-        let src = source_strings();
-        let ids: BTreeSet<&str> = src.iter().map(|(k, _)| k.as_str()).collect();
-        assert_eq!(ids.len(), src.len(), "duplicate source id");
-        for lang in Lang::TRANSLATED {
-            let t = parse(source(lang).unwrap());
-            let missing: Vec<&str> = ids
-                .iter()
-                .copied()
-                .filter(|k| !t.contains_key(*k))
-                .collect();
-            let stale: Vec<&String> = t.keys().filter(|k| !ids.contains(k.as_str())).collect();
-            assert!(missing.is_empty(), "{}: missing {missing:?}", lang.code());
-            assert!(stale.is_empty(), "{}: stale {stale:?}", lang.code());
-            for (id, en) in &src {
-                let s = &t[id];
-                assert!(!s.trim().is_empty(), "{}: {id} empty", lang.code());
-                assert_eq!(
-                    placeholders(s),
-                    placeholders(en),
-                    "{}: {id} placeholders",
-                    lang.code()
-                );
-            }
-        }
-    }
-
-    // The web CJK subset and the serif face hold every non-ASCII glyph of the tables and the language names.
-    #[test]
-    fn web_font_covers_tables() {
-        use ab_glyph::Font;
-        for data in [
-            &include_bytes!("../i18n/fonts/NotoSansJP-launcher.otf")[..],
-            th08_ui::text::SERIF_FONT,
-        ] {
-            let font = ab_glyph::FontRef::try_from_slice(data).unwrap();
-            let words = ENTRIES.iter().flat_map(|e| e.words.iter().map(|(_, w)| *w));
-            let missing: String = [source(Lang::Ja).unwrap(), source(Lang::Ru).unwrap()]
-                .into_iter()
-                .chain(words)
-                .chain(UI.iter().map(|(_, en)| *en))
-                .flat_map(str::chars)
-                .filter(|c| !c.is_ascii() && font.glyph_id(*c).0 == 0)
-                .collect();
-            assert!(
-                missing.is_empty(),
-                "rerun tools/i18n_font_subset: {missing}"
-            );
-        }
-    }
 
     #[test]
     fn locale_tags() {
@@ -704,7 +625,6 @@ mod tests {
     fn lookups() {
         let e = crate::settings::find("rank").unwrap();
         assert_eq!(label(Lang::En, e), "Difficulty");
-        assert_eq!(label(Lang::Ja, e), "難易度");
         assert_eq!(word(Lang::En, e, "hard"), Some("Hard"));
         assert_eq!(word(Lang::Ru, e, "zz"), None);
         assert_eq!(ui(Lang::En, "play"), "Play");
@@ -712,6 +632,6 @@ mod tests {
             ui_fmt(Lang::En, "set_by", &[("source", "--stage")]),
             "set by --stage"
         );
-        assert_eq!(group_title(Lang::Ru, Group::Display), "Экран");
+        assert_eq!(group_title(Lang::En, Group::Display), "Display");
     }
 }

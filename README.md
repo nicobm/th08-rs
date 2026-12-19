@@ -88,8 +88,7 @@ th08-rs/
 ├── clippy.toml            # Workspace Clippy configuration
 ├── LICENSE                # GPL-3.0-or-later License
 ├── assets/
-│   ├── th08-rs.svg        # Scalable launcher icon
-│   └── th08.ico           # Window icon used by Wayland `xdg-toplevel-icon-v1`
+│   └── th08-rs.svg        # Scalable launcher icon
 ├── specs/                 # 17 behavioral specifications (source of truth for game logic)
 ├── docs/                  # Architecture notes, status, decisions & playing guide
 ├── crates/
@@ -104,9 +103,7 @@ th08-rs/
 │   ├── th08-tools/        # Trace, draw-log & comparison utilities
 │   └── th08-testkit/      # Test helpers for data/GPU-dependent tests
 ├── src/                   # `th08` binary: winit event loop, launcher, settings, Host & platform layer
-├── tools/                 # Check & maintenance scripts
-├── tests/                 # Integration tests
-├── i18n/                  # Launcher localization strings
+├── tools/                 # Pure-Rust tests & helpers (`port_cfg.rs`, `fmath_xplat/`)
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the crate dependency graph and frame pipeline.

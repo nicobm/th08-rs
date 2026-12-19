@@ -8,9 +8,9 @@ use swash::FontRef;
 use swash::shape::ShapeContext;
 use swash::text::{Codepoint, Script};
 
-// The menu face: Noto Serif CJK JP SemiBold, cut to the glyphs of the UI tables (`tools/i18n_font_subset`).
-pub const SERIF_FONT: &[u8] = include_bytes!("../../../i18n/fonts/NotoSerifJP-ui.otf");
-pub const SANS_FONT: &[u8] = include_bytes!("../../../i18n/fonts/NotoSansJP-launcher.otf");
+// Bundled UI fonts removed with i18n/; system fonts are used as fallback.
+pub const SERIF_FONT: &[u8] = &[];
+pub const SANS_FONT: &[u8] = &[];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LineMetrics {
