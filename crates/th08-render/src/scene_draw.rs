@@ -221,7 +221,6 @@ impl SceneRenderer {
         &self.prep.shaper
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn set_fallback(&mut self, data: Option<&'static [u8]>) {
         self.prep.set_fallback(data);
     }

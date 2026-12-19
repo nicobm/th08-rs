@@ -8,7 +8,6 @@ use th08_out::drawlist::Align;
 const BASELINE: f32 = 0.86;
 
 // `Default`: no font (blank text); `Raster::new` does the font search.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Default)]
 pub struct Raster {
     font: Option<Face>,
@@ -20,9 +19,7 @@ pub struct Raster {
 }
 
 // Port-only font search order; TH08_FONT overrides it.
-#[cfg(not(target_arch = "wasm32"))]
 pub const FONT_PATHS: &[&str] = &[
-    "C:\\Windows\\Fonts\\msgothic.ttc",
     "/usr/share/fonts/noto-cjk/NotoSansCJK-Medium.ttc",
     "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc",
@@ -30,15 +27,6 @@ pub const FONT_PATHS: &[&str] = &[
     "/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc",
     "/usr/share/fonts/droid/DroidSansJapanese.ttf",
     "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
-    "/System/Library/Fonts/ヒラギノ角ゴシック W6.ttc",
-    "/System/Library/Fonts/Hiragino Sans GB.ttc",
-    // Android system CJK fonts: AOSP 7+, older AOSP, some OEM builds.
-    "/system/fonts/NotoSansCJK-Regular.ttc",
-    "/system/fonts/NotoSansCJKjp-Regular.otf",
-    "/system/fonts/NotoSansJP-Regular.otf",
-    "/system/fonts/DroidSansJapanese.ttf",
-    "/system/fonts/DroidSansFallback.ttf",
-    "/system/fonts/DroidSansFallbackFull.ttf",
 ];
 
 // A pack font file (TTF / OTF, first face of a collection); None with a warning when it does not parse.
@@ -54,10 +42,8 @@ pub type Face = ab_glyph::FontArc;
 
 // Each system font file is read once per process and kept for its lifetime: the launcher, the overlays and game
 // text share the bytes.
-#[cfg(not(target_arch = "wasm32"))]
 static READ: std::sync::Mutex<Vec<(String, &'static [u8])>> = std::sync::Mutex::new(Vec::new());
 
-#[cfg(not(target_arch = "wasm32"))]
 fn read_once(path: &str) -> Option<&'static [u8]> {
     let mut read = READ
         .lock()
@@ -72,7 +58,6 @@ fn read_once(path: &str) -> Option<&'static [u8]> {
 }
 
 // The first of `font` (TH08_FONT) and FONT_PATHS that reads and parses; the file stays in memory once read.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn system_font(font: Option<&str>) -> Option<&'static [u8]> {
     font.into_iter()
         .chain(FONT_PATHS.iter().copied())
@@ -81,7 +66,6 @@ pub fn system_font(font: Option<&str>) -> Option<&'static [u8]> {
         })
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Raster {
     // `font` = TH08_FONT (`CoreConfig::font`, via `Renderer::set_font`), tried before FONT_PATHS; `pack` = the
     // mounted pack's font files in chain order.
@@ -232,108 +216,6 @@ fn glyph_mask(fonts: &[&Face], r: &Run, out: &mut [u8], w: usize, h: usize) {
 #[expect(clippy::cast_sign_loss, reason = "clamped to 0 … 255 first")]
 fn coverage_u8(c: f32) -> u8 {
     (c.clamp(0.0, 1.0) * 255.0) as u8
-}
-
-#[cfg(target_arch = "wasm32")]
-#[derive(Default)]
-pub struct Raster {
-    canvas: Option<(
-        web_sys::HtmlCanvasElement,
-        web_sys::CanvasRenderingContext2d,
-    )>,
-    // Presentation-pack FileFont chain: the same pixels as native for translated text.
-    pack: Vec<Face>,
-    pub scale: usize,
-}
-
-#[cfg(target_arch = "wasm32")]
-impl Raster {
-    // The browser's canvas font; TH08_FONT is native only.
-    pub fn new(_font: Option<&str>, pack: Vec<Vec<u8>>) -> Self {
-        Self {
-            canvas: None,
-            pack: pack.into_iter().filter_map(file_font).collect(),
-            scale: 1,
-        }
-    }
-
-    fn ctx(&mut self, w: usize, h: usize) -> Option<&web_sys::CanvasRenderingContext2d> {
-        use wasm_bindgen::JsCast;
-        if self.canvas.is_none() {
-            let doc = web_sys::window().and_then(|w| w.document());
-            let c = doc
-                .and_then(|d| d.create_element("canvas").ok())
-                .and_then(|e| e.dyn_into::<web_sys::HtmlCanvasElement>().ok());
-            let ctx = c
-                .as_ref()
-                .and_then(|c| c.get_context("2d").ok().flatten())
-                .and_then(|x| x.dyn_into::<web_sys::CanvasRenderingContext2d>().ok());
-            if let (Some(c), Some(ctx)) = (c, ctx) {
-                self.canvas = Some((c, ctx));
-            }
-        }
-        let (c, ctx) = self.canvas.as_ref()?;
-        if c.width() as usize != w || c.height() as usize != h {
-            c.set_width(w as u32);
-            c.set_height(h as u32);
-        }
-        Some(ctx)
-    }
-
-    fn set_font(ctx: &web_sys::CanvasRenderingContext2d, cell: f32) {
-        ctx.set_font(&format!(
-            "600 {cell}px \"MS Gothic\", \"Noto Sans CJK JP\", \"Hiragino Sans\", monospace"
-        ));
-    }
-
-    fn mask(&mut self, s: &str, cell: f32, x: f32, y: f32, w: usize, h: usize) -> Vec<u8> {
-        self.canvas_runs(&[Run::plain(s, cell, x, y)], w, h)
-    }
-
-    fn canvas_runs(&mut self, runs: &[Run], w: usize, h: usize) -> Vec<u8> {
-        let mut out = vec![0u8; w * h];
-        let Some(ctx) = self.ctx(w, h) else {
-            return out;
-        };
-        ctx.clear_rect(0.0, 0.0, w as f64, h as f64);
-        ctx.set_fill_style_str("#fff");
-        for r in runs {
-            Self::set_font(ctx, r.cell);
-            let _ = ctx.set_transform(f64::from(r.sx), 0.0, 0.0, 1.0, f64::from(r.x), 0.0);
-            let _ = ctx.fill_text(r.s, 0.0, f64::from(r.y + r.cell * BASELINE));
-        }
-        let _ = ctx.set_transform(1.0, 0.0, 0.0, 1.0, 0.0, 0.0);
-        if let Ok(img) = ctx.get_image_data(0.0, 0.0, w as f64, h as f64) {
-            for (o, px) in out.iter_mut().zip(img.data().chunks_exact(4)) {
-                *o = px[3];
-            }
-        }
-        out
-    }
-
-    fn mask_runs(&mut self, runs: &[Run], w: usize, h: usize) -> Vec<u8> {
-        if self.pack.is_empty() {
-            return self.canvas_runs(runs, w, h);
-        }
-        let fonts: Vec<&Face> = self.pack.iter().collect();
-        let mut out = vec![0u8; w * h];
-        for r in runs {
-            glyph_mask(&fonts, r, &mut out, w, h);
-        }
-        out
-    }
-
-    fn measure(&mut self, s: &str, cell: f32) -> f32 {
-        if !self.pack.is_empty() {
-            let fonts: Vec<&Face> = self.pack.iter().collect();
-            return glyph_width(&fonts, s, cell);
-        }
-        let Some(ctx) = self.ctx(1, 1) else {
-            return 0.0;
-        };
-        Self::set_font(ctx, cell);
-        ctx.measure_text(s).map_or(0.0, |m| m.width() as f32)
-    }
 }
 
 // Overflow mode of translated text that is wider than its strip; port-only presentation.
@@ -660,7 +542,6 @@ mod tests {
 
     // With no translation the layout path is not taken; with one, measured placement moves the ink (needs a
     // system font, skipped without one).
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn layout_right_aligns_by_measured_width() {
         let mut r = Raster::new(None, Vec::new());
@@ -781,7 +662,7 @@ mod tests {
     }
 }
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
 mod font_tests {
     // The second lookup returns the same bytes, so the file was read once.
     #[test]
