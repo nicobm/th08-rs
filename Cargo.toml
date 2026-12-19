@@ -1,5 +1,5 @@
 [workspace]
-members = [".", "crates/th08-formats", "crates/th08-out", "crates/th08-core", "crates/th08-render", "crates/th08-ui", "crates/th08-audio", "crates/th08-thcrap", "crates/th08-repack", "crates/th08-tools", "crates/th08-replay", "crates/th08-testkit", "xtask"]
+members = [".", "crates/th08-formats", "crates/th08-out", "crates/th08-core", "crates/th08-render", "crates/th08-ui", "crates/th08-audio", "crates/th08-thcrap", "crates/th08-repack", "crates/th08-tools", "crates/th08-replay", "crates/th08-testkit"]
 resolver = "3"
 
 # Lint subset: worth fixing in a bit-exact port (casts that keep the bits, readability, long fns);
@@ -105,8 +105,7 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 opt-level = 2
 
-# Shipped packages (cargo xtask dist): cross-crate inlining and one codegen unit. Panic strategy and float flags stay
-# those of release (no fast-math in any profile).
+# Release LTO profile. Panic strategy and float flags stay those of release (no fast-math in any profile).
 [profile.ship]
 inherits = "release"
 lto = "fat"

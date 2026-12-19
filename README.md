@@ -107,7 +107,6 @@ th08-rs/
 ├── tools/                 # Check & maintenance scripts
 ├── tests/                 # Integration tests
 ├── i18n/                  # Launcher localization strings
-└── xtask/                 # Packaging task runner *(to be simplified/removed for Linux-only)*
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the crate dependency graph and frame pipeline.
