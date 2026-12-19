@@ -69,13 +69,7 @@ fn backup_name(t: &LocalTime) -> String {
 }
 
 fn platform() -> &'static str {
-    if cfg!(target_arch = "wasm32") {
-        "web"
-    } else if cfg!(target_os = "android") {
-        "android"
-    } else {
-        "desktop"
-    }
+    "desktop"
 }
 
 fn manifest(t: &LocalTime) -> String {
@@ -374,13 +368,11 @@ fn import_checked(
 
 // Native saves: the save dir (score.dat, th08.cfg, replay/) and the config dir's port.cfg; backups go next to the
 // saves.
-#[cfg(not(target_arch = "wasm32"))]
 pub struct DirStore {
     pub save: std::path::PathBuf,
     pub dirs: crate::settings::PlatformDirs,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Store for DirStore {
     fn read(&self, name: &str) -> Option<Vec<u8>> {
         std::fs::read(self.save.join(name)).ok()
@@ -427,7 +419,6 @@ impl Store for DirStore {
 
 // The Android launcher's save export / import (Saves.kt): one JSON request naming the app's files dir and a zip
 // path in its cache, as the launcher copies the zip to and from the picked document.
-#[cfg(not(target_arch = "wasm32"))]
 pub mod bridge {
     use serde_json::{Value, json};
     use std::path::PathBuf;
@@ -484,171 +475,6 @@ pub mod bridge {
         }
     }
 
-    #[cfg(target_os = "android")]
-    #[unsafe(no_mangle)]
-    pub extern "system" fn Java_org_th08_port_Saves_call<'c>(
-        mut env: jni::EnvUnowned<'c>,
-        _class: jni::objects::JClass<'c>,
-        req: jni::objects::JString<'c>,
-    ) -> jni::objects::JString<'c> {
-        env.with_env(|env| -> jni::errors::Result<jni::objects::JString<'c>> {
-            let r = req.try_to_string(env)?;
-            jni::objects::JString::from_str(env, handle(&r))
-        })
-        .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
-    }
-}
-
-// Web saves: the localStorage items the game writes, port.cfg rows as `th08.<key>` items; files go out as
-// downloads.
-#[cfg(target_arch = "wasm32")]
-pub struct WebStore {
-    pub storage: crate::platform::Storage,
-    pub dirs: crate::settings::PlatformDirs,
-}
-
-#[cfg(target_arch = "wasm32")]
-impl Store for WebStore {
-    fn read(&self, name: &str) -> Option<Vec<u8>> {
-        self.storage.read(name)
-    }
-
-    fn replays(&self) -> Vec<String> {
-        self.storage
-            .list("replay/")
-            .into_iter()
-            .filter_map(|n| n.strip_prefix("replay/").map(str::to_string))
-            .collect()
-    }
-
-    fn write(&mut self, name: &str, data: &[u8]) -> Result<(), String> {
-        self.storage.try_write(name, data)
-    }
-
-    fn port_cfg(&self) -> String {
-        crate::settings::player_port_cfg(&self.dirs)
-    }
-
-    fn set_port_cfg(&mut self, changes: &[(&'static str, Option<&str>)]) -> Result<(), String> {
-        crate::settings::try_write_port_cfg(&self.dirs, changes)
-    }
-
-    fn keep_backup(&mut self, name: &str, zip: &[u8]) -> Result<String, String> {
-        download(name, "application/zip", zip)?;
-        Ok(name.to_string())
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-fn js_err(e: &wasm_bindgen::JsValue) -> String {
-    e.as_string().unwrap_or_else(|| format!("{e:?}"))
-}
-
-// Hands `data` to the browser as a file download named `name`.
-#[cfg(target_arch = "wasm32")]
-pub fn download(name: &str, mime: &str, data: &[u8]) -> Result<(), String> {
-    use wasm_bindgen::JsCast;
-    let w = web_sys::window().ok_or("no window")?;
-    let doc = w.document().ok_or("no document")?;
-    let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(data));
-    let opts = web_sys::BlobPropertyBag::new();
-    opts.set_type(mime);
-    let blob = web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &opts)
-        .map_err(|e| js_err(&e))?;
-    let url = web_sys::Url::create_object_url_with_blob(&blob).map_err(|e| js_err(&e))?;
-    let a: web_sys::HtmlAnchorElement = doc
-        .create_element("a")
-        .map_err(|e| js_err(&e))?
-        .dyn_into()
-        .map_err(|_| "no anchor element")?;
-    a.set_href(&url);
-    a.set_download(name);
-    a.click();
-    // The URL stays valid until the download has started.
-    let revoke = js_sys::Function::new_with_args("u", "URL.revokeObjectURL(u)");
-    let _ = w.set_timeout_with_callback_and_timeout_and_arguments_1(&revoke, 60_000, &url.into());
-    Ok(())
-}
-
-// A zip picked in the browser's file dialog, read asynchronously; the screen polls `take`.
-#[cfg(target_arch = "wasm32")]
-#[derive(Clone, Default)]
-pub struct Picker(std::sync::Arc<std::sync::Mutex<PickState>>);
-
-#[cfg(target_arch = "wasm32")]
-#[derive(Default)]
-enum PickState {
-    #[default]
-    Idle,
-    Open,
-    Done(Result<Vec<u8>, String>),
-}
-
-#[cfg(target_arch = "wasm32")]
-impl Picker {
-    pub fn open(&self) -> Result<(), String> {
-        use wasm_bindgen::JsCast;
-        use wasm_bindgen::closure::Closure;
-        let doc = web_sys::window()
-            .and_then(|w| w.document())
-            .ok_or("no document")?;
-        let input: web_sys::HtmlInputElement = doc
-            .create_element("input")
-            .map_err(|e| js_err(&e))?
-            .dyn_into()
-            .map_err(|_| "no input element")?;
-        input.set_type("file");
-        input.set_accept(".zip,application/zip");
-        let slot = self.0.clone();
-        let el = input.clone();
-        let change = Closure::<dyn FnMut()>::new(move || {
-            let Some(file) = el.files().and_then(|f| f.get(0)) else {
-                *slot.lock().unwrap() = PickState::Idle;
-                return;
-            };
-            if file.size() > MAX_ZIP as f64 {
-                *slot.lock().unwrap() =
-                    PickState::Done(Err(format!("larger than {} MiB", MAX_ZIP >> 20)));
-                return;
-            }
-            let slot = slot.clone();
-            wasm_bindgen_futures::spawn_local(async move {
-                let r = wasm_bindgen_futures::JsFuture::from(file.array_buffer())
-                    .await
-                    .map(|b| js_sys::Uint8Array::new(&b).to_vec())
-                    .map_err(|e| js_err(&e));
-                *slot.lock().unwrap() = PickState::Done(r);
-            });
-        });
-        let slot = self.0.clone();
-        let cancel = Closure::<dyn FnMut()>::new(move || {
-            *slot.lock().unwrap() = PickState::Idle;
-        });
-        input.set_onchange(Some(change.as_ref().unchecked_ref()));
-        input
-            .add_event_listener_with_callback("cancel", cancel.as_ref().unchecked_ref())
-            .map_err(|e| js_err(&e))?;
-        change.forget();
-        cancel.forget();
-        *self.0.lock().unwrap() = PickState::Open;
-        input.click();
-        Ok(())
-    }
-
-    pub fn waiting(&self) -> bool {
-        matches!(*self.0.lock().unwrap(), PickState::Open)
-    }
-
-    pub fn take(&self) -> Option<Result<Vec<u8>, String>> {
-        let mut g = self.0.lock().unwrap();
-        match std::mem::take(&mut *g) {
-            PickState::Done(r) => Some(r),
-            other => {
-                *g = other;
-                None
-            }
-        }
-    }
 }
 
 #[cfg(test)]
