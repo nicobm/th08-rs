@@ -310,42 +310,6 @@ impl KeyMap {
 mod tests {
     use super::*;
 
-    // Input_Poll 0x43D970 DIK table: keypad 7/9/1/3 give the diagonals; only the main Enter (0x1C) is mapped.
-    const ORIGINAL: [(KeyCode, u16); 26] = [
-        (KeyCode::ArrowUp, UP),
-        (KeyCode::ArrowDown, DOWN),
-        (KeyCode::ArrowLeft, LEFT),
-        (KeyCode::ArrowRight, RIGHT),
-        (KeyCode::Numpad8, UP),
-        (KeyCode::Numpad2, DOWN),
-        (KeyCode::Numpad4, LEFT),
-        (KeyCode::Numpad6, RIGHT),
-        (KeyCode::Numpad7, UP | LEFT),
-        (KeyCode::Numpad9, UP | RIGHT),
-        (KeyCode::Numpad1, DOWN | LEFT),
-        (KeyCode::Numpad3, DOWN | RIGHT),
-        (KeyCode::KeyZ, SHOT),
-        (KeyCode::KeyX, BOMB),
-        (KeyCode::ShiftLeft, FOCUS),
-        (KeyCode::ShiftRight, FOCUS),
-        (KeyCode::Escape, PAUSE),
-        (KeyCode::ControlLeft, SKIP),
-        (KeyCode::ControlRight, SKIP),
-        (KeyCode::KeyQ, KEY_Q),
-        (KeyCode::KeyS, KEY_S),
-        (KeyCode::KeyR, KEY_R),
-        (KeyCode::Home, KEY_HOME),
-        (KeyCode::KeyP, KEY_HOME),
-        (KeyCode::Enter, ENTER),
-        (KeyCode::KeyD, KEY_D),
-    ];
-
-    fn sorted(mut t: Vec<(KeyCode, u16)>) -> Vec<(String, u16)> {
-        let mut v: Vec<(String, u16)> = t.drain(..).map(|(k, b)| (format!("{k:?}"), b)).collect();
-        v.sort();
-        v
-    }
-
     #[test]
     fn defaults_include_wasd_jkli_and_classic() {
         let m = KeyMap::default();

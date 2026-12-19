@@ -15,7 +15,6 @@ pub mod platform;
 pub mod replays;
 pub mod saves;
 pub mod scoreview;
-pub mod selfupdate;
 pub mod settings;
 pub mod settings_store;
 pub mod sources;
