@@ -1,6 +1,5 @@
 //! In-game pause menu, settings and touch layout editor over the held game frame.
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 pub use scene_card::check::{self as scene_check, render_image};
 mod scene_card;
 
@@ -250,8 +249,6 @@ struct SceneCard {
     input_view: Option<Shown>,
     unfocused: bool,
     scroll_frame: Option<web_time::Instant>,
-    #[cfg(all(target_os = "android", debug_assertions))]
-    scroll_trace: Option<(usize, u32, &'static str)>,
 }
 
 impl SceneCard {
@@ -262,10 +259,6 @@ impl SceneCard {
     fn invalidate(&mut self, menu: &mut MenuModel) {
         self.pointer.cancel();
         self.scroll_frame = None;
-        #[cfg(all(target_os = "android", debug_assertions))]
-        {
-            self.scroll_trace = None;
-        }
         menu.cancel_drag();
         if self.shown.take().is_some() {
             menu.apply(Input::HoverEnd);
@@ -293,36 +286,6 @@ impl SceneCard {
             self.invalidate(menu);
         }
         false
-    }
-
-    #[cfg(all(target_os = "android", debug_assertions))]
-    fn trace_present(&mut self, menu: &MenuModel, scene: &th08_ui::scene::Scene) {
-        if menu.page() == Page::Settings {
-            let phase = if self.pointer.scrolling() {
-                "drag"
-            } else if menu.animating() {
-                "coast"
-            } else {
-                "idle"
-            };
-            let tab = menu.tab();
-            let offset = menu.scroll();
-            let state = (tab, offset.to_bits(), phase);
-            if self.scroll_trace.replace(state) != Some(state)
-                && let Some(hit) = scene
-                    .hits
-                    .iter()
-                    .find(|hit| hit.tag == scene_card::settings::LIST)
-            {
-                let r = hit.rect;
-                let [x, y, w, h] = [r.x, r.y, r.w, r.h].map(|v| (v * scene.scale).round());
-                log::info!(
-                    "scene settings: tab={tab} offset={offset:.2} phase={phase} viewport={x},{y},{w},{h}"
-                );
-            }
-        } else {
-            self.scroll_trace = None;
-        }
     }
 }
 
@@ -564,7 +527,7 @@ impl PortMenu {
         gfx.resize(size.width, size.height);
         let (w, h) = gfx.surface_size();
         let s = gfx.safe;
-        let touch_ui = cfg!(target_os = "android") || self.touch.is_some();
+        let touch_ui = self.touch.is_some();
         let lay = layout(
             s,
             (w, h),
@@ -738,14 +701,8 @@ impl PortMenu {
         gfx.safe = safe;
         if shown {
             let showing = Shown::current(&self.menu, false);
-            #[cfg(all(target_os = "android", debug_assertions))]
-            if self.shown != Some(showing) {
-                scene_card::trace_targets(&self.menu, &scene);
-            }
             let card = &mut self.scene;
             card.shown_blit = Some(gfx.blit_options);
-            #[cfg(all(target_os = "android", debug_assertions))]
-            card.trace_present(&self.menu, &scene);
             if scene_card::pointer::list_region(&scene).is_some() && !card.unfocused {
                 card.pointer.refresh_hover(&scene, &mut self.menu);
             }
@@ -1032,7 +989,6 @@ fn card_help(menu: &MenuModel, words: &Words) -> &'static str {
 }
 
 // What a `render_image` shows besides the settings.
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 #[derive(Clone, Debug, Default)]
 pub struct Shot {
     pub quit: bool,
@@ -1052,7 +1008,6 @@ pub struct Shot {
     pub navs: Vec<Nav>,
 }
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShotAsk {
     Retry,
@@ -1060,18 +1015,15 @@ pub enum ShotAsk {
 }
 
 // Tools: the safe area to capture the game frame in, so it sits where the menu's pillar leaves it.
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 pub fn picture_safe(safe: SafeArea, size: (u32, u32), shot: &Shot, integer: bool) -> SafeArea {
     layout(safe, size, shot.density.max(1.0), shot.touch, integer).picture
 }
 
 // The game frame's window rect (x, y, w, h) inside `picture_safe`.
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 pub fn picture_frame(safe: SafeArea, size: (u32, u32), shot: &Shot, integer: bool) -> [f32; 4] {
     layout(safe, size, shot.density.max(1.0), shot.touch, integer).frame
 }
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn shot_texture(gfx: &Gfx, frame: &image::RgbaImage) -> wgpu::Texture {
     let (w, h) = frame.dimensions();
     let tex = gfx.device.create_texture(&wgpu::TextureDescriptor {

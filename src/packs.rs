@@ -30,7 +30,6 @@ impl Mounted {
 
 // The pack this run shows: the `pack` setting (a path, or an id in the pack folders), else the first pack whose
 // `language` is the game text language (`game_text`, `follow` = `language`); none for Japanese, the original.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn select(s: &Settings) -> Option<Mounted> {
     let dirs = pack_dirs(s);
     let path = if let Some(p) = &s.pack {
@@ -89,100 +88,7 @@ pub fn select(s: &Settings) -> Option<Mounted> {
     }
 }
 
-// Browser: the packs in the site storage (`web`), by id or by language.
-#[cfg(target_arch = "wasm32")]
-pub fn select(s: &Settings) -> Option<Mounted> {
-    let (id, zip) = if let Some(p) = &s.pack {
-        let found = web::get(p);
-        if found.is_none() {
-            log::warn!("pack {p}: not in the browser storage");
-        }
-        (p.clone(), found?)
-    } else {
-        if s.hermetic && s.game_text.is_none() && s.language.is_none() {
-            return None;
-        }
-        let lang = game_text(s);
-        if lang == "ja" {
-            return None;
-        }
-        let found = web::all().into_iter().find(|(_, z)| {
-            manifest_of_zip(z)
-                .is_some_and(|m| m.get("language").and_then(toml::Value::as_str) == Some(&lang))
-        });
-        if found.is_none() {
-            log::info!("no {lang} presentation pack in the browser storage; vanilla text");
-        }
-        found?
-    };
-    let m = read_zip(std::io::Cursor::new(zip)).and_then(|f| mount(&f, &id));
-    match m {
-        Ok(m) => {
-            for w in &m.warnings {
-                log::warn!("pack {}: {w}", m.id);
-            }
-            log::info!("pack {} ({}) mounted", m.id, m.language);
-            Some(m)
-        }
-        Err(e) => {
-            log::warn!("pack {id}: {e:#}");
-            None
-        }
-    }
-}
-
-// The game text language code: `game_text`, `follow` = the screen language.
-pub fn game_text(s: &Settings) -> String {
-    s.game_text
-        .clone()
-        .unwrap_or_else(|| crate::i18n::resolve(s.language).code().to_string())
-}
-
-// An installed pack as the settings screens list it.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Installed {
-    pub id: String,
-    pub language: String,
-    pub title: String,
-    pub revision: String,
-    // Translated share of the vanilla slots (0–100) recorded at import.
-    pub coverage: Option<f64>,
-    pub path: std::path::PathBuf,
-    // In `<config folder>/packs`: installed by a settings screen, so it can be updated and removed there.
-    pub managed: bool,
-}
-
-// Browser: the packs in the site storage, all removable.
-#[cfg(target_arch = "wasm32")]
-pub fn installed(_: Option<&std::path::Path>, _: Option<&std::path::Path>) -> Vec<Installed> {
-    web::all()
-        .into_iter()
-        .filter_map(|(id, z)| {
-            let m = manifest_of_zip(&z)?;
-            let get = |k: &str| {
-                m.get(k)
-                    .and_then(toml::Value::as_str)
-                    .unwrap_or("")
-                    .to_string()
-            };
-            let language = get("language");
-            (!language.is_empty()).then(|| Installed {
-                language,
-                title: get("title"),
-                revision: get("revision"),
-                coverage: m
-                    .get("coverage")
-                    .and_then(|v| v.as_float().or_else(|| v.as_integer().map(|i| i as f64))),
-                path: std::path::PathBuf::from(&id),
-                id,
-                managed: true,
-            })
-        })
-        .collect()
-}
-
 // Every pack of the pack folders (both, name order); `config` = the config folder.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn installed(
     game_dir: Option<&std::path::Path>,
     config: Option<&std::path::Path>,
@@ -225,7 +131,6 @@ pub fn installed(
 }
 
 // Pack folders and zips of a folder in name order; `.`-names (an install in progress) are skipped.
-#[cfg(not(target_arch = "wasm32"))]
 fn pack_entries(d: &std::path::Path) -> Vec<std::path::PathBuf> {
     let mut entries: Vec<_> = std::fs::read_dir(d)
         .into_iter()
@@ -240,7 +145,6 @@ fn pack_entries(d: &std::path::Path) -> Vec<std::path::PathBuf> {
 
 // `<config folder>/packs` (downloaded by a settings screen), then `<game folder>/packs` (bundled): the order that
 // breaks a revision tie in `find_language`.
-#[cfg(not(target_arch = "wasm32"))]
 fn pack_dirs(s: &Settings) -> Vec<std::path::PathBuf> {
     s.dirs
         .config
@@ -250,14 +154,12 @@ fn pack_dirs(s: &Settings) -> Vec<std::path::PathBuf> {
         .collect()
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn stem(p: &std::path::Path) -> String {
     p.file_stem()
         .map_or_else(String::new, |s| s.to_string_lossy().into_owned())
 }
 
 // The newest pack (`Freshness`) whose pack.toml says `language = <code>`; on a tie the earlier folder, then name order.
-#[cfg(not(target_arch = "wasm32"))]
 fn find_language(dirs: &[std::path::PathBuf], code: &str) -> Option<std::path::PathBuf> {
     let mut best: Option<(Freshness, std::path::PathBuf)> = None;
     for d in dirs {
@@ -279,14 +181,12 @@ fn find_language(dirs: &[std::path::PathBuf], code: &str) -> Option<std::path::P
 
 // How new a pack is: `revision` (a thpatch revision is a hash, so it only tells equal from different) and the date
 // in `source` (`thpatch lang_en retrieved 2026-11-04 16:32 UTC <rev>`).
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Freshness {
     revision: String,
     date: String,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Freshness {
     fn of(m: &toml::Table) -> Self {
         let get = |k: &str| m.get(k).and_then(toml::Value::as_str).unwrap_or("");
@@ -311,7 +211,6 @@ impl Freshness {
 }
 
 // The first `YYYY-MM-DD` (with a following ` HH:MM`) in a `source` line; "" = none.
-#[cfg(not(target_arch = "wasm32"))]
 fn source_date(s: &str) -> String {
     let b = s.as_bytes();
     let fits = |i: usize, pat: &[u8]| {
@@ -336,7 +235,6 @@ fn source_date(s: &str) -> String {
         })
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn read_manifest(p: &std::path::Path) -> Option<toml::Table> {
     if p.is_dir() {
         std::fs::read_to_string(p.join("pack.toml"))
@@ -361,10 +259,6 @@ fn zip_manifest(r: impl std::io::Read + std::io::Seek) -> Option<toml::Table> {
     s.parse().ok()
 }
 
-#[cfg(target_arch = "wasm32")]
-fn manifest_of_zip(z: &[u8]) -> Option<toml::Table> {
-    zip_manifest(std::io::Cursor::new(z))
-}
 
 // Every file of a pack zip, as (relative path with '/', bytes) in name order.
 fn read_zip(r: impl std::io::Read + std::io::Seek) -> anyhow::Result<Vec<(String, Vec<u8>)>> {
@@ -429,7 +323,6 @@ pub fn write_zip(files: &[(String, Vec<u8>)]) -> anyhow::Result<Vec<u8>> {
 }
 
 // Every file of a pack folder (recursively) or zip, as (relative path with '/', bytes).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn read_files(p: &std::path::Path) -> anyhow::Result<Vec<(String, Vec<u8>)>> {
     let mut out = Vec::new();
     if p.is_dir() {
@@ -558,142 +451,6 @@ pub fn mount(files: &[(String, Vec<u8>)], fallback_id: &str) -> anyhow::Result<M
         overlay: Arc::new(overlay),
         warnings,
     })
-}
-
-// Browser pack storage: `packs/<id>.zip` in the origin private file system, kept in memory once loaded (`load`
-// runs before the launcher, so `select` and `installed` stay synchronous).
-#[cfg(target_arch = "wasm32")]
-pub mod web {
-    use std::cell::RefCell;
-    use std::collections::BTreeMap;
-
-    use js_sys::{Reflect, Uint8Array};
-    use wasm_bindgen::{JsCast, JsValue};
-    use wasm_bindgen_futures::JsFuture;
-    use web_sys::{FileSystemDirectoryHandle, FileSystemFileHandle, FileSystemWritableFileStream};
-
-    thread_local! {
-        static PACKS: RefCell<BTreeMap<String, Vec<u8>>> = RefCell::default();
-    }
-
-    #[expect(clippy::needless_pass_by_value, reason = "a map_err callback")]
-    fn err(e: JsValue) -> String {
-        e.as_string()
-            .or_else(|| {
-                e.dyn_ref::<js_sys::Error>()
-                    .map(|e| String::from(e.message()))
-            })
-            .unwrap_or_else(|| format!("{e:?}"))
-    }
-
-    async fn dir(create: bool) -> Result<FileSystemDirectoryHandle, String> {
-        let storage = web_sys::window().ok_or("no window")?.navigator().storage();
-        let root: FileSystemDirectoryHandle = JsFuture::from(storage.get_directory())
-            .await
-            .map_err(err)?
-            .dyn_into()
-            .map_err(err)?;
-        let o = web_sys::FileSystemGetDirectoryOptions::new();
-        o.set_create(create);
-        JsFuture::from(root.get_directory_handle_with_options("packs", &o))
-            .await
-            .map_err(err)?
-            .dyn_into()
-            .map_err(err)
-    }
-
-    fn file_name(id: &str) -> String {
-        format!("{id}.zip")
-    }
-
-    // Reads the stored packs (no storage or none stored: nothing).
-    pub async fn load() {
-        let Ok(d) = dir(false).await else { return };
-        let keys = d.keys();
-        let mut found = BTreeMap::new();
-        while let Ok(next) = keys.next()
-            && let Ok(step) = JsFuture::from(next).await
-        {
-            if Reflect::get(&step, &"done".into()).is_ok_and(|v| v.is_truthy()) {
-                break;
-            }
-            let Some(name) = Reflect::get(&step, &"value".into())
-                .ok()
-                .and_then(|v| v.as_string())
-            else {
-                continue;
-            };
-            let Some(id) = name.strip_suffix(".zip").filter(|i| !i.starts_with('.')) else {
-                continue;
-            };
-            match read(&d, &name).await {
-                Ok(b) => {
-                    found.insert(id.to_string(), b);
-                }
-                Err(e) => log::warn!("pack {name}: {e}"),
-            }
-        }
-        if !found.is_empty() {
-            log::info!("{} translation pack(s) in the browser storage", found.len());
-        }
-        PACKS.with_borrow_mut(|p| p.extend(found));
-    }
-
-    async fn read(d: &FileSystemDirectoryHandle, name: &str) -> Result<Vec<u8>, String> {
-        let h: FileSystemFileHandle = JsFuture::from(d.get_file_handle(name))
-            .await
-            .map_err(err)?
-            .dyn_into()
-            .map_err(err)?;
-        let f: web_sys::File = JsFuture::from(h.get_file())
-            .await
-            .map_err(err)?
-            .dyn_into()
-            .map_err(err)?;
-        let buf = JsFuture::from(f.array_buffer()).await.map_err(err)?;
-        Ok(Uint8Array::new(&buf).to_vec())
-    }
-
-    // Saves a pack (replacing one of the same id) and makes it available at once.
-    pub async fn store(id: &str, zip: Vec<u8>) -> Result<(), String> {
-        let d = dir(true).await?;
-        let o = web_sys::FileSystemGetFileOptions::new();
-        o.set_create(true);
-        let h: FileSystemFileHandle =
-            JsFuture::from(d.get_file_handle_with_options(&file_name(id), &o))
-                .await
-                .map_err(err)?
-                .dyn_into()
-                .map_err(err)?;
-        let w: FileSystemWritableFileStream = JsFuture::from(h.create_writable())
-            .await
-            .map_err(err)?
-            .dyn_into()
-            .map_err(err)?;
-        JsFuture::from(w.write_with_u8_array(&zip).map_err(err)?)
-            .await
-            .map_err(err)?;
-        JsFuture::from(w.close()).await.map_err(err)?;
-        PACKS.with_borrow_mut(|p| p.insert(id.to_string(), zip));
-        Ok(())
-    }
-
-    pub async fn delete(id: &str) -> Result<(), String> {
-        let d = dir(false).await?;
-        JsFuture::from(d.remove_entry(&file_name(id)))
-            .await
-            .map_err(err)?;
-        PACKS.with_borrow_mut(|p| p.remove(id));
-        Ok(())
-    }
-
-    pub fn get(id: &str) -> Option<Vec<u8>> {
-        PACKS.with_borrow(|p| p.get(id).cloned())
-    }
-
-    pub fn all() -> Vec<(String, Vec<u8>)> {
-        PACKS.with_borrow(|p| p.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
-    }
 }
 
 #[cfg(test)]
