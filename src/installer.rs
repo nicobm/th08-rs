@@ -828,6 +828,7 @@ pub fn print_missing_assets_help() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::unix::fs::PermissionsExt;
     use std::sync::atomic::AtomicU64;
     use std::sync::atomic::Ordering;
     use std::time::{SystemTime, UNIX_EPOCH};
@@ -1054,15 +1055,11 @@ mod tests {
         assert!(desktop.contains("Terminal=false\n"));
         assert!(desktop.contains("Categories=Game;ArcadeGame;\n"));
 
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let mode = |p: &Path| fs::metadata(p).unwrap().permissions().mode() & 0o777;
-            assert_eq!(mode(&paths.bin_path), 0o755);
-            assert_eq!(mode(&paths.data_dir.join("th08.dat")), 0o644);
-            assert_eq!(mode(&paths.icon_path), 0o644);
-            assert_eq!(mode(&paths.desktop_path), 0o644);
-        }
+        let mode = |p: &Path| fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&paths.bin_path), 0o755);
+        assert_eq!(mode(&paths.data_dir.join("th08.dat")), 0o644);
+        assert_eq!(mode(&paths.icon_path), 0o644);
+        assert_eq!(mode(&paths.desktop_path), 0o644);
     }
 
     #[test]
@@ -1071,11 +1068,7 @@ mod tests {
         let source = make_source(root.path(), &[("th08.dat", b"main")]);
         let binary = root.path().join("th08");
         write(&binary, b"running-binary");
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(&binary, fs::Permissions::from_mode(0o700)).unwrap();
-        }
+        fs::set_permissions(&binary, fs::Permissions::from_mode(0o700)).unwrap();
         let paths = InstallPaths {
             bin_path: binary.clone(),
             ..install_paths(&root.path().join("home"))
@@ -1083,14 +1076,10 @@ mod tests {
         let report = install_from_source_at(&source, &paths, &binary).unwrap();
         assert_eq!(report.binary.sha256, sha256(b"running-binary"));
         assert_eq!(fs::read(&binary).unwrap(), b"running-binary");
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            assert_eq!(
-                fs::metadata(&binary).unwrap().permissions().mode() & 0o777,
-                0o700
-            );
-        }
+        assert_eq!(
+            fs::metadata(&binary).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
         assert!(paths.desktop_path.is_file());
     }
 
