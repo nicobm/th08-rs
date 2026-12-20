@@ -58,11 +58,12 @@ struct App {
     display: Display,
 }
 
-// Port display: Alt held; the fullscreen state, owned here (`set_fullscreen`).
+// Port display: Alt held; the fullscreen and focus state, owned here (`set_fullscreen`).
 #[derive(Clone, Copy)]
 struct Display {
     alt: bool,
     fullscreen: bool,
+    focused: bool,
 }
 
 async fn load(source: Source, gfx: Gfx, s: Settings) -> anyhow::Result<Box<Running>> {
@@ -128,6 +129,7 @@ impl ApplicationHandler<UserEvent> for App {
                 .expect("window"),
         );
         self.window = Some(window.clone());
+        self.sync_cursor();
         let display = el.owned_display_handle();
         let s = self.setup.clone();
         let source = self.source.clone();
@@ -189,8 +191,12 @@ impl ApplicationHandler<UserEvent> for App {
             }
             return;
         }
-        if let WindowEvent::Focused(false) = &ev {
-            self.display.alt = false;
+        if let WindowEvent::Focused(f) = &ev {
+            self.display.focused = *f;
+            if !*f {
+                self.display.alt = false;
+            }
+            self.sync_cursor();
         }
         match self.shell {
             Shell::Loading => {
@@ -212,6 +218,7 @@ impl App {
             display: Display {
                 alt: false,
                 fullscreen: true,
+                focused: true,
             },
             setup: s,
             source,
@@ -220,6 +227,13 @@ impl App {
 
     fn window(&self) -> &Arc<Window> {
         self.window.as_ref().expect("window")
+    }
+
+    // GameWindow::WindowProc WM_SETCURSOR: hide the pointer only in an active fullscreen window.
+    fn sync_cursor(&self) {
+        if let Some(w) = &self.window {
+            w.set_cursor_visible(!(self.display.fullscreen && self.display.focused));
+        }
     }
 
     // Runs a start-up step; its event arrives as a user event, polled from `about_to_wait` between window events.
@@ -255,6 +269,7 @@ impl App {
         self.display.fullscreen = on;
         self.window()
             .set_fullscreen(on.then_some(Fullscreen::Borderless(None)));
+        self.sync_cursor();
         if let Shell::Running(r) = &mut self.shell {
             r.ctx.set_windowed(!self.display.fullscreen);
         }
