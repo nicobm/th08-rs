@@ -368,7 +368,7 @@ impl MenuModel {
         }
     }
 
-    // The card's targets in focus order: the column / pillar top to bottom; the phone's left bar, then its quick settings.
+    // The card's targets in focus order: the column / pillar top to bottom; the compact bar, then its quick settings.
     pub fn items(&self) -> Vec<Item> {
         let c = &self.ctx;
         let quick = {

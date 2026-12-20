@@ -642,7 +642,7 @@ impl Words {
         }
     }
 
-    // `team`: add the shot type's team ("Stage 1 · Normal · Reimu & Yukari"); the phone's bar is too narrow.
+    // `team`: add the shot type's team ("Stage 1 · Normal · Reimu & Yukari"); the compact bar is too narrow.
     fn heading_caption(&self, m: &MenuState<'_>, team: bool) -> String {
         if self.lang == Lang::Ja {
             return "Pause".into();

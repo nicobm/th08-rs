@@ -141,21 +141,11 @@ pub fn installed_data_dir() -> Option<PathBuf> {
 }
 
 fn same_file(a: &Path, b: &Path) -> bool {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        if let (Ok(ma), Ok(mb)) = (fs::metadata(a), fs::metadata(b)) {
-            return ma.dev() == mb.dev() && ma.ino() == mb.ino();
-        }
-        false
+    use std::os::unix::fs::MetadataExt;
+    if let (Ok(ma), Ok(mb)) = (fs::metadata(a), fs::metadata(b)) {
+        return ma.dev() == mb.dev() && ma.ino() == mb.ino();
     }
-    #[cfg(not(unix))]
-    {
-        match (fs::canonicalize(a), fs::canonicalize(b)) {
-            (Ok(a), Ok(b)) => a == b,
-            _ => false,
-        }
-    }
+    false
 }
 
 /// Report a source read back to the caller using `[OK]`, `[WARN]`, and `[INFO]`.
@@ -661,14 +651,9 @@ fn ensure_parent(dest: &Path) -> Result<(), String> {
 }
 
 fn set_mode(file: &File, dest: &Path, mode: u32) -> Result<(), String> {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        file.set_permissions(fs::Permissions::from_mode(mode))
-            .map_err(|e| format!("cannot set permissions on {}: {e}", dest.display()))?;
-    }
-    #[cfg(not(unix))]
-    let _ = (file, dest, mode);
+    use std::os::unix::fs::PermissionsExt;
+    file.set_permissions(fs::Permissions::from_mode(mode))
+        .map_err(|e| format!("cannot set permissions on {}: {e}", dest.display()))?;
     Ok(())
 }
 
