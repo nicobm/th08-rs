@@ -19,8 +19,8 @@
 ## Known differences from the original
 
 - Dialogue and spell-card text uses a system Japanese font: the original's GDI MS Gothic pixels cannot be
-  reproduced (a `SPEC-GAP` in `src/render/text.rs`; the only other one, `src/core/enemy.rs`, is a spec wording
-  question; every session and replay matches).
+  reproduced (a `SPEC-GAP` in `src/render/text.rs`; the other two, `src/core/eclvm.rs` native 27 and
+  `src/core/enemy.rs`, are spec wording questions; every session and replay matches).
 - Draw-log-only differences that are invisible on screen and accepted ([PARITY_POLICY.md](PARITY_POLICY.md)):
   sub-pixel float rounding of orbit stars, particles and glyph snapping; the frame on which a loader finishes; the
   host FPS digits; the HUD repaints the whole side panel instead of only the changed rows.
