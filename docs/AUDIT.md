@@ -70,12 +70,16 @@ assets extracted from the local archive (`th08.dat` SHA-256
   `Limits::downlevel_defaults()` and an explicit Vulkan backend.
   Port-only display and pacing extras were removed as well: the window-blit colour matrices (protan/deutan/tritan,
   high contrast), gamma, sharp-bilinear filter, integer-scaling option and auto render-scale mode in
-  `src/render/gfx.rs` (the window blit is the plain linear upscale again); the below-60 Hz logic catch-up, rAF
+  `src/render/gfx.rs` (the window blit is the plain linear upscale again); the render-scale override (`render_scale`,
+  `SHADER_HI`, resampled targets/text and the `hirescmp` tool) in `src/render/gfx.rs`, `src/render/text.rs` and
+  `tools/bin/hirescmp.rs`; the below-60 Hz logic catch-up, rAF
   tolerances, `TH08_PRESENT_HZ` simulation and display-refresh polling in `src/pacer.rs`/`src/app.rs` (the pacer is
   the original drop-late 60 Hz `Frame_Run` again); and the `TH08_DEVICE_LOSS` Present hook. `src/core/content.rs`
   keeps only the real `th08.dat` archive path.
   There is no `port.cfg`, no settings/cheat/remap CLI, and no port-specific key-remap configuration file; keyboard
-  and gamepad mappings are fixed in `src/platform/keymap.rs` and `src/platform/padmap.rs`.
+  and gamepad mappings are fixed in `src/platform/keymap.rs` and `src/platform/padmap.rs`. The gamepad layer maps
+  Linux buttons to virtual DirectInput indexes stored in the original `th08.cfg` pad fields, so the in-game Key
+  Config and ShotSlow operate normally, and `D`/`S` retain their original `KEY_D`/`KEY_S` bits alongside WASD.
 - **Verdict:** **Verified.**
 
 ### Claim 2.2: Minimal CLI, environment-only switches and direct asset resolution
@@ -160,7 +164,9 @@ assets extracted from the local archive (`th08.dat` SHA-256
 - **Verification:** `src/core/game.rs` calls `Renderer::set_font(ctx.core.font)`; `Gfx::set_font` stores the font
   override and resets the text raster cache; `src/render/text.rs::Raster::new` resolves it via
   `system_font` before the system path list, and `TH08_FONT` remains supported by `system_font` itself. Verified by
-  `render::text::tests` and `render::gfx::tests::render_scale_change_remakes_text`.
+  `render::text::tests::triangle_impulse` / `gradient_rows` and `render::text::font_tests::system_font_read_once`
+  (the latter confirms the system font lookup; `Renderer::set_font` propagation is covered by code inspection and the
+  live dialogue/menu captures).
 - **Verdict:** **Verified.**
 
 ### Claim 3.4: Post-launcher dead-code and custom-UI cleanup
@@ -205,12 +211,12 @@ assets extracted from the local archive (`th08.dat` SHA-256
 | `cargo check --offline --all-features --all-targets` | `xz-tools` | **Pass (exit 0)** | 0 warnings |
 | `cargo clippy --offline --all-targets -- -D warnings` | Default features, all targets | **Pass (exit 0)** | 0 warnings |
 | `cargo clippy --offline --all-features --all-targets -- -D warnings` | All features, all targets | **Pass (exit 0)** | 0 warnings |
-| `cargo test --offline --lib` | Full library unit tests (no `TH08_DIR`) | **463 passed, 0 failed, 1 ignored** | data-dependent tests return early and report skips |
-| `TH08_DIR=/tmp/opencode/th08data cargo test --offline --lib` | Same suite with official v1.00d assets | **463 passed, 0 failed, 1 ignored** | data-dependent formats/core/audio/GPU tests exercised; 177.8 s |
+| `cargo test --offline --lib` | Full library unit tests (no `TH08_DIR`) | **462 passed, 0 failed, 1 ignored** | data-dependent tests return early and report skips |
+| `TH08_DIR=/tmp/opencode/th08data cargo test --offline --lib` | Same suite with official v1.00d assets | **462 passed, 0 failed, 1 ignored** | data-dependent formats/core/audio/GPU tests exercised; 165.8 s |
 | `cargo test --offline --all-features --lib -- tools::xz::tests` | Feature-gated `xz` test | **1 passed, 0 failed** | — |
 | `cargo test --offline --bin th08` | CLI entry point unit tests | **0 tests** | CLI behavior covered by `tools/cli.rs` |
 | `cargo test --offline --test cli -- --test-threads=1` | End-to-end CLI/installer/help sandbox tests | **12 passed, 0 failed** | Runs with `env_clear()` in temp dirs |
-| `cargo run --offline --example verify_gameplay -- /tmp/opencode/th08data` | Live Wayland/Vulkan scripted screenshot checks | **Passed** | title 86.5% non-black / 4096 colors; difficulty non-black 68.1% / 1476 colors, diff 92.7%; menu→stage non-black 89.8% / 2101 colors, diff 97.7%; direct stage non-black 89.8% / 2320 colors; pause non-black 83.3% / 1501 colors; music room diff 88.4% |
+| `cargo run --offline --example verify_gameplay -- /tmp/opencode/th08data` | Live Wayland/Vulkan scripted screenshot checks | **Passed** | title 86.5% non-black / 4096 colors; difficulty non-black 68.1% / 1476 colors, diff 92.7%; menu→stage non-black 89.8% / 2097 colors, diff 97.7%; direct stage non-black 89.8% / 2305 colors; pause non-black 83.3% / 1501 colors; music room diff 88.4% |
 
 Additional live scripted captures inspected against the official assets under `WAYLAND_DISPLAY=wayland-0` with the
 llvmpipe Vulkan adapter (prior to the CLI/settings cleanup, using the same game and renderer paths):

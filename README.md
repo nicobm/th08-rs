@@ -66,7 +66,7 @@ Single-package layout (aligned with `th06-rs` and `th07-rs`):
 
 ```text
 th08-rs/
-├── Cargo.toml             # Package manifest (`th08`, v0.2.1; library, 11 binaries (`th08` + 10 tools), example and tests)
+├── Cargo.toml             # Package manifest (`th08`, v0.2.1; library, 10 binaries (`th08` + 9 tools), example and tests)
 ├── Cargo.lock             # Pinned dependency lockfile
 ├── clippy.toml            # Clippy wall: banned float math / interior mutability and lint thresholds
 ├── LICENSE                # GPL-3.0-or-later License
@@ -87,7 +87,7 @@ th08-rs/
 │   ├── replay/            # Headless replay/session runner (core only)
 │   └── …                  # App, settings, platform, input, pacer and helpers
 ├── tools/                 # Tool binaries, support libraries, integration tests and live verifier
-│   ├── bin/               # 10 replay, format, viewer and comparison tools
+│   ├── bin/               # 9 replay, format, viewer and comparison tools
 │   ├── lib/               # Trace, draw-log and session helpers
 │   ├── verify_gameplay.rs # Live Wayland/Vulkan smoke test (example)
 │   ├── testkit.rs         # Test helpers for data/GPU-dependent tests

@@ -24,7 +24,6 @@ end-to-end CLI test [`cli.rs`](cli.rs), and this README. Test support that needs
 | `demosync` | data | Attract demo 0–3 against `docs/specs/data/demo<N>_trace.txt`; `rng-frame` lists that frame's RNG call sites |
 | `drawrun` | data | Headless run that writes a draw log, or draw hashes, for a menu script or attract demo (`--features xz-tools`) |
 | `drawdiff` | all | Per-frame diff of two draw logs; writes HTML with renders of both (`--features xz-tools`) |
-| `hirescmp` | data + GPU | Renders a session or demo at scale 1 and k, or `--save` / `--ref` frames of two builds, and compares pixels |
 | `anmview` | data | Dumps ANM textures to PNG with sprite rects; `--dis` prints the scripts |
 | `eclview` | data | Disassembles an `.ecl` file; `-o` adds the decoded `ecl::Op` |
 | `stdview` | data | Prints an `.std` file: header, objects, quads, instances and script |

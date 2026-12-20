@@ -14,7 +14,7 @@ Technical choices and why they were made.
   filesystem in `src/sources.rs`.
 - Fixed-timestep 60 Hz logic; rendering once per display frame; late frames are dropped, as in the original `Frame_Run`.
 - Reverse-engineering tool: Ghidra headless (Hopper proved unreliable on this binary). The reverse-engineering
-  findings are recorded in `specs/`; the Ghidra workspace is not shipped.
+  findings are recorded in `docs/specs/`; the Ghidra workspace is not shipped.
 - Joystick: pure-Rust Linux `/dev/input/js*` reader in `src/joystick.rs`, with no external gamepad library, libudev,
   C dependency or Cargo feature.
 - Behaviour parity rules: [PARITY_POLICY.md](PARITY_POLICY.md). Architecture of the idiomatic rewrite:

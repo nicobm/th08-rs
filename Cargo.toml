@@ -73,10 +73,6 @@ name = "eclview"
 path = "tools/bin/eclview.rs"
 
 [[bin]]
-name = "hirescmp"
-path = "tools/bin/hirescmp.rs"
-
-[[bin]]
 name = "session"
 path = "tools/bin/session.rs"
 required-features = ["xz-tools"]

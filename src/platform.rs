@@ -261,13 +261,14 @@ impl Host for AppHost {
             keys: self.input.poll(),
             ..Default::default()
         };
-        // Port-mapped pad bits count while the window is unfocused, like the original's background joystick.
-        let (pad, mut word) = self.joystick.poll();
-        if word & crate::core::input::PAUSE != 0 && !self.pad_can_pause {
-            word = (word & !crate::core::input::PAUSE) | crate::core::input::ENTER;
+        // Port: outside an unpaused stage and the Key Config screen, physical Start confirms menus
+        // (Enter) instead of triggering the original pause/cancel bit.
+        let (mut pad, start) = self.joystick.poll();
+        if start && !self.pad_can_pause {
+            pad.buttons &= !(1 << 4);
+            r.keys[0] |= crate::core::input::ENTER;
         }
         r.pads[0] = pad;
-        r.keys[0] |= word;
         r
     }
     fn boot_clock_ms(&mut self) -> u32 {

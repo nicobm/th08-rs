@@ -202,19 +202,38 @@ impl LinuxJsDevice {
         }
     }
 
-    fn phys_and_axis(&self) -> (u32, [i32; 2]) {
-        let mut phys = self.buttons;
-        if self.dpad[0] < -300 {
-            phys |= 1 << DPAD_LEFT;
-        } else if self.dpad[0] > 300 {
-            phys |= 1 << DPAD_RIGHT;
+    fn pad_state(&self) -> PadState {
+        let mut axis = self.axis;
+        let (mut dx, mut dy) = (self.dpad[0], self.dpad[1]);
+        if self.semantic_gamepad {
+            if self.buttons & (1 << DPAD_LEFT) != 0 {
+                dx = -1000;
+            }
+            if self.buttons & (1 << DPAD_RIGHT) != 0 {
+                dx = 1000;
+            }
+            if self.buttons & (1 << DPAD_UP) != 0 {
+                dy = -1000;
+            }
+            if self.buttons & (1 << DPAD_DOWN) != 0 {
+                dy = 1000;
+            }
         }
-        if self.dpad[1] < -300 {
-            phys |= 1 << DPAD_UP;
-        } else if self.dpad[1] > 300 {
-            phys |= 1 << DPAD_DOWN;
+        if dx < -300 {
+            axis[0] = -1000;
+        } else if dx > 300 {
+            axis[0] = 1000;
         }
-        (phys, self.axis)
+        if dy < -300 {
+            axis[1] = -1000;
+        } else if dy > 300 {
+            axis[1] = 1000;
+        }
+        crate::platform::padmap::map(self.buttons, axis, self.semantic_gamepad)
+    }
+
+    fn start_held(&self) -> bool {
+        self.semantic_gamepad && self.buttons & (1 << 9) != 0
     }
 }
 
@@ -260,17 +279,13 @@ impl Joystick {
         }
     }
 
-    pub fn read(&mut self) -> (u32, [i32; 2]) {
+    // One poll: the raw pad state core maps through `th08.cfg`, and physical Start held (semantic pads only).
+    pub fn poll(&mut self) -> (PadState, bool) {
         self.pump();
         if let Some(dev) = &self.dev {
-            return dev.phys_and_axis();
+            return (dev.pad_state(), dev.start_held());
         }
-        (0, [0, 0])
-    }
-
-    pub fn poll(&mut self) -> (PadState, u16) {
-        let (phys, axis) = self.read();
-        crate::platform::padmap::map(phys, axis)
+        (PadState::default(), false)
     }
 }
 

@@ -29,7 +29,7 @@ formats ─► out ─┬──────────────► render �
 | `src/replay` | sessions and demos played on `core` alone (`MemHost`, no render / audio), per-row trace hashes | — |
 | `tools/lib` | trace, draw-log and comparison helpers behind the tool binaries | — |
 | app modules in `src/` | winit window and event loop, direct startup & rootless installer, settings, `Host` implementation, data sources, pacer and input | logic |
-| `src/bin/`, `tools/bin/` | `th08` plus the 10 replay, viewer and comparison tools (see [`tools/README.md`](../tools/README.md)) | — |
+| `src/bin/`, `tools/bin/` | `th08` plus the 9 replay, viewer and comparison tools (see [`tools/README.md`](../tools/README.md)) | — |
 | `tools/testkit.rs` | test support: tests that need game data or a GPU print `skipped: <test>: <why>`, or fail under `TH08_REQUIRE_DATA=1` | everything else |
 
 ## One frame
@@ -72,9 +72,9 @@ original.
   Wayland/Vulkan with scripted input and screenshot checks (title, difficulty, stage 1, pause, music room).
 - `cargo test` runs the unit tests, including the formatting and core determinism tests; data-dependent tests
   report their skips unless `TH08_DIR` is set (or fail under `TH08_REQUIRE_DATA=1`).
-- Pixels: `hirescmp --scale 1 --save` / `--ref` compares the 640×480 frames of two builds; the renderer tests check
-  that blit options stay out of the frame and that render scale k averages down to 1×.
-- `session` on `specs/data/sessions/*` and `demosync 0..3`: port against the original's own traces (requires `--features xz-tools` for `.xz` traces and draw logs).
+- Pixels: renderer tests cover texture rebuilds, self-copies and the 640×480 frame path; live captures are checked by
+  `verify_gameplay`.
+- `session` on `docs/specs/data/sessions/*` and `demosync 0..3`: port against the original's own traces (requires `--features xz-tools` for `.xz` traces and draw logs).
 - `drawrun` writes draw logs or draw hashes from the recorded draw commands, without needing GPU pixels.
 - `th08-replay` plays a recorded session or demo on the core alone and prints per-row trace hashes, for comparing a
   run against a saved trace.

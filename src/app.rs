@@ -322,6 +322,14 @@ fn in_stage(r: &Running) -> bool {
     r.ctx.w.game.scene == crate::core::types::SceneId::Game
 }
 
+// The key-config screen reads raw pad presses to assign buttons, so Start must not be remapped there.
+fn key_config_open(r: &Running) -> bool {
+    matches!(
+        &r.ctx.w.scene,
+        crate::core::supervisor::Scene::Menu(m) if m.key_config_open()
+    )
+}
+
 // Closing the window mid-game: score.dat is written from a World clone (play time, card history, unlocks since the
 // last save point). Tool `replay_save`: the recording is still written.
 fn close(r: &mut Running, el: &ActiveEventLoop) {
@@ -405,8 +413,9 @@ fn logic_frames(r: &mut Running, n: u32) -> Option<Frame> {
             break;
         }
         let can_pause = in_stage(r) && !r.ctx.w.ascii_mgr.as_ref().is_some_and(|m| m.is_paused());
+        let pad_can_pause = can_pause || key_config_open(r);
         if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() {
-            h.pad_can_pause = can_pause;
+            h.pad_can_pause = pad_can_pause;
         }
         let flow = r.ctx.calc();
         match flow {

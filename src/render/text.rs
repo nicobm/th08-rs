@@ -9,8 +9,6 @@ const BASELINE: f32 = 0.86;
 #[derive(Default)]
 pub struct Raster {
     font: Option<Face>,
-    // Output texels per strip texel (render scale); 0 is taken as 1.
-    pub scale: usize,
 }
 
 // Port-only font search order; TH08_FONT overrides it.
@@ -64,7 +62,7 @@ impl Raster {
         if font.is_none() {
             log::warn!("no Japanese font found (set TH08_FONT); dialogue text stays blank");
         }
-        Self { font, scale: 1 }
+        Self { font }
     }
 
     fn mask(&mut self, s: &str, cell: f32, x: f32, y: f32, w: usize, h: usize) -> Vec<u8> {
@@ -151,10 +149,6 @@ fn coverage_u8(c: f32) -> u8 {
 }
 
 impl Raster {
-    fn k(&self) -> usize {
-        self.scale.max(1)
-    }
-
     // One text row, RGBA w×size (10 §6): GDI height 2·size − 2 at 2×, outline ±2 px (2× space), then 2:1 downsample.
     pub fn render(&mut self, s: &str, color: [u8; 3], w: usize, size: usize) -> Vec<u8> {
         self.render_at(s, color, w, size, 0.0)
@@ -166,7 +160,6 @@ impl Raster {
     }
 
     // As `render_at` with the outline argument: −1 → ±1 px offsets (2× space), else ±2 px (10 §6).
-    // At `scale` k the result is (w·k)×(size·k): the work surface and every offset in it scaled by k.
     pub fn render_outline(
         &mut self,
         s: &str,
@@ -176,26 +169,22 @@ impl Raster {
         x: f32,
         outline: i32,
     ) -> Vec<u8> {
-        let k = self.k();
-        let (w2, h2) = work_size(w, size, k);
-        let kf = k as f32;
-        let mask = self.mask(s, (2 * size - 2) as f32 * kf, 2.0 * x * kf, 0.0, w2, h2);
-        finish(&mask, color, w, size, outline, k)
+        let (w2, h2) = work_size(w, size);
+        let mask = self.mask(s, (2 * size - 2) as f32, 2.0 * x, 0.0, w2, h2);
+        finish(&mask, color, w, size, outline)
     }
-
 }
 
-// The 2× work rect: a fresh 1024-wide A1R5G5B5 DIB per call, copied as (0, 0, min(2w, 1024), 2·size) (10 §6),
-// times the render scale `k`.
-fn work_size(w: usize, size: usize, k: usize) -> (usize, usize) {
-    ((2 * w).min(DIB_W) * k, (2 * size + 6) * k)
+// The 2× work rect: a fresh 1024-wide A1R5G5B5 DIB per call, copied as (0, 0, min(2w, 1024), 2·size) (10 §6).
+fn work_size(w: usize, size: usize) -> (usize, usize) {
+    ((2 * w).min(DIB_W), 2 * size + 6)
 }
 
 // 10 §6 steps 2–5 over a coverage mask of the work rect: outline, colour, gradient, TRIANGLE 2:1, RGBA w×size.
-fn finish(mask: &[u8], color: [u8; 3], w: usize, size: usize, outline: i32, k: usize) -> Vec<u8> {
-    let o = if outline == -1 { k } else { 2 * k };
-    let c0 = 2 * k;
-    let (w2, h2) = work_size(w, size, k);
+fn finish(mask: &[u8], color: [u8; 3], w: usize, size: usize, outline: i32) -> Vec<u8> {
+    let o = if outline == -1 { 1 } else { 2 };
+    let c0 = 2;
+    let (w2, h2) = work_size(w, size);
     let mut dib = vec![Px::default(); w2 * h2];
     // Outline always black at (2x+2±o, 2), (2x+2, 2±o), then the colour at the centre (2x+2, 2) (10 §6).
     let edge = [0; 3];
@@ -215,9 +204,8 @@ fn finish(mask: &[u8], color: [u8; 3], w: usize, size: usize, outline: i32, k: u
             }
         }
     }
-    gradient(&mut dib, w2, h2, outline == -1, k);
-    let out = triangle_2to1(&dib, w2, 2 * size * k);
-    let (w, size) = (w * k, size * k);
+    gradient(&mut dib, w2, h2, outline == -1);
+    let out = triangle_2to1(&dib, w2, 2 * size);
     let mut rgba = vec![0u8; w * size * 4];
     for y in 0..size {
         for x in 0..w2 / 2 {
@@ -260,9 +248,9 @@ impl Px {
 
 // Post-pass 0x43F31C (10 §6 step 4): alpha 0 → colour 0; alpha 1 → vertical gradient in 5-bit integer arithmetic.
 // c / N are byte offsets in the 1024-pixel-row DIB over the region rows 0 … h−1 (exact for the 512-wide text
-// textures; a narrower strip gets the left part of that region). At render scale `k` the DIB row is k·1024 wide.
-fn gradient(dib: &mut [Px], w: usize, h: usize, flag: bool, k: usize) {
-    let row = DIB_W * k;
+// textures; a narrower strip gets the left part of that region).
+fn gradient(dib: &mut [Px], w: usize, h: usize, flag: bool) {
+    let row = DIB_W;
     let n = (2 * row * h) as u32;
     for y in 0..h {
         for x in 0..w {
@@ -389,7 +377,7 @@ mod tests {
             alpha: true,
         };
         dib[1].rgb = [5; 3];
-        gradient(&mut dib, w, h, false, 1);
+        gradient(&mut dib, w, h, false);
         assert_eq!(dib[0].rgb, [31; 3]);
         assert_eq!(dib[1].rgb, [0; 3]);
         assert_eq!(dib[(h - 1) * w].rgb, [0, 16, 16]);

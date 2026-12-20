@@ -356,6 +356,11 @@ impl MainMenu {
         self.prev_cursor = -1;
     }
 
+    // True while the key-config screen is open (pad button scanning needs raw presses).
+    pub(crate) fn key_config_open(&self) -> bool {
+        self.screen == KEY_CONFIG
+    }
+
     // AnmManager_InterruptRange over the 142 VMs; a later per-VM write replaces it (one pending slot, 12 §2.1).
     pub(crate) fn interrupt_all(&mut self, id: i32) {
         for vm in &mut self.vms {

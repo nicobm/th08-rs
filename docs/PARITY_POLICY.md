@@ -5,7 +5,7 @@
 - **Drawing must be visually indistinguishable, not 100 % in the draw log.** The draw diff is a bug finder.
   Port visible differences and spec-backed fixes that take a few lines (z values, 0.5 px offsets).
   Skip changes that only matter to the log and need architecture work: HUD dirty-row repaint with a kept back buffer
-  (12 §5.3), probe batch truncation (specs/data/drawlog/FORMAT.md §3).
+  (12 §5.3), probe batch truncation (docs/specs/data/drawlog/FORMAT.md §3).
 - **No trace-fitting hacks** in `src/`. Original quirks documented in the specs are ported. Unexplained differences
   get a `// SPEC-GAP:` or stay accepted.
 - **Final idiomatic refactor:** logic keeps its arithmetic and call order; quirks are isolated in small named helpers.
