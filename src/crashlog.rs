@@ -3,8 +3,8 @@
 use std::collections::VecDeque;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-pub const LAST_ERROR: &str = "last_error.txt";
-pub const LOG_FILE: &str = "th08.log";
+const LAST_ERROR: &str = "last_error.txt";
+const LOG_FILE: &str = "th08.log";
 // The log stops growing here; the run's first warnings are the useful ones.
 const LOG_MAX: u64 = 256 * 1024;
 // Warnings kept in memory and copied into `last_error.txt`.
@@ -119,7 +119,7 @@ pub fn install_panic_hook() {
 }
 
 // The report text: time, version, what failed, the backtrace and the last warnings.
-pub fn report_text(kind: &str, msg: &str, backtrace: Option<&str>, tail: &[String]) -> String {
+fn report_text(kind: &str, msg: &str, backtrace: Option<&str>, tail: &[String]) -> String {
     let mut t = format!(
         "th08 last error\ntime: {}\nversion: {}\nplatform: {}-{}\n\n{kind}:\n{msg}\n",
         now(),
@@ -157,33 +157,6 @@ pub fn report(kind: &str, msg: &str, backtrace: Option<&str>) -> Option<std::pat
     }
 }
 
-// The previous run's report in `dir`, if any.
-pub fn last_error(dir: &std::path::Path) -> Option<String> {
-    std::fs::read_to_string(dir.join(LAST_ERROR))
-        .ok()
-        .filter(|t| !t.trim().is_empty())
-}
-
-pub fn clear_last_error(dir: &std::path::Path) {
-    let _ = std::fs::remove_file(dir.join(LAST_ERROR));
-}
-
-// The failure line of a report: the text after the `panic:` / `start-up failure:` heading.
-pub fn headline(report: &str) -> &str {
-    let Some((_, body)) = report
-        .split_once("\n\n")
-        .and_then(|(_, b)| b.split_once(":\n"))
-    else {
-        return report.trim();
-    };
-    let end = ["\nbacktrace:\n", "\nlast warnings:\n"]
-        .iter()
-        .filter_map(|m| body.find(m))
-        .min()
-        .unwrap_or(body.len());
-    body[..end].trim()
-}
-
 fn now() -> String {
     chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string()
 }
@@ -193,7 +166,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn report_and_headline() {
+    fn report_text_sections() {
         let t = report_text(
             "start-up failure",
             "th08.dat: not found\nsecond line",
@@ -203,10 +176,8 @@ mod tests {
         assert!(
             t.contains("version: ") && t.contains("backtrace:\n  0: main") && t.ends_with("w1\n")
         );
-        assert_eq!(headline(&t), "th08.dat: not found\nsecond line");
         let t = report_text("panic", "boom", None, &[]);
         assert!(!t.contains("backtrace") && !t.contains("last warnings"));
-        assert_eq!(headline(&t), "boom");
     }
 
     #[test]
@@ -229,19 +200,17 @@ mod tests {
         set_dir(Some(&dir));
         record("2026 WARN x: first");
         let path = report("start-up failure", "no adapter", None).unwrap();
-        let text = last_error(&dir).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.contains("no adapter") && text.contains("first"));
         assert!(
             std::fs::read_to_string(dir.join(LOG_FILE))
                 .unwrap()
                 .contains("first")
         );
-        clear_last_error(&dir);
-        assert!(!path.exists() && last_error(&dir).is_none());
         install_panic_hook();
         assert!(std::panic::catch_unwind(|| panic!("boom")).is_err());
         drop(std::panic::take_hook());
-        let text = last_error(&dir).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.contains("panic:\n") && text.contains("boom") && text.contains("backtrace:"));
         drop(_guard);
         let _ = std::fs::remove_dir_all(&dir);

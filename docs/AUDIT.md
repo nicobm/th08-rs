@@ -192,8 +192,9 @@ assets extracted from the local archive (`th08.dat` SHA-256
     `ScaleFilter`/gamma/integer/auto-scaling, `TH08_PRESENT_HZ` and `TH08_DEVICE_LOSS`, port volume handles, mute,
     and adaptive audio buffer controls;
   - removed dead renderer API (`snapshot`/`Readback`, `set_vsync`, `surface_size`, `surface_format`, unused
-    `execute`/`present`) left behind by the removed shell, plus unused draw-command variants/recorder helpers and
-    other unreferenced helpers; `testkit` is compiled only for tests (`cfg(test)`);
+    `execute`/`present`) left behind by the removed shell, plus unused draw-command variants/recorder helpers,
+    crash-log reader/headline helpers from the removed launcher error dialog, and other unreferenced helpers;
+    `testkit` is compiled only for tests (`cfg(test)`);
   - updated docs, deleted obsolete `docs/handover_prompt.md`, `docs/UI_RULES.md`, the historical `docs/arch/`
     design/format documents and the historical i18n design documents, and removed unused dependencies (`toml`,
     `serde_json`, `swash`, `budoux-phf-rs`, `ruzstd`, `lewton`, `zstd`, `liblzma`); `.xz` draw-log/session support
