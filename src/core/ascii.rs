@@ -1368,6 +1368,10 @@ pub struct AsciiManager {
 }
 
 impl AsciiManager {
+    pub fn is_paused(&self) -> bool {
+        self.pause.state != 0
+    }
+
     pub fn register(ctx: &mut Ctx) -> Result<()> {
         ctx.w.ascii_mgr = Some(Box::default());
         let t = crate::core::chain::Node::Ascii;

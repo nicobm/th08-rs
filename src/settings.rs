@@ -629,7 +629,7 @@ pub const ENTRIES: &[Entry] = &[
         key: "fullscreen",
         env: "TH08_FULLSCREEN",
         kind: Kind::Bool,
-        default: "off",
+        default: "on",
         group: Group::Display,
         label: "Fullscreen",
         summary: "Start in fullscreen",

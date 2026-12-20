@@ -733,11 +733,14 @@ impl App {
                     self.act(el, &a);
                 }
             }
-            // F1 closes the menu (the layout editor first); Esc goes one level back.
+            // F1 / F10 closes the menu (the layout editor first); Esc goes one level back.
             WindowEvent::KeyboardInput { event, .. }
                 if event.state == ElementState::Pressed
                     && !event.repeat
-                    && event.physical_key == PhysicalKey::Code(KeyCode::F1) =>
+                    && matches!(
+                        event.physical_key,
+                        PhysicalKey::Code(KeyCode::F1 | KeyCode::F10)
+                    ) =>
             {
                 log::info!("port menu: close key {:?}", event.physical_key);
                 self.resume_game(el);
@@ -747,7 +750,7 @@ impl App {
                     && !event.repeat
                     && matches!(
                         event.physical_key,
-                        PhysicalKey::Code(KeyCode::F1 | KeyCode::Escape)
+                        PhysicalKey::Code(KeyCode::F1 | KeyCode::F10 | KeyCode::Escape)
                     ) =>
             {
                 log::info!("back: key {:?}", event.physical_key);
@@ -803,12 +806,27 @@ impl App {
                     self.open_port_menu();
                 }
             }
-            // Port-only F1: the port menu; the key press does not reach the game.
+            // Port-only F1 / F10: custom settings menu; the key press does not reach the game.
             WindowEvent::KeyboardInput { event, .. }
-                if event.physical_key == PhysicalKey::Code(KeyCode::F1) =>
+                if matches!(
+                    event.physical_key,
+                    PhysicalKey::Code(KeyCode::F1 | KeyCode::F10)
+                ) =>
             {
                 if event.state == ElementState::Pressed && !event.repeat {
                     self.open_port_menu();
+                }
+            }
+            // Enter opens the original in-game pause menu during a stage (unless already paused).
+            WindowEvent::KeyboardInput { event, .. }
+                if event.physical_key == PhysicalKey::Code(KeyCode::Enter)
+                    && event.state == ElementState::Pressed
+                    && !event.repeat
+                    && in_stage(r)
+                    && !r.ctx.w.ascii_mgr.as_ref().is_some_and(|m| m.is_paused()) =>
+            {
+                if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() {
+                    h.input.keyboard.pulse(crate::core::input::PAUSE);
                 }
             }
             // Port-only replay transport keys (F5–F8): never in the input word; inert while no replay plays.
@@ -1499,13 +1517,13 @@ fn is_fullscreen_key(alt: bool, key: PhysicalKey) -> bool {
 /// Original Japanese window title for Touhou 08 v1.00d.
 pub const WINDOW_TITLE: &str = "東方永夜抄　～ Imperishable Night. ver 1.00d";
 
-// 640×480 client area (00 §1); the port window is resizable and scaled (port setting `scale`).
-fn window_attrs(scale: u32, fullscreen: bool) -> winit::window::WindowAttributes {
+// Fixed 1024×768 (4:3) windowed size; starts borderless fullscreen by default.
+fn window_attrs(_scale: u32, fullscreen: bool) -> winit::window::WindowAttributes {
     let attrs = Window::default_attributes().with_title(WINDOW_TITLE);
     let attrs = crate::icon::attrs(attrs);
-    let k = f64::from(scale);
     attrs
-        .with_inner_size(winit::dpi::LogicalSize::new(640.0 * k, 480.0 * k))
+        .with_inner_size(winit::dpi::LogicalSize::new(1024.0, 768.0))
+        .with_resizable(false)
         .with_fullscreen(fullscreen.then_some(Fullscreen::Borderless(None)))
 }
 
