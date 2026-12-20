@@ -7,17 +7,20 @@ pub use crate::formats::thbgm::bgm_header_valid;
 // config; Err when thbgm.dat exists with a bad header (startup fails).
 pub fn load(file: Option<&[u8]>, bgm_header: Option<&[u8]>) -> anyhow::Result<Config> {
     if bgm_header.is_some_and(|h| !bgm_header_valid(h)) {
-        anyhow::bail!("thbgm.dat: bad header");
+        anyhow::bail!("BGM データのバージョンが違います");
     }
     if let Some(c) = file.and_then(Config::from_bytes) {
         return Ok(c);
     }
-    log::warn!("th08.cfg: コンフィグデータが異常; using defaults");
+    if file.is_some() {
+        log::warn!("コンフィグデータが異常でしたので再初期化しました");
+    } else {
+        log::warn!("コンフィグデータが見つからないので初期化しました");
+    }
     let mut c = Config::default();
     // A missing thbgm.dat only matters when the defaults are applied (02 §1); a valid cfg keeps its mode.
-    // The original calls the empty function 0x437CDD here: nothing is shown; the log line is the port's.
+    // The original passes its notice to the empty function 0x437CDD, so nothing is logged for it.
     if bgm_header.is_none() {
-        log::warn!("thbgm.dat missing; music mode 2 (MIDI)");
         c.music = 2;
     }
     Ok(c)
@@ -75,6 +78,7 @@ mod tests {
         assert_eq!(load(Some(&c), None).unwrap(), Config::default());
         assert_eq!(load(Some(&bad), None).unwrap().music, 2);
         assert_eq!(load(None, Some(&hdr)).unwrap(), Config::default());
+        assert_eq!(load(None, None).unwrap().music, 2);
         let mut h2 = hdr.clone();
         h2[4] = 2;
         assert!(load(Some(&good), Some(&h2)).is_err());
