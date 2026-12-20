@@ -328,6 +328,9 @@ pub struct AppHost {
     // Practice slow motion was used: score.dat, score.txt and replays are dropped for the rest of the session (the
     // score data in memory keeps the slowed run's records).
     pub no_score_saves: bool,
+    // True during an unpaused stage, where pad Pause (`Start`) pauses the game; false in menus and while paused,
+    // where `PAUSE` is remapped to `ENTER` so `Start` never triggers Cancel / Quit.
+    pub pad_can_pause: bool,
 }
 
 // Files a slowed practice run must not reach.
@@ -361,7 +364,10 @@ impl Host for AppHost {
             ..Default::default()
         };
         // Port-mapped pad bits count while the window is unfocused, like the original's background joystick.
-        let (pad, word) = self.joystick.poll();
+        let (pad, mut word) = self.joystick.poll();
+        if word & crate::core::input::PAUSE != 0 && !self.pad_can_pause {
+            word = (word & !crate::core::input::PAUSE) | crate::core::input::ENTER;
+        }
         r.pads[0] = pad;
         r.keys[0] |= word;
         r

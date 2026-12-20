@@ -1113,6 +1113,10 @@ fn logic_frames(r: &mut Running, n: u32, frozen: bool) -> Option<Frame> {
         if shot.is_some_and(|f| r.ctx.w.frame >= f) && r.pacer.turbo() > 0 {
             break;
         }
+        let can_pause = in_stage(r) && !r.ctx.w.ascii_mgr.as_ref().is_some_and(|m| m.is_paused());
+        if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() {
+            h.pad_can_pause = can_pause;
+        }
         quit_step(r);
         let flow = if frozen { Flow::Continue } else { r.ctx.calc() };
         if !frozen && let Some(st) = &mut r.stats {
