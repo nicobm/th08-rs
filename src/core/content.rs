@@ -3,16 +3,6 @@
 use crate::core::assets::Source;
 use crate::formats::archive::{Archive, Result};
 
-// A game folder supplies the original Japanese archive.
-pub const CONTENT_FILES: [&str; 1] = ["th08.dat"];
-
-// Whether `names` hold game content (th08.dat, any letter case).
-pub fn has_content<S: AsRef<str>>(names: &[S]) -> bool {
-    names
-        .iter()
-        .any(|n| CONTENT_FILES.iter().any(|c| n.as_ref().eq_ignore_ascii_case(c)))
-}
-
 // The loaded th08.dat archive.
 pub struct Content {
     archive: Archive,

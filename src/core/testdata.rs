@@ -84,9 +84,6 @@ mod imp {
             false
         }
         fn exec(&mut self, _: crate::core::sound::SoundCmd) {}
-        fn is_started(&self) -> bool {
-            true
-        }
         fn ensure_started(&mut self) {}
     }
 

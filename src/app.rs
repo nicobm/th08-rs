@@ -19,8 +19,6 @@ use winit::window::{Fullscreen, Window, WindowId};
 struct Running {
     ctx: Ctx,
     pacer: Pacer,
-    // Grid origin of the debug `present_hz` vsync.
-    vsync_epoch: Instant,
     settings: Settings,
     // When the event loop next wakes the game for a redraw (None: on the next request only).
     wake: Option<Instant>,
@@ -57,8 +55,6 @@ struct App {
     setup: Settings,
     // The game data for this direct start.
     source: Source,
-    // The refresh rate the window's monitor last reported (Hz), logged on change.
-    refresh_hz: Option<Option<f64>>,
     display: Display,
 }
 
@@ -109,7 +105,6 @@ async fn load(source: Source, gfx: Gfx, s: Settings) -> anyhow::Result<Box<Runni
     Ok(Box::new(Running {
         ctx,
         pacer: Pacer::new(s.turbo),
-        vsync_epoch: Instant::now(),
         settings: s,
         wake: None,
     }))
@@ -157,7 +152,6 @@ impl ApplicationHandler<UserEvent> for App {
                 r.pacer.start(Instant::now());
                 self.window().request_redraw();
                 self.shell = Shell::Running(r);
-                self.refresh_display();
             }
             UserEvent::Failed { msg } => self.report_failure(el, &msg),
         }
@@ -195,12 +189,8 @@ impl ApplicationHandler<UserEvent> for App {
             }
             return;
         }
-        match &ev {
-            WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } | WindowEvent::Moved(_) => {
-                self.refresh_display();
-            }
-            WindowEvent::Focused(false) => self.display.alt = false,
-            _ => {}
+        if let WindowEvent::Focused(false) = &ev {
+            self.display.alt = false;
         }
         match self.shell {
             Shell::Loading => {
@@ -225,7 +215,6 @@ impl App {
             },
             setup: s,
             source,
-            refresh_hz: None,
         }
     }
 
@@ -261,26 +250,6 @@ impl App {
         }
     }
 
-    // The window's monitor refresh rate: logged when it changes, handed to the game's pacer (`present_hz` overrides).
-    fn refresh_display(&mut self) {
-        let Some(w) = &self.window else { return };
-        let hz = w
-            .current_monitor()
-            .and_then(|m| m.refresh_rate_millihertz())
-            .map(|mhz| f64::from(mhz) / 1000.0);
-        if self.refresh_hz != Some(hz) {
-            match hz {
-                Some(hz) => log::info!("display: {hz:.2} Hz"),
-                None => log::info!("display: refresh rate unknown"),
-            }
-            self.refresh_hz = Some(hz);
-        }
-        if let Shell::Running(r) = &mut self.shell {
-            let sim = r.settings.present_hz.map(f64::from);
-            r.pacer.set_display_hz(sim.or(hz));
-        }
-    }
-
     // The one fullscreen owner: F11 / Alt+Enter and the game's restart land here.
     fn set_fullscreen(&mut self, on: bool) {
         self.display.fullscreen = on;
@@ -291,7 +260,7 @@ impl App {
         }
     }
 
-    // A start-up error: a message box and exit. Tool runs only log it and exit.
+    // A start-up error: print it and exit. Tool runs report it and exit non-zero.
     fn report_failure(&mut self, el: &ActiveEventLoop, msg: &str) {
         let tool = self.setup.is_tool_run();
         if !tool {
@@ -381,8 +350,8 @@ fn frame(r: &mut Running, window: &Window) -> Frame {
     let now = Instant::now();
     r.wake = None;
     let shot = r.settings.shot;
-    let (per_draw, draws) = match r.pacer.poll(now) {
-        Tick::Run { per_draw, draws } => (per_draw, draws),
+    let per_draw = match r.pacer.poll(now) {
+        Tick::Run(frames) => frames,
         // Wait until shortly before the frame deadline, then poll in short sleeps.
         Tick::Wait(left) => {
             let deadline = r.pacer.next_deadline();
@@ -395,9 +364,8 @@ fn frame(r: &mut Running, window: &Window) -> Frame {
             return Frame::Continue;
         }
     };
-    let frozen = false;
     let size = window.inner_size();
-    if let Some(f) = run_batch(r, per_draw, draws, frozen) {
+    if let Some(f) = logic_frames(r, per_draw) {
         return f;
     }
     gfx(&mut r.ctx).resize(size.width, size.height);
@@ -411,72 +379,26 @@ fn frame(r: &mut Running, window: &Window) -> Frame {
             .expect("save shot");
         return Frame::Exit;
     }
-    r.pacer
-        .record_work(now.elapsed().as_secs_f64(), per_draw * draws);
     r.ctx.present();
-    if let Some(hz) = r.settings.present_hz {
-        sim_vsync(r.vsync_epoch, f64::from(hz));
-    }
     pace_log(r, now);
     crate::core::ascii::apply_pending_captures(&mut r.ctx.w.anm, &mut r.ctx.rec);
     window.request_redraw();
     Frame::Continue
 }
 
-// Debug `present_hz`: the present blocks until the next tick of an `hz` grid, like Fifo on such a display.
-fn sim_vsync(epoch: Instant, hz: f64) {
-    let t = epoch.elapsed().as_secs_f64();
-    let next = ((t * hz + 1e-6).floor() + 1.0) / hz;
-    std::thread::sleep(std::time::Duration::from_secs_f64(next - t));
-}
-
-// Logic frames and presents per wall second, every 10 s (info with `present_hz`, else debug).
+// Logic frames and presents per wall second, every 10 s (debug log).
 fn pace_log(r: &mut Running, now: Instant) {
-    let Some((secs, frames, runs)) = r.pacer.take_stats(now, 10.0) else {
-        return;
-    };
-    let level = if r.settings.present_hz.is_some() {
-        log::Level::Info
-    } else {
-        log::Level::Debug
-    };
-    log::log!(
-        level,
-        "pace: {:.2} logic frames/s, {:.2} presents/s over {secs:.1} s{}",
-        frames as f64 / secs,
-        runs as f64 / secs,
-        if r.pacer.is_catching_up() {
-            " (catch-up)"
-        } else {
-            ""
-        }
-    );
-}
-
-// Pacer catch-up below 60 Hz: `draws` × (`per_draw` logic frames, draw); every draw but the last runs with emit
-// off (draw-phase steps only), the last is the caller's, recorded and presented.
-fn run_batch(
-    r: &mut Running,
-    per_draw: u32,
-    draws: u32,
-    frozen: bool,
-) -> Option<Frame> {
-    for d in 0..draws {
-        if let Some(f) = logic_frames(r, per_draw, frozen) {
-            return Some(f);
-        }
-        if d + 1 == draws {
-            break;
-        }
-        r.ctx.set_emit(false);
-        r.ctx.draw();
-        r.ctx.set_emit(true);
+    if let Some((secs, frames, runs)) = r.pacer.take_stats(now, 10.0) {
+        log::debug!(
+            "pace: {:.2} logic frames/s, {:.2} presents/s over {secs:.1} s",
+            frames as f64 / secs,
+            runs as f64 / secs
+        );
     }
-    None
 }
 
 // `n` logic frames before one draw (n > 1: debug `TH08_TURBO=<n>`, no frame pacing); Some: the frame ends here.
-fn logic_frames(r: &mut Running, n: u32, frozen: bool) -> Option<Frame> {
+fn logic_frames(r: &mut Running, n: u32) -> Option<Frame> {
     let shot = r.settings.shot;
     for _ in 0..n {
         if shot.is_some_and(|f| r.ctx.w.frame >= f) && r.pacer.turbo() > 0 {
@@ -486,7 +408,7 @@ fn logic_frames(r: &mut Running, n: u32, frozen: bool) -> Option<Frame> {
         if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() {
             h.pad_can_pause = can_pause;
         }
-        let flow = if frozen { Flow::Continue } else { r.ctx.calc() };
+        let flow = r.ctx.calc();
         if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() {
             h.clock.frame();
         }
@@ -511,12 +433,6 @@ fn logic_frames(r: &mut Running, n: u32, frozen: bool) -> Option<Frame> {
     None
 }
 
-// A replay (not an attract demo) is playing.
-#[cfg(test)]
-fn replay_active(ctx: &Ctx) -> bool {
-    let g = &ctx.w.game;
-    g.replay() && g.rpy.is_some() && !g.has(crate::core::gamemgr::GameFlags::DEMO)
-}
 
 // Time to sleep before the next frame's present deadline, measured from the pacer epoch.
 const SPIN: std::time::Duration = std::time::Duration::from_micros(1500);
@@ -629,7 +545,6 @@ mod tests {
         Some(Running {
             ctx,
             pacer: Pacer::new(0),
-            vsync_epoch: Instant::now(),
             settings: s,
             wake: None,
         })
@@ -650,7 +565,6 @@ mod tests {
         let r = Running {
             ctx,
             pacer: Pacer::new(0),
-            vsync_epoch: Instant::now(),
             settings: s,
             wake: None,
         };
@@ -667,31 +581,10 @@ mod tests {
     }
 
     // One presented frame as `frame` runs it, without the window.
-    fn present(r: &mut Running, per_draw: u32, draws: u32) {
-        assert!(run_batch(r, per_draw, draws, false).is_none());
+    fn present(r: &mut Running) {
+        assert!(logic_frames(r, 1).is_none());
         r.ctx.draw();
         r.ctx.present();
-    }
-
-    // 4× catch-up: the same states as 1× at every fourth frame (each logic frame keeps its draw).
-    #[test]
-    fn four_x_matches_one_x() {
-        const N: usize = 1600;
-        let Some(mut a) = running("4x_a") else {
-            return;
-        };
-        let mut b = running("4x_b").unwrap();
-        let mut want = Vec::new();
-        for _ in 0..N {
-            present(&mut a, 1, 1);
-            want.push(state(&a));
-        }
-        assert!(replay_active(&a.ctx) && a.ctx.w.game.scene == crate::core::types::SceneId::Game);
-        for k in 0..N / 4 {
-            present(&mut b, 1, 4);
-            assert_eq!(state(&b), want[4 * k + 3], "4× batch {k}");
-        }
-        assert!(want[N - 1].2[0] > 600, "game frames {}", want[N - 1].2[0]);
     }
 
     // The start-up load yields to the event loop: a no-op-waker poll comes back pending before it is ready.
@@ -710,7 +603,7 @@ mod tests {
             return;
         };
         for _ in 0..900 {
-            present(&mut r, 1, 1);
+            present(&mut r);
         }
         assert_eq!(r.ctx.w.game.scene, crate::core::types::SceneId::Game);
         let before = state(&r);
@@ -741,7 +634,7 @@ mod tests {
         };
         let (mut r, saves) = stage_one(dir, "stage_one");
         for _ in 0..300 {
-            assert!(logic_frames(&mut r, 1, false).is_none());
+            assert!(logic_frames(&mut r, 1).is_none());
             r.ctx.draw();
             r.ctx.present();
         }

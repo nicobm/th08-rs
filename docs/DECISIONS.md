@@ -12,7 +12,7 @@ Technical choices and why they were made.
   silent.
 - All asset IO goes through one source interface (`DataSource` in `src/core/assets.rs`), implemented over the local
   filesystem in `src/sources.rs`.
-- Fixed-timestep 60 Hz logic; rendering once per display frame; at most 4 catch-up steps.
+- Fixed-timestep 60 Hz logic; rendering once per display frame; late frames are dropped, as in the original `Frame_Run`.
 - Reverse-engineering tool: Ghidra headless (Hopper proved unreliable on this binary). The reverse-engineering
   findings are recorded in `specs/`; the Ghidra workspace is not shipped.
 - Joystick: pure-Rust Linux `/dev/input/js*` reader in `src/joystick.rs`, with no external gamepad library, libudev,

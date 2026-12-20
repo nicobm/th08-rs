@@ -9,9 +9,7 @@ pub fn version_line() -> String {
 
 // A game folder holds th08.dat (any letter case).
 pub fn is_game_dir(dir: &Path) -> bool {
-    crate::core::content::CONTENT_FILES
-        .iter()
-        .any(|n| crate::sources::find_file(dir, n).is_file())
+    crate::sources::find_file(dir, "th08.dat").is_file()
 }
 
 // Standard system SoundFont search directories (MIDI music mode).

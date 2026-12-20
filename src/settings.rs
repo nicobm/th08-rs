@@ -42,7 +42,6 @@ pub struct Settings {
     pub shot: Option<u64>,
     pub shot_size: Option<(u32, u32)>,
     pub turbo: u32,
-    pub present_hz: Option<u32>,
     pub slot_test: Option<usize>,
     pub anm: Option<String>,
     pub anm_int: Vec<(u64, u16)>,
@@ -174,7 +173,6 @@ impl Settings {
             }
         }
         s.turbo = env_parse("TH08_TURBO").unwrap_or(0);
-        s.present_hz = env_parse("TH08_PRESENT_HZ");
         s.slot_test = env_parse("TH08_SLOT_TEST");
         s.anm = env("TH08_ANM");
         if let Some(v) = env("TH08_ANM_INT") {

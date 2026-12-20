@@ -142,149 +142,7 @@ struct Batch {
     end: u32,
 }
 
-// Window blit sampling: plain bilinear, sharp-bilinear (crisp texels, smooth seams) or nearest.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum ScaleFilter {
-    #[default]
-    Smooth,
-    Sharp,
-    Nearest,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum ColorFilter {
-    #[default]
-    Off,
-    Protan,
-    Deutan,
-    Tritan,
-    HighContrast,
-}
-
-impl ColorFilter {
-    // Row-major colour matrix and offset: out = M·rgb + o.
-    fn matrix(self) -> ([[f32; 3]; 3], [f32; 3]) {
-        const I: [[f32; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
-        // Machado et al. 2009 dichromat simulation (severity 1).
-        let sim = match self {
-            ColorFilter::Off => return (I, [0.0; 3]),
-            ColorFilter::HighContrast => {
-                // Contrast 1.5 about mid grey with saturation 1.3.
-                let (k, sat) = (1.5f32, 1.3f32);
-                let l = [0.2126f32, 0.7152, 0.0722];
-                let mut m = [[0.0; 3]; 3];
-                for (r, row) in m.iter_mut().enumerate() {
-                    for (c, v) in row.iter_mut().enumerate() {
-                        let id = if r == c { 1.0 } else { 0.0 };
-                        *v = k * ((1.0 - sat) * l[c] + sat * id);
-                    }
-                }
-                return (m, [0.5 * (1.0 - k); 3]);
-            }
-            ColorFilter::Protan => [
-                [0.152_286, 1.052_583, -0.204_868],
-                [0.114_503, 0.786_281, 0.099_216],
-                [-0.003_882, -0.048_116, 1.051_998],
-            ],
-            ColorFilter::Deutan => [
-                [0.367_322, 0.860_646, -0.227_968],
-                [0.280_085, 0.672_501, 0.047_413],
-                [-0.011_820, 0.042_940, 0.968_881],
-            ],
-            ColorFilter::Tritan => [
-                [1.255_528, -0.076_749, -0.178_779],
-                [-0.078_411, 0.930_809, 0.147_602],
-                [0.004_733, 0.691_367, 0.303_900],
-            ],
-        };
-        // Daltonisation: the colour error the viewer misses is moved into channels they see,
-        // out = c + E·(c − S·c).
-        let e = [[0.0, 0.0, 0.0], [0.7, 1.0, 0.0], [0.7, 0.0, 1.0]];
-        let mut m = I;
-        for (r, row) in m.iter_mut().enumerate() {
-            for (c, v) in row.iter_mut().enumerate() {
-                *v += (0..3).map(|k| e[r][k] * (I[k][c] - sim[k][c])).sum::<f32>();
-            }
-        }
-        (m, [0.0; 3])
-    }
-}
-
-// Port display options of the final window blit only; the frame texture, captures and the draw log never see them.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct BlitOptions {
-    pub filter: ScaleFilter,
-    // Largest whole multiple of 640×480 that fits (when at least 1×).
-    pub integer: bool,
-    pub color: ColorFilter,
-    // Output gamma: out = in^(1/gamma); 1 = neutral, above 1 brightens the darks.
-    pub gamma: f32,
-}
-
-impl Default for BlitOptions {
-    fn default() -> Self {
-        Self {
-            filter: ScaleFilter::Smooth,
-            integer: false,
-            color: ColorFilter::Off,
-            gamma: 1.0,
-        }
-    }
-}
-
-impl BlitOptions {
-    // Plain texture copy (today's blit shader) with only the sampler chosen.
-    fn plain(&self) -> bool {
-        self.filter != ScaleFilter::Sharp && self.color == ColorFilter::Off && self.gamma == 1.0
-    }
-
-    // `BLIT_FX` uniform: matrix rows, offset, (sharp, scale x, scale y, 1/gamma).
-    fn uniform(&self, scale: [f32; 2]) -> [f32; 20] {
-        let (m, o) = self.color.matrix();
-        let sharp = if self.filter == ScaleFilter::Sharp {
-            1.0
-        } else {
-            0.0
-        };
-        [
-            m[0][0],
-            m[0][1],
-            m[0][2],
-            0.0,
-            m[1][0],
-            m[1][1],
-            m[1][2],
-            0.0,
-            m[2][0],
-            m[2][1],
-            m[2][2],
-            0.0,
-            o[0],
-            o[1],
-            o[2],
-            0.0,
-            sharp,
-            scale[0],
-            scale[1],
-            1.0 / self.gamma,
-        ]
-    }
-}
-
-// Frame target resolution in multiples of 640×480; logic, texture sizes and the draw log stay in 640×480 units.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RenderScale {
-    Fixed(u32),
-    // The largest multiple (at most `MAX_RENDER_SCALE`) whose frame fits the window's picture rect.
-    Auto,
-}
-
-impl Default for RenderScale {
-    fn default() -> Self {
-        Self::Fixed(1)
-    }
-}
-
+// Frame target resolution in multiples of 640×480 (dev tools; the game uses 1).
 pub const MAX_RENDER_SCALE: u32 = 3;
 
 // Device-bound objects that do not depend on core state: made by `build` and again by `rebuild`.
@@ -296,11 +154,6 @@ struct Gpu {
     frame: wgpu::Texture,
     frame_bind: wgpu::BindGroup,
     blit: wgpu::RenderPipeline,
-    // Window blit with `BlitOptions`: the frame through a nearest sampler, the filter / colour pipeline and its uniform.
-    frame_near: wgpu::BindGroup,
-    blit_fx: wgpu::RenderPipeline,
-    fx_buf: wgpu::Buffer,
-    fx_bind: wgpu::BindGroup,
     // Filtered sub-rect copy of the frame into an Rgba8Unorm texture (texture capture, 12 §3).
     crop: wgpu::RenderPipeline,
     blit_sampler: wgpu::Sampler,
@@ -313,12 +166,12 @@ struct Gpu {
     resample: Vec<(wgpu::TextureFormat, wgpu::RenderPipeline)>,
 }
 
-// Port-only GPU state: device, pipelines, texture table, pending batches and the 640×480 frame target.
+// GPU state: device, pipelines, texture table, pending batches and the 640×480 frame target.
 #[expect(clippy::struct_excessive_bools, reason = "independent device switches")]
 pub struct Gfx {
     pub surface: Option<wgpu::Surface<'static>>,
-    pub blit_options: BlitOptions,
-    pub render_scale: RenderScale,
+    // Frame target scale (1 in the game; tools and tests use 1–MAX_RENDER_SCALE).
+    pub render_scale: u32,
     // Scale of the current frame target (`render_scale` resolved at the last rendered frame).
     scale: u32,
     // Tools: with no window, Present still renders the frame and captures copy it.
@@ -343,9 +196,6 @@ pub struct Gfx {
     lost: Arc<AtomicBool>,
     // Bumped by every `rebuild`; GPU objects made outside `Gfx` on an older generation are dead.
     generation: u32,
-    // Debug-build hook TH08_DEVICE_LOSS=<n>: the device is destroyed at the n-th Present.
-    loss_at: Option<u32>,
-    presents: u32,
     viewport: Rect,
     verts: Vec<Vertex>,
     indices: Vec<u32>,
@@ -435,36 +285,6 @@ struct VsOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f };
 @group(0) @binding(0) var t: texture_2d<f32>;
 @group(0) @binding(1) var s: sampler;
 @fragment fn fs(i: VsOut) -> @location(0) vec4f { return textureSample(t, s, i.uv); }
-"#;
-
-// `BLIT` plus sharp-bilinear (texel interiors flat, a bilinear seam one output pixel wide), colour matrix and gamma.
-const BLIT_FX: &str = r#"
-struct VsOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f };
-@vertex fn vs(@builtin(vertex_index) i: u32) -> VsOut {
-    let uv = vec2f(f32((i << 1u) & 2u), f32(i & 2u));
-    var o: VsOut;
-    o.pos = vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.0, 1.0);
-    o.uv = uv;
-    return o;
-}
-struct Fx { m0: vec4f, m1: vec4f, m2: vec4f, off: vec4f, p: vec4f };
-@group(0) @binding(0) var t: texture_2d<f32>;
-@group(0) @binding(1) var s: sampler;
-@group(1) @binding(0) var<uniform> fx: Fx;
-@fragment fn fs(i: VsOut) -> @location(0) vec4f {
-    var uv = i.uv;
-    if fx.p.x > 0.5 {
-        let size = vec2f(textureDimensions(t));
-        let texel = uv * size;
-        let sc = max(fx.p.yz, vec2f(1.0));
-        let rr = 0.5 - 0.5 / sc;
-        let d = fract(texel) - 0.5;
-        uv = (floor(texel) + (d - clamp(d, -rr, rr)) * sc + 0.5) / size;
-    }
-    let c = textureSample(t, s, uv);
-    let rgb = vec3f(dot(fx.m0.xyz, c.rgb), dot(fx.m1.xyz, c.rgb), dot(fx.m2.xyz, c.rgb)) + fx.off.xyz;
-    return vec4f(pow(clamp(rgb, vec3f(0.0), vec3f(1.0)), vec3f(fx.p.w)), c.a);
-}
 "#;
 
 // Rect resample (`Gpu::resample_pass`): dst / src rects `[x, y, w, h]` in texels, `n.x` taps per axis per pixel.
@@ -636,7 +456,6 @@ impl Gpu {
             min_filter: wgpu::FilterMode::Nearest,
             ..Default::default()
         });
-        let frame_near = bind_group(device, &tex_layout, &view(&frame), &near_sampler);
         let fx_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: None,
             entries: &[wgpu::BindGroupLayoutEntry {
@@ -650,26 +469,6 @@ impl Gpu {
                 count: None,
             }],
         });
-        let fx_buf = device.create_buffer(&wgpu::BufferDescriptor {
-            label: None,
-            size: 80,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let fx_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: None,
-            layout: &fx_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: fx_buf.as_entire_binding(),
-            }],
-        });
-        let fx_pipe_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: None,
-            bind_group_layouts: &[Some(&tex_layout), Some(&fx_layout)],
-            immediate_size: 0,
-        });
-        let blit_fx = Self::blit_pipe(device, &fx_pipe_layout, format, BLIT_FX);
         Self {
             pipes,
             tex_layout,
@@ -677,10 +476,6 @@ impl Gpu {
             frame,
             frame_bind,
             blit,
-            frame_near,
-            blit_fx,
-            fx_buf,
-            fx_bind,
             crop,
             blit_sampler,
             near_sampler,
@@ -713,7 +508,6 @@ impl Gpu {
         );
         queue.submit([enc.finish()]);
         self.frame_bind = bind_group(device, &self.tex_layout, &view(&frame), &self.blit_sampler);
-        self.frame_near = bind_group(device, &self.tex_layout, &view(&frame), &self.near_sampler);
         self.frame = frame;
         if k > 1 && self.hi.as_ref().is_none_or(|h| h.0 != k) {
             let pipes = Self::draw_pipes(device, &self.draw_layout, format, Some(k));
@@ -1100,18 +894,11 @@ impl Gfx {
     ) -> Self {
         let gpu = Gpu::new(&device, config.format);
         let lost = watch_loss(&device);
-        #[cfg(debug_assertions)]
-        let loss_at = std::env::var("TH08_DEVICE_LOSS")
-            .ok()
-            .and_then(|v| v.parse().ok());
-        #[cfg(not(debug_assertions))]
-        let loss_at = None;
         let mut g = Self {
             headless: surface.is_none(),
             window: None,
             surface,
-            blit_options: BlitOptions::default(),
-            render_scale: RenderScale::default(),
+            render_scale: 1,
             scale: 1,
             offscreen: false,
             instance,
@@ -1125,8 +912,6 @@ impl Gfx {
             prov: Vec::new(),
             lost,
             generation: 0,
-            loss_at,
-            presents: 0,
             viewport: FULLSCREEN,
             verts: Vec::new(),
             indices: Vec::new(),
@@ -2014,15 +1799,6 @@ impl Gfx {
 
     fn do_present(&mut self) {
         self.present_frame();
-        self.presented();
-    }
-
-    // Counts a Present for the TH08_DEVICE_LOSS hook; callers presenting scenes outside `present` call it too.
-    pub fn presented(&mut self) {
-        self.presents += 1;
-        if self.loss_at == Some(self.presents) {
-            self.force_device_loss();
-        }
     }
 
     fn present_frame(&mut self) {
@@ -2044,21 +1820,12 @@ impl Gfx {
         self.clear_batches();
     }
 
-    // The letterboxed frame rect `[x, y, w, h]` of a w×h target, scaled (whole steps with integer scaling), centred.
+    // The letterboxed frame rect `[x, y, w, h]` of a w×h target, scaled and centred.
     pub fn frame_rect(&self, w: u32, h: u32) -> [f32; 4] {
         let (wf, hf) = (w as f32, h as f32);
-        let (x, y) = (0.0, 0.0);
-        let mut scale = (wf / SCREEN_W).min(hf / SCREEN_H);
-        if self.blit_options.integer && scale >= 1.0 {
-            scale = scale.floor();
-        }
+        let scale = (wf / SCREEN_W).min(hf / SCREEN_H);
         let (vw, vh) = ((SCREEN_W * scale).round(), (SCREEN_H * scale).round());
-        [
-            x + ((wf - vw) / 2.0).floor(),
-            y + ((hf - vh) / 2.0).floor(),
-            vw,
-            vh,
-        ]
+        [((wf - vw) / 2.0).floor(), ((hf - vh) / 2.0).floor(), vw, vh]
     }
 
     // Letterboxed, scaled copy of the 640x480 frame into the safe rect of a w×h target.
@@ -2076,43 +1843,15 @@ impl Gfx {
             })],
             ..Default::default()
         });
-        let o = self.blit_options;
         let [x, y, vw, vh] = self.frame_rect(w, h);
         pass.set_viewport(x, y, vw, vh, 0.0, 1.0);
-        let frame = if o.filter == ScaleFilter::Nearest {
-            &self.gpu.frame_near
-        } else {
-            &self.gpu.frame_bind
-        };
-        if o.plain() {
-            pass.set_pipeline(&self.gpu.blit);
-        } else {
-            let k = self.scale as f32;
-            let u = o.uniform([vw / (SCREEN_W * k), vh / (SCREEN_H * k)]);
-            self.queue
-                .write_buffer(&self.gpu.fx_buf, 0, bytemuck::cast_slice(&u));
-            pass.set_pipeline(&self.gpu.blit_fx);
-            pass.set_bind_group(1, &self.gpu.fx_bind, &[]);
-        }
-        pass.set_bind_group(0, frame, &[]);
+        pass.set_pipeline(&self.gpu.blit);
+        pass.set_bind_group(0, &self.gpu.frame_bind, &[]);
         pass.draw(0..3, 0..1);
     }
 
-    // `render_scale` for the current window (1 with none).
-    #[expect(
-        clippy::cast_sign_loss,
-        clippy::cast_possible_truncation,
-        reason = "small positive multiple"
-    )]
     fn wanted_scale(&self) -> u32 {
-        match self.render_scale {
-            RenderScale::Fixed(k) => k.clamp(1, MAX_RENDER_SCALE),
-            RenderScale::Auto if self.surface.is_none() => 1,
-            RenderScale::Auto => {
-                let (w, h) = (self.config.width as f32, self.config.height as f32);
-                ((w / SCREEN_W).min(h / SCREEN_H).floor() as u32).clamp(1, MAX_RENDER_SCALE)
-            }
-        }
+        self.render_scale.clamp(1, MAX_RENDER_SCALE)
     }
 
     fn ensure_scale(&mut self) {
@@ -2653,7 +2392,7 @@ mod tests {
         let shot = |k: u32| -> Option<image::RgbaImage> {
             let mut gfx = pollster::block_on(Gfx::headless()).ok()?;
             gfx.offscreen = true;
-            gfx.render_scale = RenderScale::Fixed(k);
+            gfx.render_scale = k;
             let mut rec = Recorder::new();
             let px: Vec<u8> = (0..16 * 16)
                 .flat_map(|i: u32| {
@@ -2717,7 +2456,7 @@ mod tests {
         let run = |switch: Option<u32>, k: u32| -> Option<image::RgbaImage> {
             let mut gfx = pollster::block_on(Gfx::headless()).ok()?;
             gfx.offscreen = true;
-            gfx.render_scale = RenderScale::Fixed(switch.unwrap_or(k));
+            gfx.render_scale = switch.unwrap_or(k);
             let mut rec = Recorder::new();
             gfx.capture(&mut rec, None);
             let strip = rec.create_texture(256, 32, &[0; 256 * 32 * 4]);
@@ -2742,7 +2481,7 @@ mod tests {
             let uv = [0.0, 0.0, 1.0, 1.0];
             rec.sprite(strip, Blend::Alpha, dst, uv, [255; 4]);
             gfx.capture(&mut rec, None);
-            gfx.render_scale = RenderScale::Fixed(k);
+            gfx.render_scale = k;
             rec.sprite(strip, Blend::Alpha, dst, uv, [255; 4]);
             Some(gfx.capture(&mut rec, None))
         };
@@ -2794,68 +2533,6 @@ mod tests {
             got == frame(&mut gfx, &mut rec, tex),
             "rebuilt self-copy differs"
         );
-    }
-
-    // Blit options touch only the scaled window copy; at 2× sharp-bilinear hits texel centres like nearest.
-    #[test]
-    fn blit_options_window_only() {
-        let _gpu = gpu_lock();
-        let Some(mut gfx) = crate::testkit::need(
-            pollster::block_on(Gfx::headless()).ok(),
-            crate::testkit::NO_GPU,
-        ) else {
-            return;
-        };
-        let mut rec = Recorder::new();
-        let base: Vec<u8> = (0..8 * 8 * 4).map(|i: u32| (i * 11 % 253) as u8).collect();
-        let tex = rec.create_texture(8, 8, &base);
-        let mut shot = |gfx: &mut Gfx, o: BlitOptions, size| {
-            gfx.blit_options = o;
-            rec.sprite(
-                tex,
-                Blend::Alpha,
-                FULLSCREEN,
-                [0.0, 0.0, 1.0, 1.0],
-                [255; 4],
-            );
-            gfx.capture(&mut rec, size)
-        };
-        let plain = BlitOptions::default();
-        let with = |filter, color| BlitOptions {
-            filter,
-            color,
-            ..plain
-        };
-        let fx = with(ScaleFilter::Sharp, ColorFilter::Deutan);
-        assert!(shot(&mut gfx, plain, None) == shot(&mut gfx, fx, None));
-        let two = Some((1280, 960));
-        let near = shot(&mut gfx, with(ScaleFilter::Nearest, ColorFilter::Off), two);
-        let sharp = shot(&mut gfx, with(ScaleFilter::Sharp, ColorFilter::Off), two);
-        let max = near
-            .pixels()
-            .zip(sharp.pixels())
-            .flat_map(|(a, b)| (0..4).map(move |i| a[i].abs_diff(b[i])))
-            .max();
-        assert!(
-            max <= Some(1),
-            "sharp at 2× differs from nearest by {max:?}"
-        );
-        assert!(shot(&mut gfx, plain, two) != near);
-    }
-
-    #[test]
-    fn colour_filters_keep_grey() {
-        for f in [
-            ColorFilter::Off,
-            ColorFilter::Protan,
-            ColorFilter::Deutan,
-            ColorFilter::Tritan,
-        ] {
-            let (m, o) = f.matrix();
-            for (row, off) in m.iter().zip(o) {
-                assert!((row.iter().sum::<f32>() + off - 1.0).abs() < 0.01, "{f:?}");
-            }
-        }
     }
 
     #[test]

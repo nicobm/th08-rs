@@ -452,7 +452,8 @@ impl Audio {
         self.midi_open = -1;
     }
 
-    pub fn is_started(&self) -> bool {
+    #[cfg(test)]
+    fn is_started(&self) -> bool {
         self.started
     }
 
@@ -644,9 +645,6 @@ impl crate::core::game::AudioOut for Audio {
     }
     fn exec(&mut self, c: SoundCmd) {
         Audio::exec(self, c);
-    }
-    fn is_started(&self) -> bool {
-        Audio::is_started(self)
     }
     fn ensure_started(&mut self) {
         Audio::ensure_started(self);

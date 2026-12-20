@@ -141,7 +141,7 @@ fn render_with(
     let dir = th08::settings::test_game_dir().ok_or_else(|| anyhow::anyhow!("set TH08_DIR"))?;
     let mut g = pollster::block_on(th08::render::gfx::Gfx::headless())?;
     g.offscreen = true;
-    g.render_scale = th08::render::gfx::RenderScale::Fixed(k);
+    g.render_scale = k;
     let src = th08::sources::native(dir);
     let mut ctx = pollster::block_on(th08::core::game::Ctx::load_with(
         src.clone(),
@@ -165,7 +165,7 @@ fn render_with(
         state(n, game_state(ctx));
         if switching && n.is_multiple_of(a.switch_every) {
             let next = a.plan(n / a.switch_every);
-            gfx(ctx).render_scale = th08::render::gfx::RenderScale::Fixed(next);
+            gfx(ctx).render_scale = next;
         }
         n < a.to
     };

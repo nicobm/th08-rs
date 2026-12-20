@@ -50,7 +50,6 @@ pub trait AudioOut {
     fn midi_available(&mut self) -> bool;
     // One command, in the original's call order.
     fn exec(&mut self, c: crate::core::sound::SoundCmd);
-    fn is_started(&self) -> bool;
     // Opens the output stream on first start.
     fn ensure_started(&mut self);
 }

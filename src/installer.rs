@@ -625,7 +625,7 @@ fn exec_quote(value: &str) -> String {
 pub fn desktop_entry(paths: &InstallPaths) -> String {
     let exec = exec_quote(&paths.bin_path.to_string_lossy());
     format!(
-        "[Desktop Entry]\nType=Application\nName=東方永夜抄 ～ Imperishable Night\nName[ja]=東方永夜抄 ～ Imperishable Night\nComment=Pure-Rust Wayland/Vulkan port of 東方永夜抄 ～ Imperishable Night\nExec={exec}\nPath={}\nIcon=th08-rs\nStartupWMClass=th08\nTerminal=false\nCategories=Game;ArcadeGame;\n",
+        "[Desktop Entry]\nType=Application\nName=東方永夜抄 ～ Imperishable Night\nComment=Pure-Rust Wayland/Vulkan port of 東方永夜抄 ～ Imperishable Night\nExec={exec}\nPath={}\nIcon=th08-rs\nStartupWMClass=th08\nTerminal=false\nCategories=Game;ArcadeGame;\n",
         desktop_escape(&paths.data_dir.to_string_lossy())
     )
 }

@@ -184,11 +184,7 @@ fn run(
     let src = crate::sources::native(dir.to_path_buf());
     let mut g = pollster::block_on(Gfx::headless())?;
     g.offscreen = true;
-    g.render_scale = crate::render::gfx::RenderScale::Fixed(o.scale);
-    g.blit_options = crate::render::gfx::BlitOptions {
-        filter: crate::render::gfx::ScaleFilter::Nearest,
-        ..Default::default()
-    };
+    g.render_scale = o.scale;
     let renderer: Box<dyn crate::core::drawlist::Renderer> = Box::new(g);
     let (audio, mut mix) = crate::audio::audio::Audio::offline(src.clone(), s.audio(), o.rate);
     // No save dir: the game's own defaults (th08.cfg, score.dat) and nothing written.
