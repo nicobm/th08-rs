@@ -68,7 +68,8 @@ The port has no update check, update feed, or update setting, and it does not ac
 
 - Keyboard: as in the original. Arrow keys move, `Z` shoots, `X` bombs, `Shift` focuses, `Esc` pauses. `F1` opens
   the port menu.
-- Gamepads work on Linux; the pad's Select button opens the port menu.
+- Gamepads work on Linux (Xbox layout): Left Stick / D-Pad moves, `A` shoots, `B` bombs, `RB` focuses, `X` skips
+  dialogue, `Start` pauses, and `Select` opens the port menu.
 
 ## Legal
 

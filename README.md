@@ -201,7 +201,7 @@ Both ergonomic **WASD + JKLI** and classic Touhou bindings are active simultaneo
 | Port menu (in-game) | `F1` | Pad `Select` |
 | Fullscreen toggle | `F11` | `Alt+Enter` |
 
-**Gamepad support:** USB/Bluetooth gamepads are supported on Linux through the pure-Rust `/dev/input/js*` reader, with no optional feature or `libudev` dependency.
+**Gamepad support (Xbox layout):** USB/Bluetooth gamepads are supported on Linux through the pure-Rust `/dev/input/js*` reader, with no optional feature or `libudev` dependency. Default bindings match `th06-rs`: Left Stick / D-Pad moves, `A` shoots & confirms, `B` bombs & cancels, `RB` focuses (slow movement), `X` fast-forwards dialogue (Skip), `Start` pauses, and `Select` opens the port menu.
 
 ---
 

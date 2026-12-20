@@ -1,4 +1,4 @@
-//! Gamepad remapping: one settings row per game input over the physical pad buttons; the defaults leave th08.cfg in charge.
+//! Gamepad remapping: one settings row per game input over the physical pad buttons, defaulting to the Xbox layout (matching th06-rs).
 
 use crate::core::input::*;
 
@@ -40,7 +40,7 @@ const BINDABLE: &[(usize, &str, &str)] = &[
 // Most buttons one row holds.
 pub const MAX_PER_INPUT: usize = 4;
 
-// One rebindable game input: its settings row, its word bits and the button th08.cfg's defaults give it.
+// One rebindable game input: its settings row, its word bits and its default button (Xbox layout, matching th06-rs).
 pub struct Input {
     pub key: &'static str,
     pub bit: u16,
@@ -61,17 +61,17 @@ pub const INPUTS: [Input; 8] = [
     Input {
         key: "pad_focus",
         bit: FOCUS,
-        default: "West",
+        default: "RightTrigger",
     },
     Input {
         key: "pad_pause",
         bit: PAUSE,
-        default: "LeftTrigger",
+        default: "Start",
     },
     Input {
         key: "pad_skip",
         bit: SKIP,
-        default: "North",
+        default: "West",
     },
     Input {
         key: "pad_enter",
@@ -185,11 +185,11 @@ impl PadMap {
         out
     }
 
-    // One poll of physical input `phys` and stick `axis` (±1000, y down-positive): the pad state the game maps with
-    // th08.cfg, and the word bits the port maps itself (ORed into the input word like a key).
+    // One poll of physical input `phys` and stick `axis` (±1000, y down-positive): the pad state for the game (buttons
+    // cleared so th08.cfg's legacy pad fields cannot overlap with the Xbox layout) and the word bits mapped here.
     pub fn apply(&self, phys: u32, axis: [i32; 2]) -> (PadState, u16) {
         let down = |b: usize| phys >> b & 1 != 0;
-        // The d-pad stands in for the stick at full deflection on its axis, with or without a custom map.
+        // The d-pad stands in for the stick at full deflection on its axis.
         let dir = |neg, pos, v| match (down(neg), down(pos)) {
             (true, false) => -1000,
             (false, true) => 1000,
@@ -199,15 +199,6 @@ impl PadMap {
             dir(DPAD_LEFT, DPAD_RIGHT, axis[0]),
             dir(DPAD_UP, DPAD_DOWN, axis[1]),
         ];
-        if !self.custom() {
-            return (
-                PadState {
-                    buttons: phys & 0xFFFF,
-                    axis,
-                },
-                0,
-            );
-        }
         let word = self
             .binds
             .iter()
@@ -228,9 +219,9 @@ mod tests {
         crate::core::input::joystick_bits(&Config::default(), &pad, &mut 0) | word
     }
 
-    // The default rows are th08.cfg's default pad fields: buttons reach the game unchanged, the d-pad also steers.
+    // The default rows match the Xbox layout from th06-rs (A Shot, B Bomb, RB Focus, Start Pause, X Skip; Y/LB unassigned).
     #[test]
-    fn defaults_equal_th08_cfg() {
+    fn defaults_match_xbox_layout() {
         let m = PadMap::default();
         assert!(!m.custom());
         assert!(m.conflicts().is_empty());
@@ -239,6 +230,13 @@ mod tests {
                 assert_eq!(bits(&m, 1 << b, [0, 0]), input.bit, "{}", input.key);
             }
         }
+        let b = |n| 1u32 << button(n).unwrap();
+        assert_eq!(bits(&m, b("South"), [0, 0]), SHOT);
+        assert_eq!(bits(&m, b("East"), [0, 0]), BOMB);
+        assert_eq!(bits(&m, b("RightTrigger"), [0, 0]), FOCUS);
+        assert_eq!(bits(&m, b("Start"), [0, 0]), PAUSE);
+        assert_eq!(bits(&m, b("West"), [0, 0]), SKIP);
+        assert_eq!(bits(&m, b("North") | b("LeftTrigger"), [0, 0]), 0);
         for phys in (0..22)
             .map(|b| 1u32 << b)
             .chain([0, 0xF, 0x3F_FFFF, 0x1_0101])
@@ -255,7 +253,13 @@ mod tests {
                     steer(DPAD_LEFT, DPAD_RIGHT, axis[0]),
                     steer(DPAD_UP, DPAD_DOWN, axis[1]),
                 ];
-                assert_eq!((pad.buttons, pad.axis, word), (phys & 0xFFFF, want, 0));
+                let want_word = m
+                    .binds
+                    .iter()
+                    .zip(&INPUTS)
+                    .filter(|(bs, _)| bs.iter().any(|&b| d(b)))
+                    .fold(0, |w, (_, i)| w | i.bit);
+                assert_eq!((pad.buttons, pad.axis, word), (0, want, want_word));
             }
         }
     }
