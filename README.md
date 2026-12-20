@@ -60,7 +60,7 @@ It preserves:
 - **Graphics:** `wgpu` 30 executing `src/out` draw command lists on Vulkan / OpenGL, plus the in-game `SceneRenderer` for the F1 port menu and overlays.
 - **Audio:** Non-blocking **100% pure-Rust** stereo mixer backed by `oxisound-core` + `oxisound-pulse`, speaking the native PulseAudio/PipeWire IPC protocol directly over Unix sockets with zero C audio libraries (`no alsa-lib`, `no libpulse`, `no cpal`).
 - **Gamepad:** **100% pure-Rust** plug-and-play Linux `/dev/input/js*` reader using non-blocking `std::fs` (zero `libudev`, zero `unsafe`).
-- **Formats & Utilities:** `image` (PNG/JPEG), `zip`, `toml`, `serde_json`, `clap`, `rfd`, `hound`.
+- **Formats & Utilities:** `image` (PNG/JPEG), `zip`, `toml`, `serde_json`, `clap`, `hound`.
 
 ---
 

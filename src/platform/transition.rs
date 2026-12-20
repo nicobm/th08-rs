@@ -1,8 +1,7 @@
 //! Input → present latency of UI transitions: one log line per transition, tagged by what changed.
 
 use std::cell::RefCell;
-use std::time::Duration;
-use web_time::Instant;
+use std::time::{Duration, Instant};
 
 // An input older than this did not cause the transition (focus loss, a poll-driven open).
 const STALE: Duration = Duration::from_secs(2);

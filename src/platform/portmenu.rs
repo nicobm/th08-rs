@@ -188,7 +188,7 @@ struct SceneCard {
     effects: Vec<Effect>,
     input_view: Option<Shown>,
     unfocused: bool,
-    scroll_frame: Option<web_time::Instant>,
+    scroll_frame: Option<std::time::Instant>,
 }
 
 impl SceneCard {
@@ -218,7 +218,7 @@ impl SceneCard {
         self.effects
             .extend(self.pointer.event(ev, self.shown.as_ref(), menu));
         match (was_animating, menu.animating()) {
-            (false, true) => self.scroll_frame = Some(web_time::Instant::now()),
+            (false, true) => self.scroll_frame = Some(std::time::Instant::now()),
             (_, false) => self.scroll_frame = None,
             _ => {}
         }
@@ -503,7 +503,7 @@ impl PortMenu {
             let card = &mut self.scene;
             self.menu.apply(Input::Geometry(geometry));
             if self.menu.animating() {
-                let now = web_time::Instant::now();
+                let now = std::time::Instant::now();
                 let dt = card
                     .scroll_frame
                     .replace(now)

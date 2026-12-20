@@ -11,7 +11,7 @@ use crate::core::assets::Source;
 use crate::core::game::{AudioState, Ctx};
 use crate::core::task::Flow;
 use crate::render::gfx::Gfx;
-use web_time::Instant;
+use std::time::Instant;
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
@@ -1484,12 +1484,7 @@ fn draw_loading(window: &Window, gfx: &mut Gfx, settings: &Settings) {
 
 // Start-up error without a window to draw in.
 fn message_box(msg: &str) {
-    rfd::MessageDialog::new()
-        .set_level(rfd::MessageLevel::Error)
-        .set_title("th08")
-        .set_description(msg)
-        .set_buttons(rfd::MessageButtons::Ok)
-        .show();
+    eprintln!("th08: {msg}");
 }
 
 // Port-only fullscreen toggle keys: F11, or Enter / keypad Enter with Alt held.

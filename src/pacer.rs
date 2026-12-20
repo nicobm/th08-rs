@@ -1,7 +1,6 @@
 //! Frame_Run 0x441E70 logic pacing (00 §2) without the window, plus the port's turbo, replay transport and suspend / resume.
 
-use std::time::Duration;
-use web_time::Instant;
+use std::time::{Duration, Instant};
 
 // Frame_Run deadline step, 1/60 s.
 pub const FRAME: f64 = 1.0 / 60.0;

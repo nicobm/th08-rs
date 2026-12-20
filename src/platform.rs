@@ -239,7 +239,7 @@ fn write_atomic_with(
 // 1× (paused, slow, fast) `ticks_ms` is virtual: 1000/60 ms per logic frame, so the game's timings stay as at 1×.
 #[derive(Clone, Debug)]
 pub struct Clock {
-    epoch: web_time::Instant,
+    epoch: std::time::Instant,
     // Added to the real reading, so leaving virtual time carries on from the virtual value.
     shift_ms: i64,
     // Virtual time: (ms at its start, logic frames since).
@@ -249,7 +249,7 @@ pub struct Clock {
 impl Default for Clock {
     fn default() -> Self {
         Self {
-            epoch: web_time::Instant::now(),
+            epoch: std::time::Instant::now(),
             shift_ms: 0,
             virt: None,
         }

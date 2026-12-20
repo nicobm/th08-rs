@@ -29,7 +29,7 @@ impl Lang {
         Lang::ALL.into_iter().find(|l| l.code() == c)
     }
 
-    // BCP 47 (`ja-JP`, navigator.language) or POSIX (`ru_RU.UTF-8`) tag: ja / ru, everything else English.
+    // BCP 47 (`ja-JP`) or POSIX (`ru_RU.UTF-8`) tag: ja / ru, everything else English.
     pub fn from_locale(tag: &str) -> Lang {
         let primary = tag
             .split(['-', '_', '.', '@'])
@@ -45,7 +45,9 @@ impl Lang {
 }
 
 fn os_locale() -> Option<String> {
-    sys_locale::get_locale()
+    ["LC_ALL", "LC_MESSAGES", "LANG"]
+        .into_iter()
+        .find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()))
 }
 
 // The `language` setting resolved: None (auto) = the system locale.

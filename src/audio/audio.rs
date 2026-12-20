@@ -643,7 +643,7 @@ impl Audio {
         };
         let (source, mixer, cell) = (self.source.clone(), self.mixer.clone(), self.bgm.clone());
         let job = async move {
-            let t0 = web_time::Instant::now();
+            let t0 = std::time::Instant::now();
             let known = lock(&cell).clone();
             let bgm = if let Some(b) = known {
                 b
