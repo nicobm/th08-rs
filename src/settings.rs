@@ -42,11 +42,6 @@ pub struct Settings {
     pub shot: Option<u64>,
     pub shot_size: Option<(u32, u32)>,
     pub turbo: u32,
-    pub slot_test: Option<usize>,
-    pub anm: Option<String>,
-    pub anm_int: Vec<(u64, u16)>,
-    pub anm_pos: Vec<f32>,
-    pub anm_mode: Option<i32>,
     pub se_log: bool,
     pub drawlog: Option<String>,
     pub result_shots: Vec<u32>,
@@ -173,29 +168,6 @@ impl Settings {
             }
         }
         s.turbo = env_parse("TH08_TURBO").unwrap_or(0);
-        s.slot_test = env_parse("TH08_SLOT_TEST");
-        s.anm = env("TH08_ANM");
-        if let Some(v) = env("TH08_ANM_INT") {
-            let pairs: Option<Vec<(u64, u16)>> = v
-                .split(',')
-                .map(|p| {
-                    let (a, b) = p.trim().split_once(':')?;
-                    Some((a.trim().parse().ok()?, b.trim().parse().ok()?))
-                })
-                .collect();
-            match pairs {
-                Some(p) => s.anm_int = p,
-                None => log::warn!("TH08_ANM_INT={v}: expected F:ID,...; ignored"),
-            }
-        }
-        if let Some(v) = env("TH08_ANM_POS") {
-            let nums: Option<Vec<f32>> = v.split(',').map(|p| p.trim().parse().ok()).collect();
-            match nums {
-                Some(p) => s.anm_pos = p,
-                None => log::warn!("TH08_ANM_POS={v}: expected X,Y[,DX]; ignored"),
-            }
-        }
-        s.anm_mode = env_parse("TH08_ANM_MODE");
         s.se_log = env_bool("TH08_SE_LOG");
         s.drawlog = env("TH08_DRAWLOG");
         if let Some(v) = env("TH08_RESULT_SHOTS") {
@@ -253,11 +225,6 @@ impl Settings {
             bomb: self.bomb,
             clrd: self.clrd.clone(),
             screen_fx: self.screen_fx,
-            slot_test: self.slot_test,
-            anm: self.anm.clone(),
-            anm_int: self.anm_int.clone(),
-            anm_pos: self.anm_pos.clone(),
-            anm_mode: self.anm_mode,
             se_log: self.se_log,
             font: self.font.clone(),
         }
@@ -306,13 +273,9 @@ impl Settings {
         Box::new(crate::platform::ToolHost::new(self.storage()))
     }
 
-    // Scripted / headless runs of the th08 binary (screenshot, draw log, input script, anm viewer, slot test).
+    // Scripted / headless runs of the th08 binary (screenshot, draw log, input script).
     pub fn is_tool_run(&self) -> bool {
-        self.shot.is_some()
-            || self.drawlog.is_some()
-            || self.input.is_some()
-            || self.anm.is_some()
-            || self.slot_test.is_some()
+        self.shot.is_some() || self.drawlog.is_some() || self.input.is_some()
     }
 
     // Whether the game loads and writes `score.dat`, `th08.cfg` and replays.

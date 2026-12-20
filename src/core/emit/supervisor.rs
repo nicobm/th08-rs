@@ -1,6 +1,6 @@
-//! Supervisor and scene emits: loading screen, loading VMs, slot test; scene draw nodes forwarded per scene.
+//! Supervisor and scene emits: loading screen and loading VMs; scene draw nodes forwarded per scene.
 
-use crate::core::drawlist::{Blend, PLAYFIELD, Recorder, Rect};
+use crate::core::drawlist::Recorder;
 use crate::core::game::View;
 use crate::core::supervisor::{Scene, Supervisor};
 
@@ -20,9 +20,7 @@ pub fn scene_node(ctx: &View, rec: &mut Recorder, tag: u8) {
     }
 }
 
-// Tag 0 the loading surface and prompt, tag 2 the loading VMs; TH08_SLOT_TEST=<slot> draws that slot's sprites in a
-// grid, clipped to the playfield (tag 16).
-#[expect(clippy::disallowed_methods, reason = "draw only")]
+// Tag 0 the loading surface and prompt, tag 2 the loading VMs.
 fn supervisor(s: &Supervisor, ctx: &View, rec: &mut Recorder, tag: u8) {
     match tag {
         0 => {
@@ -49,28 +47,4 @@ fn supervisor(s: &Supervisor, ctx: &View, rec: &mut Recorder, tag: u8) {
         }
         _ => {}
     }
-    let (Some(slot), 16) = (s.debug_sprites, tag) else {
-        return;
-    };
-    let Some(anm) = ctx.w.anm.get(slot) else {
-        return;
-    };
-    rec.set_viewport(PLAYFIELD);
-    rec.clear_viewport([0, 0, 64, 255]);
-    let (mut x, mut y, mut row) = (0.0, 0.0, 0.0f32);
-    for s in &anm.sprites {
-        if x + s.w > 640.0 {
-            (x, y, row) = (0.0, y + row, 0.0);
-        }
-        rec.sprite(
-            s.tex,
-            Blend::Alpha,
-            Rect::new(x, y, s.w, s.h),
-            s.uv,
-            [255; 4],
-        );
-        x += s.w;
-        row = row.max(s.h);
-    }
-    rec.set_viewport(crate::core::drawlist::FULLSCREEN);
 }

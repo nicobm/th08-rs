@@ -184,23 +184,16 @@ fn write_atomic_with(
     Ok(())
 }
 
-// Wall clock and monotonic clock of the platform. While virtual time is on (video export and tests) `ticks_ms`
-// advances 1000/60 ms per logic frame, so replay timing is independent of wall-clock speed.
+// Wall and monotonic clock of the platform.
 #[derive(Clone, Debug)]
 pub struct Clock {
     epoch: std::time::Instant,
-    // Added to the real reading, so leaving virtual time carries on from the virtual value.
-    shift_ms: i64,
-    // Virtual time: (ms at its start, logic frames since).
-    virt: Option<(u64, u64)>,
 }
 
 impl Default for Clock {
     fn default() -> Self {
         Self {
             epoch: std::time::Instant::now(),
-            shift_ms: 0,
-            virt: None,
         }
     }
 }
@@ -213,36 +206,8 @@ impl Clock {
         ms as u32
     }
 
-    fn real_ms(&self) -> u64 {
-        (self.epoch.elapsed().as_millis() as i64 + self.shift_ms)
-            .max(0)
-            .cast_unsigned()
-    }
-
     pub fn ticks_ms(&self) -> u64 {
-        match self.virt {
-            Some((start, frames)) => start + frames * 50 / 3,
-            None => self.real_ms(),
-        }
-    }
-
-    pub fn set_virtual(&mut self, on: bool) {
-        match (on, self.virt) {
-            (true, None) => self.virt = Some((self.real_ms(), 0)),
-            (false, Some(_)) => {
-                let v = self.ticks_ms();
-                self.virt = None;
-                self.shift_ms += v.cast_signed() - self.real_ms().cast_signed();
-            }
-            _ => {}
-        }
-    }
-
-    // One logic frame ran (virtual time only).
-    pub fn frame(&mut self) {
-        if let Some((_, n)) = &mut self.virt {
-            *n += 1;
-        }
+        self.epoch.elapsed().as_millis().min(u128::from(u64::MAX)) as u64
     }
 
     pub fn local_time(&self) -> LocalTime {
@@ -416,24 +381,6 @@ pub fn tool_host(ctx: &mut crate::core::game::Ctx) -> &mut ToolHost {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    // Virtual time: 1000/60 ms per logic frame from where real time stood; back to real time without a jump back.
-    #[test]
-    fn virtual_clock() {
-        let mut c = Clock::default();
-        c.frame();
-        let t = c.ticks_ms();
-        c.set_virtual(true);
-        let start = c.ticks_ms();
-        assert!(start >= t);
-        for _ in 0..60 {
-            c.frame();
-        }
-        assert_eq!(c.ticks_ms(), start + 1000);
-        c.set_virtual(false);
-        assert!(c.ticks_ms() >= start + 1000);
-        assert!(c.ticks_ms() < start + 1100);
-    }
 
     // DIK table: keypad directions and diagonals, both Shift/Ctrl, Home/P; keypad Enter unmapped.
     #[test]

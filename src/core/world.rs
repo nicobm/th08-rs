@@ -59,8 +59,6 @@ pub struct World {
     pub scene: crate::core::supervisor::Scene,
     // ASCII manager (13 §4, 12 §3–§4), registered by Supervisor on-register; chain nodes `AsciiTask`.
     pub ascii_mgr: Option<Box<crate::core::ascii::AsciiManager>>,
-    // Debug ANM viewer (TH08_ANM), not a port; chain nodes `AnmDebugTask`.
-    pub anm_debug: Option<Box<crate::core::anmdebug::AnmDebug>>,
     // Port queue of bomb areas created by effects (14 §2.13).
     pub bomb_areas: crate::core::bomb::AreaQueue,
     // Global freeze byte 0x160F534: native 26 sets it, Player_Die clears it, enemy timers and bullets read it live.
@@ -107,7 +105,6 @@ impl World {
             supervisor: None,
             scene: crate::core::supervisor::Scene::default(),
             ascii_mgr: None,
-            anm_debug: None,
             bomb_areas: Vec::new(),
             timer_pause: 0,
             load_frames: 0,

@@ -56,7 +56,7 @@ It preserves:
 - **Graphics:** `wgpu` 30 (Vulkan only) executing `src/out` draw command lists.
 - **Audio:** Non-blocking **100% pure-Rust** stereo mixer backed by `oxisound-core` + `oxisound-pulse`, speaking the native PulseAudio/PipeWire IPC protocol directly over Unix sockets with zero C audio libraries (`no alsa-lib`, `no libpulse`, `no cpal`).
 - **Gamepad:** **100% pure-Rust** plug-and-play Linux `/dev/input/js*` reader using non-blocking `std::fs` (zero `libudev`, zero `unsafe`).
-- **Formats & Utilities:** `image` (PNG/JPEG), `zip`, `clap`, `hound`.
+- **Formats & Utilities:** `image` (PNG/JPEG), `zip`, `hound`.
 
 ---
 
@@ -66,7 +66,7 @@ Single-package layout (aligned with `th06-rs` and `th07-rs`):
 
 ```text
 th08-rs/
-├── Cargo.toml             # Package manifest (`th08`, v0.2.1; library, 12 binaries (`th08` + 11 tools), example and tests)
+├── Cargo.toml             # Package manifest (`th08`, v0.2.1; library, 11 binaries (`th08` + 10 tools), example and tests)
 ├── Cargo.lock             # Pinned dependency lockfile
 ├── clippy.toml            # Clippy wall: banned float math / interior mutability and lint thresholds
 ├── LICENSE                # GPL-3.0-or-later License
@@ -87,7 +87,7 @@ th08-rs/
 │   ├── replay/            # Headless replay/session runner (core only)
 │   └── …                  # App, settings, platform, input, pacer and helpers
 ├── tools/                 # Tool binaries, support libraries, integration tests and live verifier
-│   ├── bin/               # 11 replay, format, viewer and comparison tools
+│   ├── bin/               # 10 replay, format, viewer and comparison tools
 │   ├── lib/               # Trace, draw-log and session helpers
 │   ├── verify_gameplay.rs # Live Wayland/Vulkan smoke test (example)
 │   ├── testkit.rs         # Test helpers for data/GPU-dependent tests

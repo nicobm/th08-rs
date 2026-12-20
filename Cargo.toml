@@ -77,10 +77,6 @@ name = "hirescmp"
 path = "tools/bin/hirescmp.rs"
 
 [[bin]]
-name = "replayvideo"
-path = "tools/bin/replayvideo.rs"
-
-[[bin]]
 name = "session"
 path = "tools/bin/session.rs"
 required-features = ["xz-tools"]
@@ -113,7 +109,6 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 directories = "6"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 pollster = "1.0.1"
-clap = { version = "4.6", default-features = false, features = ["std", "help", "usage", "error-context", "suggestions", "color", "string"] }
 # No RUST_LOG `/regex` filter: keeps regex out of the binary.
 env_logger = { version = "0.11.11", default-features = false, features = ["auto-color", "humantime"] }
 hound = "3.5.1"
@@ -140,8 +135,6 @@ liblzma = { version = "0.4.9", features = ["static", "parallel"], optional = tru
 default = []
 # xz draw logs and session traces (`th08::tools::xz`, draw tools): liblzma, not used by the game.
 xz-tools = ["dep:liblzma"]
-# Counts NaNs made in logic (nanprobe.rs) and prints them in th08-replay; off in every shipped build.
-nan-probe = []
 
 # Debug builds (tests, clippy, tools): line tables only, so panics keep file:line but target/debug stays small.
 [profile.dev]

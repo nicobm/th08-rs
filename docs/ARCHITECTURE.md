@@ -29,7 +29,7 @@ formats ─► out ─┬──────────────► render �
 | `src/replay` | sessions and demos played on `core` alone (`MemHost`, no render / audio), per-row trace hashes | — |
 | `tools/lib` | trace, draw-log and comparison helpers behind the tool binaries | — |
 | app modules in `src/` | winit window and event loop, direct startup & rootless installer, settings, `Host` implementation, data sources, pacer and input | logic |
-| `src/bin/`, `tools/bin/` | `th08` plus the 11 replay, viewer and comparison tools (see [`tools/README.md`](../tools/README.md)) | — |
+| `src/bin/`, `tools/bin/` | `th08` plus the 10 replay, viewer and comparison tools (see [`tools/README.md`](../tools/README.md)) | — |
 | `tools/testkit.rs` | test support: tests that need game data or a GPU print `skipped: <test>: <why>`, or fail under `TH08_REQUIRE_DATA=1` | everything else |
 
 ## One frame

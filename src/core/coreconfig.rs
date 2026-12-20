@@ -33,12 +33,6 @@ pub struct CoreConfig {
     pub clrd: Option<Vec<u16>>,
     // `<frame>:<type>,<p0>,<p1>,<p2>,<p3>`.
     pub screen_fx: Option<[i64; 6]>,
-    pub slot_test: Option<usize>,
-    // ANM viewer: script spec, interrupts, positions, draw mode.
-    pub anm: Option<String>,
-    pub anm_int: Vec<(u64, u16)>,
-    pub anm_pos: Vec<f32>,
-    pub anm_mode: Option<i32>,
     pub se_log: bool,
     // `TH08_FONT`: Japanese font file for the dialogue / card-name text raster.
     pub font: Option<String>,

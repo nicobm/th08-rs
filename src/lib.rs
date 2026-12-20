@@ -22,4 +22,3 @@ pub mod tools;
 pub mod settings;
 pub mod sources;
 pub mod startup;
-pub mod videoexport;

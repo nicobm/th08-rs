@@ -275,8 +275,6 @@ pub struct Audio {
     midi_slots: [Option<Arc<[u8]>>; 32],
     midi_open: i32,
     cfg: AudioConfig,
-    // No device: `OfflineMix` pulls the samples, BGM tracks decode before the play command returns.
-    offline: bool,
 }
 
 impl Audio {
@@ -299,22 +297,7 @@ impl Audio {
             midi_slots: Default::default(),
             midi_open: -1,
             cfg,
-            offline: false,
         }
-    }
-
-    // A device-less sound manager whose mix is pulled per game frame through the returned `OfflineMix` at `rate` Hz.
-    pub fn offline(source: Source, cfg: AudioConfig, rate: u32) -> (Self, OfflineMix) {
-        let mut a = Self::new(source, cfg);
-        a.offline = true;
-        a.started = true;
-        lock(&a.mixer).out_rate = f64::from(rate);
-        let mix = OfflineMix {
-            mixer: a.mixer.clone(),
-            rate,
-            frames: 0,
-        };
-        (a, mix)
     }
 
     // Host input for `sound::Bgm::midi_ready`: a SoundFont (`AudioConfig::soundfont`, else its dirs) loads, so
@@ -466,8 +449,7 @@ impl Audio {
 
     // The device can drop the stream on a route change; a new one is opened on the next command.
     fn reopen_if_lost(&mut self, now: std::time::Instant) {
-        if self.offline
-            || self.no_audio
+        if self.no_audio
             || !self.started
             || (self.stream.is_some() && !self.lost.load(Ordering::Relaxed))
             || self.retry_at.is_some_and(|t| now < t)
@@ -481,9 +463,6 @@ impl Audio {
     }
 
     fn open(&mut self) {
-        if self.offline {
-            return;
-        }
         if self.no_audio {
             self.started = true;
             return;
@@ -500,7 +479,7 @@ impl Audio {
 
     // Play command: the stored part of the track (never past loop_end), read in the background.
     fn play_wav(&mut self, t: Track) {
-        if self.no_audio && !self.offline {
+        if self.no_audio {
             return;
         }
         let generation = {
@@ -568,10 +547,6 @@ impl Audio {
                 Err(e) => log::warn!("bgm {}: {e:#}", t.name),
             }
         };
-        if self.offline {
-            pollster::block_on(job);
-            return;
-        }
         std::thread::spawn(move || pollster::block_on(job));
     }
 
@@ -648,40 +623,6 @@ impl crate::core::game::AudioOut for Audio {
     }
     fn ensure_started(&mut self) {
         Audio::ensure_started(self);
-    }
-}
-
-// The mix of an offline `Audio`, pulled one game frame (1/60 s) at a time; no output device is ever opened.
-pub struct OfflineMix {
-    mixer: Arc<Mutex<Mixer>>,
-    rate: u32,
-    frames: u64,
-}
-
-impl OfflineMix {
-    pub fn rate(&self) -> u32 {
-        self.rate
-    }
-
-    // Sample frames of game frame `n` at `rate`: the running total after n frames is exactly ⌊n × rate / 60⌋.
-    #[expect(clippy::cast_possible_truncation, reason = "at most rate / 60 + 1")]
-    pub fn samples_in_frame(rate: u32, n: u64) -> usize {
-        let at = |n: u64| n * u64::from(rate) / 60;
-        (at(n + 1) - at(n)) as usize
-    }
-
-    // Appends the next game frame's interleaved stereo samples (f32, −1…1) to `out`.
-    pub fn frame(&mut self, out: &mut Vec<f32>) {
-        let n = Self::samples_in_frame(self.rate, self.frames);
-        self.frames += 1;
-        let at = out.len();
-        out.resize(at + n * 2, 0.0);
-        render_guarded(&self.mixer, &mut out[at..], 2);
-    }
-
-    // Game frames mixed so far.
-    pub fn frames(&self) -> u64 {
-        self.frames
     }
 }
 
@@ -921,55 +862,6 @@ mod tests {
         a.lost.store(true, Ordering::Relaxed);
         a.reopen_if_lost(Instant::now());
         assert_eq!(OPENS.with(std::cell::Cell::get), 0);
-    }
-
-    // The offline mix yields exactly ⌊n × rate / 60⌋ sample frames after n game frames (735 per frame at 44.1 kHz),
-    // carries a playing SE across frames and never opens a stream.
-    #[test]
-    fn offline_mix_sample_count() {
-        for rate in [44100u32, 48000, 22050, 32000, 44101] {
-            let (mut a, mut m) = Audio::offline(Source::new(NoFiles), AudioConfig::default(), rate);
-            a.ensure_started();
-            assert!(a.is_started() && a.stream.is_none());
-            let mut out = Vec::new();
-            let n = 10_007u64;
-            for k in 0..n {
-                let before = out.len();
-                m.frame(&mut out);
-                if rate == 44100 {
-                    assert_eq!(out.len() - before, 2 * 735, "frame {k}");
-                }
-            }
-            assert_eq!(m.frames(), n);
-            assert_eq!(
-                out.len() as u64,
-                2 * (n * u64::from(rate) / 60),
-                "rate {rate}"
-            );
-        }
-        let (mut a, mut m) = Audio::offline(Source::new(NoFiles), AudioConfig::default(), 44100);
-        lock(&a.mixer).voices = vec![Voice {
-            wave: Some(Arc::new(Wave {
-                samples: vec![[0.5, 0.5]; 1000],
-                rate: 44100.0,
-            })),
-            ..Voice::default()
-        }];
-        a.exec(SoundCmd::Se {
-            id: 0,
-            pan: 0,
-            vol: 0,
-        });
-        let mut out = Vec::new();
-        m.frame(&mut out);
-        m.frame(&mut out);
-        let heard = out
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .filter(|f| f[0] != 0.0)
-            .count();
-        assert_eq!(heard, 1000);
     }
 
     // A configured SoundFont that is missing or does not parse leaves MIDI not ready; a valid one makes it ready.

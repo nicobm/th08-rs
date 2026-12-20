@@ -409,9 +409,6 @@ fn logic_frames(r: &mut Running, n: u32) -> Option<Frame> {
             h.pad_can_pause = can_pause;
         }
         let flow = r.ctx.calc();
-        if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() {
-            h.clock.frame();
-        }
         match flow {
             Flow::Continue => {}
             // Frame_Run returns after the calc chain and Sound_Update: no draw, no Present (15 §2.2, 00 §2).

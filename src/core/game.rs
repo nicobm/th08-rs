@@ -530,7 +530,6 @@ impl Ctx {
         // The chain teardown released every task object (00 §2).
         self.w.scene = crate::core::supervisor::Scene::default();
         self.w.ascii_mgr = None;
-        self.w.anm_debug = None;
         self.sound_update();
         self.w.bgm.stop_bgm();
         self.w.bgm.release_bgm();

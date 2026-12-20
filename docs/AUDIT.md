@@ -35,7 +35,7 @@ assets extracted from the local archive (`th08.dat` SHA-256
 ### Claim 1.3: No networking or update path
 - **Verification:** The source tree and `Cargo.toml` contain no HTTP client, network socket API, network dependency,
   downloader, updater or remote asset fetch. Runtime I/O is limited to local files, the Linux joystick device,
-  PulseAudio/PipeWire Unix sockets, and (in the separate `replayvideo` tool) local `ffmpeg` pipes.
+  PulseAudio/PipeWire Unix sockets.
 - **Verdict:** **Verified.**
 
 ### Claim 1.4: Core float-math and interior-mutability lint wall
@@ -124,9 +124,9 @@ assets extracted from the local archive (`th08.dat` SHA-256
 ## 3. Dependencies, Features & Configuration
 
 ### Claim 3.1: Runtime dependencies are pure Rust; only `xz-tools` is feature-gated
-- **Verification:** `Cargo.toml` uses `default = []`; `liblzma` is the only optional dependency behind `xz-tools`
-  for `.xz` draw logs/session traces (`drawdiff`, `drawrun`, `session`), and `nan-probe` gates NaN counting only.
-  The default game build has no C/C++ dependency; `zstd`/`ruzstd`/`lewton` and the `zstd-encode` feature were removed.
+- **Verification:** `Cargo.toml` uses `default = []`; `liblzma` is the sole optional dependency behind `xz-tools`
+  for `.xz` draw logs/session traces (`drawdiff`, `drawrun`, `session`). The default game build has no C/C++
+  dependency; `zstd`/`ruzstd`/`lewton`, `nan-probe`, `clap` and `zstd-encode` were removed.
   Verified with:
   - `cargo check --offline --all-targets`: **exit 0, 0 warnings**
   - `cargo check --offline --all-features --all-targets`: **exit 0, 0 warnings**
@@ -145,7 +145,8 @@ assets extracted from the local archive (`th08.dat` SHA-256
   `SoundCmd`.
   `TH08_NO_AUDIO=1` disables the device, avoids decoding `thbgm.dat` tracks, and no longer triggers phantom
   stream-lost warnings (verified live: exit 0 with screenshot and no audio/BGM warnings). Port-only volume/mute/
-  buffer layers were removed; the game's own `SoundCmd` volume path is used. BGM streams original PCM from
+  buffer layers and the offline audio mix used by the removed video exporter were removed; the game's own
+  `SoundCmd` volume path is used. BGM streams original PCM from
   `thbgm.dat`; MIDI uses the pure-Rust `rustysynth` sequencer with a SoundFont when available and otherwise falls
   back to the original WAV tracks as documented by the port.
   Verified compilation, offline mixer/MIDI/WAV tests, live stream opening and BGM streaming against the session's
@@ -176,6 +177,10 @@ assets extracted from the local archive (`th08.dat` SHA-256
     payloads and formatting;
   - deleted the repacked-content subsystem (`src/formats/pack.rs`, `src/repack/`, `src/core/vanilla.rs`,
     `tools/bin/repack.rs`) and its installer/docs/dependency support;
+  - deleted non-original runtime extras from the fork: the replay-to-video/PNG exporter and its `replayvideo` tool
+    and `clap` dependency (`src/videoexport.rs`), the live ANM script viewer (`src/core/anmdebug.rs`,
+    `src/core/emit/anmdebug.rs`, `TH08_ANM*` and `TH08_SLOT_TEST`) and the `nan-probe` NaN instrumentation
+    (`src/core/nanprobe.rs` + hooks); also removed the virtual clock and offline audio mix that only the exporter used;
   - rewrote `src/settings.rs` to environment-only developer/test switches; removed the CLI settings table,
     `port.cfg` reader/writer, player-facing overlay/language/volume/replay-transport rows and remap tables; keyboard
     and gamepad mappings are fixed;
@@ -197,15 +202,15 @@ assets extracted from the local archive (`th08.dat` SHA-256
 | Command | Scope | Result | Notes |
 | :--- | :--- | :--- | :--- |
 | `cargo check --offline --all-targets` | Default features, all targets | **Pass (exit 0)** | 0 warnings |
-| `cargo check --offline --all-features --all-targets` | `xz-tools`, `nan-probe` | **Pass (exit 0)** | 0 warnings |
+| `cargo check --offline --all-features --all-targets` | `xz-tools` | **Pass (exit 0)** | 0 warnings |
 | `cargo clippy --offline --all-targets -- -D warnings` | Default features, all targets | **Pass (exit 0)** | 0 warnings |
 | `cargo clippy --offline --all-features --all-targets -- -D warnings` | All features, all targets | **Pass (exit 0)** | 0 warnings |
-| `cargo test --offline --lib` | Full library unit tests (no `TH08_DIR`) | **469 passed, 0 failed, 1 ignored** | data-dependent tests return early and report skips |
-| `TH08_DIR=/tmp/opencode/th08data cargo test --offline --lib` | Same suite with official v1.00d assets | **469 passed, 0 failed, 1 ignored** | data-dependent formats/core/audio/GPU tests exercised; 169.0 s |
+| `cargo test --offline --lib` | Full library unit tests (no `TH08_DIR`) | **463 passed, 0 failed, 1 ignored** | data-dependent tests return early and report skips |
+| `TH08_DIR=/tmp/opencode/th08data cargo test --offline --lib` | Same suite with official v1.00d assets | **463 passed, 0 failed, 1 ignored** | data-dependent formats/core/audio/GPU tests exercised; 177.8 s |
 | `cargo test --offline --all-features --lib -- tools::xz::tests` | Feature-gated `xz` test | **1 passed, 0 failed** | — |
 | `cargo test --offline --bin th08` | CLI entry point unit tests | **0 tests** | CLI behavior covered by `tools/cli.rs` |
 | `cargo test --offline --test cli -- --test-threads=1` | End-to-end CLI/installer/help sandbox tests | **12 passed, 0 failed** | Runs with `env_clear()` in temp dirs |
-| `cargo run --offline --example verify_gameplay -- /tmp/opencode/th08data` | Live Wayland/Vulkan scripted screenshot checks | **Passed** | title 86.5% non-black / 4096 colors; difficulty non-black 68.1% / 1476 colors, diff 92.7%; menu→stage non-black 89.8% / 2091 colors, diff 97.8%; direct stage non-black 89.8% / 2305 colors; pause non-black 83.3% / 1501 colors; music room diff 88.4% |
+| `cargo run --offline --example verify_gameplay -- /tmp/opencode/th08data` | Live Wayland/Vulkan scripted screenshot checks | **Passed** | title 86.5% non-black / 4096 colors; difficulty non-black 68.1% / 1476 colors, diff 92.7%; menu→stage non-black 89.8% / 2101 colors, diff 97.7%; direct stage non-black 89.8% / 2320 colors; pause non-black 83.3% / 1501 colors; music room diff 88.4% |
 
 Additional live scripted captures inspected against the official assets under `WAYLAND_DISPLAY=wayland-0` with the
 llvmpipe Vulkan adapter (prior to the CLI/settings cleanup, using the same game and renderer paths):

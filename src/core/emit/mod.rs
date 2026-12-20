@@ -5,7 +5,6 @@ use crate::core::drawlist::{FULLSCREEN, Recorder};
 use crate::core::game::View;
 
 pub mod anm;
-pub mod anmdebug;
 pub mod ascii;
 pub mod bullet;
 pub mod effect;
@@ -30,7 +29,6 @@ impl Emit {
             Node::Supervisor => supervisor::node(v, rec, tag),
             Node::Scene => supervisor::scene_node(v, rec, tag),
             Node::Ascii => ascii::node(v, rec, tag),
-            Node::AnmDebug => anmdebug::node(v, rec, tag),
             Node::GameManager | Node::Replay => {}
             Node::Player => player::node(v, rec, tag),
             Node::Bullets => bullet::node(v, rec, tag),

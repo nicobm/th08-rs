@@ -13,8 +13,6 @@ use anyhow::{Context, Result};
 // Owned by `Ctx.supervisor`; its chain nodes are `SupervisorTask`.
 #[derive(Clone)]
 pub struct Supervisor {
-    // Debug `TH08_SLOT_TEST` / `TH08_INPUT`.
-    pub(crate) debug_sprites: Option<usize>,
     script: Option<Vec<u16>>,
     frame: usize,
     // Chain node of the registered scene (`Node::Scene`, or `Node::GameManager` for the GM); the scene
@@ -46,7 +44,6 @@ const MENU_LOAD: u32 = 33;
 
 pub fn register(ctx: &mut Ctx) -> Result<()> {
     ctx.w.supervisor = Some(Box::new(Supervisor {
-        debug_sprites: ctx.core.slot_test,
         script: ctx
             .core
             .input
@@ -571,10 +568,6 @@ impl Supervisor {
             // Boot loading screen (12 §1): th08logo.jpg full screen + nowloading.anm scripts 0–2 at (500, 440).
             self.begin_loading(ctx)?;
             let st = ctx.core.clone();
-            if let Some(spec) = &st.anm {
-                crate::core::anmdebug::register(ctx, spec)?;
-                return Ok(());
-            }
             crate::core::ascii::AsciiManager::register(ctx)?;
             // Debug `TH08_REPLAY=<file | demoN>`: starts that replay; `TH08_REPLAY_SPEED=<0–2>`.
             if let Some(v) = &st.replay {

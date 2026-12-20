@@ -8,7 +8,6 @@
 )]
 #![forbid(unsafe_code)]
 
-pub mod anmdebug;
 pub mod anmmgr;
 pub mod anmvm;
 pub mod ascii;
@@ -38,7 +37,6 @@ pub mod menu;
 pub mod menulist;
 pub mod msg;
 pub mod musicroom;
-pub mod nanprobe;
 pub mod player;
 pub mod pshot;
 pub mod replay;

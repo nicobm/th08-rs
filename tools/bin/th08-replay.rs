@@ -54,10 +54,5 @@ fn main() -> anyhow::Result<()> {
     }
     let (digest, rows) = s.finish()?;
     eprintln!("digest {digest:016x} rows {rows}");
-    if th08::core::nanprobe::ENABLED {
-        for (site, n) in th08::core::nanprobe::counts() {
-            eprintln!("nan {site:?} {n}");
-        }
-    }
     Ok(())
 }
