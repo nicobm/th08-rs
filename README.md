@@ -10,21 +10,17 @@ The repository provides a **native 64-bit Linux Wayland application** with Vulka
 
 ## How to build
 
-Build, install, and launch directly with Cargo:
-
 ```bash
 cargo build --release --bin th08
-./target/release/th08 install "/path/to/TH08_folder_or_archive.zip"
-th08
 ```
 
-Or run directly without installing:
+Verify your game assets and install the binary, desktop entry, and icon into `~/.local` (no `sudo` required):
 
 ```bash
-cargo run --release -- --assets "/path/to/TH08_folder"
+cargo run --release -- verify "/path/to/Touhou 8 - Imperishable Night.zip"
+cargo run --release -- install "/path/to/Touhou 8 - Imperishable Night.zip"
+th08
 ```
-
-The default build needs no C audio, gamepad, or windowing libraries: audio uses pure-Rust `oxisound-core` + `oxisound-pulse` and gamepads use the Linux `/dev/input/js*` ABI directly.
 
 ## Index
 
@@ -57,7 +53,7 @@ It preserves:
 
 - **Language:** Rust (Edition 2024).
 - **Windowing & Input:** `winit` 0.30 (Wayland-only via `wayland`, `wayland-dlopen`, `wayland-csd-adwaita`, `rwh_06`; no X11, with automatic CJK+Latin font selection for GNOME/Adwaita CSD window titles rendering `東方永夜抄　～ Imperishable Night. ver 1.00d`).
-- **Graphics:** `wgpu` 30 executing `src/out` draw command lists on Vulkan / OpenGL, plus the in-game `SceneRenderer` for the F1 port menu and overlays.
+- **Graphics:** `wgpu` 30 (Vulkan only) executing `src/out` draw command lists, plus the in-game `SceneRenderer` for the F1 port menu and overlays.
 - **Audio:** Non-blocking **100% pure-Rust** stereo mixer backed by `oxisound-core` + `oxisound-pulse`, speaking the native PulseAudio/PipeWire IPC protocol directly over Unix sockets with zero C audio libraries (`no alsa-lib`, `no libpulse`, `no cpal`).
 - **Gamepad:** **100% pure-Rust** plug-and-play Linux `/dev/input/js*` reader using non-blocking `std::fs` (zero `libudev`, zero `unsafe`).
 - **Formats & Utilities:** `image` (PNG/JPEG), `zip`, `toml`, `serde_json`, `clap`, `hound`.
@@ -119,7 +115,7 @@ The authentic v1.00d release of Touhou 08 is in **Japanese** (Shift-JIS). Provid
 ### Minimum System Requirements
 
 - **OS:** Any 64-bit (`x86_64`) Linux distribution (Fedora, Debian, Ubuntu, Arch, Void, Alpine, openSUSE, NixOS, SteamOS, etc.).
-- **Display & Graphics:** A Wayland desktop session with a Vulkan-capable GPU driver (or OpenGL fallback via `wgpu`).
+- **Display & Graphics:** A Wayland desktop session with a Vulkan-capable GPU driver.
 - **Audio:** PipeWire or PulseAudio (standard on modern Linux desktops; pure-Rust `oxisound-pulse` needs zero C audio libraries).
 - **Game Data:** Your own legal copy of *Touhou 08 v1.00d* (see [Section 4](#4-required-game-assets-v100d-japanese)).
 
