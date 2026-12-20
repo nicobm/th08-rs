@@ -41,13 +41,6 @@ pub struct View<'a> {
     pub core: &'a crate::core::coreconfig::CoreConfig,
 }
 
-// Port: `Closed` has no stream (app in the background) and freezes every BGM / SE position.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AudioState {
-    Playing,
-    Closed,
-}
-
 // The sound device that executes the frame's `SoundCmd` stream (13 §1, 02 §3–§5); `audio::Audio` (`oxisound-pulse`) in the
 // app and tools.
 pub trait AudioOut {
@@ -60,8 +53,6 @@ pub trait AudioOut {
     fn is_started(&self) -> bool;
     // Opens the output stream on first start.
     fn ensure_started(&mut self);
-    // Port: what the output does while the app is in this state; no logic effect.
-    fn set_state(&mut self, _: AudioState) {}
 }
 
 // The IO side of `Ctx`, built by the app or tool.

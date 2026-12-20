@@ -1,8 +1,8 @@
 # Verification Audit (`th08-rs`)
 
 This document records the verifiable state of `th08-rs` after port cleanup: minimal direct-start CLI, saves in the
-game data directory, fixed input mappings, and removal of the custom port menu, overlays, settings/remap systems,
-translation packs and repacked data formats.
+game data directory, fixed input mappings, removal of the custom port menu, overlays, settings/remap systems,
+translation packs, repacked data formats and mobile/web lifecycle leftovers, plus an oxisound-pulse audio audit.
 
 All automated checks listed here were executed **offline** (`--offline`) on 2026-12-20 in
 `/home/vm/Proyectos/th08-rs` on Linux `x86_64` with Rust 1.100.1. Live checks used the official Japanese v1.00d
@@ -25,8 +25,9 @@ assets extracted from the local archive (`th08.dat` SHA-256
 ### Claim 1.2: Linux-only, Wayland-only, Vulkan-only
 - **Verification:** `Cargo.toml` configures `winit = { version = "0.30", default-features = false, features =
   ["wayland", "wayland-dlopen", "wayland-csd-adwaita", "rwh_06"] }`; no `x11` feature or X11 dependency is declared.
-  `wgpu` enables only `vulkan` and `wgsl`. There are no Android, Windows, macOS, Wasm or web targets or modules in
-  the tree.
+  `wgpu` enables only `vulkan` and `wgsl`; both the windowed and headless `wgpu::InstanceDescriptor`s explicitly set
+  `backends = Backends::VULKAN` (no environment backend override). There are no non-Linux targets, `cfg` branches or
+  platform lifecycle modules in the tree.
 - **Verdict:** **Verified in manifest.** A real Wayland window was opened during the live checks; rendering used the
   Mesa llvmpipe software Vulkan adapter, not a physical GPU (Section 5).
 
@@ -61,8 +62,13 @@ assets extracted from the local archive (`th08.dat` SHA-256
   text is only the original Shift-JIS payload plus printf formatting in `src/out/text.rs` and `src/out/builtin.rs`.
   The port-only repacked game-data formats (`th08.pak` / `thbgm.pak`, Ogg Vorbis BGM, `repack` tool, `ruzstd`,
   `lewton`, `zstd`) were removed as well; only the original `th08.dat` / `thbgm.dat` are read.
-  There is no `port.cfg`, no settings/cheat/remap CLI, and no port-specific key-remap configuration file; keyboard
-  and gamepad mappings are fixed in `src/platform/keymap.rs` and `src/platform/padmap.rs`.
+  Remaining non-Linux/web leftovers were removed too: the mobile `ApplicationHandler::suspended`/surface-generation
+  path in `src/app.rs`, `AudioState`/pause-resume audio lifecycle, `Pacer::suspend`/`resume`, `Gfx::detach`/`attach`,
+  `Limits::downlevel_webgl2_defaults()`, `InstanceDescriptor::with_env()`/`WGPU_*` overrides, the
+  `.playwright-mcp`/`__pycache__` ignore entries and the historical `docs/research/` note. The renderer uses
+  `Limits::downlevel_defaults()` and an explicit Vulkan backend. There is no `port.cfg`, no settings/cheat/remap CLI,
+  and no port-specific key-remap configuration file; keyboard and gamepad mappings are fixed in
+  `src/platform/keymap.rs` and `src/platform/padmap.rs`.
 - **Verdict:** **Verified.**
 
 ### Claim 2.2: Minimal CLI, environment-only switches and direct asset resolution
@@ -124,15 +130,23 @@ assets extracted from the local archive (`th08.dat` SHA-256
 
 ### Claim 3.2: Audio backend on `oxisound-core` + `oxisound-pulse`
 - **Verification:** `Cargo.toml` uses `oxisound-core = "0.2.1"` and `oxisound-pulse = "0.2.1"`.
-  `src/audio/audio.rs::open_stream` uses `oxisound_pulse::PulseDevice::default_output()?.open_output_concrete(config)`.
-  Port-only volume/mute/buffer layers were removed; the game's own `SoundCmd` volume path is used.
-  BGM streams original PCM from `thbgm.dat`; `TH08_NO_AUDIO=1` short-circuits output for headless runs.
-  Verified compilation, offline mixer/MIDI/WAV tests, and live stream opening against the session's
-  PipeWire/PulseAudio server (`audio: oxisound-pulse 44100 Hz × 2`, title BGM streaming from `thbgm.dat`:
-  `bgm th08_01.wav: first 176400 frames after 8.3 ms, playing` and all 3,178,816 frames decoded after 129.3 ms).
-  The library logs `pulseaudio::client::reactor Reactor error: Client disconnected` on process exit; no acoustic
-  listening test was performed.
-- **Verdict:** **Compiles, offline tests pass, runtime stream initializes; acoustic quality not verified** (Section 5).
+  `src/audio/audio.rs::open_stream` uses `oxisound_pulse::PulseDevice::default_output()?.open_output_concrete(config)`
+  with 44.1 kHz stereo, 512-frame chunks (`11.6 ms`), an 0.08 s client ring and 4 ms retry sleeps on
+  `OxiSoundError::Overrun`; a successful `write` paces the producer without dropping frames. The audio thread renders
+  under the mixer lock and writes without blocking; BGM and SE both linearly interpolate at the device rate (exact
+  passthrough at 44.1 kHz); a lost stream sets the `lost` flag and is reopened at most once per second on the next
+  `SoundCmd`.
+  `TH08_NO_AUDIO=1` disables the device, avoids decoding `thbgm.dat` tracks, and no longer triggers phantom
+  stream-lost warnings (verified live: exit 0 with screenshot and no audio/BGM warnings). Port-only volume/mute/
+  buffer layers were removed; the game's own `SoundCmd` volume path is used. BGM streams original PCM from
+  `thbgm.dat`; MIDI uses the pure-Rust `rustysynth` sequencer with a SoundFont when available and otherwise falls
+  back to the original WAV tracks as documented by the port.
+  Verified compilation, offline mixer/MIDI/WAV tests, live stream opening and BGM streaming against the session's
+  PipeWire/PulseAudio server: `audio: oxisound-pulse 44100 Hz × 2`, `bgm th08_01.wav: first 176400 frames after
+  18.2 ms, playing`, all 3,178,816 frames decoded after 285.4 ms (timings vary with system load). The library logs
+  `pulseaudio::client::reactor Reactor error: Client disconnected` on process exit; no acoustic listening test
+  was performed.
+- **Verdict:** **Compiles, offline tests pass, runtime stream initializes and streams BGM; acoustic quality not verified** (Section 5).
 
 ### Claim 3.3: `Settings.font` propagation and `TH08_FONT` preservation
 - **Verification:** `src/core/game.rs` calls `Renderer::set_font(ctx.core.font)`; `Gfx::set_font` stores the font
@@ -158,8 +172,8 @@ assets extracted from the local archive (`th08.dat` SHA-256
   - rewrote `src/settings.rs` to environment-only developer/test switches; removed the CLI settings table,
     `port.cfg` reader/writer, player-facing overlay/language/volume/replay-transport rows and remap tables; keyboard
     and gamepad mappings are fixed;
-  - removed keyboard pulses, joystick port-menu button state, practice slow-motion/transport pacing, `AudioState::Held`,
-    port volume handles, mute, and adaptive audio buffer controls;
+  - removed keyboard pulses, joystick port-menu button state, practice slow-motion/transport pacing, `AudioState`,
+    `Pacer::suspend`/`resume`, `Gfx::detach`/`attach`, port volume handles, mute, and adaptive audio buffer controls;
   - removed dead renderer API (`snapshot`/`Readback`, `set_vsync`, `surface_size`, `surface_format`, unused
     `execute`/`present`) left behind by the removed shell;
   - updated docs, deleted obsolete `docs/handover_prompt.md`, `docs/UI_RULES.md`, the historical `docs/arch/`
@@ -177,12 +191,12 @@ assets extracted from the local archive (`th08.dat` SHA-256
 | `cargo check --offline --all-features --all-targets` | `xz-tools`, `nan-probe` | **Pass (exit 0)** | 0 warnings |
 | `cargo clippy --offline --all-targets -- -D warnings` | Default features, all targets | **Pass (exit 0)** | 0 warnings |
 | `cargo clippy --offline --all-features --all-targets -- -D warnings` | All features, all targets | **Pass (exit 0)** | 0 warnings |
-| `cargo test --offline --lib` | Full library unit tests (no `TH08_DIR`) | **479 passed, 0 failed, 1 ignored** | data-dependent tests return early and report skips |
-| `TH08_DIR=/tmp/opencode/th08data cargo test --offline --lib` | Same suite with official v1.00d assets | **479 passed, 0 failed, 1 ignored** | data-dependent formats/core/audio/GPU tests exercised; 169.9 s |
+| `cargo test --offline --lib` | Full library unit tests (no `TH08_DIR`) | **477 passed, 0 failed, 1 ignored** | data-dependent tests return early and report skips |
+| `TH08_DIR=/tmp/opencode/th08data cargo test --offline --lib` | Same suite with official v1.00d assets | **477 passed, 0 failed, 1 ignored** | data-dependent formats/core/audio/GPU tests exercised; 181.0 s |
 | `cargo test --offline --all-features --lib -- tools::xz::tests` | Feature-gated `xz` test | **1 passed, 0 failed** | — |
 | `cargo test --offline --bin th08` | CLI entry point unit tests | **0 tests** | CLI behavior covered by `tools/cli.rs` |
 | `cargo test --offline --test cli -- --test-threads=1` | End-to-end CLI/installer/help sandbox tests | **12 passed, 0 failed** | Runs with `env_clear()` in temp dirs |
-| `cargo run --offline --example verify_gameplay -- /tmp/opencode/th08data` | Live Wayland/Vulkan scripted screenshot checks | **Passed** | title 86.5% non-black / 4096 colors; difficulty non-black 68.1% / 1476 colors, diff 92.7%; menu→stage non-black 89.8% / 2090 colors, diff 97.7%; direct stage non-black 89.8% / 2293 colors; pause diff 46.0%; music room diff 88.4% (see below) |
+| `cargo run --offline --example verify_gameplay -- /tmp/opencode/th08data` | Live Wayland/Vulkan scripted screenshot checks | **Passed** | title 86.5% non-black / 4096 colors; difficulty non-black 68.1% / 1476 colors, diff 92.7%; menu→stage non-black 89.8% / 2079 colors, diff 97.7%; direct stage non-black 89.8% / 2316 colors; pause non-black 83.3% / 1501 colors; music room diff 88.4% |
 
 Additional live scripted captures inspected against the official assets under `WAYLAND_DISPLAY=wayland-0` with the
 llvmpipe Vulkan adapter (prior to the CLI/settings cleanup, using the same game and renderer paths):

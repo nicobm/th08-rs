@@ -3,10 +3,9 @@
 
 use anyhow::Result;
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use crate::core::assets::Source;
-use crate::core::game::AudioState;
 
 use crate::audio::bgm::{Pcm, PcmWriter};
 
@@ -229,7 +228,11 @@ impl Mixer {
                     vc.playing = false;
                     continue;
                 }
-                let s = w.samples[i];
+                // Linear interpolation to the device rate (exact passthrough at 44.1 kHz).
+                let a = w.samples[i];
+                let b = w.samples[(i + 1).min(w.samples.len() - 1)];
+                let t = (vc.pos - i as f64) as f32;
+                let s = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
                 l += s[0] * vc.gain[0];
                 r += s[1] * vc.gain[1];
                 vc.pos += w.rate / self.out_rate;
@@ -257,14 +260,13 @@ pub struct Audio {
     source: Source,
     mixer: Arc<Mutex<Mixer>>,
     stream: Option<Box<dyn OutputStream>>,
-    // Port: output closed by `pause`; `lost` is set by the error callback when the device or stream
-    // is gone, so `resume` builds a new stream (the mixer keeps the BGM / voice positions).
-    paused: bool,
+    // Set by the output thread when the device or stream is gone; the next command opens a new stream.
     lost: Arc<AtomicBool>,
-    // A stream was opened once (`is_started`; `resume` reopens only then, so output waits for `ensure_started`).
+    // Output was opened once (or disabled): output never opens before `ensure_started`.
     started: bool,
-    stats: Arc<Stats>,
-    // Port: a lost stream is reopened at most this often while playing (route change: headphones, Bluetooth).
+    // `TH08_NO_AUDIO`: no device and no BGM decoding (the game still renders and its logic is unchanged).
+    no_audio: bool,
+    // A lost stream is reopened at most this often while playing (route change: headphones, Bluetooth).
     retry_at: Option<std::time::Instant>,
     open_stream: OpenStream,
     // MIDI object: the archive's .mid members by lower-case basename, the 32 file slots +0x98 and the open
@@ -288,10 +290,9 @@ impl Audio {
             source,
             mixer,
             stream: None,
-            paused: false,
             lost: Arc::new(AtomicBool::new(false)),
             started: false,
-            stats: Arc::default(),
+            no_audio: std::env::var_os("TH08_NO_AUDIO").is_some(),
             retry_at: None,
             open_stream,
             midi_files: HashMap::new(),
@@ -326,7 +327,7 @@ impl Audio {
             if let Some(p) = &self.cfg.soundfont {
                 log::warn!("midi: soundfont {} not found; {wav}", p.display());
             } else {
-                log::info!("midi: no SoundFont found (set soundfont / TH08_SOUNDFONT); {wav}");
+                log::info!("midi: no SoundFont found (set TH08_SOUNDFONT); {wav}");
             }
             return false;
         };
@@ -455,17 +456,18 @@ impl Audio {
         self.started
     }
 
-    // Starts output unless held, paused, or already started.
+    // Starts output unless disabled or already started.
     pub fn ensure_started(&mut self) {
-        if !self.started && !self.paused {
+        if !self.started {
             self.open();
         }
     }
 
-    // Port: the device can drop the stream on a route change; while not paused a new one is opened on the next command.
+    // The device can drop the stream on a route change; a new one is opened on the next command.
     fn reopen_if_lost(&mut self, now: std::time::Instant) {
-        if !self.started
-            || self.paused
+        if self.offline
+            || self.no_audio
+            || !self.started
             || (self.stream.is_some() && !self.lost.load(Ordering::Relaxed))
             || self.retry_at.is_some_and(|t| now < t)
         {
@@ -481,16 +483,12 @@ impl Audio {
         if self.offline {
             return;
         }
-        if std::env::var_os("TH08_NO_AUDIO").is_some() {
+        if self.no_audio {
             self.started = true;
             return;
         }
         self.lost.store(false, Ordering::Relaxed);
-        match (self.open_stream)(
-            self.mixer.clone(),
-            self.lost.clone(),
-            self.stats.clone(),
-        ) {
+        match (self.open_stream)(self.mixer.clone(), self.lost.clone()) {
             Ok(s) => {
                 self.stream = Some(s);
                 self.started = true;
@@ -499,51 +497,11 @@ impl Audio {
         }
     }
 
-    // Port: the app in the background closes the stream; foreground reopens it.
-    pub fn set_state(&mut self, state: AudioState) {
-        if state == AudioState::Closed {
-            return self.pause();
-        }
-        self.resume();
-    }
-
-// Port: app in the background. The stream is closed, which discards the samples the device still queues instead
-// of letting them drain. The mixer keeps every position. Idempotent.
-    fn pause(&mut self) {
-        if std::mem::replace(&mut self.paused, true) {
-            return;
-        }
-        self.stream = None;
-        log::info!("audio: paused ({})", self.stats.summary());
-    }
-
-    // Port: output again; native (and a lost device / failed play) gets a new stream. Idempotent.
-    fn resume(&mut self) {
-        if !std::mem::replace(&mut self.paused, false) {
-            return;
-        }
-        let lost = self.lost.load(Ordering::Relaxed);
-        if let Some(s) = &self.stream
-            && (lost || s.start().is_err())
-        {
-            log::warn!("audio resume: stream lost or not playing; reopening");
-            self.stream = None;
-        }
-        if self.stream.is_none() && self.started {
-            self.open();
-        }
-        log::info!(
-            "audio: resumed (stream {})",
-            if self.stream.is_some() {
-                "open"
-            } else {
-                "none"
-            }
-        );
-    }
-
     // Play command: the stored part of the track (never past loop_end), read in the background.
     fn play_wav(&mut self, t: Track) {
+        if self.no_audio && !self.offline {
+            return;
+        }
         let generation = {
             let mut m = lock(&self.mixer);
             m.generation += 1;
@@ -693,9 +651,6 @@ impl crate::core::game::AudioOut for Audio {
     fn ensure_started(&mut self) {
         Audio::ensure_started(self);
     }
-    fn set_state(&mut self, s: AudioState) {
-        Audio::set_state(self, s);
-    }
 }
 
 // The mix of an offline `Audio`, pulled one game frame (1/60 s) at a time; no output device is ever opened.
@@ -732,54 +687,15 @@ impl OfflineMix {
     }
 }
 
-// Port: output device setup (prefers 44.1 kHz stereo so the BGM needs no resampling).
-// Port: device callback counts for the latency log (frames per callback = the mixer → device granularity).
-#[derive(Default)]
-struct Stats {
-    callbacks: AtomicU64,
-    frames: AtomicU64,
-    max_frames: AtomicU64,
-    rate: AtomicU64,
-    // Underruns reported by the backend.
-    xruns: AtomicU64,
-}
-
-impl Stats {
-    fn on_callback(&self, frames: u64) {
-        self.callbacks.fetch_add(1, Ordering::Relaxed);
-        self.frames.fetch_add(frames, Ordering::Relaxed);
-        self.max_frames.fetch_max(frames, Ordering::Relaxed);
-    }
-
-    fn summary(&self) -> String {
-        let n = self.callbacks.load(Ordering::Relaxed);
-        let rate = self.rate.load(Ordering::Relaxed).max(1) as f64;
-        let max = self.max_frames.load(Ordering::Relaxed);
-        let avg = self.frames.load(Ordering::Relaxed) as f64 / n.max(1) as f64;
-        format!(
-            "{n} callbacks, avg {avg:.0} / max {max} frames = {:.1} / {:.1} ms, {} xruns",
-            avg * 1000.0 / rate,
-            max as f64 * 1000.0 / rate,
-            self.xruns.load(Ordering::Relaxed)
-        )
-    }
-}
-
 // An open output; dropping it stops the producer thread and closes the PulseAudio/PipeWire socket.
-trait OutputStream {
-    fn start(&self) -> Result<()>;
-}
+trait OutputStream {}
 
 struct PulseStream {
     stop: Arc<AtomicBool>,
     handle: Option<std::thread::JoinHandle<()>>,
 }
 
-impl OutputStream for PulseStream {
-    fn start(&self) -> Result<()> {
-        Ok(())
-    }
-}
+impl OutputStream for PulseStream {}
 
 impl Drop for PulseStream {
     fn drop(&mut self) {
@@ -790,17 +706,10 @@ impl Drop for PulseStream {
     }
 }
 
-type OpenStream = fn(
-    Arc<Mutex<Mixer>>,
-    Arc<AtomicBool>,
-    Arc<Stats>,
-) -> Result<Box<dyn OutputStream>>;
+type OpenStream =
+    fn(Arc<Mutex<Mixer>>, Arc<AtomicBool>) -> Result<Box<dyn OutputStream>>;
 
-fn open_stream(
-    mixer: Arc<Mutex<Mixer>>,
-    lost: Arc<AtomicBool>,
-    stats: Arc<Stats>,
-) -> Result<Box<dyn OutputStream>> {
+fn open_stream(mixer: Arc<Mutex<Mixer>>, lost: Arc<AtomicBool>) -> Result<Box<dyn OutputStream>> {
     use oxisound_core::{AudioDevice, OutputStream as _, OxiSoundError, StreamConfig};
     use oxisound_pulse::PulseDevice;
     let rate = 44_100u32;
@@ -818,7 +727,6 @@ fn open_stream(
         .open_output_concrete(config)
         .map_err(|e| anyhow::anyhow!("oxisound-pulse open: {e}"))?;
     lock(&mixer).out_rate = f64::from(rate);
-    stats.rate.store(u64::from(rate), Ordering::Relaxed);
     let stop = Arc::new(AtomicBool::new(false));
     let thread_stop = stop.clone();
     let handle = std::thread::Builder::new()
@@ -826,7 +734,6 @@ fn open_stream(
         .spawn(move || {
             let mut buf = vec![0.0f32; chunk_frames * channels];
             while !thread_stop.load(Ordering::Acquire) {
-                stats.on_callback(chunk_frames as u64);
                 render_guarded(&mixer, &mut buf, channels);
                 loop {
                     if thread_stop.load(Ordering::Acquire) {
@@ -835,7 +742,6 @@ fn open_stream(
                     match stream.write(&buf) {
                         Ok(()) => break,
                         Err(OxiSoundError::Overrun(_)) => {
-                            stats.xruns.fetch_add(1, Ordering::Relaxed);
                             std::thread::sleep(std::time::Duration::from_millis(4));
                         }
                         Err(e) => {
@@ -974,16 +880,12 @@ mod tests {
         render_guarded(&a.mixer, &mut out, 2);
     }
 
-    // A lost stream is reopened while playing, at most once per second; never while paused or before the first start.
+    // A lost stream is reopened at most once per second; never before the first start.
     #[test]
     fn lost_stream_reopens_while_playing() {
         use std::time::{Duration, Instant};
         thread_local!(static OPENS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) });
-        fn fake(
-            _: Arc<Mutex<Mixer>>,
-            _: Arc<AtomicBool>,
-            _: Arc<Stats>,
-        ) -> Result<Box<dyn OutputStream>> {
+        fn fake(_: Arc<Mutex<Mixer>>, _: Arc<AtomicBool>) -> Result<Box<dyn OutputStream>> {
             OPENS.with(|n| n.set(n.get() + 1));
             anyhow::bail!("no device")
         }
@@ -995,10 +897,6 @@ mod tests {
         a.reopen_if_lost(t);
         assert_eq!(opens(), 0);
         a.started = true;
-        a.paused = true;
-        a.reopen_if_lost(t);
-        assert_eq!(opens(), 0);
-        a.paused = false;
         a.reopen_if_lost(t);
         assert_eq!(opens(), 1);
         assert!(!a.lost.load(Ordering::Relaxed));
@@ -1008,55 +906,23 @@ mod tests {
         assert_eq!(opens(), 2);
     }
 
-    thread_local!(static STREAMS: std::cell::Cell<(u32, u32)> = const { std::cell::Cell::new((0, 0)) });
-
-    struct CountingStream;
-    impl OutputStream for CountingStream {
-        fn start(&self) -> Result<()> {
-            Ok(())
-        }
-    }
-    impl Drop for CountingStream {
-        fn drop(&mut self) {
-            STREAMS.with(|c| c.set((c.get().0, c.get().1 + 1)));
-        }
-    }
-
-    fn counting_open(
-        _: Arc<Mutex<Mixer>>,
-        _: Arc<AtomicBool>,
-        _: Arc<Stats>,
-    ) -> Result<Box<dyn OutputStream>> {
-        STREAMS.with(|c| c.set((c.get().0 + 1, c.get().1)));
-        Ok(Box::new(CountingStream))
-    }
-
-    // An `Audio` playing on a counting fake; `streams()` is (opens, closes) since it started.
-    fn counting_audio() -> Audio {
-        let mut a = Audio::new(Source::new(NoFiles), AudioConfig::default());
-        a.open_stream = counting_open;
-        a.ensure_started();
-        assert_eq!(streams(), (1, 0));
-        STREAMS.with(|c| c.set((0, 0)));
-        a
-    }
-
-    fn streams() -> (u32, u32) {
-        STREAMS.with(std::cell::Cell::get)
-    }
-
-    // Suspend closes the stream; foreground opens it again.
+    // `TH08_NO_AUDIO` marks output started without opening a device and never reopens it.
     #[test]
-    fn suspend_closes_the_stream() {
-        let mut a = counting_audio();
-        a.set_state(AudioState::Closed);
-        assert_eq!(streams(), (0, 1));
-        a.set_state(AudioState::Playing);
-        assert_eq!(streams(), (1, 1));
-        a.set_state(AudioState::Closed);
-        assert_eq!(streams(), (1, 2));
-        a.set_state(AudioState::Playing);
-        assert_eq!(streams(), (2, 2));
+    fn no_audio_disables_output_without_retries() {
+        use std::time::Instant;
+        thread_local!(static OPENS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) });
+        fn fake(_: Arc<Mutex<Mixer>>, _: Arc<AtomicBool>) -> Result<Box<dyn OutputStream>> {
+            OPENS.with(|n| n.set(n.get() + 1));
+            anyhow::bail!("no device")
+        }
+        let mut a = Audio::new(Source::new(NoFiles), AudioConfig::default());
+        a.no_audio = true;
+        a.open_stream = fake;
+        a.ensure_started();
+        assert!(a.is_started() && a.stream.is_none());
+        a.lost.store(true, Ordering::Relaxed);
+        a.reopen_if_lost(Instant::now());
+        assert_eq!(OPENS.with(std::cell::Cell::get), 0);
     }
 
     // The offline mix yields exactly ⌊n × rate / 60⌋ sample frames after n game frames (735 per frame at 44.1 kHz),

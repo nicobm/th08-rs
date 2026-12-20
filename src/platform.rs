@@ -92,7 +92,7 @@ impl InputMux {
     }
 }
 
-// Save storage (the original writes next to th08.exe): never the game directory.
+// Save storage: the resolved game data directory (the original writes next to th08.exe).
 // `save_dir`, None = no saves.
 #[derive(Clone, Debug, Default)]
 pub struct Storage {
@@ -259,7 +259,7 @@ impl Clock {
     }
 }
 
-// Debug path reads (`TH08_REPLAY`, `TH08_INPUT`): a file from disk natively, else the save storage.
+// Debug path reads (`TH08_REPLAY`, `TH08_INPUT`): a file from disk, else the save storage.
 fn read_path(storage: &Storage, path: &str) -> Option<Vec<u8>> {
     if let Ok(b) = std::fs::read(path) {
         return Some(b);

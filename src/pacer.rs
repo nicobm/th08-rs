@@ -1,4 +1,4 @@
-//! Frame_Run 0x441E70 logic pacing (00 §2) without the window, plus turbo, catch-up and suspend / resume.
+//! Frame_Run 0x441E70 logic pacing (00 §2) without the window, plus turbo and below-60Hz catch-up.
 
 use std::time::{Duration, Instant};
 
@@ -31,8 +31,6 @@ pub enum Tick {
     Run { per_draw: u32, draws: u32 },
     // Not yet due: seconds until the deadline.
     Wait(f64),
-    // Suspended: no logic frames, no draw.
-    Suspended,
 }
 
 // Catch-up below 60 Hz: the present cadence of paced 1× runs.
@@ -109,7 +107,6 @@ pub struct Pacer {
     deadline: f64,
     // Debug `TH08_TURBO=<n>`: n logic frames per drawn frame, no pacing; 0 = off.
     turbo: u32,
-    suspended: bool,
     // Seconds a frame may be due early / late without moving the grid (exact by default).
     tol: (f64, f64),
     catch: Catch,
@@ -127,7 +124,6 @@ impl Pacer {
             epoch,
             deadline: 0.0,
             turbo,
-            suspended: false,
             tol: (0.0, 0.0),
             catch: Catch::new(),
             stats: (0.0, 0, 0),
@@ -150,9 +146,6 @@ impl Pacer {
     // are dropped: the deadline jumps past `now` in whole steps and only one frame runs. The monotonic clock never
     // runs backwards, so Frame_Run's timer-wrap reset is not needed.
     pub fn poll(&mut self, now: Instant) -> Tick {
-        if self.suspended {
-            return Tick::Suspended;
-        }
         let now = self.secs(now);
         let (early, late) = self.tol;
         let paced = self.turbo == 0;
@@ -220,23 +213,9 @@ impl Pacer {
         self.turbo
     }
 
-    pub fn suspend(&mut self) {
-        self.suspended = true;
-    }
-
-    // Back from the background: the deadline restarts at `now`, so the time away is not caught up.
-    pub fn resume(&mut self, now: Instant) {
-        self.suspended = false;
-        self.deadline = self.secs(now);
-        self.catch.last_run = None;
-    }
-
-    // For `ControlFlow::WaitUntil`: when the next frame is due; None while suspended. Turbo is always due.
-    pub fn next_deadline(&self) -> Option<Instant> {
-        if self.suspended {
-            return None;
-        }
-        Some(self.epoch + Duration::from_secs_f64(self.deadline.max(0.0)))
+    // For `ControlFlow::WaitUntil`: when the next frame is due.
+    pub fn next_deadline(&self) -> Instant {
+        self.epoch + Duration::from_secs_f64(self.deadline.max(0.0))
     }
 }
 
@@ -283,7 +262,7 @@ mod tests {
         assert_eq!(p.poll(at(&p, 0.001)), ONE);
         assert_eq!(p.poll(at(&p, 0.505)), ONE);
         assert!(matches!(p.poll(at(&p, 0.506)), Tick::Wait(_)));
-        let d = (p.next_deadline().unwrap() - p.epoch).as_secs_f64();
+        let d = (p.next_deadline() - p.epoch).as_secs_f64();
         assert!(d > 0.505 && d <= 0.505 + FRAME + 1e-9);
     }
 
@@ -297,23 +276,9 @@ mod tests {
         };
         assert_eq!(p.poll(at(&p, 0.001)), eight);
         assert_eq!(p.poll(at(&p, 0.001)), eight);
-        assert!(p.next_deadline().unwrap() <= at(&p, 0.001 + FRAME));
+        assert!(p.next_deadline() <= at(&p, 0.001 + FRAME));
     }
 
-    // Suspended: no frames, no deadline; resume restarts the deadline at now, so the next poll runs one frame.
-    #[test]
-    fn suspend_resume() {
-        let mut p = Pacer::with_epoch(Instant::now(), 0);
-        assert_eq!(p.poll(at(&p, 0.001)), ONE);
-        p.suspend();
-        assert_eq!(p.poll(at(&p, 1.0)), Tick::Suspended);
-        assert_eq!(p.next_deadline(), None);
-        p.resume(at(&p, 10.0));
-        assert_eq!(p.next_deadline(), Some(at(&p, 10.0)));
-        assert!(matches!(p.poll(at(&p, 10.0)), Tick::Wait(_)));
-        assert_eq!(p.poll(at(&p, 10.001)), ONE);
-        assert!(matches!(p.poll(at(&p, 10.002)), Tick::Wait(_)));
-    }
 
     // Deadlines dropped over `polls` polls at `hz` (phase `phase` s, deterministic jitter within ±1.5 ms, σ 0.5 ms):
     // grid points passed (run or skipped) minus logic frames run.

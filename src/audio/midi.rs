@@ -415,7 +415,7 @@ impl Player {
     }
 }
 
-// SoundFont lookup: the `soundfont` setting, then the entry point's search dirs (`PlatformDirs::soundfonts`); the
+// SoundFont lookup: the TH08_SOUNDFONT path, then the system search dirs (`startup::soundfont_dirs`); the
 // first readable .sf2 is used.
 pub fn find_soundfont(
     configured: Option<&std::path::Path>,

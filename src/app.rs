@@ -1,13 +1,12 @@
 //! Window and message loop on winit (00 §1, §2: WinMain 0x4418C0, `Frame_Run` 0x441E70 pacing); plus debug run modes.
 
 use crate::core::assets::Source;
-use crate::core::game::{AudioState, Ctx};
+use crate::core::game::Ctx;
 use crate::core::task::Flow;
 use crate::pacer::{Pacer, Tick};
 use crate::render::gfx::Gfx;
 use crate::settings::Settings;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Instant;
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, WindowEvent};
@@ -36,7 +35,7 @@ enum Shell {
 
 enum UserEvent {
     Ready(Box<Running>),
-    // Start-up failed; shown in a message box.
+    // Start-up failed; reported and the process exits.
     Failed { msg: String },
 }
 
@@ -52,18 +51,12 @@ struct App {
     shell: Shell,
     // Created at the first `Resumed`, with the event loop's display handle (every device's wgpu instance gets it).
     window: Option<Arc<Window>>,
-    // Bumped at each `Suspended`: a device made before the native window changed has a dead surface.
-    surface_gen: Arc<AtomicU32>,
-    // `surface_gen` when the running start-up step began.
-    step_gen: u32,
     // The start-up step, polled from the event loop so the load never blocks it.
     step: Option<std::pin::Pin<Box<dyn std::future::Future<Output = UserEvent>>>>,
     // The start-up settings, cloned into `Running`.
     setup: Settings,
     // The game data for this direct start.
     source: Source,
-    // Between `Suspended` and the next `Resumed` (no surface, no logic frames).
-    suspended: bool,
     // The refresh rate the window's monitor last reported (Hz), logged on change.
     refresh_hz: Option<Option<f64>>,
     display: Display,
@@ -133,7 +126,7 @@ enum Frame {
 impl ApplicationHandler<UserEvent> for App {
     fn resumed(&mut self, el: &ActiveEventLoop) {
         if self.window.is_some() {
-            return self.reattach();
+            return;
         }
         let window = Arc::new(
             el.create_window(window_attrs(self.display.fullscreen))
@@ -141,21 +134,14 @@ impl ApplicationHandler<UserEvent> for App {
         );
         self.window = Some(window.clone());
         let display = el.owned_display_handle();
-        let vsync = true;
         let s = self.setup.clone();
         let source = self.source.clone();
-        let surface_gen = self.surface_gen.clone();
-        let start_gen = surface_gen.load(Ordering::Relaxed);
         self.spawn(el, async move {
-            let mut g = match Gfx::new(window.clone(), display.clone(), vsync).await {
+            let mut g = match Gfx::new(window.clone(), display.clone()).await {
                 Ok(g) => g,
                 Err(e) => return failed(e).await,
             };
             crate::out::drawlist::Renderer::set_font(&mut g, s.font.as_deref());
-            // A suspend while the device was being made leaves no usable surface until `fix_surface` in `Ready`.
-            if surface_gen.load(Ordering::Relaxed) == start_gen {
-                // no extra start-up frame
-            }
             match load(source, g, s).await {
                 Ok(r) => UserEvent::Ready(r),
                 Err(e) => failed(e).await,
@@ -163,44 +149,15 @@ impl ApplicationHandler<UserEvent> for App {
         });
     }
 
-    // The native window is gone (suspended): drop the surface, freeze logic, pause audio and write score.dat from a
-    // World clone (the process may be killed while suspended; a live save would draw RNG).
-    fn suspended(&mut self, _: &ActiveEventLoop) {
-        log::info!("lifecycle: suspended");
-        self.suspended = true;
-        self.surface_gen.fetch_add(1, Ordering::Relaxed);
-        match &mut self.shell {
-            Shell::Running(r) => {
-                r.pacer.suspend();
-                gfx(&mut r.ctx).detach();
-                let n = r.ctx.save_from_clone().len();
-                log::info!("suspend: score.dat saved from a World clone ({n} bytes)");
-            }
-            Shell::Loading => {}
-        }
-        self.sync_audio();
-    }
-
     fn user_event(&mut self, el: &ActiveEventLoop, ev: UserEvent) {
-        let fix = surface_fix(
-            self.step_gen,
-            self.surface_gen.load(Ordering::Relaxed),
-            self.suspended,
-        );
         match ev {
             UserEvent::Ready(mut r) => {
-                self.fix_surface(gfx(&mut r.ctx), fix);
                 r.ctx.start();
                 r.ctx.set_windowed(!self.display.fullscreen);
                 r.pacer.start(Instant::now());
-                if self.suspended {
-                    r.pacer.suspend();
-                } else {
-                    self.window().request_redraw();
-                }
+                self.window().request_redraw();
                 self.shell = Shell::Running(r);
                 self.refresh_display();
-                self.sync_audio();
             }
             UserEvent::Failed { msg } => self.report_failure(el, &msg),
         }
@@ -242,12 +199,7 @@ impl ApplicationHandler<UserEvent> for App {
             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } | WindowEvent::Moved(_) => {
                 self.refresh_display();
             }
-            WindowEvent::Focused(f) => {
-                if !*f {
-                    self.display.alt = false;
-                }
-                self.sync_audio();
-            }
+            WindowEvent::Focused(false) => self.display.alt = false,
             _ => {}
         }
         match self.shell {
@@ -266,8 +218,6 @@ impl App {
         App {
             shell: Shell::Loading,
             window: None,
-            surface_gen: Arc::new(AtomicU32::new(0)),
-            step_gen: 0,
             step: None,
             display: Display {
                 alt: false,
@@ -275,7 +225,6 @@ impl App {
             },
             setup: s,
             source,
-            suspended: false,
             refresh_hz: None,
         }
     }
@@ -284,18 +233,14 @@ impl App {
         self.window.as_ref().expect("window")
     }
 
-    // Runs a start-up step; its event arrives as a user event. Native: polled from `about_to_wait` between window
-    // events.
+    // Runs a start-up step; its event arrives as a user event, polled from `about_to_wait` between window events.
     fn spawn(
         &mut self,
         el: &ActiveEventLoop,
         fut: impl std::future::Future<Output = UserEvent> + 'static,
     ) {
-        self.step_gen = self.surface_gen.load(Ordering::Relaxed);
-        {
-            self.step = Some(Box::pin(fut));
-            self.poll_step(el);
-        }
+        self.step = Some(Box::pin(fut));
+        self.poll_step(el);
     }
 
     // One poll of the start-up step: it runs to its next yield point; while it is pending the loop keeps polling.
@@ -313,56 +258,6 @@ impl App {
                 self.step = Some(fut);
                 el.set_control_flow(ControlFlow::Poll);
             }
-        }
-    }
-
-    // A device from a start-up step: a native window that went away during the load left it a surface on the old
-    // window.
-    fn fix_surface(&self, g: &mut Gfx, fix: SurfaceFix) {
-        match fix {
-            SurfaceFix::Keep => {}
-            SurfaceFix::Detach => g.detach(),
-            SurfaceFix::Reattach => {
-                log::info!("lifecycle: the window changed during start-up; new surface");
-                g.detach();
-                if let Err(e) = g.attach(self.window().clone()) {
-                    log::error!("surface: {e:#}");
-                }
-            }
-        }
-    }
-
-    // A second `Resumed`: a new surface for the native window on the same device; pacer deadline restarts at now.
-    fn reattach(&mut self) {
-        if !std::mem::take(&mut self.suspended) {
-            return;
-        }
-        log::info!("lifecycle: resumed");
-        let window = self.window().clone();
-        let res = match &mut self.shell {
-            Shell::Running(r) => gfx(&mut r.ctx).attach(window.clone()),
-            Shell::Loading => Ok(()),
-        };
-        if let Err(e) = res {
-            log::error!("surface: {e:#}");
-        }
-        if let Shell::Running(r) = &mut self.shell {
-            r.pacer.resume(Instant::now());
-        }
-        self.sync_audio();
-        self.refresh_display();
-        window.request_redraw();
-    }
-
-    // What the output does: closed in the background, else playing.
-    fn sync_audio(&mut self) {
-        let state = if self.suspended {
-            AudioState::Closed
-        } else {
-            AudioState::Playing
-        };
-        if let Shell::Running(r) = &mut self.shell {
-            r.ctx.audio.set_state(state);
         }
     }
 
@@ -405,7 +300,7 @@ impl App {
         if tool {
             std::process::exit(1);
         }
-        message_box(&format!("The game could not start:\n{msg}"));
+        print_failure(&format!("The game could not start:\n{msg}"));
         el.exit();
     }
 
@@ -488,18 +383,14 @@ fn frame(r: &mut Running, window: &Window) -> Frame {
     let shot = r.settings.shot;
     let (per_draw, draws) = match r.pacer.poll(now) {
         Tick::Run { per_draw, draws } => (per_draw, draws),
-        Tick::Suspended => return Frame::Continue,
-        // Native: the event loop sleeps until SPIN before the deadline, then ≤ 1 ms sleeps for Sleep(0).
+        // Wait until shortly before the frame deadline, then poll in short sleeps.
         Tick::Wait(left) => {
-            {
-                if let Some(d) = r.pacer.next_deadline()
-                    && d > now + SPIN
-                {
-                    r.wake = Some(d - SPIN);
-                    return Frame::Continue;
-                }
-                std::thread::sleep(std::time::Duration::from_secs_f64(left.min(0.001)));
+            let deadline = r.pacer.next_deadline();
+            if deadline > now + SPIN {
+                r.wake = Some(deadline - SPIN);
+                return Frame::Continue;
             }
+            std::thread::sleep(std::time::Duration::from_secs_f64(left.min(0.001)));
             window.request_redraw();
             return Frame::Continue;
         }
@@ -631,7 +522,7 @@ fn replay_active(ctx: &Ctx) -> bool {
 const SPIN: std::time::Duration = std::time::Duration::from_micros(1500);
 
 // Start-up error without a window to draw in.
-fn message_box(msg: &str) {
+fn print_failure(msg: &str) {
     eprintln!("th08: {msg}");
 }
 
@@ -655,25 +546,6 @@ fn window_attrs(fullscreen: bool) -> winit::window::WindowAttributes {
         .with_inner_size(winit::dpi::LogicalSize::new(1024.0, 768.0))
         .with_resizable(false)
         .with_fullscreen(fullscreen.then_some(Fullscreen::Borderless(None)))
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum SurfaceFix {
-    Keep,
-    Detach,
-    Reattach,
-}
-
-// What a device made by a start-up step that began at `made_at` needs now: none while suspended, a new one when a
-// `Suspended` came in between.
-fn surface_fix(made_at: u32, now: u32, suspended: bool) -> SurfaceFix {
-    if suspended {
-        SurfaceFix::Detach
-    } else if made_at != now {
-        SurfaceFix::Reattach
-    } else {
-        SurfaceFix::Keep
-    }
 }
 
 // Game window that loads at once with these final settings (owned by the game, not installed globally).
@@ -820,15 +692,6 @@ mod tests {
             assert_eq!(state(&b), want[4 * k + 3], "4× batch {k}");
         }
         assert!(want[N - 1].2[0] > 600, "game frames {}", want[N - 1].2[0]);
-    }
-
-    #[test]
-    fn surface_fix_after_suspend() {
-        assert_eq!(surface_fix(0, 0, false), SurfaceFix::Keep);
-        assert_eq!(surface_fix(0, 1, false), SurfaceFix::Reattach);
-        assert_eq!(surface_fix(0, 1, true), SurfaceFix::Detach);
-        assert_eq!(surface_fix(3, 3, true), SurfaceFix::Detach);
-        assert_eq!(surface_fix(u32::MAX, 0, false), SurfaceFix::Reattach);
     }
 
     // The start-up load yields to the event loop: a no-op-waker poll comes back pending before it is ready.

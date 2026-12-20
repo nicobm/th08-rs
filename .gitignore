@@ -1,8 +1,6 @@
 /target
 # Local dev state outside target/ (reference data and config, agent task log): never committed.
 /devdata/
-/.playwright-mcp/
-__pycache__/
 re/ghidra/
 re/extracted/
 re/decoded/

@@ -13,7 +13,6 @@ Reference documents for the port. Behaviour itself is described only in the numb
 | [FORMATS.md](FORMATS.md) | short reference of the file formats the port reads and writes |
 | [parity/](parity/README.md) | draw parity result and the accepted difference classes |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | the architecture as built: crates, frame flow, host interface, how determinism is checked |
-| [research/RE_SPEC_METHODS.md](research/RE_SPEC_METHODS.md) | how other projects document reverse-engineering results |
 
 Elsewhere in the repository:
 

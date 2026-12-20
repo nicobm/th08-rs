@@ -56,7 +56,7 @@ original.
   directory. Player configuration is the original `th08.cfg` from the in-game Options; the CLI exposes only
   `--assets`, `install`, `verify` and `--help`. The core gets only `CoreConfig`.
 - **Renderer**: the core owns the renderer as `Ctx.renderer: Box<dyn Renderer>` (handed in through `Io`); the app
-  gets its `Gfx` back by a downcast (`gfx(&mut ctx)` in `src/app.rs`) for resize, surface lifecycle, captures and
+  gets its `Gfx` back by a downcast (`gfx(&mut ctx)` in `src/app.rs`) for resize, surface-loss recovery, captures and
   blit options.
 - **Saves**: `score.dat`, `th08.cfg` and `replay/` go through `Host` and live in the resolved game data directory
   (`~/.local/share/th08-rs/` for an installed game), matching th06-rs/th07-rs; saves are never written into an

@@ -204,7 +204,7 @@ Asset lookup priority on startup:
 4. Current working directory (`.`)
 
 Runtime environment flags:
-- `TH08_NO_AUDIO=1` — disable `oxisound-pulse` audio output.
+- `TH08_NO_AUDIO=1` — disable `oxisound-pulse` audio output and BGM decoding.
 - `TH08_NO_GAMEPAD=1` — disable Linux gamepad polling.
 - `TH08_FONT=/path/to/font.ttf` — override the system Japanese font used for dialogue text.
 - `TH08_SOUNDFONT=/path/to/font.sf2` — override the SoundFont used for MIDI music mode.

@@ -323,7 +323,7 @@ pub struct Gfx {
     scale: u32,
     // Tools: with no window, Present still renders the frame and captures copy it.
     pub offscreen: bool,
-    // Makes the surface again after a lifecycle detach and the device after a loss.
+    // Makes a lost surface or device again.
     instance: wgpu::Instance,
     // No window: `attach` fails, `rebuild` asks for any adapter.
     headless: bool,
@@ -579,7 +579,7 @@ async fn request_device(adapter: &wgpu::Adapter) -> anyhow::Result<(wgpu::Device
     Ok(adapter
         .request_device(&wgpu::DeviceDescriptor {
             required_features: adapter.features() & wgpu::Features::TIMESTAMP_QUERY,
-            required_limits: wgpu::Limits::downlevel_webgl2_defaults()
+            required_limits: wgpu::Limits::downlevel_defaults()
                 .using_resolution(adapter.limits()),
             ..Default::default()
         })
@@ -1023,16 +1023,15 @@ impl Gpu {
 }
 
 impl Gfx {
-    // `vsync` = port display setting; logic pacing is separate (app.rs). The display handle backs the Wayland surface;
-    // `WGPU_BACKEND` and the other wgpu variables are honoured.
+    // The display handle backs the Wayland surface; logic pacing is separate (app.rs).
     pub async fn new(
         window: Arc<winit::window::Window>,
         display: winit::event_loop::OwnedDisplayHandle,
-        vsync: bool,
     ) -> anyhow::Result<Self> {
         let size = window.inner_size();
-        let desc = wgpu::InstanceDescriptor::new_with_display_handle(Box::new(display));
-        let instance = wgpu::Instance::new(desc.with_env());
+        let mut desc = wgpu::InstanceDescriptor::new_with_display_handle(Box::new(display));
+        desc.backends = wgpu::Backends::VULKAN;
+        let instance = wgpu::Instance::new(desc);
         let surface = instance.create_surface(window.clone())?;
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {
@@ -1061,11 +1060,7 @@ impl Gfx {
         }
         // One queued frame: a full FIFO queue would add up to two refreshes of latency.
         config.desired_maximum_frame_latency = 1;
-        config.present_mode = if vsync {
-            wgpu::PresentMode::AutoVsync
-        } else {
-            wgpu::PresentMode::AutoNoVsync
-        };
+        config.present_mode = wgpu::PresentMode::AutoVsync;
         surface.configure(&device, &config);
         let mut g = Self::build(instance, Some(surface), device, queue, config);
         g.window = Some(window);
@@ -1074,7 +1069,9 @@ impl Gfx {
 
     // Offscreen device for tests and tools: renders only into the 640x480 frame.
     pub async fn headless() -> anyhow::Result<Self> {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
+        desc.backends = wgpu::Backends::VULKAN;
+        let instance = wgpu::Instance::new(desc);
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions::default())
             .await?;
@@ -1256,14 +1253,8 @@ impl Gfx {
         self.queue.submit([enc.finish()]);
     }
 
-    // App `Suspended`: the native window goes away; the device and textures stay.
-    pub fn detach(&mut self) {
-        self.surface = None;
-        self.window = None;
-    }
-
-    // App `Resumed` again: a surface for the (new) native window on the same device, same format and present mode.
-    pub fn attach(&mut self, window: Arc<winit::window::Window>) -> anyhow::Result<()> {
+    // A surface for `window` on the same device, same format and present mode (new or lost surface).
+    fn attach(&mut self, window: Arc<winit::window::Window>) -> anyhow::Result<()> {
         if self.headless {
             anyhow::bail!("headless device has no window surface");
         }

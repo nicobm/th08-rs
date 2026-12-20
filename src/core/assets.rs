@@ -5,7 +5,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-// Sources and their reads cross to the loader thread (`audio::spawn`).
+// Sources and their reads are shared across threads (loader, BGM streamer).
 pub trait MaybeSend: Send + Sync {}
 impl<T: Send + Sync + ?Sized> MaybeSend for T {}
 

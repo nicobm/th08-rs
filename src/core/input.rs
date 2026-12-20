@@ -184,7 +184,7 @@ pub fn parse_script(s: &str) -> Option<Vec<u16>> {
     Some(out)
 }
 
-// The value is a file path natively (`Host::read_path`); anything containing ':' or ',' that is not a file is taken
+// The value is a file path (`Host::read_path`); anything containing ':' or ',' that is not a file is taken
 // inline.
 pub fn load_script(v: &str, host: &mut dyn crate::core::host::Host) -> Option<Vec<u16>> {
     if let Some(s) = host.read_path(v).and_then(|b| String::from_utf8(b).ok()) {
