@@ -7,9 +7,9 @@ usage on `--help` or bad arguments.
 **Who:** *all* = any contributor; *data* = needs your own game files (`TH08_DIR` or a game folder); *GPU* = needs
 a working wgpu adapter.
 
-This directory holds `bin/`, `lib/`, [`testkit.rs`](testkit.rs), an integration test in
-[`port_cfg.rs`](port_cfg.rs), and this README. Test support that needs game data or a GPU lives in
-[`testkit.rs`](testkit.rs).
+This directory holds `bin/`, `lib/`, [`testkit.rs`](testkit.rs), integration tests in
+[`port_cfg.rs`](port_cfg.rs) and [`cli.rs`](cli.rs), and this README. Test support that needs game data or a GPU
+lives in [`testkit.rs`](testkit.rs).
 
 ## Bins (`src/bin/` and `tools/bin/`)
 

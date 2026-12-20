@@ -110,6 +110,10 @@ path = "tools/bin/th08-replay.rs"
 name = "port_cfg"
 path = "tools/port_cfg.rs"
 
+[[test]]
+name = "cli"
+path = "tools/cli.rs"
+
 [dependencies]
 # Engine and app.
 anyhow = "1.0.104"

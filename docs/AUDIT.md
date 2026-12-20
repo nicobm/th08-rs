@@ -21,7 +21,7 @@ All checks listed here were executed **offline** (`--offline`) on 2026-12-20 in 
 ## 2. Launcher Removal, Direct Startup & Rootless Installer
 
 ### Claim 2.1: Bundled egui launcher and folder picker are removed
-- **Verification:** Codebase search across `src/`, `tools/`, and `Cargo.toml` confirms `egui`, `egui-wgpu`, `egui-winit`, `open`, `src/launcher.rs`, `Choice` / `choose_game_dir`, `launchershot`, and `uishots` are absent. `tests/cli.rs::missing_assets_print_help_and_exit_two` confirms zero-argument startup without assets exits `2` with CLI guidance and no chooser.
+- **Verification:** Codebase search across `src/`, `tools/`, and `Cargo.toml` confirms `egui`, `egui-wgpu`, `egui-winit`, `open`, `src/launcher.rs`, `Choice` / `choose_game_dir`, `launchershot`, and `uishots` are absent. `tools/cli.rs::missing_assets_print_help_and_exit_two` confirms zero-argument startup without assets exits `2` with CLI guidance and no chooser.
 - **Verdict:** **Verified.**
 
 ### Claim 2.2: CLI subcommands and direct asset resolution order
