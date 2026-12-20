@@ -2484,7 +2484,7 @@ fn join_bool_values(args: impl IntoIterator<Item = String>) -> Vec<String> {
 pub fn command(dirs: &PlatformDirs) -> clap::Command {
     use clap::{Arg, ArgAction, Command};
     let mut cmd = Command::new("th08")
-        .about("Touhou 8 (Imperishable Night) engine port")
+        .about("東方永夜抄 ～ Imperishable Night engine port")
         .args_override_self(true)
         .after_help(format!(
             "Each switch is also an env var (shown) and a\n\

@@ -2,11 +2,11 @@
 
 **Direct Wayland port — Linux-only, Wayland-only, pure safe Rust.**
 
-A **pure-Rust** implementation of **Touhou 08 (`東方永夜抄 ～ Imperishable Night`, version 1.00d)** — translated from the original decompiled code of [GensokyoClub/th08](https://github.com/GensokyoClub/th08) and forked from [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs) — built to follow the same **64-bit Linux, Wayland-only, pure safe Rust** philosophy as [nicobm/th06-rs](https://github.com/nicobm/th06-rs) and [nicobm/th07-rs](https://github.com/nicobm/th07-rs).
+A **pure-Rust** implementation of **東方永夜抄 ～ Imperishable Night** (version 1.00d) — translated from the original decompiled code of [GensokyoClub/th08](https://github.com/GensokyoClub/th08) and forked from [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs) — built to follow the same **64-bit Linux, Wayland-only, pure safe Rust** philosophy as [nicobm/th06-rs](https://github.com/nicobm/th06-rs) and [nicobm/th07-rs](https://github.com/nicobm/th07-rs).
 
 The repository provides a **native 64-bit Linux Wayland application** with Vulkan (`wgpu`), pure-Rust audio and gamepad backends, direct launch and rootless `~/.local` installation (no bundled launcher UI), and zero C/C++ game code. See [`docs/AUDIT.md`](docs/AUDIT.md) for the current verification audit.
 
-> **Important:** This repository contains **no game data or copyrighted assets**. You must legally own a copy of *Touhou Eiyashou ~ Imperishable Night* (v1.00d, original Japanese edition) by Team Shanghai Alice and supply your own game files (`th08.dat` or `th08.pak`, with optional `thbgm.dat` / `thbgm.pak`).
+> **Important:** This repository contains **no game data or copyrighted assets**. You must legally own a copy of *東方永夜抄 ～ Imperishable Night* (v1.00d, original Japanese edition) by Team Shanghai Alice and supply your own game files (`th08.dat` or `th08.pak`, with optional `thbgm.dat` / `thbgm.pak`).
 
 ## How to build
 
@@ -52,7 +52,7 @@ It preserves:
 ## 2. Technologies Used
 
 - **Language:** Rust (Edition 2024).
-- **Windowing & Input:** `winit` 0.30 (Wayland-only via `wayland`, `wayland-dlopen`, `wayland-csd-adwaita`, `rwh_06`; no X11, with automatic CJK+Latin font selection for GNOME/Adwaita CSD window titles rendering `東方永夜抄　～ Imperishable Night. ver 1.00d`).
+- **Windowing & Input:** `winit` 0.30 (Wayland-only via `wayland`, `wayland-dlopen`, `wayland-csd-adwaita`, `rwh_06`; no X11, with automatic CJK+Latin font selection for GNOME/Adwaita CSD window titles rendering `東方永夜抄 ～ Imperishable Night`).
 - **Graphics:** `wgpu` 30 (Vulkan only) executing `src/out` draw command lists, plus the in-game `SceneRenderer` for the F1 port menu and overlays.
 - **Audio:** Non-blocking **100% pure-Rust** stereo mixer backed by `oxisound-core` + `oxisound-pulse`, speaking the native PulseAudio/PipeWire IPC protocol directly over Unix sockets with zero C audio libraries (`no alsa-lib`, `no libpulse`, `no cpal`).
 - **Gamepad:** **100% pure-Rust** plug-and-play Linux `/dev/input/js*` reader using non-blocking `std::fs` (zero `libudev`, zero `unsafe`).
@@ -100,7 +100,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the module dependency graph
 
 ## 4. Required Game Assets (v1.00d Japanese)
 
-The authentic v1.00d release of Touhou 08 is in **Japanese** (Shift-JIS). Provide these files from your own legal copy of *Touhou Eiyashou ~ Imperishable Night*:
+The authentic v1.00d release of Touhou 08 is in **Japanese** (Shift-JIS). Provide these files from your own legal copy of *東方永夜抄 ～ Imperishable Night*:
 
 | File | Alternative | Role |
 | :--- | :--- | :--- |
@@ -240,4 +240,4 @@ Released under the **GPL-3.0-or-later** license ([`LICENSE`](LICENSE)). Original
 - **[GensokyoClub/th08](https://github.com/GensokyoClub/th08)** for the decompilation of Touhou 08 (*Imperishable Night* v1.00d).
 - **[kauri-off/th08-rs](https://github.com/kauri-off/th08-rs)** for the upstream Rust implementation and 17 behavioral specifications that this repository is forked from.
 - **[nicobm/th06-rs](https://github.com/nicobm/th06-rs)** and **[nicobm/th07-rs](https://github.com/nicobm/th07-rs)** for the Linux-only, Wayland-only, pure safe Rust architecture and repository organization.
-- **Team Shanghai Alice (ZUN)** for *Touhou Eiyashou ~ Imperishable Night*.
+- **Team Shanghai Alice (ZUN)** for *東方永夜抄 ～ Imperishable Night*.

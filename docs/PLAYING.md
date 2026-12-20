@@ -1,6 +1,6 @@
 # Playing th08
 
-The port contains no game data. You need your own copy of 東方永夜抄 ~ Imperishable Night; the port reads its data
+The port contains no game data. You need your own copy of 東方永夜抄 ～ Imperishable Night; the port reads its data
 files and nothing else.
 
 ## Install

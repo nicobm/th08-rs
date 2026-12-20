@@ -1506,8 +1506,8 @@ fn is_fullscreen_key(alt: bool, key: PhysicalKey) -> bool {
     }
 }
 
-/// Original Japanese window title for Touhou 08 v1.00d.
-pub const WINDOW_TITLE: &str = "東方永夜抄　～ Imperishable Night. ver 1.00d";
+/// Original Japanese window title (without version suffix).
+pub const WINDOW_TITLE: &str = "東方永夜抄 ～ Imperishable Night";
 
 // Fixed 1024×768 (4:3) windowed size; starts borderless fullscreen by default.
 fn window_attrs(_scale: u32, fullscreen: bool) -> winit::window::WindowAttributes {

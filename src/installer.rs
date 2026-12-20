@@ -637,7 +637,7 @@ fn exec_quote(value: &str) -> String {
 pub fn desktop_entry(paths: &InstallPaths) -> String {
     let exec = exec_quote(&paths.bin_path.to_string_lossy());
     format!(
-        "[Desktop Entry]\nType=Application\nName=Touhou 08 ~ Imperishable Night\nName[ja]=東方永夜抄 ～ Imperishable Night\nComment=Pure-Rust Wayland/Vulkan port of Touhou Eiyashou 1.00d\nExec={exec}\nPath={}\nIcon=th08-rs\nStartupWMClass=th08\nTerminal=false\nCategories=Game;ArcadeGame;\n",
+        "[Desktop Entry]\nType=Application\nName=東方永夜抄 ～ Imperishable Night\nName[ja]=東方永夜抄 ～ Imperishable Night\nComment=Pure-Rust Wayland/Vulkan port of 東方永夜抄 ～ Imperishable Night\nExec={exec}\nPath={}\nIcon=th08-rs\nStartupWMClass=th08\nTerminal=false\nCategories=Game;ArcadeGame;\n",
         desktop_escape(&paths.data_dir.to_string_lossy())
     )
 }
@@ -785,7 +785,7 @@ pub fn install_from_source_at(
 
 pub fn print_cli_help() {
     println!(
-        "th08-rs — Wayland port of Touhou 08 ~ Imperishable Night\n\
+        "th08-rs — Wayland port of 東方永夜抄 ～ Imperishable Night\n\
          \n\
          USAGE:\n\
            th08 [--assets <DIR>]                     Launch the game directly\n\
@@ -813,7 +813,7 @@ pub fn print_cli_help() {
 
 pub fn print_missing_assets_help() {
     eprintln!(
-        "Touhou 08 (Imperishable Night) assets were not found.\n\
+        "東方永夜抄 ～ Imperishable Night assets were not found.\n\
          \n\
          This repository contains NO game data. Provide your own legal copy containing\n\
          th08.dat or th08.pak (thbgm.dat or thbgm.pak is optional).\n\
