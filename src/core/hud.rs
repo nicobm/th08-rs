@@ -3,7 +3,7 @@
 use crate::core::anmmgr::AnmManager;
 use crate::core::anmvm::{self, AnmVm, table_index};
 use crate::core::ascii::Text;
-use crate::core::drawlist::{Align, Recorder, TexId, TextCmd, TextSite};
+use crate::core::drawlist::{Recorder, TexId, TextCmd};
 use crate::core::enemy::EnemyManager;
 use crate::core::game::Ctx;
 use crate::core::gamemgr::{self, Game};
@@ -597,13 +597,10 @@ impl Hud {
                 w,
                 size: size as u32,
                 text: s.raw,
-                key: s.key,
                 color: colour,
                 x: 0.0,
                 edge,
                 outline: 0,
-                align: Align::Left,
-                site: TextSite::Dialogue,
             });
         }
     }

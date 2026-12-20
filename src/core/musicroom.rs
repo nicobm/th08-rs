@@ -3,12 +3,12 @@
 use crate::core::anmvm::{self, AnmVm};
 use crate::core::ascii::Text;
 use crate::core::builtin::Builtin;
-use crate::core::drawlist::{Align, TexId, TextCmd, TextSite};
+use crate::core::drawlist::{TexId, TextCmd};
 use crate::core::game::Ctx;
 use crate::core::gamemgr;
 use crate::core::input::{BOMB, DOWN, ENTER, KEY_R, PAUSE, SHOT, SKIP, UP};
 use crate::core::task::{Chain, Ret};
-use crate::core::textref::{Text as Txt, TextRef};
+use crate::core::text::Text as Txt;
 use crate::core::types::D3dColor;
 pub use crate::formats::musiccmt::{COMMENT_LINES, Entry, MAX_ENTRIES, parse_musiccmt};
 use crate::formats::sjis::SjisString;
@@ -36,11 +36,10 @@ fn heard_flags(plst: &[u8; MAX_ENTRIES]) -> [bool; MAX_ENTRIES] {
     plst.map(|f| f != 0)
 }
 
-// Title-list text of entry `track` (16 §5.2): (text, COLORREF colour, mode arg).
-fn row_text(e: &Entry, track: usize, heard: bool) -> (Txt, u32, i32) {
+// Title-list text of an entry (16 §5.2): (text, COLORREF colour, mode arg).
+fn row_text(e: &Entry, heard: bool) -> (Txt, u32, i32) {
     if heard {
-        let key = TextRef::MusicTitle { track: track as u8 };
-        (Txt::new(key, e.title.clone()), 0x00C0_E0FF, 0x0030_2080)
+        (Txt::new(e.title.clone()), 0x00C0_E0FF, 0x0030_2080)
     } else {
         (Builtin::Unknown8.txt(), 0x0080_A0C0, 0x0010_0040)
     }
@@ -48,18 +47,14 @@ fn row_text(e: &Entry, track: usize, heard: bool) -> (Txt, u32, i32) {
 
 // Comment line k of the selected entry (16 §5.3): the real comment if heard or playing, else the warning; cut to
 // 64 bytes.
-fn comment_text(e: &Entry, track: usize, heard: bool, playing: bool, k: usize) -> Txt {
+fn comment_text(e: &Entry, heard: bool, playing: bool, k: usize) -> Txt {
     if heard || playing {
         let l = e
             .comments
             .get(k)
             .map(SjisString::as_bytes)
             .unwrap_or_default();
-        let key = TextRef::MusicCmt {
-            track: track as u8,
-            line: k as u8,
-        };
-        Txt::new(key, SjisString(l[..l.len().min(COMMENT_SHOWN)].to_vec()))
+        Txt::new(SjisString(l[..l.len().min(COMMENT_SHOWN)].to_vec()))
     } else {
         Builtin::MusicWarning(k as u8).txt()
     }
@@ -138,13 +133,10 @@ fn render_vm(ctx: &mut Ctx, vm: &mut AnmVm, s: Txt, colour: u32, mode: i32) {
         w,
         size: 15,
         text: s.raw,
-        key: s.key,
         color: colorref(colour),
         x: tx,
         edge: tx + sp.w,
         outline: mode,
-        align: Align::Left,
-        site: TextSite::MusicRoom,
     });
     vm.flags |= anmvm::F_VISIBLE;
 }
@@ -232,7 +224,7 @@ impl MusicRoom {
             return;
         };
         let c = anmvm::table_index(self.cursor);
-        let s = comment_text(e, c, self.heard[c], self.cursor == self.playing, k);
+        let s = comment_text(e, self.heard[c], self.cursor == self.playing, k);
         let vm = &mut self.comments[k];
         ctx.w
             .anm
@@ -285,7 +277,7 @@ impl MusicRoom {
             let c = anmvm::table_index(self.cursor);
             if let Some(e) = self.entries.get(c) {
                 // Comment line 0 (`No.N <title>`) of the entry, as the comment it is (16 §5.3 step 4).
-                let s = comment_text(e, c, true, true, 0);
+                let s = comment_text(e, true, true, 0);
                 ctx.w
                     .anm
                     .file_set_script(&mut ctx.w.rng, &mut self.title, 0, TITLE_SCRIPT);
@@ -339,7 +331,7 @@ impl MusicRoom {
                 .file_set_script(&mut ctx.w.rng, &mut vm, ANM_SLOT, i + 1);
             vm.flags |= anmvm::F_ANCHOR_X | anmvm::F_ANCHOR_Y;
             vm.pos = [93.0, (18 * (int(i) + 1) + 104 - 20) as f32, 0.0];
-            let (s, c, m) = row_text(&self.entries[i], i, self.heard[i]);
+            let (s, c, m) = row_text(&self.entries[i], self.heard[i]);
             render_vm(ctx, &mut vm, s, c, m);
             self.rows.push(vm);
         }
@@ -440,16 +432,15 @@ mod tests {
         plst[3] = 1;
         let h = heard_flags(&plst);
         assert!(h[0] && !h[2] && h[3]);
-        let (s, c, o) = row_text(&e, 2, h[2]);
+        let (s, c, o) = row_text(&e, h[2]);
         assert_eq!(
             (s.raw.decode().as_str(), c, o),
             ("？？？？？？？？", 0x0080_A0C0, 0x0010_0040)
         );
-        let (s, c, o) = row_text(&e, 3, h[3]);
+        let (_, c, o) = row_text(&e, h[3]);
         assert_eq!((c, o), (0x00C0_E0FF, 0x0030_2080));
-        assert_eq!(s.key, TextRef::MusicTitle { track: 3 });
         // Comments: real text if heard or playing (cut to 64 bytes), else the warning table.
-        let t = |h, p, k| comment_text(&e, 3, h, p, k).raw.decode();
+        let t = |h, p, k| comment_text(&e, h, p, k).raw.decode();
         let warning = |k| Builtin::MusicWarning(k).text();
         assert_eq!(t(true, false, 0), "x".repeat(64));
         assert_eq!(t(false, true, 1), "second");

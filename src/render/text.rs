@@ -75,7 +75,7 @@ impl Raster {
     }
 }
 
-// One line of translated text in 2× work-surface pixels: glyph cell height, horizontal scale, pen start, cell top.
+// One line of text in 2× work-surface pixels: glyph cell height, horizontal scale, pen start, cell top.
 struct Run<'a> {
     s: &'a str,
     cell: f32,

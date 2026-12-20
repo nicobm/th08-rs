@@ -1,18 +1,5 @@
 //! Builtin display strings: the vanilla exe literals and printf formats that reach `Text_RenderToVm` (10 §6).
 
-// One table row: vanilla text (UTF-8 of the cp932 literal, or the exe printf format), exe VA when it is a single
-// literal (0 = table row / port-printed), thcrap stringlocs id ("" = none).
-#[derive(Clone, Copy, Debug)]
-pub struct Def {
-    pub text: &'static str,
-    pub va: u32,
-    pub thcrap: &'static str,
-}
-
-const fn def(text: &'static str, va: u32, thcrap: &'static str) -> Def {
-    Def { text, va, thcrap }
-}
-
 // A builtin string; indices are into the original tables named on each table below.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Builtin {
@@ -58,192 +45,41 @@ pub enum Builtin {
 }
 
 impl Builtin {
-    pub fn def(self) -> Def {
+    // Vanilla text (UTF-8 of the cp932 literal, or the exe printf format).
+    pub fn text(self) -> &'static str {
         let i = |k: u8| usize::from(k);
         match self {
-            Self::MenuTop(k) => def(DESCRIPTIONS[i(k)], MENU_TOP_VA[i(k)], MENU_TOP_ID[i(k)]),
-            Self::MenuOption(k) => def(
-                OPTION_DESCRIPTIONS[i(k)],
-                MENU_OPTION_VA[i(k)],
-                MENU_OPTION_ID[i(k)],
-            ),
-            Self::MenuKey(k) => def(KEY_DESCRIPTIONS[i(k)], MENU_KEY_VA[i(k)], MENU_KEY_ID[i(k)]),
-            Self::Bomb { chara, last } => {
-                let k = usize::from(last);
-                def(
-                    BOMB_NAMES[i(chara)][k],
-                    BOMB_VA[i(chara)][k],
-                    BOMB_ID[i(chara)][k],
-                )
-            }
-            Self::Dissolve => def("「ディゾルブスペル」", 0x4B_43D4, "th08 Spell Dissolve"),
-            Self::Resurrection => def("「リザレクション」", 0x4B_495C, "th08 Spell Resurrection"),
-            Self::Unknown8 => def(UNKNOWN8, 0x4B_6EA0, "th08_????????"),
-            Self::Unknown9 => def(UNKNOWN9, 0x4B_9330, "th08_?????????"),
-            Self::Unknown5 => def(UNKNOWN5, 0x4B_77D8, ""),
-            Self::MusicWarning(k) => def(
-                WARNING[i(k)],
-                MUSIC_WARNING_VA[i(k)],
-                MUSIC_WARNING_ID[i(k)],
-            ),
-            Self::SpHeader => def(
-                "ステージ    取得/挑戦可能/総数（()内は全キャラ合計）",
-                0x4B_92C0,
-                "th08 Spell Practice Description",
-            ),
-            Self::SpPercent => def(
-                "取得率　（キャラ別／総合）",
-                0x4B_92A4,
-                "th08 Spell Practice Percentages",
-            ),
-            Self::SpListHeader => def(
-                "取得数/挑戦数（()内は本編での集計）",
-                0x4B_92FC,
-                "th08 Spell Practice List Description",
-            ),
-            Self::SpWelcome => def("挑戦者歓迎中！", 0x4B_9320, ""),
-            Self::SpNoLine => def(
-                "Ｎｏ．%s　　%s",
-                0x4B_9448,
-                "th08_spell_description_string_format",
-            ),
-            Self::SpOwnerLine => def(
-                "使用者  %s　　%s %s",
-                0x4B_942C,
-                "th08 Spell Practice Owner/Difficulty Line",
-            ),
-            Self::SpLast => def("Last", 0x4B_9440, "th08 Spell Practice Last Spell"),
-            Self::SpDiff(k) => def(DIFF_NAMES[i(k)], SP_DIFF_VA[i(k)], SP_DIFF_ID[i(k)]),
-            Self::SpScoreLine => def(
-                "取得数/挑戦数[最高点]　%s　全主人公合計",
-                0x4B_9404,
-                "th08 Spell Practice Highscore Title",
-            ),
-            Self::SpComment => def("カードの補足", 0x4B_9344, "th08 Spell Practice Comment"),
-            Self::Shot(k) => def(
-                SHOT_NAMES[i(k)],
-                0x4B_732C - 0x14 * u32::from(k),
-                SHOT_ID[i(k)],
-            ),
-            Self::SpHint { card, line } => def(HINTS[i(card) - 204][i(line)], 0, ""),
-            Self::ResultCards => def(
-                "%3d/%3d（キャラ切り替え↓↑）",
-                0x4B_795C,
-                "th08 Spell Result Character Select",
-            ),
-            Self::StatsRunTime => def(
-                "総起動時間   %.2d:%.2d:%.2d",
-                0x4B_7A9C,
-                "th08 Stats Time Since Startup",
-            ),
-            Self::StatsPlayTime => def(
-                "総プレイ時間 %.2d:%.2d:%.2d",
-                0x4B_7A80,
-                "th08 Stats Total Playtime",
-            ),
-            Self::StatsPlayHeader => def(
-                "プレイ回数　　　 　Easy 　Norm 　Hard 　Luna  Extra  Total",
-                0x4B_7A44,
-                "th08 Stats Play Count",
-            ),
-            Self::StatsRow => def(
-                "%s %6d %6d %6d %6d %6d %6d",
-                0x4B_7A28,
-                "th08 Stats Character Format",
-            ),
-            Self::StatsClear => def("クリア回数  　　", 0x4B_79FC, "th08 Stats Clear Count"),
-            Self::StatsContinue => def("コンティニュー  ", 0x4B_79D0, "th08 Stats Continue"),
-            Self::StatsPractice => def("プラクティス　  ", 0x4B_79A4, "th08 Stats Practice"),
+            Self::MenuTop(k) => DESCRIPTIONS[i(k)],
+            Self::MenuOption(k) => OPTION_DESCRIPTIONS[i(k)],
+            Self::MenuKey(k) => KEY_DESCRIPTIONS[i(k)],
+            Self::Bomb { chara, last } => BOMB_NAMES[i(chara)][usize::from(last)],
+            Self::Dissolve => "「ディゾルブスペル」",
+            Self::Resurrection => "「リザレクション」",
+            Self::Unknown8 => UNKNOWN8,
+            Self::Unknown9 => UNKNOWN9,
+            Self::Unknown5 => UNKNOWN5,
+            Self::MusicWarning(k) => WARNING[i(k)],
+            Self::SpHeader => "ステージ    取得/挑戦可能/総数（()内は全キャラ合計）",
+            Self::SpPercent => "取得率　（キャラ別／総合）",
+            Self::SpListHeader => "取得数/挑戦数（()内は本編での集計）",
+            Self::SpWelcome => "挑戦者歓迎中！",
+            Self::SpNoLine => "Ｎｏ．%s　　%s",
+            Self::SpOwnerLine => "使用者  %s　　%s %s",
+            Self::SpLast => "Last",
+            Self::SpDiff(k) => DIFF_NAMES[i(k)],
+            Self::SpScoreLine => "取得数/挑戦数[最高点]　%s　全主人公合計",
+            Self::SpComment => "カードの補足",
+            Self::Shot(k) => SHOT_NAMES[i(k)],
+            Self::SpHint { card, line } => HINTS[i(card) - 204][i(line)],
+            Self::ResultCards => "%3d/%3d（キャラ切り替え↓↑）",
+            Self::StatsRunTime => "総起動時間   %.2d:%.2d:%.2d",
+            Self::StatsPlayTime => "総プレイ時間 %.2d:%.2d:%.2d",
+            Self::StatsPlayHeader => "プレイ回数　　　 　Easy 　Norm 　Hard 　Luna  Extra  Total",
+            Self::StatsRow => "%s %6d %6d %6d %6d %6d %6d",
+            Self::StatsClear => "クリア回数  　　",
+            Self::StatsContinue => "コンティニュー  ",
+            Self::StatsPractice => "プラクティス　  ",
         }
-    }
-
-    pub fn text(self) -> &'static str {
-        self.def().text
-    }
-
-    // Stable translation key, e.g. `menu.top.3`, `bomb.2.last`, `spell.hint.207.1`.
-    pub fn key(self) -> String {
-        match self {
-            Self::MenuTop(k) => format!("menu.top.{k}"),
-            Self::MenuOption(k) => format!("menu.option.{k}"),
-            Self::MenuKey(k) => format!("menu.key.{k}"),
-            Self::Bomb { chara, last } => {
-                format!("bomb.{chara}.{}", if last { "last" } else { "bomb" })
-            }
-            Self::Dissolve => "bomb.dissolve".into(),
-            Self::Resurrection => "spell.resurrection".into(),
-            Self::Unknown8 => "unknown8".into(),
-            Self::Unknown9 => "unknown9".into(),
-            Self::Unknown5 => "unknown5".into(),
-            Self::MusicWarning(k) => format!("music.warning.{k}"),
-            Self::SpHeader => "spell.header".into(),
-            Self::SpPercent => "spell.percent".into(),
-            Self::SpListHeader => "spell.list_header".into(),
-            Self::SpWelcome => "spell.welcome".into(),
-            Self::SpNoLine => "spell.no_line".into(),
-            Self::SpOwnerLine => "spell.owner_line".into(),
-            Self::SpLast => "spell.last".into(),
-            Self::SpDiff(k) => format!("spell.diff.{k}"),
-            Self::SpScoreLine => "spell.score_line".into(),
-            Self::SpComment => "spell.comment".into(),
-            Self::Shot(k) => format!("shot.{k}"),
-            Self::SpHint { card, line } => format!("spell.hint.{card}.{line}"),
-            Self::ResultCards => "result.cards".into(),
-            Self::StatsRunTime => "stats.run_time".into(),
-            Self::StatsPlayTime => "stats.play_time".into(),
-            Self::StatsPlayHeader => "stats.play_header".into(),
-            Self::StatsRow => "stats.row".into(),
-            Self::StatsClear => "stats.clear".into(),
-            Self::StatsContinue => "stats.continue".into(),
-            Self::StatsPractice => "stats.practice".into(),
-        }
-    }
-
-    // Every builtin, for table checks and the importer.
-    pub fn all() -> Vec<Builtin> {
-        let n = |len: usize| (0..len).map(|k| k as u8);
-        let mut v: Vec<Builtin> = Vec::new();
-        v.extend(n(DESCRIPTIONS.len()).map(Self::MenuTop));
-        v.extend(n(OPTION_DESCRIPTIONS.len()).map(Self::MenuOption));
-        v.extend(n(KEY_DESCRIPTIONS.len()).map(Self::MenuKey));
-        for chara in n(BOMB_NAMES.len()) {
-            v.extend([false, true].map(|last| Self::Bomb { chara, last }));
-        }
-        v.extend([
-            Self::Dissolve,
-            Self::Resurrection,
-            Self::Unknown8,
-            Self::Unknown9,
-            Self::Unknown5,
-        ]);
-        v.extend(n(WARNING.len()).map(Self::MusicWarning));
-        v.extend([
-            Self::SpHeader,
-            Self::SpPercent,
-            Self::SpListHeader,
-            Self::SpWelcome,
-            Self::SpNoLine,
-            Self::SpOwnerLine,
-            Self::SpLast,
-            Self::SpScoreLine,
-            Self::SpComment,
-        ]);
-        v.extend(n(DIFF_NAMES.len()).map(Self::SpDiff));
-        v.extend(n(SHOT_NAMES.len()).map(Self::Shot));
-        for card in 204..204 + HINTS.len() as u8 {
-            v.extend([0, 1].map(|line| Self::SpHint { card, line }));
-        }
-        v.extend([
-            Self::ResultCards,
-            Self::StatsRunTime,
-            Self::StatsPlayTime,
-            Self::StatsPlayHeader,
-            Self::StatsRow,
-            Self::StatsClear,
-            Self::StatsContinue,
-            Self::StatsPractice,
-        ]);
-        v
     }
 }
 
@@ -408,55 +244,6 @@ const WARNING: [&str; 7] = [
 
 const UNKNOWN5: &str = "？？？？？";
 
-const MENU_TOP_VA: [u32; 9] = [
-    0x4B_8F1C, 0x4B_8EFC, 0x4B_8ED8, 0x4B_8EB4, 0x4B_8E9C, 0x4B_8E6C, 0x4B_8E5C, 0x4B_8E48,
-    0x4B_8E30,
-];
-const MENU_TOP_ID: [&str; 9] = [
-    "th07 Menu Start",
-    "th07 Menu Extra Start",
-    "th08 Menu Spell Practice",
-    "th07 Menu Practice Start",
-    "th07 Menu Replay",
-    "th07 Menu Result",
-    "th07 Menu Music Room",
-    "th07 Menu Option",
-    "th07 Menu Quit",
-];
-const MENU_OPTION_VA: [u32; 10] = [
-    0x4B_90D0, 0x4B_9090, 0x4B_905C, 0x4B_9040, 0x4B_9024, 0x4B_8FFC, 0x4B_8FBC, 0x4B_8FA4,
-    0x4B_8F80, 0x4B_8F68,
-];
-const MENU_OPTION_ID: [&str; 10] = [
-    "th07 Option Player",
-    "th07 Option Graphic",
-    "th07 Option BGM",
-    "th08 Option BGM Volume",
-    "th08 Option SE Volume",
-    "th07 Option Window Mode",
-    "th07 Option Slow Mode",
-    "th07 Option Reset",
-    "th07 Option Key Config",
-    "th07 Option Quit",
-];
-const MENU_KEY_VA: [u32; 12] = [
-    0x4B_926C, 0x4B_9248, 0x4B_922C, 0x4B_9204, 0x4B_91E8, 0x4B_91CC, 0x4B_91B0, 0x4B_9194,
-    0x4B_9178, 0x4B_9144, 0x4B_9130, 0x4B_911C,
-];
-const MENU_KEY_ID: [&str; 12] = [
-    "th07 Key Shot",
-    "th07 Key Bomb",
-    "th07 Key Slow",
-    "th07 Key Skip",
-    "th07 Key Pause",
-    "th07 Key Up",
-    "th07 Key Down",
-    "th07 Key Left",
-    "th07 Key Right",
-    "th07 Key ShotSlow",
-    "th07 Key Reset",
-    "th07 Key Quit",
-];
 
 // Bomb / last-spell names per SPECS row (Reimu, Yukari, Marisa, Alice, Sakuya, Remilia, Youmu, Yuyuko), 14 §2.
 const BOMB_NAMES: [[&str; 2]; 8] = [
@@ -471,62 +258,4 @@ const BOMB_NAMES: [[&str; 2]; 8] = [
     ["紅符「不夜城レッド」", "紅魔「スカーレットデビル」"],
     ["人符「現世斬」", "人鬼「未来永劫斬」"],
     ["死符「ギャストリドリーム」", "死蝶「華胥の永眠」"],
-];
-const BOMB_ID: [[&str; 2]; 8] = [
-    ["th08 Bomb Reimu", "th08 Bomb Reimu Last"],
-    ["th08 Bomb Yukari", "th08 Bomb Yukari Last"],
-    ["th06 Bomb Marisa B", "th08 Bomb Marisa Last"],
-    ["th08 Bomb Alice", "th08 Bomb Alice Last"],
-    ["th07 Bomb Sakuya A focused", "th08 Bomb Sakuya Last"],
-    ["th08 Bomb Remilia", "th08 Bomb Remilia Last"],
-    ["th08 Bomb Youmu", "th08 Bomb Youmu Last"],
-    ["th08 Bomb Yuyuko", "th08 Bomb Yuyuko Last"],
-];
-const BOMB_VA: [[u32; 2]; 8] = [
-    [0x4B_43A0, 0x4B_43BC],
-    [0x4B_44F4, 0x4B_4508],
-    [0x4B_4444, 0x4B_446C],
-    [0x4B_43F0, 0x4B_4414],
-    [0x4B_44C4, 0x4B_44D8],
-    [0x4B_4488, 0x4B_44A0],
-    [0x4B_453C, 0x4B_4558],
-    [0x4B_4574, 0x4B_4590],
-];
-const MUSIC_WARNING_VA: [u32; 7] = [
-    0x4B_6E68, 0x4B_6E3C, 0x4B_6E00, 0x4B_6DC4, 0x4B_6DC0, 0x4B_6D8C, 0x4B_6D58,
-];
-const SP_DIFF_VA: [u32; 6] = [
-    0x4B_86DC, 0x4B_86C8, 0x4B_86B4, 0x4B_869C, 0x4B_8688, 0x4B_8670,
-];
-const MUSIC_WARNING_ID: [&str; 7] = [
-    "th08 Music Room spoiler 1",
-    "th08 Music Room spoiler 2",
-    "th08 Music Room spoiler 3",
-    "th08 Music Room spoiler 4",
-    "th08 Music Room spoiler 5",
-    "th08 Music Room spoiler 6",
-    "th08 Music Room spoiler 7",
-];
-const SP_DIFF_ID: [&str; 6] = [
-    "th08 Spell Practice Easy Mode",
-    "th08 Spell Practice Normal Mode",
-    "th08 Spell Practice Hard Mode",
-    "th08 Spell Practice Lunatic Mode",
-    "th08 Spell Practice Extra Mode",
-    "th08 Spell Practice Last Word",
-];
-const SHOT_ID: [&str; 13] = [
-    "th08 Stats Reimu & Yukari",
-    "th08 Stats Marisa & Alice",
-    "th08 Stats Sakuya & Remilia",
-    "th08 Stats Youmu & Yuyuko",
-    "th08 Stats Reimu",
-    "th08 Stats Yukari",
-    "th08 Stats Marisa",
-    "th08 Stats Alice",
-    "th08 Stats Sakuya",
-    "th08 Stats Remilia",
-    "th08 Stats Youmu",
-    "th08 Stats Yuyuko",
-    "th08 Stats Total (All Characters)",
 ];

@@ -1307,10 +1307,6 @@ impl Gfx {
         }
     }
 
-    pub fn surface_format(&self) -> wgpu::TextureFormat {
-        self.config.format
-    }
-
     pub fn resize(&mut self, w: u32, h: u32) {
         if w > 0 && h > 0 && (w, h) != (self.config.width, self.config.height) {
             self.config.width = w;
@@ -2262,7 +2258,7 @@ impl Gfx {
     }
 
     // Submits `enc` plus a copy of `src` (surface format) and reads it back as RGBA.
-    pub fn read_texture(
+    fn read_texture(
         &self,
         mut enc: wgpu::CommandEncoder,
         src: &wgpu::Texture,
@@ -2339,16 +2335,6 @@ impl Gfx {
         }
     }
 
-    // Records the Present and executes the frame's lists (tools that own a `Recorder`).
-    pub fn present(&mut self, rec: &mut Recorder) {
-        rec.present();
-        self.submit(rec);
-    }
-
-    pub fn execute(&mut self, cmds: &[DrawCmd]) {
-        cmds.iter().for_each(|c| self.execute_one(c));
-    }
-
     fn execute_one(&mut self, c: &DrawCmd) {
         match *c {
             DrawCmd::SetViewport(r) => self.do_set_viewport(r),
@@ -2412,7 +2398,7 @@ impl Gfx {
         }
     }
 
-    pub fn execute_res(&mut self, c: &ResCmd) {
+    fn execute_res(&mut self, c: &ResCmd) {
         match c {
             ResCmd::Create { id, w, h, rgba } => {
                 self.create_texture_fmt(*id, *w, *h, Some(rgba), wgpu::TextureFormat::Rgba8Unorm);
@@ -2744,20 +2730,17 @@ mod tests {
             let mut rec = Recorder::new();
             gfx.capture(&mut rec, None);
             let strip = rec.create_texture(256, 32, &[0; 256 * 32 * 4]);
-            let raw = crate::out::textref::SjisString(b"Render scale".to_vec());
+            let raw = crate::out::text::SjisString(b"Render scale".to_vec());
             rec.text(crate::out::drawlist::TextCmd {
                 dst: strip,
                 y: 0,
                 w: 256,
                 size: 16,
-                key: crate::out::textref::TextRef::Dynamic,
                 text: raw,
                 color: [255, 255, 255],
                 x: 0.0,
                 edge: 256.0,
                 outline: 0,
-                align: crate::out::drawlist::Align::Left,
-                site: crate::out::drawlist::TextSite::Dialogue,
             });
             let dst = Rect {
                 x: 20.0,

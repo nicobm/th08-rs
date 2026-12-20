@@ -1,12 +1,12 @@
 //! Ending object and `.end` script interpreter (16 §1.2–§1.7): Ending_Register 0x4296A0, calc prio 5, draw step prio 4.
 
 use crate::core::anmvm::{self, AnmVm};
-use crate::core::drawlist::{Align, TexId, TextCmd, TextSite};
+use crate::core::drawlist::{TexId, TextCmd};
 use crate::core::game::Ctx;
 use crate::core::gamemgr::{self, F_ENDING_OK};
 use crate::core::input::{ENTER, SHOT, SKIP};
 use crate::core::task::{Chain, Ret};
-use crate::core::textref::{Text, TextRef};
+use crate::core::text::Text;
 use crate::core::world::World;
 use anyhow::Result;
 use crate::formats::end;
@@ -31,8 +31,6 @@ enum Step {
 pub struct Ending {
     // Script buffer and read pointer (Ending_LoadScript 0x4295E0).
     script: end::Script,
-    // Port: `END_FILES` index of the loaded script, for text keys (None = not a retail name).
-    file: Option<u8>,
     // Surface slot 0 (`@b` picture); +8 / +0xC source x / y, +0x10 scroll speed (px per frame).
     pub(crate) picture: Option<TexId>,
     pub(crate) pic_x: f32,
@@ -109,7 +107,6 @@ impl Ending {
     pub fn new() -> Self {
         Self {
             script: end::Script::default(),
-            file: None,
             picture: None,
             pic_x: 0.0,
             pic_y: 0.0,
@@ -203,7 +200,6 @@ impl Ending {
     // last `@s` value), timers +0x2A70 / +0x2A64 reset (16 §1.2 step 6).
     fn load_script(&mut self, ctx: &mut Ctx, name: &str) -> Result<()> {
         self.set_script(ctx.archive.read(base_name(name))?);
-        self.file = crate::core::textref::end_file(base_name(name));
         Ok(())
     }
 
@@ -382,11 +378,7 @@ impl Ending {
     // Text line (16 §1.3): copied two bytes at a time until 0 / LF / CR at an even position, drawn into
     // VM[line] with Text_RenderToVm(colour, outline −1), interrupt 1, then the per-line wait.
     fn text_line(&mut self, ctx: &mut Ctx) {
-        let key = match (self.file, u16::try_from(self.script.line_no())) {
-            (Some(file), Ok(line)) => TextRef::Ending { file, line },
-            _ => TextRef::Dynamic,
-        };
-        let text = Text::new(key, self.script.text_line(LINE_BYTES));
+        let text = Text::new(self.script.text_line(LINE_BYTES));
         // Line 15 would hit the invisible VM 15 (≥ 16 corrupts); retail pages have ≤ 4 lines, extras dropped (16 §1.3).
         if let Some(vm) = self.vms.get_mut(self.line) {
             let rgb = [
@@ -454,13 +446,10 @@ fn render_vm(ctx: &mut Ctx, vm: &mut AnmVm, s: Text, rgb: [u8; 3]) {
         w,
         size: 15,
         text: s.raw,
-        key: s.key,
         color: rgb,
         x: 0.0,
         edge: sp.uv[0] * t.width as f32 + sp.w,
         outline: -1,
-        align: Align::Left,
-        site: TextSite::Ending,
     });
     vm.flags |= anmvm::F_VISIBLE;
 }

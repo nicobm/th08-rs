@@ -13,7 +13,7 @@ use crate::core::menu::{CANCEL, CONFIRM};
 use crate::core::scoredat::{C_ATTEMPTS, C_BONUS, C_CAPTURES, C_PRACTICE, CARDS, Hscr};
 use crate::core::sound;
 use crate::core::task::{Chain, Ret};
-use crate::core::textref::{FmtArg, SpellField, Text as Txt, TextRef};
+use crate::core::text::{FmtArg, Text as Txt};
 use crate::core::types::{D3dColor, SceneId, lo8};
 use crate::core::world::World;
 use crate::formats::sjis::SjisString;
@@ -633,17 +633,13 @@ impl ResultScreen {
                 // Shown by card id; the CATK bytes are the vanilla text.
                 let s = if c.counters[C_ATTEMPTS][12] != 0 {
                     let raw = c.name[..c.name.iter().position(|&b| b == 0).unwrap_or(48)].to_vec();
-                    let key = TextRef::Spell {
-                        card: id as u16,
-                        field: SpellField::Name,
-                    };
-                    Txt::new(key, SjisString(raw))
+                    Txt::new(SjisString(raw))
                 } else {
                     Builtin::Unknown5.txt()
                 };
                 self.render(ctx, table_index(k), s);
             }
-            let s = Builtin::ResultCards.fmt(vec![
+            let s = Builtin::ResultCards.fmt(&[
                 FmtArg::Int(i64::from(
                     self.captured[table_index(self.card_group)][table_index(self.card_built_char)],
                 )),
@@ -1575,12 +1571,12 @@ fn play_line(p: &crate::core::scoredat::Plst, k: usize, cont_last: usize) -> Txt
     let row = |label: Builtin, idx: usize, last: usize| {
         let mut a = vec![FmtArg::Text(label.txt())];
         a.extend([0, 1, 2, 3, 4, last].map(|b| FmtArg::Int(i64::from(p.counters[b][idx]))));
-        Builtin::StatsRow.fmt(a)
+        Builtin::StatsRow.fmt(&a)
     };
-    let hms = |t: &[u32; 4]| t[..3].iter().map(|&v| FmtArg::Int(i64::from(v))).collect();
+    let hms = |t: &[u32; 4]| t[..3].iter().map(|&v| FmtArg::Int(i64::from(v))).collect::<Vec<_>>();
     match k {
-        0 => Builtin::StatsRunTime.fmt(hms(&p.run_time)),
-        1 => Builtin::StatsPlayTime.fmt(hms(&p.play_time)),
+        0 => Builtin::StatsRunTime.fmt(&hms(&p.run_time)),
+        1 => Builtin::StatsPlayTime.fmt(&hms(&p.play_time)),
         2 => Builtin::StatsPlayHeader.txt(),
         3..=14 => row(Builtin::Shot((k - 3) as u8), 1 + k - 3, 6),
         15 => row(Builtin::Shot(12), 0, 6),
@@ -1872,7 +1868,7 @@ mod tests {
         assert_eq!(line(15), row("全主人公合計　　", 0, 6));
         assert_eq!(line(17), row("コンティニュー  ", 15, 5));
         assert_eq!(line(18), row("プラクティス　  ", 16, 6));
-        let t = Builtin::ResultCards.fmt(vec![FmtArg::Int(7), FmtArg::Int(42)]);
+        let t = Builtin::ResultCards.fmt(&[FmtArg::Int(7), FmtArg::Int(42)]);
         assert_eq!(
             t.raw.decode(),
             format!("{:3}/{:3}（キャラ切り替え↓↑）", 7, 42)

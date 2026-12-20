@@ -83,8 +83,15 @@ fn parse_launch_args(args: &[String]) -> Cli {
             i += 1;
             continue;
         }
-        if let Some(name) = arg.strip_prefix("--") {
+        if let Some(rest) = arg.strip_prefix("--") {
+            let (name, inline) = match rest.split_once('=') {
+                Some((name, value)) => (name, Some(value)),
+                None => (rest, None),
+            };
             if flag_is_bool_no(name) {
+                if inline.is_some() {
+                    return Cli::Usage(format!("{arg}: a `--no-` flag takes no value"));
+                }
                 launch.settings_args.push(arg.clone());
                 i += 1;
                 continue;
@@ -99,7 +106,7 @@ fn parse_launch_args(args: &[String]) -> Cli {
                     .get(i + 1)
                     .filter(|v| !v.trim().is_empty())
                     .is_some_and(|v| th08::settings::parse_bool(v).is_ok());
-                if !arg.contains('=') && looks_bool {
+                if inline.is_none() && looks_bool {
                     let value = args[i + 1].clone();
                     launch.settings_args.push(format!("{arg}={value}"));
                     i += 2;
@@ -110,7 +117,7 @@ fn parse_launch_args(args: &[String]) -> Cli {
                 continue;
             }
             launch.settings_args.push(arg.clone());
-            if !arg.contains('=')
+            if inline.is_none()
                 && let Some(value) = args.get(i + 1)
                 && (!value.starts_with('-') || value == "-")
             {
@@ -169,6 +176,12 @@ fn reexec_with_fontconfig(path: PathBuf, args: &[String]) {
         .env("FONTCONFIG_FILE", path)
         .exec();
     eprintln!("warning: could not re-exec with FONTCONFIG_FILE: {err}");
+}
+
+fn print_help() {
+    th08::installer::print_cli_help();
+    let help = th08::settings::command(&th08::startup::desktop_dirs()).render_help();
+    println!("\nSettings (also accepted as --key=value and TH08_* environment variables):\n{help}");
 }
 
 fn validate_settings_args(args: &[String]) {
@@ -252,7 +265,7 @@ fn run_launch(mut launch: LaunchArgs) {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match parse_cli(&args) {
-        Cli::Help => th08::installer::print_cli_help(),
+        Cli::Help => print_help(),
         Cli::Verify(source) => {
             let Some(source) = source else {
                 eprintln!("Usage: th08 verify <DIR_OR_ZIP>");
@@ -355,6 +368,32 @@ mod tests {
         };
         assert_eq!(launch.assets, Some(PathBuf::from("game")));
         assert_eq!(launch.settings_args, strings(&["--vsync"]));
+
+        // `--key=value` forms, including the normalized `--bool=value` passed across the fontconfig re-exec.
+        let Cli::Launch(launch) = parse_cli(&strings(&[
+            "--assets=game",
+            "--stage=4a",
+            "--unlock=1",
+            "--no-vsync",
+            "--unlock",
+            "off",
+        ])) else {
+            panic!("expected launch");
+        };
+        assert_eq!(launch.assets, Some(PathBuf::from("game")));
+        assert_eq!(
+            launch.settings_args,
+            strings(&[
+                "--stage=4a",
+                "--unlock=1",
+                "--no-vsync",
+                "--unlock=off"
+            ])
+        );
+        assert!(matches!(
+            parse_cli(&strings(&["--no-vsync=on"])),
+            Cli::Usage(_)
+        ));
     }
 
     #[test]

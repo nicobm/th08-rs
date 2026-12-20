@@ -235,13 +235,7 @@ impl Exec<'_> {
         self.sys.panel.mark_lives(3);
         self.sys.panel.mark_bombs(3);
         // Shown by card id; CATK below keeps the ECL bytes.
-        let key = u16::try_from(spell.id).map_or(crate::core::textref::TextRef::Dynamic, |card| {
-            crate::core::textref::TextRef::Spell {
-                card,
-                field: crate::core::textref::SpellField::Name,
-            }
-        });
-        let name = crate::core::textref::Text::new(key, spell.name.clone().into());
+        let name = crate::core::text::Text::new(spell.name.clone().into());
         self.sys.gui.push(crate::core::gui::Req::BossShow {
             face: spell.face,
             name,

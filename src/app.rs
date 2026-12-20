@@ -405,7 +405,7 @@ impl App {
         if tool {
             std::process::exit(1);
         }
-        message_box(&format!("El juego no pudo iniciarse:\n{msg}"));
+        message_box(&format!("The game could not start:\n{msg}"));
         el.exit();
     }
 

@@ -379,7 +379,6 @@ pub const ENTRIES: &[Entry] = &[
             Ok(())
         },
     },
-    // Choices: follow, ja, then the language codes of installed local packs.
     Entry {
         key: "vsync",
         env: "TH08_VSYNC",

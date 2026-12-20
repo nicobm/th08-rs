@@ -3,14 +3,14 @@
 use crate::core::anmvm::{self, AnmVm};
 use crate::core::ascii::{Text, int, percent_glyphs, short, uidx};
 use crate::core::builtin::Builtin;
-use crate::core::drawlist::{Align, TextCmd, TextSite};
+use crate::core::drawlist::TextCmd;
 use crate::core::game::Ctx;
 use crate::core::gamemgr::{F_PRACTICE, F_REPLAY, F_SPELL_PRACTICE};
 use crate::core::input::{DOWN, LEFT, RIGHT, UP};
 use crate::core::menu::{CANCEL, CONFIRM, MainMenu, Pending};
 use crate::core::scoredat::Catk;
 use crate::core::sound;
-use crate::core::textref::{FmtArg, SpellField, Text as Txt, TextRef};
+use crate::core::text::{FmtArg, Text as Txt};
 use crate::core::types::{D3dColor, lo8};
 use crate::core::world::World;
 use crate::formats::sjis::SjisString;
@@ -266,13 +266,6 @@ fn selectable(w: &World, id: usize) -> bool {
         .is_some_and(|&v| v as usize == id - 205 + 0xCD)
 }
 
-fn spell_ref(id: usize, field: SpellField) -> TextRef {
-    TextRef::Spell {
-        card: id as u16,
-        field,
-    }
-}
-
 // Shift-JIS bytes of a NUL-terminated score.dat / replay field.
 fn sjis(b: &[u8]) -> SjisString {
     let n = b.iter().position(|&c| c == 0).unwrap_or(b.len());
@@ -361,13 +354,10 @@ pub(crate) fn render_strip(ctx: &mut Ctx, vm: &mut AnmVm, s: Txt) {
         w,
         size: 15,
         text: s.raw,
-        key: s.key,
         color: [255, 255, 255],
         x: 0.0,
         edge: sp.uv[0] * t.width as f32 + sp.w,
         outline: 0,
-        align: Align::Left,
-        site: TextSite::MenuList,
     });
     vm.flags |= anmvm::F_VISIBLE;
 }
@@ -756,7 +746,7 @@ impl MainMenu {
     fn row_name(w: &World, id: usize) -> Txt {
         let c = catk(w, id);
         if seen(&c, 12) {
-            Txt::new(spell_ref(id, SpellField::Name), sjis(&c.name))
+            Txt::new(sjis(&c.name))
         } else if id >= 205 && selectable(w, id) {
             Builtin::SpWelcome.txt()
         } else {
@@ -804,28 +794,28 @@ impl MainMenu {
         let att = seen(&c, 12);
         let lw = id >= 205;
         // Name / owner bytes from score.dat, or the unknown placeholder.
-        let field = |b: &[u8], f: SpellField| {
+        let field = |b: &[u8]| {
             FmtArg::Text(if att {
-                Txt::new(spell_ref(id, f), sjis(b))
+                Txt::new(sjis(b))
             } else {
                 Builtin::Unknown8.txt()
             })
         };
         match k {
-            0 => Builtin::SpNoLine.fmt(vec![
-                FmtArg::Text(Txt::dynamic_str(&fullwidth_digits(id + 1))),
-                field(&c.name, SpellField::Name),
+            0 => Builtin::SpNoLine.fmt(&[
+                FmtArg::Text(Txt::new_str(&fullwidth_digits(id + 1))),
+                field(&c.name),
             ]),
-            1 => Builtin::SpOwnerLine.fmt(vec![
-                field(&c.owner, SpellField::Owner),
+            1 => Builtin::SpOwnerLine.fmt(&[
+                field(&c.owner),
                 FmtArg::Text(Builtin::SpDiff(difficulty_of(id) as u8).txt()),
                 FmtArg::Text(if is_last(id) {
                     Builtin::SpLast.txt()
                 } else {
-                    Txt::dynamic_str(" ")
+                    Txt::new_str(" ")
                 }),
             ]),
-            2 => Builtin::SpScoreLine.fmt(vec![FmtArg::Text(Builtin::Shot(s as u8).txt())]),
+            2 => Builtin::SpScoreLine.fmt(&[FmtArg::Text(Builtin::Shot(s as u8).txt())]),
             3 => {
                 let t = if !att {
                     "　　---/---(---/---)[--------]　　---/---(---/---)[--------]".into()
@@ -850,7 +840,7 @@ impl MainMenu {
                     };
                     format!("　　{}　　{}", f(s), f(12))
                 };
-                Txt::dynamic_str(&t)
+                Txt::new_str(&t)
             }
             4 => Builtin::SpComment.txt(),
             _ => {
@@ -861,10 +851,7 @@ impl MainMenu {
                     }
                     .txt()
                 } else if c.counters[PC][12] != 0 {
-                    Txt::new(
-                        spell_ref(id, SpellField::Comment((k - 5) as u8)),
-                        sjis(&c.comment[k - 5]),
-                    )
+                    Txt::new(sjis(&c.comment[k - 5]))
                 } else {
                     Builtin::Unknown9.txt()
                 }
@@ -1179,16 +1166,7 @@ impl MainMenu {
             // for every file, drawn only for spell replays.
             // Shown by the header's card id +0x7C; −1 outside spell practice.
             let r = &self.replays[i].1;
-            let name = match u16::try_from(r.spell_id()) {
-                Ok(card) => Txt::new(
-                    TextRef::Spell {
-                        card,
-                        field: SpellField::Name,
-                    },
-                    sjis(&r.card_name()),
-                ),
-                Err(_) => Txt::dynamic(sjis(&r.card_name())),
-            };
+            let name = Txt::new(sjis(&r.card_name()));
             self.notice = scratch(&ctx.w, RT_SLOT, 11, false);
             render_strip(ctx, &mut self.notice, name);
             self.cursor = int(first);
@@ -1394,15 +1372,15 @@ mod tests {
     fn literals_are_sjis() {
         round_trips("Ｎｏ．０１２　　");
         // The info-line formats rebuild the bytes of the original concatenation (16 §6.3).
-        let name = Txt::dynamic(SjisString(vec![0x83, 0x41, b'X']));
-        let t = Builtin::SpNoLine.fmt(vec![
-            FmtArg::Text(Txt::dynamic_str(&fullwidth_digits(12))),
+        let name = Txt::new(SjisString(vec![0x83, 0x41, b'X']));
+        let t = Builtin::SpNoLine.fmt(&[
+            FmtArg::Text(Txt::new_str(&fullwidth_digits(12))),
             FmtArg::Text(name.clone()),
         ]);
         let mut want = crate::formats::sjis::encode("Ｎｏ．０１２　　");
         want.push_bytes(&name.raw);
         assert_eq!(t.raw, want);
-        let t = Builtin::SpOwnerLine.fmt(vec![
+        let t = Builtin::SpOwnerLine.fmt(&[
             FmtArg::Text(name.clone()),
             FmtArg::Text(Builtin::SpDiff(5).txt()),
             FmtArg::Text(Builtin::SpLast.txt()),

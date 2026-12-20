@@ -358,8 +358,8 @@ fn zip_candidates(archive: &mut zip::ZipArchive<File>) -> Result<Vec<Candidate>,
             return Err(format!("ZIP contains a symlink entry: {name:?}"));
         }
         if let Some(mode) = entry.unix_mode() {
-            let kind = mode & 0o170000;
-            if !entry.is_dir() && kind != 0 && kind != 0o100000 {
+            let kind = mode & 0o170_000;
+            if !entry.is_dir() && kind != 0 && kind != 0o100_000 {
                 return Err(format!("ZIP contains a non-regular entry: {name:?}"));
             }
         }
@@ -1249,7 +1249,7 @@ mod tests {
                 add: |w| {
                     w.start_file(
                         "th08.dat",
-                        options().external_attributes(0o010644 << 16),
+                        options().external_attributes(0o010_644 << 16),
                     )
                     .unwrap();
                     w.write_all(b"main").unwrap();

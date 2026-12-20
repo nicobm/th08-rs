@@ -23,7 +23,7 @@ formats ─► out ─┬──────────────► render �
 | Module | Owns | Does not touch |
 |---|---|---|
 | `src/formats` | parsers and writers of the original files (archive, ANM, ECL, STD, MSG, replay, score.dat…); bytes in, structs out | IO, `unsafe` |
-| `src/out` | output types both sides write: `Recorder`, `DrawCmd` / `ResCmd` / `TextCmd`, `TexId`s, the draw log format (`drawfmt`), text keys (`textref`, `builtin`); `src/core` re-exports them under `core::*` | game state |
+| `src/out` | output types both sides write: `Recorder`, `DrawCmd` / `ResCmd` / `TextCmd`, `TexId`s, the draw log format (`drawfmt`), built-in text and printf helpers (`builtin`, `text`); `src/core` re-exports them under `core::*` | game state |
 | `src/core` | all game logic: `World`, the frame driver `Ctx`, every ported subsystem, the emits that turn state into draw commands, `fmath` | window, GPU, sound device, file system, clocks, threads |
 | `src/render` | `Gfx`: executes the `DrawCmd` / `ResCmd` lists on wgpu; text rasterising | game state |
 | `src/audio` | `Audio`: executes the core's `SoundCmd`s on pure-Rust `oxisound-core` + `oxisound-pulse`; WAV BGM from `thbgm.dat`, MIDI sequencer and synth | game state |
@@ -65,10 +65,13 @@ original.
 ## How determinism is kept and checked
 
 - Logic floats use only `src/core/fmath.rs` (pinned transcendentals, the AMD `rsqrtss` model).
-  The package `[lints]` table and the `#![deny(...)]` attributes in `src/core/mod.rs` ban the std
-  `sin` / `cos` / `atan2` / … and interior-mutability types, so an emit holding `&World` cannot change logic state.
+  `clippy.toml` lists the banned std float methods and interior-mutability types/macros; the package `[lints]` table
+  and the `#![deny(...)]` attributes in `src/core/mod.rs` / `src/formats/mod.rs` enforce them under Clippy, so an
+  emit holding `&World` cannot change logic state. `cargo clippy --all-targets -- -D warnings` is clean.
+- Live smoke test: `cargo run --example verify_gameplay -- <game folder>` runs `target/debug/th08` on
+  Wayland/Vulkan with scripted input and screenshot checks (title, difficulty, stage 1, pause, music room).
 - `cargo test` runs the unit tests, including the formatting and core determinism tests; data-dependent tests
-  report their skips unless `TH08_REQUIRE_DATA=1`.
+  report their skips unless `TH08_DIR` is set (or fail under `TH08_REQUIRE_DATA=1`).
 - Pixels: `hirescmp --scale 1 --save` / `--ref` compares the 640×480 frames of two builds; the renderer tests check
   that blit options stay out of the frame and that render scale k averages down to 1×.
 - `session` on `specs/data/sessions/*` and `demosync 0..3`: port against the original's own traces (requires `--features xz-tools` for `.xz` traces and draw logs).

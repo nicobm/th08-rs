@@ -66,8 +66,9 @@ Single-package layout (aligned with `th06-rs` and `th07-rs`):
 
 ```text
 th08-rs/
-├── Cargo.toml             # Package manifest (`th08`, v0.2.1; library, 13 binaries (`th08` + 12 tools), and tests)
+├── Cargo.toml             # Package manifest (`th08`, v0.2.1; library, 13 binaries (`th08` + 12 tools), example and tests)
 ├── Cargo.lock             # Pinned dependency lockfile
+├── clippy.toml            # Clippy wall: banned float math / interior mutability and lint thresholds
 ├── LICENSE                # GPL-3.0-or-later License
 ├── assets/
 │   └── th08-rs.svg        # Scalable application icon
@@ -86,10 +87,12 @@ th08-rs/
 │   ├── repack/            # `.dat` → `.pak` repacker
 │   ├── replay/            # Headless replay/session runner (core only)
 │   └── …                  # App, settings, platform, input, pacer and helpers
-├── tools/                 # Tool binaries, support libraries and integration test
+├── tools/                 # Tool binaries, support libraries, integration tests and live verifier
 │   ├── bin/               # 12 replay, format, viewer and comparison tools
 │   ├── lib/               # Trace, draw-log and session helpers
+│   ├── verify_gameplay.rs # Live Wayland/Vulkan smoke test (example)
 │   ├── testkit.rs         # Test helpers for data/GPU-dependent tests
+│   ├── cli.rs             # End-to-end CLI/installer integration test
 │   ├── port_cfg.rs        # Integration test for the port configuration format
 │   └── README.md
 ```
@@ -218,9 +221,21 @@ Package checks used in this repository:
 ```bash
 cargo check --offline --all-targets
 cargo check --offline --all-features --all-targets
+cargo clippy --offline --all-targets -- -D warnings
+cargo clippy --offline --all-features --all-targets -- -D warnings
 cargo test --offline --lib
+TH08_DIR="/path/to/TH08_folder" cargo test --offline --lib   # also runs the data-dependent tests
 cargo test --offline --bin th08
-cargo test --offline --test cli
+cargo test --offline --test cli -- --test-threads=1
+cargo test --offline --test port_cfg
+```
+
+End-to-end live Wayland/Vulkan verification with real assets (title, difficulty select, menu-to-stage flow,
+scripted stage gameplay, pause menu and music room, checked from screenshots):
+
+```bash
+cargo build --offline --bin th08
+cargo run --offline --example verify_gameplay -- "/path/to/TH08_folder"
 ```
 
 For headless replay/session checks and tool usage, see [tools/README.md](tools/README.md) and [docs/AUDIT.md](docs/AUDIT.md).

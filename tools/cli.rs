@@ -170,6 +170,57 @@ fn help_runs_without_home_or_display() {
 }
 
 #[test]
+fn help_lists_the_settings_table() {
+    let sandbox = Sandbox::new();
+    let output = sandbox.run(&["--help"]);
+    assert!(output.status.success(), "help failed: {}", stderr(&output));
+    let text = stdout(&output);
+    assert!(text.contains("USAGE:"), "usage missing from help: {text}");
+    assert!(
+        text.contains("Settings (also accepted as --key=value"),
+        "settings help missing: {text}"
+    );
+    assert!(
+        text.contains("--game-dir") && text.contains("--stage") && text.contains("--save-dir"),
+        "expected settings flags missing from help: {text}"
+    );
+    sandbox.assert_no_install_writes();
+}
+
+#[test]
+fn equals_and_separate_boolean_flags_reach_startup_validation() {
+    let sandbox = Sandbox::new();
+    // A valid `--key=value` and boolean value form must get past argument parsing and reach
+    // asset resolution (no assets in the sandbox), not be reported as unknown arguments.
+    let output = sandbox.run(&["--stage=1", "--unlock=1", "--vsync", "off"]);
+    assert_eq!(output.status.code(), Some(2), "stderr: {}", stderr(&output));
+    let err = stderr(&output);
+    assert!(
+        err.contains("no game assets found"),
+        "expected startup asset error, got: {err}"
+    );
+    assert!(!err.contains("Unknown argument"), "flag rejected: {err}");
+
+    // Invalid values are rejected by the settings table rather than silently accepted.
+    let bad = sandbox.run(&["--stage=not-a-stage"]);
+    assert_eq!(bad.status.code(), Some(2));
+    assert!(
+        stderr(&bad).contains("invalid value 'not-a-stage'"),
+        "unexpected error: {}",
+        stderr(&bad)
+    );
+
+    let no = sandbox.run(&["--no-vsync=on"]);
+    assert_eq!(no.status.code(), Some(2));
+    assert!(
+        stderr(&no).contains("takes no value"),
+        "unexpected error: {}",
+        stderr(&no)
+    );
+    sandbox.assert_no_install_writes();
+}
+
+#[test]
 fn missing_assets_print_help_and_exit_two() {
     let sandbox = Sandbox::new();
     let output = sandbox.run(&[]);

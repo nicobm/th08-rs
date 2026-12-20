@@ -3,7 +3,7 @@
 use crate::core::anmmgr::AnmManager;
 use crate::core::anmvm::{AnmVm, Timer};
 use crate::core::input::{self, Input};
-use crate::core::textref::{MSG_FILES, Text, TextRef};
+use crate::core::text::Text;
 use crate::core::types::{D3dColor, lo8};
 use crate::formats::msg::Op;
 use crate::formats::sjis::SjisString;
@@ -368,7 +368,7 @@ impl Dialogue {
     fn clear_line1(&mut self) {
         if self.lines[1].script_index >= 0 {
             self.texts
-                .push((1, Text::dynamic(SjisString(b" ".to_vec())), [255; 3]));
+                .push((1, Text::new(SjisString(b" ".to_vec())), [255; 3]));
         }
     }
 
@@ -422,8 +422,7 @@ impl Dialogue {
             | Op::Text1(_)
             | Op::Skippable(_)
             | Op::Textbox(_)) => {
-                let key = self.text_key(f, &ins);
-                self.exec_text(anm, rng, op, key);
+                self.exec_text(anm, rng, op);
                 Exec::Next
             }
             op => self.exec_flow(inp, &op),
@@ -485,27 +484,7 @@ impl Dialogue {
     }
 
     // Text ops 3, 13, 16, 18, 19, 20.
-    // Translation key of a text op: msg file, entry (lowest index with its offset), text-op number.
-    fn text_key(&self, f: &MsgFile, ins: &Ins) -> TextRef {
-        let name = file_name(self.info.stage, self.info.shot);
-        let file = MSG_FILES
-            .iter()
-            .position(|&n| name.strip_suffix(".dat") == Some(n));
-        let start = f
-            .entries
-            .get(self.entry.max(0).cast_unsigned() as usize)
-            .copied();
-        match (file, start) {
-            (Some(file), Some(start)) => TextRef::Msg {
-                file: file as u8,
-                entry: f.entries.iter().position(|&o| o == start).unwrap_or(0) as u16,
-                nth: f.text_ops_before(start, ins.at),
-            },
-            _ => TextRef::Dynamic,
-        }
-    }
-
-    fn exec_text(&mut self, anm: &mut AnmManager, rng: &mut crate::core::rng::Rng, op: Op, key: TextRef) {
+    fn exec_text(&mut self, anm: &mut AnmManager, rng: &mut crate::core::rng::Rng, op: Op) {
         match op {
             // Op 3.
             Op::TextLine {
@@ -518,7 +497,7 @@ impl Dialogue {
                     self.clear_line1();
                 }
                 let c = self.text_colour[sp.min(3)];
-                self.render(anm, rng, line.min(1), Text::new(key, text), c);
+                self.render(anm, rng, line.min(1), Text::new(text), c);
                 self.wait_count = 0;
             }
             // Op 13.
@@ -533,7 +512,7 @@ impl Dialogue {
                     usize::from(self.next_line),
                     self.text_colour[usize::from(self.text_speaker)],
                 );
-                self.render(anm, rng, line, Text::new(key, s), c);
+                self.render(anm, rng, line, Text::new(s), c);
                 self.wait_count = 0;
                 self.new_box = false;
                 self.next_line = self.next_line.wrapping_add(1);
@@ -541,8 +520,8 @@ impl Dialogue {
             // Op 18.
             Op::Textbox(b) => self.textbox = b != 0,
             // Ops 19 / 20: line 0 / 1 with text_colour[0].
-            Op::Text0(s) => self.text_on_line(anm, rng, 0, Text::new(key, s)),
-            Op::Text1(s) => self.text_on_line(anm, rng, 1, Text::new(key, s)),
+            Op::Text0(s) => self.text_on_line(anm, rng, 0, Text::new(s)),
+            Op::Text1(s) => self.text_on_line(anm, rng, 1, Text::new(s)),
             // Other groups are dispatched by `exec`.
             _ => {}
         }
@@ -714,16 +693,13 @@ pub fn argb(c: u32) -> [u8; 4] {
 mod tests {
     use super::*;
 
-    // Every msg::FILES name is in textref::MSG_FILES.
+    // Every msg::FILES file name exists in the archive index shape and is a valid `msgNx.dat`.
     #[test]
-    fn msg_files_cover_the_table() {
+    fn msg_files_are_named() {
         for stage in 0..9 {
             for shot in 0..12 {
                 let n = file_name(stage, shot);
-                assert!(
-                    crate::core::textref::MSG_FILES.contains(&n.trim_end_matches(".dat")),
-                    "{n}"
-                );
+                assert!(n.starts_with("msg") && n.ends_with(".dat"), "{n}");
             }
         }
     }

@@ -2,14 +2,15 @@
 
 Headless replay, format, screenshot and comparison tools are binaries in [`tools/bin`](bin), run from the
 single root package with `cargo run --release --bin NAME -- …`. Every bin has a one-line `//!` header and prints
-usage on `--help` or bad arguments.
+usage on `--help` or bad arguments. The live Wayland/Vulkan verifier is the example in
+[`verify_gameplay.rs`](verify_gameplay.rs).
 
 **Who:** *all* = any contributor; *data* = needs your own game files (`TH08_DIR` or a game folder); *GPU* = needs
 a working wgpu adapter.
 
-This directory holds `bin/`, `lib/`, [`testkit.rs`](testkit.rs), integration tests in
-[`port_cfg.rs`](port_cfg.rs) and [`cli.rs`](cli.rs), and this README. Test support that needs game data or a GPU
-lives in [`testkit.rs`](testkit.rs).
+This directory holds `bin/`, `lib/`, [`verify_gameplay.rs`](verify_gameplay.rs), [`testkit.rs`](testkit.rs),
+integration tests in [`port_cfg.rs`](port_cfg.rs) and [`cli.rs`](cli.rs), and this README. Test support that needs
+game data or a GPU lives in [`testkit.rs`](testkit.rs).
 
 ## Bins (`src/bin/` and `tools/bin/`)
 
@@ -29,5 +30,19 @@ lives in [`testkit.rs`](testkit.rs).
 | `datdump` | data | Extracts every `th08.dat` entry |
 | `repack` | data | Builds `th08.pak` / `thbgm.pak`; `--table` writes the core's vanilla sha256 table (`--features zstd-encode`) |
 
-The `th08` binary's settings/CLI is generated from the typed table in [`src/settings.rs`](../src/settings.rs); no
-separate schema-generating binary is shipped.
+The `th08` binary's settings/CLI is generated from the typed table in [`src/settings.rs`](../src/settings.rs);
+`th08 --help` prints the CLI summary and that table. No separate schema-generating binary is shipped.
+
+## Live verifier (`verify_gameplay`)
+
+Build the debug game binary, then run the verifier against a folder containing your own `th08.dat` / `thbgm.dat`:
+
+```bash
+cargo build --offline --bin th08
+cargo run --offline --example verify_gameplay -- "/path/to/TH08_folder"
+```
+
+It launches `target/debug/th08` on Wayland/Vulkan with isolated XDG config/data directories and scripted input,
+checks screenshot statistics and frame differences for the title, difficulty select, stage 1 from the menu,
+direct stage 1 gameplay, the pause menu and the music room, and exits non-zero on a missing screenshot, panic or
+blank/wrong frame.

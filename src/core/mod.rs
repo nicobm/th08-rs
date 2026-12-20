@@ -55,6 +55,6 @@ pub mod types;
 mod vanilla;
 pub mod world;
 
-pub use crate::out::{builtin, drawfmt, drawlist, textref};
+pub use crate::out::{builtin, drawfmt, drawlist, text};
 #[cfg(test)]
 mod worldclone;

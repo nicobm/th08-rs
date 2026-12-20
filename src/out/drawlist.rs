@@ -353,9 +353,8 @@ pub struct TextCmd {
     // Texture-row width W and font size (strip height) in texels.
     pub w: u32,
     pub size: u32,
-    // Vanilla Shift-JIS bytes, rendered as is when no translation of `key` is mounted.
+    // Vanilla Shift-JIS bytes as stored in the original data.
     pub text: SjisString,
-    pub key: crate::out::textref::TextRef,
     pub color: [u8; 3],
     // Pen start x in strip pixels.
     pub x: f32,
@@ -363,57 +362,6 @@ pub struct TextCmd {
     pub edge: f32,
     // −1 → ±1 px outline offsets (2× space), anything else ±2 px.
     pub outline: i32,
-    // How the original placed the text (10 §6 entry points). The vanilla path always draws at `x` (the original's
-    // byte-length formula); a translation is placed by its measured width.
-    pub align: Align,
-    pub site: TextSite,
-}
-
-// Placement of a `TextCmd` in strip pixels: Text_RenderToVm at `x`, Text_RenderCentered around a centre,
-// Text_RenderToVmRight against a right edge (10 §6).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Align {
-    Left,
-    Centre(f32),
-    Right(f32),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum TextSite {
-    // Dialogue strips (10 §6, hud.rs).
-    Dialogue,
-    // Spell / player-spell plate (gui.rs).
-    Spell,
-    // Ending text (16 §1.3).
-    Ending,
-    // Music room title and comments (16 §5.1).
-    MusicRoom,
-    // Spell practice / result / replay lists (16 §6.3, §6.5).
-    MenuList,
-    // Menu descriptions (12 §2.2).
-    MenuDesc,
-}
-
-impl TextSite {
-    pub const ALL: [TextSite; 6] = [
-        TextSite::Dialogue,
-        TextSite::Spell,
-        TextSite::Ending,
-        TextSite::MusicRoom,
-        TextSite::MenuList,
-        TextSite::MenuDesc,
-    ];
-
-    pub fn name(self) -> &'static str {
-        match self {
-            TextSite::Dialogue => "dialogue",
-            TextSite::Spell => "spell",
-            TextSite::Ending => "ending",
-            TextSite::MusicRoom => "music_room",
-            TextSite::MenuList => "menu_list",
-            TextSite::MenuDesc => "menu_desc",
-        }
-    }
 }
 
 // AnmManager's D3D render-state mirrors: blend +0x24C0 (05 §12.5), bound texture +0x24BC and texture-matrix sprite

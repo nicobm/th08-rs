@@ -23,9 +23,9 @@ single_match_else = "warn"
 needless_pass_by_value = "warn"
 match_same_arms = "warn"
 bool_to_int_with_if = "warn"
-# The fmath/interior-mutability wall is enforced by the `#![deny(...)]` attributes in
-# src/core and src/formats. Allow it for the app/UI/audio crates (all targets of this
-# package) so those modules keep the original scope.
+# The fmath/interior-mutability wall (lists in clippy.toml) is enforced by the
+# `#![deny(...)]` attributes in src/core and src/formats. Allow it for the app/audio/tool
+# targets so those modules keep their original scope.
 disallowed_methods = "allow"
 disallowed_types = "allow"
 disallowed_macros = "allow"
@@ -97,6 +97,10 @@ path = "tools/bin/stdview.rs"
 [[bin]]
 name = "th08-replay"
 path = "tools/bin/th08-replay.rs"
+
+[[example]]
+name = "verify_gameplay"
+path = "tools/verify_gameplay.rs"
 
 [[test]]
 name = "port_cfg"

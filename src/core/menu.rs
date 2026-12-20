@@ -4,7 +4,7 @@ use crate::core::anmvm::{self, AnmVm};
 use crate::core::ascii::{int, lo16, short, uidx};
 use crate::core::builtin::Builtin;
 use crate::core::config::Config;
-use crate::core::drawlist::{Align, TexId, TextCmd, TextSite};
+use crate::core::drawlist::{TexId, TextCmd};
 use crate::core::game::Ctx;
 use crate::core::gamemgr::{self, F_DEMO, F_PRACTICE, F_REPLAY, F_SPELL_PRACTICE};
 use crate::core::input::{BOMB, DOWN, ENTER, Input, LEFT, PAUSE, RIGHT, SHOT, UP};
@@ -411,11 +411,8 @@ impl MainMenu {
             x: centred_x(&t.raw),
             edge,
             text: t.raw,
-            key: t.key,
             color: [224, 240, 255],
             outline: 0x0030_0000,
-            align: Align::Centre(256.0),
-            site: TextSite::MenuDesc,
         });
     }
 
