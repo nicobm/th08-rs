@@ -269,6 +269,11 @@ impl App {
         self.display.fullscreen = on;
         self.window()
             .set_fullscreen(on.then_some(Fullscreen::Borderless(None)));
+        if !on {
+            let _ = self
+                .window()
+                .request_inner_size(winit::dpi::PhysicalSize::new(WINDOWED_W, WINDOWED_H));
+        }
         self.sync_cursor();
         if let Shell::Running(r) = &mut self.shell {
             r.ctx.set_windowed(!self.display.fullscreen);
@@ -533,11 +538,14 @@ fn is_fullscreen_key(alt: bool, key: PhysicalKey) -> bool {
 pub const WINDOW_TITLE: &str = "東方永夜抄 ～ Imperishable Night.";
 
 // Fixed 1024×768 (4:3) windowed size; starts borderless fullscreen by default.
+const WINDOWED_W: u32 = 1024;
+const WINDOWED_H: u32 = 768;
+
 fn window_attrs(fullscreen: bool) -> winit::window::WindowAttributes {
     let attrs = Window::default_attributes().with_title(WINDOW_TITLE);
     let attrs = crate::icon::attrs(attrs);
     attrs
-        .with_inner_size(winit::dpi::LogicalSize::new(1024.0, 768.0))
+        .with_inner_size(winit::dpi::PhysicalSize::new(WINDOWED_W, WINDOWED_H))
         .with_resizable(false)
         .with_fullscreen(fullscreen.then_some(Fullscreen::Borderless(None)))
 }
