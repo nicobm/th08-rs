@@ -404,7 +404,7 @@ impl App {
             step: None,
             display: Display {
                 alt: false,
-                fullscreen: s.fullscreen,
+                fullscreen: true,
             },
             setup: s,
             source,
@@ -567,19 +567,11 @@ impl App {
         }
     }
 
-    // The one fullscreen owner: F11 / Alt+Enter and the game's restart land here. port.cfg is written now and the
-    // game's th08.cfg window mode follows.
+    // The one fullscreen owner: F11 / Alt+Enter and the game's restart land here (never persisted to port.cfg).
     fn set_fullscreen(&mut self, on: bool) {
-        {
-            self.display.fullscreen = on;
-            self.window()
-                .set_fullscreen(on.then_some(Fullscreen::Borderless(None)));
-            crate::settings::save_port_cfg(
-                &self.setup.dirs,
-                "fullscreen",
-                if on { "on" } else { "off" },
-            );
-        }
+        self.display.fullscreen = on;
+        self.window()
+            .set_fullscreen(on.then_some(Fullscreen::Borderless(None)));
         if let Shell::Running(r) | Shell::PortMenu(r, _) = &mut self.shell {
             r.ctx.set_windowed(!self.display.fullscreen);
         }

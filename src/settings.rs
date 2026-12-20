@@ -636,9 +636,9 @@ pub const ENTRIES: &[Entry] = &[
         unit: "",
         words: &[],
         audience: Audience::Player,
-        persist: true,
+        persist: false,
         live: false,
-        help: "start fullscreen (native; F11 or Alt+Enter toggles and saves)",
+        help: "start fullscreen (F11 or Alt+Enter toggles for the current session)",
         set: |s, v| {
             s.fullscreen = parse_bool(v)?;
             Ok(())
