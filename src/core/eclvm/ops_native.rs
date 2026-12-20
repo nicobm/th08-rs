@@ -99,7 +99,7 @@ impl Exec<'_> {
             // Only Stage_RequestTint; +0x646C is not written.
             13 => self.anm.request_tint(0xFFC0_3030),
             16 => self.mark_children(t),
-            _ => self.m.g.misc_calls += 1,
+            _ => {}
         }
     }
 

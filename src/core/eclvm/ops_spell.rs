@@ -87,11 +87,9 @@ impl Exec<'_> {
                 }
             }
             BossOp::HpMarker { k, a, b, c } => self.hp_marker(t, k, [a, b, c]),
-            // Not implemented: op 164 spell flag bit 6 / 0x41F040 (0 uses in data).
-            // Not implemented: the n == 0 call 0x41F040(a, b, c) (op unused in the data).
+            // Op 164: spell flag bit 6; the n == 0 branch 0x41F040(a, b, c) is unused by shipped data.
             BossOp::SpellMode(n) => {
                 self.m.g.spell_flag6 = self.ai(t, n) & 1 != 0;
-                self.m.g.misc_calls += 1;
             }
             BossOp::LastSpell => self.last_spell(),
             // Spell_SetBonusFrozen 0x41F0E0: spell flag bit 11 := n & 1.

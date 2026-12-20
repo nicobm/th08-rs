@@ -718,7 +718,7 @@ impl Player {
     }
 
     // Bomb start: index from focus / last-spell request, bomb cost, checksum (0x44E2E0), rank −200,
-    // counter += 6 (cap sht +8). Not implemented: statistics bit.
+    // counter += 6 (cap sht +8). The statistics word bit is never read (15 §3).
     fn start_bomb(&mut self, anm: &mut AnmManager, forced: bool, sys: &mut Sys) {
         self.forced_bomb = 0;
         // HUD bombs field := 2 (12 §5.3 writers).

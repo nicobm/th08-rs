@@ -810,7 +810,7 @@ impl Player {
     }
 
     // Player_OnGraze 0x44A930; returns how many time orbs (item type 10, mode 5) to drop at `p`.
-    // Not implemented: HUD flag and statistics bit 0x2000.
+    // The statistics bit is never read; the panel is repainted every frame instead of tracking dirty fields.
     pub fn on_graze(
         &mut self,
         p: [f32; 3],

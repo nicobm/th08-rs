@@ -28,7 +28,3 @@
   environment-only developer/test switches. The custom port menu, overlays, settings UI, key-remap CLI, settings
   file, repacked game-data formats and translation/presentation-pack system have been removed; saves live in the
   game data directory like th06-rs/th07-rs.
-
-## Next
-
-- Optional renderer rewrite (the last step of the rewrite plan), checked by image comparison.

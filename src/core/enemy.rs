@@ -869,10 +869,9 @@ pub struct Globals {
     pub spell_boss: Option<EnemyIdx>,
     // Spell flag bit 9 "captured"; read by the continue menu default (12 §4).
     pub spell_captured: bool,
-    // Port: op 148 argument, HUD requests (ops 148/179–181) handled by the HUD, unimplemented-op counter.
+    // Port: op 148 argument and HUD requests (ops 148/179–181) handled by the HUD.
     pub hud_bars: i32,
     pub hud_requests: Vec<u16>,
-    pub misc_calls: u64,
     // Spell-practice card id.
     pub card: i16,
     pub payout: Option<Payout>,
