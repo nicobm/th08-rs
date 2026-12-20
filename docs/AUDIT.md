@@ -199,8 +199,8 @@ assets extracted from the local archive (`th08.dat` SHA-256
     design/format documents and the historical i18n design documents, and removed unused dependencies (`toml`,
     `serde_json`, `swash`, `budoux-phf-rs`, `ruzstd`, `lewton`, `zstd`, `liblzma`); `.xz` draw-log/session support
     and its `xz-tools` feature were removed, and the remaining tools use plain-text logs only;
-  - removed the obsolete fork packaging `[profile.ship]` and the broken private-session test hooks that referenced
-    the deleted `tools/private_sessions` script.
+  - removed the obsolete fork packaging `[profile.ship]`, the broken private-session test hooks that referenced the
+    deleted `tools/private_sessions` script, and a stale score.txt reference test whose `.score.dat` fixture is absent.
 - **Verdict:** **Verified by `cargo check`, `cargo clippy -D warnings` and the test suite.**
 
 ---
@@ -211,8 +211,8 @@ assets extracted from the local archive (`th08.dat` SHA-256
 | :--- | :--- | :--- | :--- |
 | `cargo check --offline --all-targets` | All targets (no optional features) | **Pass (exit 0)** | 0 warnings |
 | `cargo clippy --offline --all-targets -- -D warnings` | All targets | **Pass (exit 0)** | 0 warnings |
-| `cargo test --offline --lib` | Full library unit tests (no `TH08_DIR`) | **462 passed, 0 failed, 1 ignored** | data-dependent tests return early and report skips |
-| `TH08_DIR=/tmp/opencode/th08data cargo test --offline --lib` | Same suite with official v1.00d assets | **462 passed, 0 failed, 1 ignored** | data-dependent formats/core/audio/GPU tests exercised; 158.4 s |
+| `cargo test --offline --lib` | Full library unit tests (no `TH08_DIR`) | **461 passed, 0 failed, 1 ignored** | data-dependent tests return early and report skips |
+| `TH08_DIR=/tmp/opencode/th08data cargo test --offline --lib` | Same suite with official v1.00d assets | **461 passed, 0 failed, 1 ignored** | data-dependent formats/core/audio/GPU tests exercised; 158.4 s |
 | `cargo test --offline --bin th08` | CLI entry point unit tests | **0 tests** | CLI behavior covered by `tools/cli.rs` |
 | `cargo test --offline --test cli -- --test-threads=1` | End-to-end CLI/installer/help sandbox tests | **12 passed, 0 failed** | Runs with `env_clear()` in temp dirs |
 | `cargo run --offline --example verify_gameplay -- /tmp/opencode/th08data` | Live Wayland/Vulkan scripted screenshot checks | **Passed** | title 86.5% non-black / 4096 colors; difficulty non-black 68.1% / 1476 colors, diff 92.7%; menu→stage non-black 89.8% / 2097 colors, diff 97.7%; direct stage non-black 89.8% / 2305 colors; pause non-black 83.3% / 1501 colors; music room diff 88.4% |

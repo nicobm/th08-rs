@@ -1990,37 +1990,6 @@ mod tests {
         assert_eq!(g.score.catk[3].checksum, sum);
     }
 
-    // 16 §2.7 against its reference dump (written from the same score.dat by the original).
-    #[test]
-    fn score_txt_reference() {
-        let dir = crate::core::testdata::repo_root().join("docs/specs/data/drawlog");
-        let dat_path = dir.join("menu_mopup1.score.dat");
-        if !dat_path.is_file() {
-            return;
-        }
-        let dat = std::fs::read(dat_path).unwrap();
-        let want = std::fs::read(dir.join("menu_mopup1.score.txt")).unwrap();
-        let mut s = crate::core::scoredat::VerList::default().parse(&dat).unwrap();
-        s.rebuild_lists();
-        // Supervisor_UpdateRunTime before the dump added the wall-clock time since boot.
-        s.plst.run_time[1..3].copy_from_slice(&[18, 31]);
-        let got = score_txt(&s, "26/10/18 13:06:36");
-        let lines = |b: &[u8]| -> Vec<String> {
-            encoding_rs::SHIFT_JIS
-                .decode(b)
-                .0
-                .split("\r\n")
-                .map(str::to_string)
-                .collect()
-        };
-        let (g, w) = (lines(&got), lines(&want));
-        for (i, (a, b)) in g.iter().zip(&w).enumerate() {
-            assert_eq!(a, b, "line {}", i + 1);
-        }
-        assert_eq!(g.len(), w.len());
-        assert_eq!(got, want);
-    }
-
     // 16 §2.3 (audit A.46): the ranking prints table 0x4C7F80[stage byte], so a default row (byte 0) shows "(1)".
     #[test]
     fn ranking_stage_map() {
