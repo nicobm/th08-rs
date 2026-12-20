@@ -42,7 +42,7 @@ pub fn file_font(data: Vec<u8>) -> Option<Face> {
 // A parsed face; system fonts borrow the process-wide bytes, pack fonts own theirs.
 pub type Face = ab_glyph::FontArc;
 
-// Each system font file is read once per process and kept for its lifetime: the launcher, the overlays and game
+// Each system font file is read once per process and kept for its lifetime: the port menu, the overlays and game
 // text share the bytes.
 static READ: std::sync::Mutex<Vec<(String, &'static [u8])>> = std::sync::Mutex::new(Vec::new());
 
@@ -61,7 +61,8 @@ fn read_once(path: &str) -> Option<&'static [u8]> {
 
 // The first of `font` (TH08_FONT) and FONT_PATHS that reads and parses; the file stays in memory once read.
 pub fn system_font(font: Option<&str>) -> Option<&'static [u8]> {
-    font.into_iter()
+    font.filter(|p| !p.is_empty())
+        .into_iter()
         .chain(FONT_PATHS.iter().copied())
         .find_map(|p| {
             read_once(p).filter(|b| ab_glyph::FontRef::try_from_slice_and_index(b, 0).is_ok())
@@ -570,7 +571,7 @@ mod tests {
             *xs.last().unwrap() <= 322 && *xs.last().unwrap() >= 300,
             "{xs:?}"
         );
-        let long = "Long translated text that does not fit into the strip at all, really";
+        let long = "Long translated text that does not fit into the strip at all, really much longer now so clip crosses 400px";
         for mode in [Overflow::Shrink, Overflow::Squeeze, Overflow::Wrap] {
             let fit = r.render_layout(
                 long,

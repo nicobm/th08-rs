@@ -491,8 +491,8 @@ mod tests {
         assert!((ui_scale(3840.0, 2160.0, 2.0) - 2.0 * 4.5 / 3.5).abs() < 1e-4);
         assert_eq!(ui_scale(640.0, 480.0, 1.0), 1.0);
         assert_eq!(ui_scale(400.0, 300.0, 1.0), 0.625);
-        assert_eq!(ui_scale(2400.0, 1080.0, 2.625), 2.625);
-        assert_eq!(ui_scale(2560.0, 1600.0, 2.0), 1600.0 / 480.0);
+        assert_eq!(ui_scale(2400.0, 1080.0, 2.625), 2.25);
+        assert_eq!(ui_scale(2560.0, 1600.0, 2.0), 2.0);
     }
 
     // Virtual time: 1000/60 ms per logic frame from where real time stood; back to real time without a jump back.

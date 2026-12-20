@@ -12,7 +12,17 @@ use crate::core::drawfmt::{num, num_g};
 pub fn open_spec(v: &str) -> Option<crate::core::drawfmt::Writer> {
     let (path, range) = crate::core::drawfmt::parse_spec(v);
     let w: std::io::Result<Box<dyn std::io::Write>> = if path.ends_with(".xz") {
-        crate::tools::xz::create(path.as_ref()).map(|w| Box::new(w) as _)
+        #[cfg(feature = "xz-tools")]
+        {
+            crate::tools::xz::create(path.as_ref()).map(|w| Box::new(w) as _)
+        }
+        #[cfg(not(feature = "xz-tools"))]
+        {
+            Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "xz draw logs need the xz-tools feature",
+            ))
+        }
     } else {
         std::fs::File::create(path).map(|f| Box::new(std::io::BufWriter::new(f)) as _)
     };
@@ -315,7 +325,14 @@ pub fn open(paths: &[std::path::PathBuf]) -> anyhow::Result<Reader<Box<dyn BufRe
     let mut src: Box<dyn Read> = Box::new(std::io::empty());
     for p in paths {
         let r: Box<dyn Read> = if p.extension().is_some_and(|e| e == "xz") {
-            Box::new(crate::tools::xz::open(p)?)
+            #[cfg(feature = "xz-tools")]
+            {
+                Box::new(crate::tools::xz::open(p)?)
+            }
+            #[cfg(not(feature = "xz-tools"))]
+            {
+                anyhow::bail!("{}: xz draw logs need the xz-tools feature", p.display())
+            }
         } else {
             Box::new(std::fs::File::open(p)?)
         };
@@ -2000,18 +2017,24 @@ mod tests {
     }
 
     // Current match level per reference (raise as differences get fixed): (identical frames, % same quads).
+    #[cfg(feature = "xz-tools")]
     const MENU_BASE: (usize, f64) = (1930, 73.9);
+    #[cfg(feature = "xz-tools")]
     const MENU_CLR: (usize, f64) = (900, 97.7);
+    #[cfg(feature = "xz-tools")]
     const MENU_MOPUP1: (usize, f64) = (2700, 99.7);
     // Demos 0–3, first chunk: % same quads (playfield).
+    #[cfg(feature = "xz-tools")]
     const DEMO: [f64; 4] = [90.6, 71.6, 83.3, 86.9];
 
+    #[cfg(feature = "xz-tools")]
     fn data(p: &str) -> std::path::PathBuf {
         crate::core::testdata::repo_root()
             .join("specs/data/drawlog")
             .join(p)
     }
 
+    #[cfg(feature = "xz-tools")]
     fn ctx() -> Option<crate::core::game::Ctx> {
         let dir = crate::testkit::need(crate::settings::test_game_dir(), crate::testkit::NO_DATA)?;
         let gfx = crate::testkit::need(
@@ -2243,6 +2266,7 @@ mod tests {
         assert!(tsv.lines().all(|l| l.split('\t').count() == 14));
     }
 
+    #[cfg(feature = "xz-tools")]
     fn menu(name: &str, clr: bool, min: (usize, f64)) {
         let reference = data(&format!("{name}.drawlog.xz"));
         let Some(mut ctx) = ctx() else {
@@ -2275,21 +2299,25 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "xz-tools")]
     fn menu_base() {
         menu("menu_base", false, MENU_BASE);
     }
 
     #[test]
+    #[cfg(feature = "xz-tools")]
     fn menu_clr() {
         menu("menu_clr", true, MENU_CLR);
     }
 
     #[test]
+    #[cfg(feature = "xz-tools")]
     fn menu_mopup1() {
         menu("menu_mopup1", false, MENU_MOPUP1);
     }
 
     #[test]
+    #[cfg(feature = "xz-tools")]
     fn demos() {
         for n in 0..4u8 {
             let chunk = data(&format!("demos/demo{n}_00000-01500.drawlog.xz"));

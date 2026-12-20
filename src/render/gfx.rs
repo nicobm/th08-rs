@@ -452,7 +452,7 @@ pub struct Gfx {
     pub hud: Option<Box<dyn Overlay>>,
     // Read-only game-state overlay (hitbox viewer), painted after `overlay`.
     pub overlay_top: Option<Box<dyn Overlay>>,
-    // Set by the app on every resize / resume; `blit` and the launcher keep out of it.
+    // Set by the app on every resize / resume; `blit` and the port menu keep out of it.
     pub safe: SafeArea,
     pub blit_options: BlitOptions,
     pub render_scale: RenderScale,
@@ -1294,7 +1294,7 @@ impl Gfx {
             pack: crate::render::textdb::PackText::default(),
             font: None,
         };
-        // A fresh recorder's white texture (slot 0), so a Gfx without a core recorder (launcher, tools) has it too.
+        // A fresh recorder's white texture (slot 0), so a Gfx without a core recorder (loading, tools) has it too.
         g.submit(&mut Recorder::new());
         g
     }
@@ -1316,7 +1316,7 @@ impl Gfx {
         self.lost.store(true, Ordering::Release);
     }
 
-    // Before each submit: a lost device is replaced. Callers presenting on their own (launcher) call it first, then
+    // Before each submit: a lost device is replaced. Callers presenting scenes on their own call it first, then
     // compare `generation`.
     pub fn recover_if_lost(&mut self) {
         if self.lost.load(Ordering::Acquire) {
@@ -1423,7 +1423,7 @@ impl Gfx {
         self.queue.submit([enc.finish()]);
     }
 
-    // Port display setting `vsync`, changed by the launcher screen after the surface exists.
+    // Port display setting `vsync`, changed after the surface exists.
     pub fn set_vsync(&mut self, vsync: bool) {
         self.config.present_mode = if vsync {
             wgpu::PresentMode::AutoVsync
@@ -2211,7 +2211,7 @@ impl Gfx {
         self.presented();
     }
 
-    // Counts a Present for the TH08_DEVICE_LOSS hook; the launcher, which presents outside `Gfx`, calls it too.
+    // Counts a Present for the TH08_DEVICE_LOSS hook; callers presenting scenes outside `present` call it too.
     pub fn presented(&mut self) {
         self.presents += 1;
         if self.loss_at == Some(self.presents) {
@@ -2944,6 +2944,7 @@ impl crate::out::drawlist::Renderer for Gfx {
     fn set_font(&mut self, font: Option<&str>) {
         self.font = font.map(str::to_owned);
         self.text = None;
+        crate::ui::text::set_font(font);
         self.set_scene_font();
     }
 

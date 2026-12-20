@@ -10,10 +10,10 @@
 - Drawing is visually identical; every remaining draw-log difference is in an accepted class
   ([parity/README.md](parity/README.md)).
 - Platform: native 64-bit Linux (Wayland, with Vulkan/OpenGL through `wgpu`), built locally from source with
-  `cargo build --release`; there is no packaged binary release or installer; player guide in
-  [PLAYING.md](PLAYING.md).
+  `cargo build --release`, with a headless `verify` / rootless `~/.local` `install` CLI and direct game launch;
+  player guide in [PLAYING.md](PLAYING.md).
 - Input: keyboard and pure-Rust Linux gamepads (`/dev/input/js*`).
-- Launcher with every port setting (egui); English is the only bundled launcher text table.
+- In-game `F1` port menu (`SceneRenderer`); English is the only bundled UI text table.
 - Translated game text: original Japanese plus local presentation packs selected with `game_text`
   ([arch/I18N.md](arch/I18N.md)).
 - Optional repacked game data (`.pak`, Vorbis BGM) for smaller local packages
@@ -29,7 +29,7 @@
 - Draw-log-only differences that are invisible on screen and accepted ([PARITY_POLICY.md](PARITY_POLICY.md)):
   sub-pixel float rounding of orbit stars, particles and glyph snapping; the frame on which a loader finishes; the
   host FPS digits; the HUD repaints the whole side panel instead of only the changed rows.
-- Port-only additions (launcher, port settings, port menu, presentation packs) are not part of the original.
+- Port-only additions (CLI/installer, port settings, port menu, presentation packs) are not part of the original.
 
 ## Next
 

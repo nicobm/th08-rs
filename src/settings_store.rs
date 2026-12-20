@@ -148,10 +148,6 @@ impl Row {
         }
         changed
     }
-
-    pub(crate) fn error(&self) -> Option<String> {
-        (!self.value.is_unset()).then(|| self.e.check(&self.value.text()).err())?
-    }
 }
 
 // The values an Enum row offers: the unset value first when the entry has no default, then the table's
@@ -261,16 +257,6 @@ impl SettingsStore {
             dev,
             live: false,
             bundled: s.origin("game_dir") == Origin::Bundled,
-        }
-    }
-
-    // Writes port.cfg even with no row edited: it also drops the developer keys the file holds.
-    pub(crate) fn write_all(&self) {
-        let changes = self.changes();
-        if !changes.is_empty() || self.dirs.config.is_some() {
-            let c: Vec<(&str, Option<&str>)> =
-                changes.iter().map(|(k, v)| (*k, v.as_deref())).collect();
-            settings::write_port_cfg(&self.dirs, &c);
         }
     }
 
@@ -403,10 +389,6 @@ impl SettingsStore {
         self.rows.iter_mut().find(|r| r.e.key == key).unwrap()
     }
 
-    pub(crate) fn game_dir(&self) -> String {
-        self.row("game_dir").value.text()
-    }
-
     // The final settings: unchanged rows keep their origin, edited ones come from the port menu.
     pub fn settings(&self) -> Settings {
         let values: Vec<(&'static Entry, String, Origin)> = self
@@ -435,20 +417,5 @@ impl SettingsStore {
                 (r.e.key, keep.then(|| saved_text(r)))
             })
             .collect()
-    }
-
-    // Active Cheats rows as edited on screen (keys).
-    pub(crate) fn active_cheats(&self) -> Vec<&'static str> {
-        self.rows
-            .iter()
-            .filter(|r| r.e.group == Group::Cheats && r.value != r.default_value())
-            .map(|r| r.e.key)
-            .collect()
-    }
-
-    pub(crate) fn reset(&mut self) {
-        for r in self.rows.iter_mut().filter(|r| r.e.key != "game_dir") {
-            r.set(r.default_value());
-        }
     }
 }

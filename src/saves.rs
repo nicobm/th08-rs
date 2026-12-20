@@ -6,7 +6,7 @@ use crate::core::host::LocalTime;
 
 pub const MANIFEST: &str = "manifest.json";
 pub const FORMAT: u64 = 1;
-// Largest zip the launchers read for an import.
+// Largest zip read for a save archive import.
 pub const MAX_ZIP: u64 = 256 << 20;
 const MAX_TOTAL: u64 = 256 << 20;
 const MAX_REPLAYS: usize = 2000;

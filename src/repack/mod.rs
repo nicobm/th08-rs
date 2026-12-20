@@ -3,6 +3,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub mod bgm;
+#[cfg(feature = "zstd-encode")]
 pub mod content;
 
 #[derive(Debug, thiserror::Error)]

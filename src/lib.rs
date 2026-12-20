@@ -9,6 +9,7 @@ pub mod crashlog;
 pub mod formats;
 pub mod i18n;
 pub mod icon;
+pub mod installer;
 pub mod joystick;
 pub mod menu_model;
 pub mod nowplaying;

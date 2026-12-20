@@ -147,7 +147,7 @@ type Setter = fn(&mut Settings, &str) -> Result<(), String>;
 // One setting: `key` is the port.cfg key and the `--key` flag (`-` or `_`); `env` the env var; the lower-case name
 // without `TH08_` is retained as a CLI alias (the former web URL parameter name). `default` is the value text
 // ("" = unset). `label`, `summary`, `unit`, `words`, `audience`, `platforms` and `persist` are settings-screen metadata
-// (consumed by the egui launcher).
+// (used by the port menu and CLI help).
 pub struct Entry {
     pub key: &'static str,
     pub env: &'static str,
@@ -2198,7 +2198,7 @@ impl Settings {
         Ok(s)
     }
 
-    // Defaults, then each (entry, value text, origin); used by the launcher screen after Play.
+    // Defaults, then each (entry, value text, origin); used by the port menu when saving edits.
     pub fn from_values<'a>(
         dirs: PlatformDirs,
         values: impl IntoIterator<Item = (&'static Entry, &'a str, Origin)>,
@@ -2313,8 +2313,7 @@ impl Settings {
         Box::new(crate::platform::ToolHost::new(self.storage()))
     }
 
-    // Scripted / headless runs of the th08 binary (screenshot, draw log, input script, anm viewer, slot test):
-    // never show the launcher.
+    // Scripted / headless runs of the th08 binary (screenshot, draw log, input script, anm viewer, slot test).
     pub fn is_tool_run(&self) -> bool {
         self.shot.is_some()
             || self.drawlog.is_some()
@@ -2990,7 +2989,7 @@ mod tests {
         let s = Settings::game_environment(dirs);
         assert_eq!(s.keys.binds[0], [KeyCode::KeyW, KeyCode::ArrowUp]);
         assert!(s.keys.binds[5].is_empty());
-        assert_eq!(s.keys.binds[4], [KeyCode::KeyZ]);
+        assert_eq!(s.keys.binds[4], [KeyCode::KeyJ, KeyCode::KeyZ]);
         assert_eq!(s.value("key_up"), Some("KeyW,ArrowUp"));
         assert!(Settings::default().keys == crate::platform::keymap::KeyMap::default());
         assert!(find("key_down").unwrap().check("KeyS,Numpad2").is_ok());

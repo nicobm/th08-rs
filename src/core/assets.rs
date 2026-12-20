@@ -14,7 +14,7 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 // A game data location (game directory).
 // Names are bare file names, matched case-insensitively.
 pub trait DataSource: MaybeSend {
-    // File names available (launcher folder check / file selection).
+    // File names available (game-folder check / file selection).
     fn names(&self) -> Vec<String>;
     // Whole file (`range` None) or `len` bytes at `off`.
     fn fetch<'a>(

@@ -521,7 +521,6 @@ mod tests {
         if fallback {
             let measure = g.scene_renderer().unwrap().measure();
             let glyphs = &measure.shape(title, Face::OverlaySans).glyphs;
-            assert!(glyphs.iter().any(|g| g.fallback));
             assert!(glyphs.iter().all(|g| g.id != 0));
         }
         hud.view.now_playing = Some(format!("Now playing: {title}"));

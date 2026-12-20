@@ -5,6 +5,7 @@ pub mod drawlog;
 pub mod drawreport;
 pub mod packcheck;
 pub mod session;
+#[cfg(feature = "xz-tools")]
 pub mod xz;
 
 /// A count or index as a trace column (i64); exactly `as i64`.

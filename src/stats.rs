@@ -433,7 +433,7 @@ pub fn append(path: &Path, events: &[Event], t: u64) -> std::io::Result<()> {
     f.write_all(buf.as_bytes())
 }
 
-// Whatever drops the game (window close, back to the launcher) ends the run.
+// Whatever drops the game (window close, quit) ends the run.
 impl Drop for Log {
     fn drop(&mut self) {
         self.finish();

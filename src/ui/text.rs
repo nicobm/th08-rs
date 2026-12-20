@@ -4,7 +4,7 @@ use crate::ui::wrap::{latin_dots, pieces};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::sync::OnceLock;
+use std::sync::Mutex;
 use swash::FontRef;
 use swash::shape::ShapeContext;
 use swash::text::{Codepoint, Script};
@@ -64,6 +64,31 @@ pub struct Shaped {
 
 const SHAPE_CACHE: usize = 4096;
 
+static CONFIGURED_FONT: Mutex<Option<String>> = Mutex::new(None);
+static SYSTEM_CACHE: Mutex<Option<(Option<String>, Option<&'static [u8]>)>> = Mutex::new(None);
+
+pub(crate) fn set_font(font: Option<&str>) {
+    let normalized = font.filter(|p| !p.is_empty()).map(str::to_owned);
+    let mut cfg = CONFIGURED_FONT
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if *cfg != normalized {
+        *cfg = normalized;
+        let mut cache = SYSTEM_CACHE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *cache = None;
+    }
+}
+
+fn configured_font_key() -> Option<String> {
+    let cfg = CONFIGURED_FONT
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone();
+    cfg.or_else(|| std::env::var("TH08_FONT").ok().filter(|v| !v.is_empty()))
+}
+
 fn font_data(face: Face) -> Option<&'static [u8]> {
     let bundled = match face {
         Face::Serif => SERIF_FONT,
@@ -72,15 +97,26 @@ fn font_data(face: Face) -> Option<&'static [u8]> {
     if !bundled.is_empty() {
         return Some(bundled);
     }
-    static SYSTEM: OnceLock<Option<&'static [u8]>> = OnceLock::new();
-    *SYSTEM.get_or_init(|| {
-        let configured = std::env::var("TH08_FONT").ok();
-        let data = crate::render::text::system_font(configured.as_deref());
-        if data.is_none() {
-            log::warn!("no system UI font found (set TH08_FONT); UI text stays blank");
+    let key = configured_font_key();
+    {
+        let cache = SYSTEM_CACHE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some((cached_key, data)) = &*cache
+            && *cached_key == key
+        {
+            return *data;
         }
-        data
-    })
+    }
+    let data = crate::render::text::system_font(key.as_deref());
+    if data.is_none() {
+        log::warn!("no system UI font found (set TH08_FONT); UI text stays blank");
+    }
+    let mut cache = SYSTEM_CACHE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    *cache = Some((key, data));
+    data
 }
 
 // The bundled UI font, or the first readable system CJK font (`TH08_FONT`, then `FONT_PATHS`).
@@ -127,7 +163,9 @@ impl Shaper {
 
     pub(crate) fn set_fallback(&mut self, data: Option<&'static [u8]>) {
         self.fallback = data.and_then(|data| FontRef::from_index(data, 0));
-        self.cache.get_mut().runs[Face::OverlaySans as usize].clear();
+        for map in &mut self.cache.get_mut().runs {
+            map.clear();
+        }
     }
 
     pub(crate) fn fallback(&self) -> Option<FontRef<'static>> {
@@ -333,6 +371,21 @@ mod tests {
             s.shape("Quit…", Face::Serif).glyphs.len(),
             s.shape("Quit...", Face::Serif).glyphs.len()
         );
+    }
+
+    #[test]
+    fn set_font_propagates_to_ui_font_and_clears_when_unset() {
+        let existing = crate::render::text::FONT_PATHS
+            .iter()
+            .copied()
+            .find(|p| std::path::Path::new(p).is_file());
+        let Some(path) = existing else {
+            return;
+        };
+        set_font(Some(path));
+        assert_eq!(configured_font_key().as_deref(), Some(path));
+        assert!(font(Face::Serif).is_some());
+        set_font(None);
     }
 
     #[test]

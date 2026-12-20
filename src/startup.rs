@@ -3,6 +3,7 @@
 use crate::i18n::Lang;
 use crate::settings;
 use crate::settings::{Origin, Settings};
+use std::fs;
 use std::path::{Path, PathBuf};
 
 pub fn version_line() -> String {
@@ -63,54 +64,63 @@ fn bundled_game_dir() -> Option<PathBuf> {
         .find(|d| is_game_dir(d))
 }
 
-#[derive(Debug, PartialEq)]
-enum Choice {
-    Configured(PathBuf),
-    Bundled(PathBuf),
-    // Folder given on the command line / TH08_DIR without th08.dat.
-    Invalid(String),
-    Ask,
+fn canonical_game_dir(path: &Path, label: &str) -> Result<PathBuf, String> {
+    if !is_game_dir(path) {
+        return Err(format!(
+            "{label} {}: no th08.dat or th08.pak in this folder",
+            path.display()
+        ));
+    }
+    fs::canonicalize(path)
+        .map_err(|e| format!("cannot resolve {label} {}: {e}", path.display()))
 }
 
-// Lookup order: valid CLI / env / port.cfg folder; invalid CLI/env folder is an error; bundled folder (a package's
-// own data beats the port.cfg folder shared by every build); valid port.cfg folder; no folder.
-fn choose_game_dir(s: &Settings, bundled: impl FnOnce() -> Option<PathBuf>) -> Choice {
-    let mut bundled = Some(bundled);
-    if s.origin("game_dir") <= Origin::PortCfg
-        && let Some(d) = bundled.take().and_then(|f| f())
+/// Resolve the folder to run directly, without any chooser.  The order is:
+/// explicit `--assets`, `TH08_ASSETS_DIR`, an explicitly configured
+/// `TH08_DIR`/CLI folder, installed `$XDG_DATA_HOME/th08-rs`, a bundled folder,
+/// `port.cfg`, and finally the current directory.  Explicit configuration keeps
+/// its established precedence over the installed default.  The returned path is
+/// canonical.
+pub fn resolve_game_dir(s: &Settings, explicit: Option<&Path>) -> Result<PathBuf, String> {
+    if let Some(dir) = explicit {
+        return canonical_game_dir(dir, "assets directory");
+    }
+    if let Some(dir) = std::env::var_os("TH08_ASSETS_DIR").filter(|v| !v.is_empty()) {
+        return canonical_game_dir(Path::new(&dir), "TH08_ASSETS_DIR");
+    }
+    // An explicit setting (CLI or environment) beats a bundled folder.  A port.cfg entry, on
+    // the other hand, has always been overridden by a package's own bundled folder.  It also
+    // beats a previously installed copy in the XDG data directory.
+    if let Some(dir) = &s.game_dir
+        && s.origin("game_dir") > Origin::PortCfg
     {
-        return Choice::Bundled(d);
+        return canonical_game_dir(dir, "configured game directory");
     }
-    if let Some(d) = &s.game_dir {
-        if is_game_dir(d) {
-            return Choice::Configured(d.clone());
+    if let Some(dir) = crate::installer::installed_data_dir() {
+        return canonical_game_dir(&dir, "installed assets directory");
+    }
+    if let Some(dir) = bundled_game_dir() {
+        log::info!("bundled game folder: {}", dir.display());
+        return canonical_game_dir(&dir, "bundled game directory");
+    }
+    if let Some(dir) = &s.game_dir {
+        if is_game_dir(dir) {
+            return canonical_game_dir(dir, "configured game directory");
         }
-        let msg = format!("{}: no th08.dat or th08.pak in this folder", d.display());
-        if s.origin("game_dir") > Origin::PortCfg {
-            return Choice::Invalid(msg);
-        }
-        log::warn!("port.cfg {msg}");
+        log::warn!(
+            "{}: no th08.dat or th08.pak in this folder",
+            dir.display()
+        );
     }
-    match bundled.and_then(|f| f()) {
-        Some(d) => Choice::Bundled(d),
-        None => Choice::Ask,
+    if let Ok(cwd) = std::env::current_dir()
+        && is_game_dir(&cwd)
+    {
+        return canonical_game_dir(&cwd, "current directory");
     }
-}
-
-// The game folder to run; Err = the folder given on the command line / TH08_DIR is invalid or none was found.
-pub fn resolve_game_dir(s: &Settings) -> Result<PathBuf, String> {
-    match choose_game_dir(s, bundled_game_dir) {
-        Choice::Configured(d) => Ok(d),
-        Choice::Bundled(d) => {
-            log::info!("bundled game folder: {}", d.display());
-            Ok(d)
-        }
-        Choice::Invalid(msg) => Err(msg),
-        Choice::Ask => Err(
-            "no game folder configured (pass a folder containing th08.dat or th08.pak, or set TH08_DIR)"
-                .to_owned(),
-        ),
-    }
+    Err(
+        "no game assets found (need th08.dat or th08.pak; thbgm.dat/thbgm.pak is optional)"
+            .to_owned(),
+    )
 }
 
 // "Cheats on: …; no saves" for the active Cheats rows (keys), None when there are none.

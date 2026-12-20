@@ -950,9 +950,9 @@ mod tests {
         assert_ne!(volume(&m), v);
         let sound = m.tab();
         nav(&mut m, Nav::Up);
-        nav(&mut m, Nav::Left);
-        assert_eq!((m.tab(), m.cursor()), (sound - 1, Cursor::Tabs));
         nav(&mut m, Nav::Right);
+        assert_eq!((m.tab(), m.cursor()), (sound + 1, Cursor::Tabs));
+        nav(&mut m, Nav::Left);
         assert_eq!((m.tab(), m.cursor()), (sound, Cursor::Tabs));
     }
 

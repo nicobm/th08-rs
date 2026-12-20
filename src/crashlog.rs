@@ -18,6 +18,8 @@ struct State {
     written: u64,
     tail: VecDeque<String>,
     saves: SaveQueue,
+    #[cfg(test)]
+    panic_owner: Option<std::thread::ThreadId>,
 }
 
 // Save failures not shown yet: at most a few, oldest first, one per file.
@@ -42,6 +44,8 @@ static STATE: Mutex<State> = Mutex::new(State {
     written: 0,
     tail: VecDeque::new(),
     saves: SaveQueue(VecDeque::new()),
+    #[cfg(test)]
+    panic_owner: None,
 });
 
 // Nothing panics while the lock is held (lines are formatted before), so a poisoned lock is still consistent.
@@ -122,7 +126,13 @@ pub fn install_panic_hook() {
     let prev = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         let bt = std::backtrace::Backtrace::force_capture();
-        report("panic", &info.to_string(), Some(&bt.to_string()));
+        #[cfg(test)]
+        let mine = state().panic_owner == Some(std::thread::current().id());
+        #[cfg(not(test))]
+        let mine = true;
+        if mine {
+            report("panic", &info.to_string(), Some(&bt.to_string()));
+        }
         prev(info);
     }));
 }
@@ -242,7 +252,21 @@ mod tests {
 
     #[test]
     fn log_file_and_report() {
-        let dir = std::env::temp_dir().join(format!("th08-crashlog-{}", std::process::id()));
+        struct Guard;
+        impl Drop for Guard {
+            fn drop(&mut self) {
+                state().panic_owner = None;
+                set_dir(None);
+            }
+        }
+        let dir = std::env::temp_dir().join(format!(
+            "th08-crashlog-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let _guard = Guard;
+        state().panic_owner = Some(std::thread::current().id());
         set_dir(Some(&dir));
         record("2026 WARN x: first");
         let path = report("start-up failure", "no adapter", None).unwrap();
@@ -260,7 +284,7 @@ mod tests {
         drop(std::panic::take_hook());
         let text = last_error(&dir).unwrap();
         assert!(text.contains("panic:\n") && text.contains("boom") && text.contains("backtrace:"));
-        set_dir(None);
+        drop(_guard);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

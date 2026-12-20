@@ -1771,17 +1771,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "oxisound"
-version = "0.2.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4c0a3b3a6d4ae2ec270fdf82ecc101ab19fb98eebcec0da1fa6eda9d5fb06ea3"
-dependencies = [
- "log",
- "oxisound-core",
- "oxisound-pulse",
-]
-
-[[package]]
 name = "oxisound-core"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2532,7 +2521,8 @@ dependencies = [
  "libm",
  "log",
  "midly",
- "oxisound",
+ "oxisound-core",
+ "oxisound-pulse",
  "pollster 1.0.1",
  "rfd",
  "rustysynth",

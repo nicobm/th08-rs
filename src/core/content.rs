@@ -80,7 +80,7 @@ pub const CONTENT_PACK: &str = "th08.pak";
 // A game folder / bundle holds one of these (any letter case), the pack first.
 pub const CONTENT_FILES: [&str; 2] = [CONTENT_PACK, "th08.dat"];
 
-// Whether `names` hold game content (th08.pak or th08.dat), as the launchers' folder checks ask.
+// Whether `names` hold game content (th08.pak or th08.dat).
 pub fn has_content<S: AsRef<str>>(names: &[S]) -> bool {
     names.iter().any(|n| {
         CONTENT_FILES

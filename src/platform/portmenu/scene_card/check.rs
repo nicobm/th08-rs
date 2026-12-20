@@ -40,6 +40,7 @@ pub struct Rig {
 
 impl Rig {
     pub fn new(s: &Settings, size: (u32, u32), safe: SafeArea, shot: &Shot) -> Self {
+        crate::ui::text::set_font(s.font.as_deref());
         let lay = window_layout(
             safe,
             size,
@@ -59,6 +60,8 @@ impl Rig {
             shaper: Shaper::new(),
             pointer: pointer::Pointer::default(),
         };
+        rig.shaper
+            .set_fallback(crate::render::text::system_font(s.font.as_deref()));
         rig.model.set_context(rig.state().context());
         if let Some(tab) = shot.settings {
             rig.model.open_settings(tab);

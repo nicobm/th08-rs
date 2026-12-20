@@ -230,6 +230,7 @@ impl ApplicationHandler<UserEvent> for App {
                 Ok(g) => g,
                 Err(e) => return failed(e).await,
             };
+            crate::out::drawlist::Renderer::set_font(&mut g, s.font.as_deref());
             // A suspend while the device was being made leaves no usable surface until `fix_surface` in `Ready`.
             if surface_gen.load(Ordering::Relaxed) == start_gen {
                 g.safe = crate::platform::safearea::read(&window, s.screen_margin);

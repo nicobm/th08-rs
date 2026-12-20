@@ -177,6 +177,7 @@ mod native {
         }
 
         // Recorded trace rows from the first main-menu row on.
+        #[cfg(feature = "xz-tools")]
         pub fn recorded(&self) -> anyhow::Result<Vec<Row>> {
             let text = crate::tools::xz::read_to_string(&self.dir.join("trace.txt.xz"))?;
             let rows = parse_trace(&text);
@@ -284,12 +285,14 @@ mod tests {
     use super::*;
 
     // Leading identical trace rows per session (raise as divergences get fixed).
+    #[cfg(feature = "xz-tools")]
     const MIN_LEADING: [(&str, usize); 3] = [
         ("selftest1", 1922),
         ("golden", 25_634),
         ("fullrun_noclip", 124_707),
     ];
 
+    #[cfg(feature = "xz-tools")]
     fn session_dir(name: &str) -> Option<std::path::PathBuf> {
         match name {
             "golden" | "fullrun_noclip" => crate::testkit::private_session(name),
@@ -374,6 +377,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "xz-tools")]
     fn session_sync() {
         let Some(dir) = crate::testkit::need(crate::settings::test_game_dir(), crate::testkit::NO_DATA)
         else {
@@ -439,6 +443,7 @@ mod tests {
 
     // Smoke test: the whole 124 705-frame noclip run (stages 1–6, ending) without panics or hangs (~12 s release).
     #[test]
+    #[cfg(feature = "xz-tools")]
     fn fullrun_smoke() {
         let Some(dir) = crate::testkit::need(crate::settings::test_game_dir(), crate::testkit::NO_DATA)
         else {

@@ -558,7 +558,7 @@ impl<'a, 'b> Card<'a, 'b> {
         };
         let left = Rect::new(r.x, r.y, cell, button_h);
         let mut right = Rect::new(r.x + r.w - cell, r.y, cell, button_h);
-        let mid = Rect::new(r.x + cell, r.y, (r.w - cell * 2.0).max(1.0), button_h);
+        let mid = Rect::new(r.x + cell, r.y, (r.w - cell * 2.0).max(0.0), button_h);
         match control {
             Control::None => return,
             Control::Choices {
@@ -609,7 +609,7 @@ impl<'a, 'b> Card<'a, 'b> {
                             ..mid
                         },
                         Rect::new(
-                            mid.x + mid.w - num_w,
+                            mid.x + mid.w - num_w + if settings { cell } else { 0.0 },
                             mid.y,
                             num_w,
                             mid.h,
@@ -626,7 +626,7 @@ impl<'a, 'b> Card<'a, 'b> {
                     ink(HI),
                     Align::Center,
                 );
-                if active {
+                if active && track.w > 0.0 {
                     let height = track.h.max(self.ty.tap);
                     s.hit(
                         Rect {
@@ -641,7 +641,7 @@ impl<'a, 'b> Card<'a, 'b> {
         }
         arrow(s, left, Dir::Left);
         arrow(s, right, Dir::Right);
-        if active {
+        if active && cell > 0.0 {
             s.hit(left, base | LESS);
             s.hit(right, base | MORE);
         }

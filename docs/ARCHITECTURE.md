@@ -27,13 +27,13 @@ formats ─► out ─┬──────────────► render �
 | `src/out` | output types both sides write: `Recorder`, `DrawCmd` / `ResCmd` / `TextCmd`, `TexId`s, the draw log format (`drawfmt`), text keys (`textref`, `builtin`); `src/core` re-exports them under `core::*` | game state |
 | `src/core` | all game logic: `World`, the frame driver `Ctx`, every ported subsystem, the emits that turn state into draw commands, `fmath` | window, GPU, sound device, file system, clocks, threads |
 | `src/render` | `Gfx`: executes the `DrawCmd` / `ResCmd` lists on wgpu; text rasterising and translated text (`textdb`); port-menu renderer | game state |
-| `src/audio` | `Audio`: executes the core's `SoundCmd`s on pure-Rust `oxisound-pulse`; WAV BGM from `thbgm.dat`, MIDI sequencer and synth | game state |
+| `src/audio` | `Audio`: executes the core's `SoundCmd`s on pure-Rust `oxisound-core` + `oxisound-pulse`; WAV BGM from `thbgm.dat`, MIDI sequencer and synth | game state |
 | `src/repack` | `th08.pak` / `thbgm.pak` from the `.dat` files | logic |
 | `src/replay` | sessions and demos played on `core` alone (`MemHost`, no render / audio), per-row trace hashes | — |
 | `tools/lib` | trace, draw-log and comparison helpers behind the tool binaries | — |
 | `src/ui` | port-menu scenes, text shaping, atlas and batching, with no GPU types | GPU |
-| app modules in `src/` | winit window and event loop, launcher, settings, `Host` implementation, data sources, pacer, input, port menu and overlays | logic |
-| `src/bin/`, `tools/bin/` | `th08` plus the 16 replay, viewer, repack, screenshot and comparison tools (see [`tools/README.md`](../tools/README.md)) | — |
+| app modules in `src/` | winit window and event loop, direct startup & rootless installer, settings, `Host` implementation, data sources, pacer, input, port menu and overlays | logic |
+| `src/bin/`, `tools/bin/` | `th08` plus the 14 replay, viewer, repack, screenshot and comparison tools (see [`tools/README.md`](../tools/README.md)) | — |
 | `tools/testkit.rs` | test support: tests that need game data or a GPU print `skipped: <test>: <why>`, or fail under `TH08_REQUIRE_DATA=1` | everything else |
 
 ## One frame
@@ -57,8 +57,8 @@ original.
   and `th08-replay` use `MemHost`.
 - **Game data** (`src/core/assets.rs` traits, `src/sources.rs`): a game folder supplying `.dat` or the repacked
   `.pak` ([arch/ASSETS_FORMAT.md](arch/ASSETS_FORMAT.md)).
-- **Settings** (`src/settings.rs`): one typed table, command line > env > `port.cfg` > defaults; the launcher and
-  port menu display its rows. The core gets only `CoreConfig`. A `live` row reaches the held game only through
+- **Settings** (`src/settings.rs`): one typed table, command line > env > `port.cfg` > defaults; the port menu and
+  CLI help display its rows. The core gets only `CoreConfig`. A `live` row reaches the held game only through
   `app::apply_live` (or where the app reads `Running.settings`).
 - **Renderer and port overlays**: the core owns the renderer as `Ctx.renderer: Box<dyn Renderer>` (handed in
   through `Io`); the app gets its `Gfx` back by a downcast (`gfx(&mut ctx)` in `src/app.rs`) to set blit options
@@ -77,10 +77,8 @@ original.
   report their skips unless `TH08_REQUIRE_DATA=1`.
 - Pixels: `hirescmp --scale 1 --save` / `--ref` compares the 640×480 frames of two builds; the renderer tests check
   that blit options stay out of the frame and that render scale k averages down to 1×.
-- `session` on `specs/data/sessions/*` and `demosync 0..3`: port against the original's own traces (recipe in
-  [CONTRIBUTING](../CONTRIBUTING.md#changing-game-logic)).
+- `session` on `specs/data/sessions/*` and `demosync 0..3`: port against the original's own traces (requires `--features xz-tools` for `.xz` traces and draw logs).
 - `drawrun` writes draw logs or draw hashes from the recorded draw commands, without needing GPU pixels.
 - `th08-replay` plays a recorded session or demo on the core alone and prints per-row trace hashes, for comparing a
   run against a saved trace.
-- The available verification commands and what each change needs are in
-  [CONTRIBUTING.md](../CONTRIBUTING.md#checks).
+- The available verification commands and audit status are recorded in [AUDIT.md](AUDIT.md).

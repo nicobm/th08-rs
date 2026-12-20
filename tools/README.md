@@ -15,22 +15,20 @@ This directory holds `bin/`, `lib/`, [`testkit.rs`](testkit.rs), an integration 
 
 | Bin | Who | What |
 |---|---|---|
-| `th08` | all | Game and launcher entry point; also exposes the tool and headless switches from `Settings` |
+| `th08` | all | Direct game entry point, rootless `install`/`verify` CLI, and `Settings` headless switches |
 | `th08-replay` | all | Plays a recorded session or demo headless on the core alone and prints per-row trace hashes |
-| `session` | data | Replays a recorded original session headless and compares its trace (and draw log, when present) |
+| `session` | data | Replays a recorded original session headless and compares its trace and draw log (`--features xz-tools`) |
 | `demosync` | data | Attract demo 0–3 against `specs/data/demo<N>_trace.txt`; `rng-frame` lists that frame's RNG call sites |
-| `drawrun` | data | Headless run that writes a draw log, or draw hashes, for a menu script or attract demo |
-| `drawdiff` | all | Per-frame diff of two draw logs; writes HTML with renders of both |
+| `drawrun` | data | Headless run that writes a draw log, or draw hashes, for a menu script or attract demo (`--features xz-tools`) |
+| `drawdiff` | all | Per-frame diff of two draw logs; writes HTML with renders of both (`--features xz-tools`) |
 | `hirescmp` | data + GPU | Renders a session or demo at scale 1 and k, or `--save` / `--ref` frames of two builds, and compares pixels |
 | `replayvideo` | data + GPU | Renders a replay or demo to video (ffmpeg), or to PNG and WAV |
-| `launchershot` | all | Renders the launcher screen offscreen to a PNG (`--safe` simulates device safe-area insets) |
 | `portmenushot` | data + GPU | Renders the in-game port menu over a game frame to a PNG |
-| `uishots` | all (+ GPU for PNGs) | Screenshot matrix and `uicheck` layout check over a fixture save or game folder; `OUT_DIR` also writes PNGs, `index.html` and contact sheets |
 | `anmview` | data | Dumps ANM textures to PNG with sprite rects; `--dis` prints the scripts |
 | `eclview` | data | Disassembles an `.ecl` file; `-o` adds the decoded `ecl::Op` |
 | `stdview` | data | Prints an `.std` file: header, objects, quads, instances and script |
 | `datdump` | data | Extracts every `th08.dat` entry |
-| `repack` | data | Builds `th08.pak` / `thbgm.pak`; `--table` writes the core's vanilla sha256 table |
+| `repack` | data | Builds `th08.pak` / `thbgm.pak`; `--table` writes the core's vanilla sha256 table (`--features zstd-encode`) |
 | `pack-check` | all | Checks missing glyphs, per-site overflow and unknown keys of a presentation pack |
 
 The `th08` binary's settings/CLI is generated from the typed table in [`src/settings.rs`](../src/settings.rs); no

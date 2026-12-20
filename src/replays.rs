@@ -233,7 +233,7 @@ pub fn stage_key(stage: usize) -> Option<&'static str> {
     enum_value("stage", stage)
 }
 
-// The launcher word of an enum setting's value, or `?n` for a value out of range.
+// The display word of an enum setting's value, or `?n` for a value out of range.
 fn word(lang: Lang, key: &str, v: Option<&'static str>, n: usize) -> String {
     v.and_then(|v| settings::find(key).and_then(|e| i18n::word(lang, e, v)))
         .map_or_else(|| format!("?{n}"), String::from)

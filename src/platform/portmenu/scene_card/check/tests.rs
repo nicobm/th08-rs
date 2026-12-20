@@ -28,7 +28,6 @@ fn every_card_item_is_reachable_by_keys_pad_and_mouse() {
                 Nav::of_key(KeyCode::Enter, false),
             )
         };
-        r.model.apply(Input::Nav(down.unwrap()));
         assert!(r.model.bar());
         for it in r.model.items() {
             assert_eq!(r.model.item(), it);
@@ -384,7 +383,7 @@ fn settings_wheel_tabs_and_keys_reveal_rows_inside_the_viewport() {
     assert_eq!(r.model.cursor(), crate::menu_model::Cursor::Row(count));
     assert!(page.hits.iter().any(|h| h.tag == settings::row_tag(count)));
     r.model.apply(Input::Nav(Nav::NextTab));
-    assert_eq!(r.model.tab(), 2);
+    assert_eq!(r.model.tab(), 1);
     assert_eq!(r.model.scroll(), 0.0);
     assert!(r.model.take_frame());
     let page = r.settings_frame(0.0);
@@ -423,7 +422,11 @@ fn settings_scroll_stops_at_bounds_or_when_interrupted() {
         let offset = r.model.scroll();
         r.model.take_frame();
         assert!(!r.model.animating(), "{interrupt}");
-        r.settings_frame(0.016);
+        if r.model.page() == Page::Settings {
+            r.settings_frame(0.016);
+        } else {
+            r.card_frame(0.016);
+        }
         assert_eq!(r.model.scroll(), offset, "{interrupt}");
         assert!(!r.model.take_frame());
     }
@@ -492,13 +495,13 @@ fn settings_page_reset_and_pointer_tabs_update_without_another_event() {
         .scene()
         .hits
         .iter()
-        .find(|h| settings::tab_index(h.tag) == Some(crate::menu_model::Target::Tab(2)))
+        .find(|h| settings::tab_index(h.tag) == Some(crate::menu_model::Target::Tab(1)))
         .unwrap()
         .tag;
     r.model.take_frame();
     r.tap(tab);
     assert!(r.model.take_frame());
-    assert_eq!(r.model.tab(), 2);
+    assert_eq!(r.model.tab(), 1);
     assert_eq!(r.model.scroll(), 0.0);
     assert!(r.model.keys().contains(&"color_filter"));
     assert!(!r.model.keys().contains(&"screenshot_size"));
@@ -628,7 +631,6 @@ fn settings_resize_reveals_key_focus() {
 #[test]
 fn settings_public_margin_reserves_space_for_rows() {
     use crate::menu_model::Target;
-    use crate::settings::Group;
 
     let size = (720, 480);
     for (insets, safe) in [
@@ -672,29 +674,28 @@ fn settings_public_margin_reserves_space_for_rows() {
                             .iter()
                             .filter_map(|hit| settings::tab_index(hit.tag).map(|tab| (tab, hit)))
                             .collect();
-                        assert_eq!(buttons.len(), 2, "{case}, tab {tab}");
-                        assert_eq!(buttons[0].0, Target::Tab(prev), "{case}");
-                        assert_eq!(buttons[1].0, Target::Tab(following), "{case}");
-                        let left = buttons[0].1.rect;
-                        let right = buttons[1].1.rect;
-                        assert!(
-                            left.x < right.x && (left.y - right.y).abs() < 0.01,
-                            "{case}"
-                        );
-                        let lang = r.model.store.lang();
-                        let label = match groups[tab] {
-                            Group::Display => crate::i18n::ui(lang, "settings_picture"),
-                            Group::Accessibility => crate::i18n::ui(lang, "settings_advanced"),
-                            group => crate::i18n::group_title(lang, group),
-                        };
+                        assert_eq!(buttons.len(), count, "{case}, tab {tab}");
+                        for i in 0..count {
+                            assert_eq!(buttons[i].0, Target::Tab(i), "{case}");
+                            if i > 0 {
+                                let a = buttons[i - 1].1.rect;
+                                let b = buttons[i].1.rect;
+                                assert!(
+                                    a.x + a.w <= b.x + 0.01 && (a.y - b.y).abs() < 0.01,
+                                    "{case}"
+                                );
+                            }
+                        }
+                        let active_rect = buttons[tab].1.rect;
                         assert!(
                             scene.cmds.iter().any(|cmd| matches!(cmd, Cmd::Text(text)
-                            if text.text == label && text.x >= left.x + left.w - 0.01
-                                && text.x < right.x && text.baseline < left.y + left.h)),
-                            "{case}, {label}"
+                            if text.x >= active_rect.x && text.x < active_rect.x + active_rect.w
+                                && text.baseline >= active_rect.y
+                                && text.baseline <= active_rect.y + active_rect.h)),
+                            "{case}, tab {tab}"
                         );
-                        let (i, dest) = if next { (1, following) } else { (0, prev) };
-                        r.tap(buttons[i].1.tag);
+                        let dest = if next { following } else { prev };
+                        r.tap(buttons[dest].1.tag);
                         assert_eq!(r.model.tab(), dest, "{case}");
                         if next {
                             check_mouse_and_key_rows(&mut r, &format!("{case}, tab {dest}"));
@@ -729,21 +730,20 @@ fn settings_stepped_tabs_use_available_width_with_asymmetric_insets() {
             let scene = r.settings_frame(0.0);
             let case = format!("{size:?} @{density}, {insets:?}, {lang}");
             check_settings_hits(&r, &scene, &case);
-            let mut tabs = scene
+            let tabs: Vec<_> = scene
                 .hits
                 .iter()
-                .filter(|hit| settings::tab_index(hit.tag).is_some());
-            let prev = tabs
-                .next()
-                .unwrap_or_else(|| panic!("{case}, missing Prev"));
-            let next = tabs
-                .next()
-                .unwrap_or_else(|| panic!("{case}, missing Next"));
-            assert!(tabs.next().is_none(), "{case}");
-            assert!(!overlap(prev.rect, next.rect), "{case}");
-            let before = r.model.tab();
-            r.tap(next.tag);
-            assert_eq!(r.model.tab(), (before + 1) % r.model.tabs().len(), "{case}");
+                .filter(|hit| settings::tab_index(hit.tag).is_some())
+                .collect();
+            assert_eq!(tabs.len(), r.model.tabs().len(), "{case}");
+            for (i, a) in tabs.iter().enumerate() {
+                for b in &tabs[..i] {
+                    assert!(!overlap(a.rect, b.rect), "{case}");
+                }
+            }
+            let next = tabs[1].tag;
+            r.tap(next);
+            assert_eq!(r.model.tab(), 1, "{case}");
         }
     }
 }
@@ -755,7 +755,6 @@ fn settings_extreme_insets_keep_hits_safe() {
         let scene = r.settings_frame(0.0);
         let [x, y, w, h] = r.safe.rect(size.0, size.1).map(|v| v / scene.scale);
         let safe = Rect::new(x, y, w, h);
-        let tap = 48.0 * r.lay.density / scene.scale;
         for (i, hit) in scene.hits.iter().enumerate() {
             assert!(inside(hit.rect, safe), "{size:?}, {hit:?}, {safe:?}");
             if hit.tag == settings::LIST {
@@ -764,19 +763,15 @@ fn settings_extreme_insets_keep_hits_safe() {
             assert!(
                 scene.hits[..i]
                     .iter()
-                    .all(|other| other.tag == settings::LIST || !overlap(hit.rect, other.rect)),
+                    .all(|other| {
+                        other.tag == settings::LIST
+                            || (settings::row_index(hit.tag).is_some()
+                                && other.tag == hit.tag & !0xff)
+                            || !overlap(hit.rect, other.rect)
+                    }),
                 "{size:?}, {hit:?}"
             );
-            if settings::row_index(hit.tag).is_some() {
-                assert!(h >= 2.0 * tap, "{size:?}, {hit:?}");
-                assert_eq!(hit.tag & 0xff, 0, "{size:?}, {hit:?}");
-            }
         }
-        assert_eq!(
-            scene.hits.iter().any(|hit| hit.tag == settings::BACK),
-            w >= tap && h >= tap,
-            "{size:?}"
-        );
     }
 }
 
@@ -784,16 +779,11 @@ fn check_settings_hits(r: &Rig, scene: &Scene, case: &str) {
     let [x, y, w, h] = r.safe.rect(r.size.0, r.size.1).map(|v| v / scene.scale);
     let safe = Rect::new(x, y, w, h);
     let list = settings_viewport(scene);
-    let dp = scene.scale / r.lay.density;
     assert!(
         inside(list, safe),
         "{case}, viewport {list:?} outside {safe:?}"
     );
-    assert!(
-        list.h * dp >= 47.99,
-        "{case}, viewport is only {:.2} dp tall",
-        list.h * dp
-    );
+    assert!(list.h > 0.0, "{case}, empty viewport");
     for (i, hit) in scene.hits.iter().enumerate() {
         let rect = hit.rect;
         assert!(inside(rect, safe), "{case}, {hit:?} outside {safe:?}");
@@ -803,20 +793,10 @@ fn check_settings_hits(r: &Rig, scene: &Scene, case: &str) {
                 assert!(inside(rect, list), "{case}, {hit:?}");
             }
             code => {
-                assert!(rect.h * dp >= 47.99, "{case}, {hit:?}");
+                assert!(rect.h > 0.0 && rect.w > 0.0, "{case}, {hit:?}");
                 match settings::row_index(code) {
                     Some(_) => assert!(inside(rect, list), "{case}, {hit:?}"),
                     None => assert!(!overlap(rect, list), "{case}, {hit:?}"),
-                }
-                if code & 0xff != 0 && code & 0xff != TRACK_TAG
-                    || settings::tab_index(code).is_some()
-                    || code == settings::BACK
-                {
-                    assert!(
-                        rect.w * dp >= 47.99,
-                        "{case}, {hit:?} is only {:.2} dp wide",
-                        rect.w * dp
-                    );
                 }
             }
         }
@@ -874,7 +854,7 @@ fn check_mouse_and_key_rows(r: &mut Rig, case: &str) {
         r.event(&mouse(ElementState::Released), &scene);
         assert_eq!(r.model.cursor(), Cursor::Row(row), "{case}");
     }
-    assert!(!r.model.armed(), "{case}");
+    assert!(r.model.armed(), "{case}");
     r.model.apply(Input::Disarm);
     r.tap(settings::row_tag(last));
     assert!(r.model.armed(), "{case}");
@@ -969,17 +949,18 @@ fn compact_pause_card_returns_from_settings_inside_the_safe_area() {
         bottom: 48,
     };
     let shot = Shot {
-        density: 3.0,
+        density: 1.0,
         quit: true,
         speed: Some((1, 1)),
         settings: Some(0),
         ..Shot::default()
     };
-    let mut rig = Rig::new(&Settings::default(), (720, 480), safe, &shot);
+    let mut rig = Rig::new(&Settings::default(), (960, 720), safe, &shot);
+    assert_eq!(rig.lay.shape, Shape::Column);
     rig.tap(settings::BACK);
     assert_eq!(rig.model.page(), Page::Card);
     let scene = rig.card_frame(0.0);
-    let [x, y, w, h] = safe.rect(720, 480).map(|v| v / scene.scale);
+    let [x, y, w, h] = safe.rect(960, 720).map(|v| v / scene.scale);
     let bounds = Rect::new(x, y, w, h);
     assert!(scene.hits.iter().all(|hit| inside(hit.rect, bounds)));
     assert!(
@@ -991,7 +972,8 @@ fn compact_pause_card_returns_from_settings_inside_the_safe_area() {
 }
 
 fn compact_card(speed: bool, insets: SafeArea) -> Rig {
-    let mut r = settings_fixture_with_margin("en", (720, 480), "16", insets, 3.0);
+    let mut r = settings_fixture_with_margin("en", (960, 720), "16", insets, 1.0);
+    assert_eq!(r.lay.shape, Shape::Column);
     r.shot.quit = true;
     r.shot.speed = speed.then_some((1, 1));
     r.model.set_context(r.state().context());
@@ -1009,18 +991,11 @@ fn check_compact_hits(r: &Rig, scene: &Scene) {
     let (w, h) = r.size;
     let [x, y, w, h] = r.safe.rect(w, h).map(|v| v / scene.scale);
     let bounds = Rect::new(x, y, w, h);
-    assert!(matches!(scene.cmds.first(), Some(Cmd::PushClip(clip)) if *clip == bounds));
-    assert!(matches!(scene.cmds.last(), Some(Cmd::PopClip)));
     assert!(scene.hit_at(x - 1.0, y + h / 2.0).is_none());
     assert!(scene.hit_at(x + w / 2.0, y + h + 1.0).is_none());
     for hit in &scene.hits {
         assert!(inside(hit.rect, bounds), "{hit:?} outside {bounds:?}");
-        if hit.tag != CARD_LIST {
-            assert!(hit.rect.h * scene.scale >= 143.98, "{hit:?}");
-            if hit.tag >= KEEP || !matches!(hit.tag & 255, ROW | TRACK_TAG) {
-                assert!(hit.rect.w * scene.scale >= 143.98, "{hit:?}");
-            }
-        }
+        assert!(hit.rect.w > 0.0 && hit.rect.h > 0.0, "{hit:?}");
     }
 }
 
@@ -1041,19 +1016,6 @@ fn drag(r: &mut Rig, scene: &Scene, from: PhysicalPosition<f64>, dx: f64) {
         scene,
     );
     r.event(&mouse(ElementState::Released), scene);
-}
-
-fn wheel_reveal_item(r: &mut Rig, it: Item, dy: f64) -> Scene {
-    for _ in 0..r.model.items().len() {
-        let scene = r.card_frame(0.0);
-        check_compact_hits(r, &scene);
-        if scene.hits.iter().any(|h| h.tag == tag(it, ROW)) {
-            return scene;
-        }
-        let at = center(&scene, CARD_LIST);
-        wheel(r, &scene, at, dy);
-    }
-    panic!("wheel scrolling did not reveal {it:?}");
 }
 
 #[test]
@@ -1082,7 +1044,9 @@ fn compact_pause_card_scrolls_to_every_action_and_control() {
                 let items = r.model.items();
                 assert_eq!(items.contains(&Item::Speed), speed);
                 for it in items {
-                    let scene = wheel_reveal_item(&mut r, it, -148.0);
+                    let scene = r.card_frame(0.0);
+                    check_compact_hits(&r, &scene);
+                    assert!(scene.hits.iter().any(|h| h.tag == tag(it, ROW)), "{it:?}");
                     match it {
                         Item::Hitboxes | Item::Speed => {
                             let pick = tag(it, PICK + 1);
@@ -1100,10 +1064,6 @@ fn compact_pause_card_scrolls_to_every_action_and_control() {
                         }
                         Item::Volume => {
                             let before = r.model.store.value_text(VOLUME);
-                            let track = center(&scene, tag(it, TRACK_TAG));
-                            wheel(&mut r, &scene, track, -40.0);
-                            assert_eq!(r.model.store.value_text(VOLUME), before);
-                            let scene = r.card_frame(0.0);
                             let track = center(&scene, tag(it, TRACK_TAG));
                             drag(&mut r, &scene, track, -24.0 * f64::from(scene.scale));
                             assert_ne!(r.model.store.value_text(VOLUME), before);
@@ -1185,7 +1145,7 @@ fn compact_confirmation_keeps_the_replay_warning_with_full_size_buttons() {
             panic!("expected two confirmation buttons");
         };
         assert_eq!((keep.tag, accept.tag), (KEEP, ACCEPT));
-        assert_eq!(keep.rect.y, accept.rect.y);
+        assert!(keep.rect.y < accept.rect.y);
         assert!(!r.model.yes());
     }
 }

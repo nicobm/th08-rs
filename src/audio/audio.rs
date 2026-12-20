@@ -903,7 +903,8 @@ fn open_stream(
     stats: Arc<Stats>,
     buffer: Option<u32>,
 ) -> Result<Box<dyn OutputStream>> {
-    use oxisound::{OxiSoundError, StreamConfig};
+    use oxisound_core::{AudioDevice, OutputStream as _, OxiSoundError, StreamConfig};
+    use oxisound_pulse::PulseDevice;
     let rate = 44_100u32;
     let channels = 2usize;
     let chunk_frames = buffer.unwrap_or(512).max(128) as usize;
@@ -913,8 +914,11 @@ fn open_stream(
         .buffer_size(chunk_frames as u32)
         .buffer_capacity_secs(0.08)
         .build();
-    let mut stream =
-        oxisound::pulse_output(config).map_err(|e| anyhow::anyhow!("oxisound-pulse open: {e}"))?;
+    let device =
+        PulseDevice::default_output().map_err(|e| anyhow::anyhow!("oxisound-pulse open: {e}"))?;
+    let mut stream = device
+        .open_output_concrete(config)
+        .map_err(|e| anyhow::anyhow!("oxisound-pulse open: {e}"))?;
     lock(&mixer).out_rate = f64::from(rate);
     stats.rate.store(u64::from(rate), Ordering::Relaxed);
     let stop = Arc::new(AtomicBool::new(false));
