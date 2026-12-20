@@ -86,11 +86,6 @@ fn load_ctx(s: &Session, a: &Args) -> anyhow::Result<th08::core::game::Ctx> {
         false,
     ))?;
     s.start(&mut ctx)?;
-    // Run metadata beside trace.txt (the trace bytes stay as they are): logic-content fingerprint, empty = vanilla.
-    std::fs::write(
-        a.out.join("meta.txt"),
-        format!("fingerprint: {}\n", ctx.archive.fingerprint()),
-    )?;
     ctx.set_emit(a.emit);
     if a.sound_log {
         ctx.w.bgm.midi_ready = false;

@@ -14,7 +14,6 @@ pub mod out;
 pub mod pacer;
 pub mod platform;
 pub mod render;
-pub mod repack;
 pub mod replay;
 #[path = "../tools/testkit.rs"]
 pub mod testkit;

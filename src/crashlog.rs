@@ -1,4 +1,4 @@
-//! Failure reports for players: `th08.log` (warnings and up), `last_error.txt` from panics and start-up errors, and save-write errors for the in-game toast.
+//! Failure reports for players: `th08.log` (warnings and up) and `last_error.txt` from panics and start-up errors.
 
 use std::collections::VecDeque;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -9,7 +9,6 @@ pub const LOG_FILE: &str = "th08.log";
 const LOG_MAX: u64 = 256 * 1024;
 // Warnings kept in memory and copied into `last_error.txt`.
 const TAIL: usize = 30;
-const SAVE_ERRORS: usize = 4;
 
 #[derive(Default)]
 struct State {
@@ -17,25 +16,8 @@ struct State {
     file: Option<std::fs::File>,
     written: u64,
     tail: VecDeque<String>,
-    saves: SaveQueue,
     #[cfg(test)]
     panic_owner: Option<std::thread::ThreadId>,
-}
-
-// Save failures not shown yet: at most a few, oldest first, one per file.
-#[derive(Default)]
-struct SaveQueue(VecDeque<(String, String)>);
-
-impl SaveQueue {
-    fn push(&mut self, name: &str, err: &str) {
-        if self.0.iter().any(|(n, _)| n == name) {
-            return;
-        }
-        if self.0.len() == SAVE_ERRORS {
-            self.0.pop_front();
-        }
-        self.0.push_back((name.to_owned(), err.to_owned()));
-    }
 }
 
 static STATE: Mutex<State> = Mutex::new(State {
@@ -43,7 +25,6 @@ static STATE: Mutex<State> = Mutex::new(State {
     file: None,
     written: 0,
     tail: VecDeque::new(),
-    saves: SaveQueue(VecDeque::new()),
     #[cfg(test)]
     panic_owner: None,
 });
@@ -203,16 +184,6 @@ pub fn headline(report: &str) -> &str {
     body[..end].trim()
 }
 
-// A save write failed (the caller logs it): kept for the in-game toast.
-pub fn save_failed(name: &str, err: &str) {
-    state().saves.push(name, err);
-}
-
-// The oldest save failure not shown yet: (file name, error).
-pub fn take_save_error() -> Option<(String, String)> {
-    state().saves.0.pop_front()
-}
-
 fn now() -> String {
     chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string()
 }
@@ -236,18 +207,6 @@ mod tests {
         let t = report_text("panic", "boom", None, &[]);
         assert!(!t.contains("backtrace") && !t.contains("last warnings"));
         assert_eq!(headline(&t), "boom");
-    }
-
-    #[test]
-    fn save_queue() {
-        let mut q = SaveQueue::default();
-        q.push("score.dat", "disk full");
-        q.push("score.dat", "disk full");
-        for n in ["th08.cfg", "a.rpy", "b.rpy", "c.rpy"] {
-            q.push(n, "read-only");
-        }
-        let names: Vec<&str> = q.0.iter().map(|(n, _)| n.as_str()).collect();
-        assert_eq!(names, ["th08.cfg", "a.rpy", "b.rpy", "c.rpy"]);
     }
 
     #[test]

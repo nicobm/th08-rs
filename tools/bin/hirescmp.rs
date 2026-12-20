@@ -18,7 +18,7 @@ const USAGE: &str = "usage: hirescmp SOURCE [--scale K[,K…]] [--every N] [--fr
   --switch K,K,…: change the render scale every --switch-every P (default 120) Frame_Runs, going round the list, and
   compare frames 1, 2, 3 and P/2 after each change with an unswitched run at the same scale; exits 1 on a difference
   over T (--threshold) or a changed game state.
-  Needs TH08_DIR; the session's own settings come from the usual port.cfg (set XDG_CONFIG_HOME for a clean one).";
+  Needs TH08_DIR; saves and settings come from the game directory (TH08_* switches are environment-only).";
 
 struct Args {
     source: String,

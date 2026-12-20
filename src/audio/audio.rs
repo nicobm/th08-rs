@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use crate::core::assets::Source;
 use crate::core::game::AudioState;
 
-use crate::audio::bgm::{BgmSource, Pcm, PcmWriter};
+use crate::audio::bgm::{Pcm, PcmWriter};
 
 // thbgm.fmt WAVEFORMATEX: 44100 Hz, stereo, 16-bit for every track.
 const BGM_RATE: f64 = 44100.0;
@@ -22,7 +22,7 @@ const RING: usize = crate::audio::bgm::RING_FRAMES;
 // The playing BGM: the stored track in memory (decoded progressively), heard through a model of the DirectSound
 // streaming ring so that `Bgm_StreamStop` + UnPause replays what the ring still holds.
 struct Music {
-    // s16 frames as stored in thbgm.dat (or decoded from thbgm.pak), half the RAM of f32;
+    // s16 frames as stored in thbgm.dat, half the RAM of f32;
     // the loader thread still appends while the first rings play.
     samples: Arc<Pcm>,
     loop_start: usize,
@@ -255,8 +255,6 @@ pub struct AudioConfig {
 // Device side of the sound manager: SE voices, the BGM stream and the MIDI object; driven only by `exec`.
 pub struct Audio {
     source: Source,
-    // thbgm.dat or thbgm.pak, chosen on the first play command (needs async reads of the source).
-    bgm: Arc<Mutex<Option<Arc<BgmSource>>>>,
     mixer: Arc<Mutex<Mixer>>,
     stream: Option<Box<dyn OutputStream>>,
     // Port: output closed by `pause`; `lost` is set by the error callback when the device or stream
@@ -288,7 +286,6 @@ impl Audio {
         }));
         Self {
             source,
-            bgm: Arc::default(),
             mixer,
             stream: None,
             paused: false,
@@ -484,6 +481,10 @@ impl Audio {
         if self.offline {
             return;
         }
+        if std::env::var_os("TH08_NO_AUDIO").is_some() {
+            self.started = true;
+            return;
+        }
         self.lost.store(false, Ordering::Relaxed);
         match (self.open_stream)(
             self.mixer.clone(),
@@ -550,16 +551,9 @@ impl Audio {
             m.stopped = false;
             m.generation
         };
-        let (source, mixer, cell) = (self.source.clone(), self.mixer.clone(), self.bgm.clone());
+        let (source, mixer) = (self.source.clone(), self.mixer.clone());
         let job = async move {
             let t0 = std::time::Instant::now();
-            let known = lock(&cell).clone();
-            let bgm = if let Some(b) = known {
-                b
-            } else {
-                let b = Arc::new(BgmSource::resolve(&source).await);
-                lock(&cell).get_or_insert(b).clone()
-            };
             // Port: the fill stage needs only the first ring, so the Music starts as soon as 4.0 s (or the whole shorter
             // track) are decoded; the rest is appended while it plays. Decoding stops when the track is replaced or released.
             let pcm = Pcm::new(t.length);
@@ -586,7 +580,7 @@ impl Audio {
                 // The writer's own Arc plus the Music's (kept across Music_Stop, dropped on a new play / release).
                 Arc::strong_count(p) > 1
             });
-            match bgm.stream(&source, &t, &mut w).await {
+            match crate::audio::bgm::stream(&source, &t, &mut w).await {
                 Ok(()) if pcm.ready() == pcm.len() => {
                     if pcm.is_empty() {
                         let mut m = lock(&mixer);

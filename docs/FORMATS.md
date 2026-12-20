@@ -93,17 +93,8 @@ that implements it. The numbered specs stay the source of truth.
 - Port specifics: atest always `ge4`, ztest `le` (stage) / `always`, blend `alpha` / `add` only; Clear → `C tz <colour>` / `C z ff000000`.
 - Fans (`Recorder::fan`, spell-practice pies): one `T -` + `S` with zwrite 0 and `P fan <n>` with untextured vertices; screen captures (`Recorder::capture_screen`, logo before stage / music-room exit) log `K screen <label> 0 0 640 480 0 0`.
 
-## Port-only files
+## Saves
 
-Formats the port defines itself; no spec behind them, the code is the reference.
-
-- `th08.pak` / `thbgm.pak` (src/formats/pack.rs; written by the `repack` bin): LE, 32-byte header (`T8PK`,
-  version 1, kind 1 content / 2 BGM, manifest length + offset, first 8 bytes of the manifest's sha256), frame data,
-  manifest (frames: codec Store / Zstd / Vorbis, offset, stored length, decoded size; entries: name, layer Logic /
-  Present, frame, offset, size, sha256 of the `Archive::read` bytes). Logic entries are checked against the vanilla
-  table in src/core/vanilla.rs. The BGM pack holds one Ogg Vorbis stream per track and the thbgm.dat
-  trailer. Background and measurements: [arch/ASSETS_FORMAT.md](arch/ASSETS_FORMAT.md).
-- `port.cfg` (src/settings.rs): `key = value` lines, `#` comments; keys and values are those of the settings table
-  (`th08 --help`). Precedence: command line > env / URL > `port.cfg` > table defaults.
-- The typed table in `src/settings.rs` is the schema for `port.cfg` and `--help`; no standalone generated schema
-  file or `settings_schema` binary is shipped.
+Game saves (`th08.cfg`, `score.dat`, `replay/`) live in the resolved game data directory, as in th06-rs/th07-rs.
+Player settings are edited in the original in-game Options menu; developer/test switches are environment-only
+(`TH08_*`) and there is no `port.cfg`.

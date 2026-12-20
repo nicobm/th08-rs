@@ -13,9 +13,10 @@ rootless user installer:
 ./target/release/th08 install "/path/to/TH08_folder_or_archive.zip"
 ```
 
-This installs the binary to `~/.local/bin/th08` (or `$XDG_BIN_HOME/th08`), the game archives to
+This installs the binary to `~/.local/bin/th08` (or `$XDG_BIN_HOME/th08`), the game archives and saves to
 `~/.local/share/th08-rs/` (or `$XDG_DATA_HOME/th08-rs/`), and the icon and `.desktop` entry under
-`~/.local/share/`.
+`~/.local/share/`. Existing `th08.cfg` / `score.dat` files in the source folder are copied only when the installed
+copy does not exist yet.
 
 ## Game files
 
@@ -24,31 +25,32 @@ From your Imperishable Night folder take:
 - `th08.dat`: the game itself (required);
 - `thbgm.dat`: the music.
 
-If you have repacked files (`th08.pak`, `thbgm.pak`, see [arch/ASSETS_FORMAT.md](arch/ASSETS_FORMAT.md)), they work
-in place of the `.dat` files. File names are matched in any letter case.
+File names are matched in any letter case. Place `th08.cfg` and `score.dat` next to the archives if you want to
+keep existing settings/scores.
 
 ## Where to put them
 
 There is no GUI launcher or folder picker. `th08` launches directly and resolves assets in this order:
 
-1. `--assets <DIR>` (or a positional `.zip`, which installs once into XDG user data and launches)
+1. `--assets <DIR>`
 2. `TH08_ASSETS_DIR`
-3. `TH08_DIR`, `--game-dir`, or a positional game folder
-4. Installed `$XDG_DATA_HOME/th08-rs` (default `~/.local/share/th08-rs`)
-5. Bundled `<exe dir>/game`
-6. `port.cfg` `game_dir`
-7. Current working directory
+3. Installed `$XDG_DATA_HOME/th08-rs` (default `~/.local/share/th08-rs`)
+4. Current working directory
 
 ## Saves, replays and settings
 
-| | Linux |
-|---|---|
-| `port.cfg` (port settings) | `~/.config/th08/` (`$XDG_CONFIG_HOME/th08/`) |
-| `score.dat`, `th08.cfg` | same folder |
-| replays (`replay/`) | `~/.config/th08/replay/` |
+Like `th06-rs` and `th07-rs`, saves live in the game data directory (the resolved assets folder; for an installed
+game that is `~/.local/share/th08-rs/` or `$XDG_DATA_HOME/th08-rs/`):
 
-- The `save_dir` setting (`th08 --help`) moves `score.dat`, `th08.cfg` and the replays elsewhere.
-- With any cheat setting on, `score.dat` and replays are not written (a warning is logged).
+- `th08.cfg` — game configuration, edited in the original in-game Options menu;
+- `score.dat` — scores, spell-card history and unlocks;
+- `replay/` — recorded replays (`th08_XX.rpy`);
+- `th08.log` / `last_error.txt` — diagnostic log and crash report.
+
+There is no `port.cfg`, no custom port settings menu and no port-specific key-remap configuration file. Developer
+switches are environment-only (`TH08_NO_AUDIO`, `TH08_NO_GAMEPAD`, `TH08_FONT`, `TH08_SOUNDFONT` for runtime;
+`TH08_SHOT`, `TH08_INPUT`, `TH08_STAGE`, etc. for headless testing) and do not add player-facing menus. Debug/cheat
+switches suppress writing `score.dat` and replays.
 
 ## Updates
 
@@ -56,8 +58,18 @@ The port has no update check, update feed, or update setting, and it does not ac
 
 ## Controls
 
-- Keyboard: as in the original. Arrow keys move, `Z` shoots, `X` bombs, `Shift` focuses, `Esc` pauses.
-  `F11` / `Alt+Enter` toggles fullscreen.
+Both WASD + JKLI and the classic Touhou bindings are active simultaneously:
+
+| Action | Primary (WASD + JKLI) | Classic Alternatives |
+| :--- | :--- | :--- |
+| Move | `W` / `A` / `S` / `D` | Arrow keys, Numpad `8`/`2`/`4`/`6` |
+| Shoot / Confirm | `J` | `Z` |
+| Bomb / Cancel | `K` | `X` |
+| Focus (slow movement) | `L` | `Left Shift` / `Right Shift` |
+| Fast-forward dialogue (Skip) | `I` | `Left Ctrl` / `Right Ctrl` |
+| Pause (in-game) | `Esc` | — |
+| Fullscreen toggle | `F11` | `Alt+Enter` |
+
 - Gamepads work on Linux (Xbox layout): Left Stick / D-Pad moves, `A` shoots, `B` bombs, `RB` focuses, `X` skips
   dialogue, and `Start` pauses.
 

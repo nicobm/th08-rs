@@ -3,7 +3,7 @@
 //! The installer never opens a window and never mutates the process environment.  Tests inject
 //! their own destination paths through [`InstallPaths`] and [`install_from_source_at`], so they
 //! can never touch the real home directory.  Both directory trees and `.zip` archives are scanned
-//! for the expected filenames (`th08.dat`, `th08.pak`, `thbgm.dat`, `thbgm.pak`), ignoring extra
+//! for the expected filenames (`th08.dat`, `thbgm.dat`), ignoring extra
 //! files while rejecting unsafe archive paths, symlinks, duplicates, and oversized entries.
 
 use std::fs::{self, File, OpenOptions};
@@ -13,13 +13,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use sha2::{Digest, Sha256};
 
-use crate::core::content::{BGM_PACK, CONTENT_PACK};
-
 /// Files an archive may contain.  A strict ZIP may contain any subset that still has main
 /// content; BGM is optional.
-const ASSET_NAMES: [&str; 4] = ["th08.dat", "th08.pak", "thbgm.dat", "thbgm.pak"];
-const CONTENT_NAMES: [&str; 2] = ["th08.dat", "th08.pak"];
-const BGM_NAMES: [&str; 2] = ["thbgm.dat", "thbgm.pak"];
+const ASSET_NAMES: [&str; 4] = ["th08.dat", "thbgm.dat", "th08.cfg", "score.dat"];
+const SAVE_NAMES: [&str; 2] = ["th08.cfg", "score.dat"];
+const CONTENT_NAMES: [&str; 1] = ["th08.dat"];
+const BGM_NAMES: [&str; 1] = ["thbgm.dat"];
 const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 const MAX_TOTAL_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 const MAX_DIR_DEPTH: usize = 4;
@@ -239,19 +238,8 @@ fn warnings_for(names: &[String]) -> Vec<String> {
     let mut warnings = Vec::new();
     if !has_bgm(names) {
         warnings.push(
-            "no background-music archive (thbgm.dat or thbgm.pak); the game will run without BGM"
-                .into(),
+            "no background-music archive (thbgm.dat); the game will run without BGM".into(),
         );
-    }
-    let has_content_pack = names.iter().any(|n| n == CONTENT_PACK);
-    let has_content_dat = names.iter().any(|n| n == "th08.dat");
-    if has_content_pack && has_content_dat {
-        warnings.push("both th08.pak and th08.dat are present; th08.pak takes precedence".into());
-    }
-    let has_bgm_pack = names.iter().any(|n| n == BGM_PACK);
-    let has_bgm_dat = names.iter().any(|n| n == "thbgm.dat");
-    if has_bgm_pack && has_bgm_dat {
-        warnings.push("both thbgm.pak and thbgm.dat are present; thbgm.pak takes precedence".into());
     }
     warnings
 }
@@ -277,7 +265,7 @@ fn classify_source(source: &Path) -> Result<SourceKind, String> {
 }
 
 fn directory_candidates(root: &Path) -> Result<Vec<Candidate>, String> {
-    let mut best: [Option<(usize, Candidate)>; 4] = [None, None, None, None];
+    let mut best: [Option<(usize, Candidate)>; ASSET_NAMES.len()] = std::array::from_fn(|_| None);
     let mut queue = std::collections::VecDeque::new();
     queue.push_back((root.to_path_buf(), 0usize));
     while let Some((dir, depth)) = queue.pop_front() {
@@ -584,7 +572,7 @@ fn read_source(source: &Path, stage: Option<&Path>) -> Result<VerifyReport, Stri
     let names: Vec<String> = candidates.iter().map(|c| c.name.clone()).collect();
     if !has_main_content(&names) {
         return Err(format!(
-            "{}: no main content archive (th08.dat or th08.pak) found",
+            "{}: no main content archive (th08.dat) found",
             source.display()
         ));
     }
@@ -760,9 +748,15 @@ pub fn install_from_source_at(
 
     fs::create_dir_all(&paths.data_dir)
         .map_err(|e| format!("cannot create {}: {e}", paths.data_dir.display()))?;
+    fs::create_dir_all(paths.data_dir.join("replay"))
+        .map_err(|e| format!("cannot create {}: {e}", paths.data_dir.join("replay").display()))?;
     for file in &report.files {
+        let dest = paths.data_dir.join(&file.name);
+        if SAVE_NAMES.contains(&file.name.as_str()) && dest.exists() {
+            continue;
+        }
         let staged = staging.0.join(&file.name);
-        install_staged(&paths.data_dir.join(&file.name), &staged, 0o644, "asset")?;
+        install_staged(&dest, &staged, 0o644, "asset")?;
     }
     let staged_binary = staging.0.join("th08");
     install_binary(binary, &paths.bin_path, &staged_binary)?;
@@ -785,50 +779,49 @@ pub fn install_from_source_at(
 
 pub fn print_cli_help() {
     println!(
-        "th08-rs — Wayland port of 東方永夜抄 ～ Imperishable Night\n\
+        "th08-rs — Pure-Rust Wayland/Vulkan port of 東方永夜抄 ～ Imperishable Night (v1.00d)\n\
          \n\
          USAGE:\n\
-           th08 [--assets <DIR>]                     Launch the game directly\n\
-           th08 <ZIP>                                Install a ZIP and launch it\n\
-           th08 install <DIR|ZIP>                    Install assets, icon and desktop entry\n\
-           th08 verify <DIR|ZIP>                     Verify assets without writing anything\n\
-           th08 --help                               Show this help message\n\
-         \n\
-         Asset lookup order:\n\
-           1. --assets <DIR> or a positional ZIP\n\
-           2. TH08_ASSETS_DIR\n\
-           3. TH08_DIR, --game-dir, or a positional game folder\n\
-           4. installed $XDG_DATA_HOME/th08-rs (default ~/.local/share/th08-rs)\n\
-           5. a bundled game folder next to the executable\n\
-           6. port.cfg game_dir\n\
-           7. the current directory\n\
-         \n\
-         If no assets are found, install your own copy first:\n\
-           th08 install /path/to/th08_folder_or_archive.zip\n\
-         \n\
-         Installation is rootless and uses ~/.local/bin and ~/.local/share by default\n\
-         (or $XDG_BIN_HOME / $XDG_DATA_HOME when set)."
+           th08 [--assets <DIR>]              Launch the game\n\
+           th08 install <DIR_OR_ZIP>          Verify & install assets + .desktop to ~/.local\n\
+           th08 verify <DIR_OR_ZIP>           Verify assets without writing anything\n\
+           th08 --help                        Show this help message"
     );
 }
 
 pub fn print_missing_assets_help() {
+    let data_hint = crate::installer::install_paths_from(
+        std::env::var_os("HOME")
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+            .as_deref(),
+        std::env::var_os("XDG_DATA_HOME")
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+            .as_deref(),
+        std::env::var_os("XDG_BIN_HOME")
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+            .as_deref(),
+    )
+    .map_or_else(|_| "~/.local/share/th08-rs".to_owned(), |p| p.data_dir.display().to_string());
     eprintln!(
-        "東方永夜抄 ～ Imperishable Night assets were not found.\n\
+        "東方永夜抄 ～ Imperishable Night (v1.00d) assets were not found.\n\
          \n\
-         This repository contains NO game data. Provide your own legal copy containing\n\
-         th08.dat or th08.pak (thbgm.dat or thbgm.pak is optional).\n\
+         This repository contains NO game data. Provide your own legal Japanese copy\n\
+         (a folder containing th08.dat, plus optional thbgm.dat).\n\
          \n\
          How to install or run:\n\
-         1. Install assets + desktop entry (no sudo required):\n\
-              th08 install /path/to/th08_folder_or_archive.zip\n\
-         2. Verify a folder or .zip without installing:\n\
-              th08 verify /path/to/th08_folder_or_archive.zip\n\
-         3. Run from an extracted folder:\n\
-              th08 --assets /path/to/th08_folder\n\
-              TH08_ASSETS_DIR=/path/to/th08_folder th08\n\
+         1. Install assets + desktop shortcut to ~/.local (no sudo required):\n\
+              th08 install /path/to/touhou8_folder_or_archive.zip\n\
+            (installs data and saves to {data_hint})\n\
          \n\
-         The installed data directory is $XDG_DATA_HOME/th08-rs\n\
-         (default: ~/.local/share/th08-rs)."
+         2. Verify a folder or .zip without installing:\n\
+              th08 verify /path/to/touhou8_folder_or_archive.zip\n\
+         \n\
+         3. Or run directly from an extracted folder without installing:\n\
+              th08 --assets /path/to/touhou8_folder\n\
+              TH08_ASSETS_DIR=/path/to/touhou8_folder th08"
     );
 }
 
@@ -985,12 +978,10 @@ mod tests {
     }
 
     #[test]
-    fn directory_scan_is_tolerant_and_preserves_both_variants() {
+    fn directory_scan_is_tolerant_of_case_and_extra_files() {
         let root = TestDir::new("directory");
         let source = root.path().join("source");
         write(&source.join("TH08.DAT"), b"main-dat");
-        write(&source.join("th08.pak"), b"main-pak");
-        write(&source.join("thbgm.pak"), b"bgm-pak");
         write(&source.join("thbgm.dat"), b"bgm-dat");
         write(&source.join("custom.exe"), b"ignored extra");
         write(&source.join("readme.txt"), b"ignored extra");
@@ -998,25 +989,11 @@ mod tests {
         let report = verify_source(&source).unwrap();
         assert!(!report.from_zip);
         let names: Vec<&str> = report.files.iter().map(|f| f.name.as_str()).collect();
-        assert_eq!(
-            names,
-            ["th08.dat", "th08.pak", "thbgm.dat", "thbgm.pak"]
-        );
+        assert_eq!(names, ["th08.dat", "thbgm.dat"]);
         assert_eq!(report.files[0].size, 8);
         assert_eq!(report.files[0].sha256, sha256(b"main-dat"));
-        assert_eq!(report.files[1].sha256, sha256(b"main-pak"));
-        assert!(
-            report
-                .warnings
-                .iter()
-                .any(|w| w.contains("both th08.pak and th08.dat"))
-        );
-        assert!(
-            report
-                .warnings
-                .iter()
-                .any(|w| w.contains("both thbgm.pak and thbgm.dat"))
-        );
+        assert_eq!(report.files[1].sha256, sha256(b"bgm-dat"));
+        assert!(report.warnings.is_empty());
     }
 
     #[test]
@@ -1035,11 +1012,7 @@ mod tests {
         let root = TestDir::new("install-dir");
         let source = make_source(
             root.path(),
-            &[
-                ("th08.pak", b"main-pak"),
-                ("th08.dat", b"main-dat"),
-                ("thbgm.pak", b"bgm-pak"),
-            ],
+            &[("th08.dat", b"main-dat"), ("thbgm.dat", b"bgm-dat")],
         );
         let binary = root.path().join("running-th08");
         write(&binary, b"binary-bytes");
@@ -1049,22 +1022,17 @@ mod tests {
         assert_eq!(report.binary.name, "th08");
         assert_eq!(report.binary.size, 12);
         assert_eq!(report.binary.sha256, sha256(b"binary-bytes"));
-        assert_eq!(report.files.len(), 3);
-        assert!(report.warnings.iter().any(|w| w.contains("both th08.pak")));
+        assert_eq!(report.files.len(), 2);
         assert!(!report.warnings.iter().any(|w| w.contains("without BGM")));
 
         assert_eq!(fs::read(&paths.bin_path).unwrap(), b"binary-bytes");
-        assert_eq!(
-            fs::read(paths.data_dir.join("th08.pak")).unwrap(),
-            b"main-pak"
-        );
         assert_eq!(
             fs::read(paths.data_dir.join("th08.dat")).unwrap(),
             b"main-dat"
         );
         assert_eq!(
-            fs::read(paths.data_dir.join("thbgm.pak")).unwrap(),
-            b"bgm-pak"
+            fs::read(paths.data_dir.join("thbgm.dat")).unwrap(),
+            b"bgm-dat"
         );
         assert_eq!(fs::read_to_string(&paths.icon_path).unwrap(), ICON_SVG);
         assert_eq!(
@@ -1091,7 +1059,7 @@ mod tests {
             use std::os::unix::fs::PermissionsExt;
             let mode = |p: &Path| fs::metadata(p).unwrap().permissions().mode() & 0o777;
             assert_eq!(mode(&paths.bin_path), 0o755);
-            assert_eq!(mode(&paths.data_dir.join("th08.pak")), 0o644);
+            assert_eq!(mode(&paths.data_dir.join("th08.dat")), 0o644);
             assert_eq!(mode(&paths.icon_path), 0o644);
             assert_eq!(mode(&paths.desktop_path), 0o644);
         }
@@ -1133,20 +1101,15 @@ mod tests {
         make_zip(&archive, |writer| {
             write_entry(writer, "th08.dat", b"zip-main");
             write_entry(writer, "thbgm.dat", b"zip-bgm");
-            write_entry(writer, "th08.pak", b"zip-pack");
-            write_entry(writer, "thbgm.pak", b"zip-bgm-pack");
         });
 
         let verified = verify_source(&archive).unwrap();
         assert!(verified.from_zip);
         let names: Vec<&str> = verified.files.iter().map(|f| f.name.as_str()).collect();
-        assert_eq!(
-            names,
-            ["th08.dat", "th08.pak", "thbgm.dat", "thbgm.pak"]
-        );
+        assert_eq!(names, ["th08.dat", "thbgm.dat"]);
         assert_eq!(verified.files[0].sha256, sha256(b"zip-main"));
         assert_eq!(verified.files[0].size, 8);
-        assert_eq!(verified.warnings.len(), 2);
+        assert!(verified.warnings.is_empty());
 
         let binary = root.path().join("th08-bin");
         write(&binary, b"the-binary");
@@ -1156,9 +1119,7 @@ mod tests {
         assert_eq!(report.files, verified.files);
         for (name, expected) in [
             ("th08.dat", &b"zip-main"[..]),
-            ("th08.pak", &b"zip-pack"[..]),
             ("thbgm.dat", &b"zip-bgm"[..]),
-            ("thbgm.pak", &b"zip-bgm-pack"[..]),
         ] {
             assert_eq!(fs::read(paths.data_dir.join(name)).unwrap(), expected);
         }
@@ -1372,27 +1333,4 @@ mod tests {
         assert!(!paths.desktop_path.exists());
     }
 
-    #[test]
-    #[ignore = "requires the local fixture /home/vm/Descargas/th08.zip"]
-    fn local_fixture_zip_verifies_and_installs_only_game_assets() {
-        let fixture = Path::new("/home/vm/Descargas/th08.zip");
-        assert!(fixture.is_file(), "local fixture is not available");
-        let report = verify_source(fixture).unwrap();
-        let names: Vec<&str> = report.files.iter().map(|f| f.name.as_str()).collect();
-        assert_eq!(names, ["th08.dat", "thbgm.dat"]);
-
-        let root = TestDir::new("local-fixture");
-        let paths = install_paths(&root.path().join("home"));
-        let binary = root.path().join("binary");
-        write(&binary, b"bin");
-        let installed = install_from_source_at(fixture, &paths, &binary).unwrap();
-        assert_eq!(installed.files, report.files);
-        assert!(paths.data_dir.join("th08.dat").is_file());
-        assert!(paths.data_dir.join("thbgm.dat").is_file());
-        assert!(!paths.data_dir.join("th08.exe").exists());
-        assert!(!paths.data_dir.join("custom.exe").exists());
-        assert!(paths.bin_path.is_file());
-        assert!(paths.icon_path.is_file());
-        assert!(paths.desktop_path.is_file());
-    }
 }

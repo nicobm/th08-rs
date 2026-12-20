@@ -19,5 +19,3 @@ specs/data/drawlog/demos/*.drawlog.xz
 *.jpeg
 *.bmp
 *.webp
-/packs/
-lang_*/

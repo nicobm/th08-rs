@@ -71,7 +71,7 @@ struct Case<'a> {
     name: &'a str,
     script: &'a str,
     shot_frame: u32,
-    extra: &'a [&'a str],
+    extra_env: &'a [(&'a str, &'a str)],
 }
 
 struct Outputs {
@@ -84,22 +84,23 @@ impl Outputs {
     fn run(&self, case: &Case<'_>) -> Result<PathBuf, String> {
         let shot = Path::new("/tmp/th08_shot.png");
         let _ = std::fs::remove_file(shot);
-        let cfg = self.root.join(format!("cfg_{}", case.name));
-        let data = self.root.join(format!("data_{}", case.name));
         let mut cmd = Command::new(&self.binary);
-        cmd.arg("--assets")
-            .arg(&self.assets)
-            .args(["--turbo", "4", "--shot", &case.shot_frame.to_string()])
-            .args(["--shot-size", "640x480", "--input", case.script])
-            .args(case.extra)
-            .env("XDG_CONFIG_HOME", &cfg)
-            .env("XDG_DATA_HOME", &data);
+        cmd.arg("--assets").arg(&self.assets);
         for (k, _) in std::env::vars_os() {
             if let Some(s) = k.to_str()
                 && s.starts_with("TH08_")
             {
                 cmd.env_remove(k);
             }
+        }
+        cmd.env("TH08_SHOT", case.shot_frame.to_string())
+            .env("TH08_SHOT_SIZE", "640x480")
+            .env("TH08_TURBO", "4")
+            .env("TH08_INPUT", case.script)
+            .env("TH08_NO_AUDIO", "1")
+            .env("TH08_NO_GAMEPAD", "1");
+        for (k, v) in case.extra_env {
+            cmd.env(k, v);
         }
         let Output {
             status,
@@ -176,7 +177,7 @@ fn run() -> Result<(), String> {
         name: "title",
         script: "120:0",
         shot_frame: 120,
-        extra: &[],
+        extra_env: &[],
     })?;
     let (w, h, title_rgb) = decode_rgb(&title)?;
     if (w, h) != (640, 480) {
@@ -194,7 +195,7 @@ fn run() -> Result<(), String> {
         name: "difficulty",
         script: "130:0,1:0x1000,29:0",
         shot_frame: 160,
-        extra: &[],
+        extra_env: &[],
     })?;
     let (_, _, difficulty_rgb) = decode_rgb(&difficulty)?;
     let (diff_nonblack, diff_colors) = image_stats(&difficulty_rgb);
@@ -211,7 +212,7 @@ fn run() -> Result<(), String> {
         name: "stage1_menu",
         script: "130:0,1:0x1000,29:0,1:0x1000,49:0,1:0x1000,300:0,390:1",
         shot_frame: 900,
-        extra: &[],
+        extra_env: &[],
     })?;
     let (_, _, stage_rgb) = decode_rgb(&stage)?;
     let (stage_nonblack, stage_colors) = image_stats(&stage_rgb);
@@ -228,7 +229,7 @@ fn run() -> Result<(), String> {
         name: "stage1_direct",
         script: "500:1,40:5,1:2,159:1",
         shot_frame: 700,
-        extra: &["--stage", "1", "--invuln"],
+        extra_env: &[("TH08_STAGE", "1"), ("TH08_INVULN", "1")],
     })?;
     let (_, _, battle_rgb) = decode_rgb(&battle)?;
     let (battle_nonblack, battle_colors) = image_stats(&battle_rgb);
@@ -245,7 +246,7 @@ fn run() -> Result<(), String> {
         name: "paused",
         script: "500:1,40:5,1:2,109:1,1:8,49:0",
         shot_frame: 700,
-        extra: &["--stage", "1", "--invuln"],
+        extra_env: &[("TH08_STAGE", "1"), ("TH08_INVULN", "1")],
     })?;
     let (_, _, paused_rgb) = decode_rgb(&paused)?;
     let (paused_nonblack, paused_colors) = image_stats(&paused_rgb);
@@ -262,7 +263,7 @@ fn run() -> Result<(), String> {
         name: "music_room",
         script: "130:0,2:0x20,18:0,2:0x20,18:0,2:0x20,18:0,2:0x20,18:0,2:1,18:0,300:0",
         shot_frame: 600,
-        extra: &[],
+        extra_env: &[],
     })?;
     let (_, _, music_rgb) = decode_rgb(&music)?;
     let (music_nonblack, music_colors) = image_stats(&music_rgb);

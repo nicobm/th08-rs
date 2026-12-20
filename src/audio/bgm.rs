@@ -1,85 +1,31 @@
-//! BGM sample source: a track's PCM from thbgm.dat or thbgm.pak's Ogg Vorbis, published block by block.
+//! BGM sample source: a track's PCM from thbgm.dat, published block by block.
 
-use anyhow::{Context, Result, ensure};
+use anyhow::Result;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 use crate::core::assets::Source;
-use crate::core::content::{BGM_PACK, bgm_pack_index};
-use crate::formats::pack::Index;
 use crate::formats::thbgm::Track;
 
 // One stereo frame of thbgm.dat: s16 LE left, right (WAVEFORMATEX).
 pub type Frame = [i16; 2];
 
-pub enum BgmSource {
-    Raw,
-    Vorbis(Arc<Index>),
-}
-
-impl BgmSource {
-    // thbgm.pak when the source has a readable one (as `content::bgm_header` decides), else thbgm.dat.
-    pub async fn resolve(source: &Source) -> Self {
-        match bgm_pack_index(source).await {
-            Some(Ok(i)) => Self::Vorbis(Arc::new(i)),
-            Some(Err(e)) => {
-                log::warn!("{BGM_PACK}: {e:#}; using thbgm.dat");
-                Self::Raw
-            }
-            None => Self::Raw,
-        }
-    }
-
-    // The track's `[0, loop_end)` frames (`t.length`) at once (repack's read-back check).
-    pub async fn read(&self, source: &Source, t: &Track) -> Result<Vec<Frame>> {
-        let pcm = Pcm::new(t.length);
-        self.stream(source, t, &mut PcmWriter::new(pcm.clone()))
+// Writes the track's `[0, loop_end)` frames into `w` in order; the loop points always come from thbgm.fmt.
+// Stops early (Ok) when `w` reports that nobody plays the track any more.
+pub async fn stream(source: &Source, t: &Track, w: &mut PcmWriter) -> Result<()> {
+    // First ring, then 1 MiB pieces: playback can start after the first range read.
+    let mut at = 0;
+    while at < t.length {
+        let n = if at == 0 { RING_FRAMES } else { 1 << 18 }.min(t.length - at);
+        let b = source
+            .read_range("thbgm.dat", t.offset + at as u64 * 4, n * 4)
             .await?;
-        Ok((0..pcm.len()).map(|i| pcm.get(i)).collect())
-    }
-
-    // Writes the track's `[0, loop_end)` frames into `w` in order; the loop points always come from thbgm.fmt.
-    // Stops early (Ok) when `w` reports that nobody plays the track any more.
-    pub async fn stream(&self, source: &Source, t: &Track, w: &mut PcmWriter) -> Result<()> {
-        match self {
-            Self::Raw => {
-                // First ring, then 1 MiB pieces: playback can start after the first range read.
-                let mut at = 0;
-                while at < t.length {
-                    let n = if at == 0 { RING_FRAMES } else { 1 << 18 }.min(t.length - at);
-                    let b = source
-                        .read_range("thbgm.dat", t.offset + at as u64 * 4, n * 4)
-                        .await?;
-                    if !w.push(&pcm_frames(&b)) {
-                        return Ok(());
-                    }
-                    at += n;
-                }
-                w.finish();
-                Ok(())
-            }
-            Self::Vorbis(index) => {
-                let e = index
-                    .entry(&t.name)
-                    .with_context(|| format!("{} not in {BGM_PACK}", t.name))?;
-                if e.size != t.length as u64 * 4 {
-                    log::warn!(
-                        "{BGM_PACK} {}: {} PCM bytes, thbgm.fmt loop_end·4 = {}",
-                        t.name,
-                        e.size,
-                        t.length * 4
-                    );
-                }
-                let f = &index.frames[e.frame as usize];
-                let ogg = source
-                    .read_range(BGM_PACK, f.offset, f.len as usize)
-                    .await?;
-                if decode_vorbis_into(&ogg, w)? {
-                    w.finish();
-                }
-                Ok(())
-            }
+        if !w.push(&pcm_frames(&b)) {
+            return Ok(());
         }
+        at += n;
     }
+    w.finish();
+    Ok(())
 }
 
 // Frames per publication block: one ring notification chunk (0.25 s).
@@ -224,56 +170,6 @@ pub fn pcm_frames(bytes: &[u8]) -> Vec<Frame> {
             ]
         })
         .collect()
-}
-
-// Ogg Vorbis (44.1 kHz stereo) → frames, decoding stops once `max` frames exist. lewton starts at sample 0 of the
-// encoder input (lag 0 measured) and applies no end trim, so the result may run past `max`.
-pub fn decode_vorbis(ogg: &[u8], max: usize) -> Result<Vec<Frame>> {
-    let mut out: Vec<Frame> = Vec::with_capacity(max.min(1 << 24));
-    vorbis_packets(ogg, |p| {
-        out.extend(p.as_chunks::<2>().0.iter().copied());
-        out.len() < max
-    })?;
-    Ok(out)
-}
-
-// The same decode into a `PcmWriter` (cut at its `len`); false when the writer asked to stop.
-pub fn decode_vorbis_into(ogg: &[u8], w: &mut PcmWriter) -> Result<bool> {
-    let mut frames = Vec::new();
-    let mut go = true;
-    vorbis_packets(ogg, |p| {
-        frames.clear();
-        frames.extend(p.as_chunks::<2>().0.iter().copied());
-        go = w.push(&frames);
-        go && w.missing() > 0
-    })?;
-    Ok(go)
-}
-
-// Interleaved s16 packets to `f` until it returns false or the stream ends.
-fn vorbis_packets(ogg: &[u8], mut f: impl FnMut(&[i16]) -> bool) -> Result<()> {
-    let mut r = lewton::inside_ogg::OggStreamReader::new(std::io::Cursor::new(ogg))?;
-    let h = &r.ident_hdr;
-    ensure!(
-        h.audio_channels == 2 && h.audio_sample_rate == 44100,
-        "Vorbis stream is {} ch / {} Hz, not 2 / 44100",
-        h.audio_channels,
-        h.audio_sample_rate
-    );
-    while let Some(p) = r.read_dec_packet_itl()? {
-        if !f(&p) {
-            break;
-        }
-    }
-    Ok(())
-}
-
-// Cut or zero-pad to `len` frames.
-pub fn fit(s: &mut Vec<Frame>, len: usize) {
-    if s.len() < len {
-        log::warn!("bgm: decoded {} frames, padding to {len}", s.len());
-    }
-    s.resize(len, [0, 0]);
 }
 
 #[cfg(test)]

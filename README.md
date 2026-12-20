@@ -6,7 +6,7 @@ A **pure-Rust** implementation of **東方永夜抄 ～ Imperishable Night** (ve
 
 The repository provides a **native 64-bit Linux Wayland application** with Vulkan (`wgpu`), pure-Rust audio and gamepad backends, direct launch and rootless `~/.local` installation (no bundled launcher UI), and zero C/C++ game code. See [`docs/AUDIT.md`](docs/AUDIT.md) for the current verification audit.
 
-> **Important:** This repository contains **no game data or copyrighted assets**. You must legally own a copy of *東方永夜抄 ～ Imperishable Night* (v1.00d, original Japanese edition) by Team Shanghai Alice and supply your own game files (`th08.dat` or `th08.pak`, with optional `thbgm.dat` / `thbgm.pak`).
+> **Important:** This repository contains **no game data or copyrighted assets**. You must legally own a copy of *東方永夜抄 ～ Imperishable Night* (v1.00d, original Japanese edition) by Team Shanghai Alice and supply your own game files (`th08.dat` and optional `thbgm.dat`).
 
 ## How to build
 
@@ -66,7 +66,7 @@ Single-package layout (aligned with `th06-rs` and `th07-rs`):
 
 ```text
 th08-rs/
-├── Cargo.toml             # Package manifest (`th08`, v0.2.1; library, 13 binaries (`th08` + 12 tools), example and tests)
+├── Cargo.toml             # Package manifest (`th08`, v0.2.1; library, 12 binaries (`th08` + 11 tools), example and tests)
 ├── Cargo.lock             # Pinned dependency lockfile
 ├── clippy.toml            # Clippy wall: banned float math / interior mutability and lint thresholds
 ├── LICENSE                # GPL-3.0-or-later License
@@ -84,16 +84,14 @@ th08-rs/
 │   ├── core/              # Pure deterministic game logic (`World`, `Ctx`, `fmath`, emits)
 │   ├── render/            # `wgpu` renderer executing `out` command lists + text rasterizing
 │   ├── audio/             # Audio output executing `SoundCmd`s (pure-Rust `oxisound-pulse`, WAV BGM, MIDI synth)
-│   ├── repack/            # `.dat` → `.pak` repacker
 │   ├── replay/            # Headless replay/session runner (core only)
 │   └── …                  # App, settings, platform, input, pacer and helpers
 ├── tools/                 # Tool binaries, support libraries, integration tests and live verifier
-│   ├── bin/               # 12 replay, format, viewer and comparison tools
+│   ├── bin/               # 11 replay, format, viewer and comparison tools
 │   ├── lib/               # Trace, draw-log and session helpers
 │   ├── verify_gameplay.rs # Live Wayland/Vulkan smoke test (example)
 │   ├── testkit.rs         # Test helpers for data/GPU-dependent tests
 │   ├── cli.rs             # End-to-end CLI/installer integration test
-│   ├── port_cfg.rs        # Integration test for the port configuration format
 │   └── README.md
 ```
 
@@ -109,10 +107,10 @@ These are the only files required from your copy of the game. Compare them again
 
 | Original File | Role | Official v1.00d SHA-256 |
 | :--- | :--- | :--- |
-| `th08.dat` | Main archive (**required**; or `th08.pak`) — ANM, STD, ECL, MSG, sprites, scripts, sound effects (`se_*.wav`), and MIDI tracks | `9d7edf43b8ddd347cbb641836f6b5050745dd936f688daebbf9382ca557043bb` |
-| `thbgm.dat` | Stereo PCM soundtrack (*optional*; or `thbgm.pak`) | `2c2ef05f9ff6f43f752dae5da519a2477372c3f8875b7b44996a8f69fdad4d89` |
+| `th08.dat` | Main archive (**required**) — ANM, STD, ECL, MSG, sprites, scripts, sound effects (`se_*.wav`), and MIDI tracks | `9d7edf43b8ddd347cbb641836f6b5050745dd936f688daebbf9382ca557043bb` |
+| `thbgm.dat` | Stereo PCM soundtrack (*optional*) | `2c2ef05f9ff6f43f752dae5da519a2477372c3f8875b7b44996a8f69fdad4d89` |
 
-No separate `.wav`, `.mid`, or other audio files are needed: sound effects and MIDI tracks are already inside `th08.dat`, and the music is streamed from `thbgm.dat` (or `thbgm.pak`). `thbgm.dat` is optional — the game runs without BGM if it is absent. File names are matched case-insensitively, and repacked `th08.pak` / `thbgm.pak` archives are accepted in place of the `.dat` files.
+No separate `.wav`, `.mid`, or other audio files are needed: sound effects and MIDI tracks are already inside `th08.dat`, and the music is streamed from `thbgm.dat`. `thbgm.dat` is optional — the game runs without BGM if it is absent. File names are matched case-insensitively.
 
 The original `th08.exe` is not required: the port never executes it.
 
@@ -178,7 +176,12 @@ On immutable/atomic distributions (Fedora Silverblue, Bazzite, SteamOS) you can 
 
 ### Running the game
 
-Install your Touhou 08 folder or `.zip` archive into `~/.local` (no root required) and launch directly:
+`install` accepts a game folder (any directory tree) or a `.zip` archive, validates `th08.dat` and installs without
+root privileges:
+
+- Binary: `~/.local/bin/th08` (or `$XDG_BIN_HOME/th08`)
+- Game data, saves (`th08.cfg`, `score.dat`), and `replay/`: `~/.local/share/th08-rs/` (or `$XDG_DATA_HOME/th08-rs/`)
+- Application icon and desktop entry: under `~/.local/share/`
 
 ```bash
 th08 verify "/path/to/TH08_folder_or_archive.zip"
@@ -186,15 +189,29 @@ th08 install "/path/to/TH08_folder_or_archive.zip"
 th08
 ```
 
-Passing a `.zip` archive directly (`th08 "/path/to/th08.zip"`) installs it once into XDG user data and launches immediately. You can also run from a folder without installing via `th08 --assets "/path/to/TH08_folder"` or `TH08_ASSETS_DIR="/path/to/TH08_folder" th08`.
+To run without installing:
 
-Run `th08 --help` to see all available flags and settings.
+```bash
+cargo run --release -- --assets "/path/to/TH08_folder"
+# or:
+TH08_ASSETS_DIR="/path/to/TH08_folder" cargo run --release
+```
 
-On Linux, saves, replays, and `port.cfg` are currently stored in:
+Asset lookup priority on startup:
+1. `--assets <DIR>`
+2. `TH08_ASSETS_DIR` environment variable
+3. `~/.local/share/th08-rs` (or `$XDG_DATA_HOME/th08-rs`)
+4. Current working directory (`.`)
 
-- Installed assets: `~/.local/share/th08-rs/` (or `$XDG_DATA_HOME/th08-rs/`)
-- Installed binary: `~/.local/bin/th08` (or `$XDG_BIN_HOME/th08`)
-- Saves, replays, and `port.cfg`: `~/.config/th08/` (or `$XDG_CONFIG_HOME/th08/`); see [docs/PLAYING.md](docs/PLAYING.md#saves-replays-and-settings).
+Runtime environment flags:
+- `TH08_NO_AUDIO=1` — disable `oxisound-pulse` audio output.
+- `TH08_NO_GAMEPAD=1` — disable Linux gamepad polling.
+- `TH08_FONT=/path/to/font.ttf` — override the system Japanese font used for dialogue text.
+- `TH08_SOUNDFONT=/path/to/font.sf2` — override the SoundFont used for MIDI music mode.
+- Developer/test switches (`TH08_SHOT`, `TH08_INPUT`, `TH08_DRAWLOG`, `TH08_STAGE`, `TH08_REPLAY`, etc.) are
+  environment-only and documented in [tools/README.md](tools/README.md) / [docs/AUDIT.md](docs/AUDIT.md); the player
+  CLI stays minimal (`--assets`, `install`, `verify`, `--help`). Settings are configured in the original in-game
+  Options menu and saved to `th08.cfg`.
 
 ### Controls
 
@@ -227,7 +244,6 @@ cargo test --offline --lib
 TH08_DIR="/path/to/TH08_folder" cargo test --offline --lib   # also runs the data-dependent tests
 cargo test --offline --bin th08
 cargo test --offline --test cli -- --test-threads=1
-cargo test --offline --test port_cfg
 ```
 
 End-to-end live Wayland/Vulkan verification with real assets (title, difficulty select, menu-to-stage flow,

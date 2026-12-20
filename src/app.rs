@@ -141,7 +141,7 @@ impl ApplicationHandler<UserEvent> for App {
         );
         self.window = Some(window.clone());
         let display = el.owned_display_handle();
-        let vsync = self.setup.vsync;
+        let vsync = true;
         let s = self.setup.clone();
         let source = self.source.clone();
         let surface_gen = self.surface_gen.clone();
@@ -767,8 +767,7 @@ mod tests {
     fn stage_one(dir: std::path::PathBuf, tag: &str) -> (Running, std::path::PathBuf) {
         let src = crate::sources::native(dir);
         let mut s = crate::settings::get().clone();
-        s.set_from(crate::settings::Origin::Cli, "stage", "1")
-            .unwrap();
+        s.stage = Some(0);
         let saves = std::env::temp_dir().join(format!("th08_{tag}_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&saves);
         std::fs::create_dir_all(&saves).unwrap();

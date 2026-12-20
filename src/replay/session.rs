@@ -199,8 +199,6 @@ pub struct Recording {
     pub noclip: bool,
     // meta.txt `recorded:` local date and time, the session's `localtime` answer (replay / score dates).
     pub recorded_at: Option<crate::core::host::LocalTime>,
-    // meta.txt `fingerprint:` logic-content fingerprint; absent = vanilla (empty).
-    pub fingerprint: String,
 }
 
 impl Recording {
@@ -220,10 +218,6 @@ impl Recording {
             .lines()
             .find_map(|l| l.strip_prefix("recorded:"))
             .and_then(|v| parse_local_time(v.trim()));
-        let fingerprint = meta
-            .lines()
-            .find_map(|l| l.strip_prefix("fingerprint:"))
-            .map_or_else(String::new, |v| v.trim().to_string());
         Ok(Self {
             dir: dir.to_path_buf(),
             input,
@@ -231,20 +225,12 @@ impl Recording {
             sched,
             noclip,
             recorded_at,
-            fingerprint,
         })
     }
 
     // Start state of `ctx`: start/score.dat and th08.cfg, boot seed, loader schedule. Returns the save files
     // (score.dat, replay/…) the caller puts into its host storage, together with the recorded polls and time.
     pub fn start(&self, ctx: &mut Ctx) -> anyhow::Result<Vec<(String, Vec<u8>)>> {
-        // A session replays only on the logic content it was recorded with.
-        let fp = ctx.archive.fingerprint().to_string();
-        anyhow::ensure!(
-            fp == self.fingerprint,
-            "session fingerprint '{}' ≠ content fingerprint '{fp}'",
-            self.fingerprint
-        );
         let start = self.dir.join("start");
         let mut files = Vec::new();
         let score = std::fs::read(start.join("score.dat")).ok();

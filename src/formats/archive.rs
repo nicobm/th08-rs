@@ -16,9 +16,6 @@ pub enum ArchiveError {
     NotFound(String),
     #[error("archive table: {0}")]
     Truncated(#[from] Truncated),
-    // Content read through a th08.pak instead of th08.dat (pack.rs).
-    #[error(transparent)]
-    Pack(#[from] crate::formats::pack::PackError),
 }
 
 pub type Result<T> = std::result::Result<T, ArchiveError>;
@@ -340,7 +337,7 @@ impl Archive {
         }
     }
 
-    // The entry as stored after LZSS, `edz` wrapper and payload cipher intact; input for `pack`.
+    // The entry as stored after LZSS, `edz` wrapper and payload cipher intact.
     pub fn read_stored(&self, name: &str) -> Result<Vec<u8>> {
         let e = self
             .entries
@@ -515,9 +512,9 @@ mod tests {
         assert!(matches!(a.read("x"), Err(super::ArchiveError::NotFound(_))));
     }
 
-    // Repack of real th08.dat entries (one per edz type in use): stored bytes and payloads survive.
+    // Reading and rebuilding real th08.dat entries (one per edz type in use): stored bytes and payloads survive.
     #[test]
-    fn repack_real_files() {
+    fn rebuild_real_files() {
         let Some(ar) = crate::formats::testdata::archive() else {
             return;
         };

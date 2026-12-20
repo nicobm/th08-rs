@@ -162,61 +162,14 @@ fn help_runs_without_home_or_display() {
         let text = stdout(&output);
         assert!(text.contains("USAGE:"), "usage missing from help: {text}");
         assert!(
-            text.contains("th08 install /path/to/th08_folder_or_archive.zip"),
-            "install example missing from help: {text}"
+            text.contains("th08 install <DIR_OR_ZIP>"),
+            "install usage missing from help: {text}"
+        );
+        assert!(
+            !text.contains("--stage") && !text.contains("Settings ("),
+            "port-only settings leaked into help: {text}"
         );
     }
-    sandbox.assert_no_install_writes();
-}
-
-#[test]
-fn help_lists_the_settings_table() {
-    let sandbox = Sandbox::new();
-    let output = sandbox.run(&["--help"]);
-    assert!(output.status.success(), "help failed: {}", stderr(&output));
-    let text = stdout(&output);
-    assert!(text.contains("USAGE:"), "usage missing from help: {text}");
-    assert!(
-        text.contains("Settings (also accepted as --key=value"),
-        "settings help missing: {text}"
-    );
-    assert!(
-        text.contains("--game-dir") && text.contains("--stage") && text.contains("--save-dir"),
-        "expected settings flags missing from help: {text}"
-    );
-    sandbox.assert_no_install_writes();
-}
-
-#[test]
-fn equals_and_separate_boolean_flags_reach_startup_validation() {
-    let sandbox = Sandbox::new();
-    // A valid `--key=value` and boolean value form must get past argument parsing and reach
-    // asset resolution (no assets in the sandbox), not be reported as unknown arguments.
-    let output = sandbox.run(&["--stage=1", "--unlock=1", "--vsync", "off"]);
-    assert_eq!(output.status.code(), Some(2), "stderr: {}", stderr(&output));
-    let err = stderr(&output);
-    assert!(
-        err.contains("no game assets found"),
-        "expected startup asset error, got: {err}"
-    );
-    assert!(!err.contains("Unknown argument"), "flag rejected: {err}");
-
-    // Invalid values are rejected by the settings table rather than silently accepted.
-    let bad = sandbox.run(&["--stage=not-a-stage"]);
-    assert_eq!(bad.status.code(), Some(2));
-    assert!(
-        stderr(&bad).contains("invalid value 'not-a-stage'"),
-        "unexpected error: {}",
-        stderr(&bad)
-    );
-
-    let no = sandbox.run(&["--no-vsync=on"]);
-    assert_eq!(no.status.code(), Some(2));
-    assert!(
-        stderr(&no).contains("takes no value"),
-        "unexpected error: {}",
-        stderr(&no)
-    );
     sandbox.assert_no_install_writes();
 }
 
@@ -255,13 +208,22 @@ fn headless_subcommand_usage_errors_exit_two() {
     let assets = sandbox.run(&["--assets"]);
     assert_eq!(assets.status.code(), Some(2));
     assert!(stderr(&assets).contains("Usage: th08 --assets <DIR>"));
+
+    let empty_assets = sandbox.run(&["--assets="]);
+    assert_eq!(empty_assets.status.code(), Some(2));
+    assert!(stderr(&empty_assets).contains("Usage: th08 --assets <DIR>"));
     sandbox.assert_no_install_writes();
 }
 
 #[test]
 fn unknown_arguments_print_usage_and_exit_two() {
     let sandbox = Sandbox::new();
-    for args in [&["--bogus"][..], &["not-a-folder"][..]] {
+    for args in [
+        &["--bogus"][..],
+        &["not-a-folder"][..],
+        &["--stage=1"][..],
+        &["--unlock=1"][..],
+    ] {
         let output = sandbox.run(args);
         assert_eq!(output.status.code(), Some(2), "args: {args:?}");
         assert!(
@@ -430,26 +392,35 @@ fn nested_zip_with_extra_files_installs_only_game_assets() {
 }
 
 #[test]
-fn positional_zip_installs_once_then_launches_directly() {
+fn install_copies_existing_saves_only_when_missing() {
     let sandbox = Sandbox::new();
-    let zip = sandbox.root.join("th08.zip");
-    write_zip(&zip, &[("th08.dat", b"fake main content")]);
-    let output = sandbox.run(&[zip.to_str().expect("UTF-8 path")]);
-    // There is no Wayland compositor in this child environment, so the launch after the
-    // install must fail in the display path, not by finding missing assets.
-    assert!(!output.status.success());
-    assert!(
-        !stderr(&output).contains("This repository contains NO game data"),
-        "installed assets were not picked up for the direct launch: {}",
-        stderr(&output)
-    );
-    assert!(sandbox.installed_data().join("th08.dat").is_file());
-    assert!(sandbox.installed_desktop().is_file());
-    let report_count = stdout(&output).matches("Desktop: ").count();
+    let source = sandbox.root.join("source");
+    write_fake_assets(&source);
+    fs::write(source.join("th08.cfg"), b"cfg-one").expect("write cfg");
+    fs::write(source.join("score.dat"), b"score-one").expect("write score");
+    let first = sandbox.run(&["install", source.to_str().expect("UTF-8 path")]);
+    assert!(first.status.success(), "install failed: {}", stderr(&first));
     assert_eq!(
-        report_count, 1,
-        "positional ZIP must be installed exactly once:\n{}",
-        stdout(&output)
+        fs::read(sandbox.installed_data().join("th08.cfg")).unwrap(),
+        b"cfg-one"
+    );
+    assert_eq!(
+        fs::read(sandbox.installed_data().join("score.dat")).unwrap(),
+        b"score-one"
+    );
+    assert!(sandbox.installed_data().join("replay").is_dir());
+
+    fs::write(source.join("th08.cfg"), b"cfg-two").expect("update cfg");
+    fs::write(source.join("score.dat"), b"score-two").expect("update score");
+    let second = sandbox.run(&["install", source.to_str().expect("UTF-8 path")]);
+    assert!(second.status.success(), "reinstall failed: {}", stderr(&second));
+    assert_eq!(
+        fs::read(sandbox.installed_data().join("th08.cfg")).unwrap(),
+        b"cfg-one"
+    );
+    assert_eq!(
+        fs::read(sandbox.installed_data().join("score.dat")).unwrap(),
+        b"score-one"
     );
 }
 

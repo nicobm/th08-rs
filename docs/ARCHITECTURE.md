@@ -1,7 +1,7 @@
 # Architecture
 
-How the port is built today. The design reasoning behind it is in [DECISIONS.md](DECISIONS.md) and the historical
-plans in [arch/](arch/ARCH_SUMMARY.md); behaviour itself is described only by the specs in [`specs/`](../specs/).
+How the port is built today. The design reasoning behind it is in [DECISIONS.md](DECISIONS.md); behaviour itself is
+described only by the specs in [`specs/`](../specs/).
 
 ## Package and modules
 
@@ -13,8 +13,7 @@ the library mirror the former workspace crates:
 formats ─► out ─┬──────────────► render ─┬──────────────┐
 (parsers) (output)             (wgpu)    │              ▼
                  └─► core ─┬──────────────► th08 (app)
-                    (logic) ├─► audio ─┬──► (root modules and bins)
-                            │          └─► repack
+                    (logic) ├─► audio ────► (root modules and bins)
                             └─► replay (headless runner, core only)
 ```
 
@@ -27,11 +26,10 @@ formats ─► out ─┬──────────────► render �
 | `src/core` | all game logic: `World`, the frame driver `Ctx`, every ported subsystem, the emits that turn state into draw commands, `fmath` | window, GPU, sound device, file system, clocks, threads |
 | `src/render` | `Gfx`: executes the `DrawCmd` / `ResCmd` lists on wgpu; text rasterising | game state |
 | `src/audio` | `Audio`: executes the core's `SoundCmd`s on pure-Rust `oxisound-core` + `oxisound-pulse`; WAV BGM from `thbgm.dat`, MIDI sequencer and synth | game state |
-| `src/repack` | `th08.pak` / `thbgm.pak` from the `.dat` files | logic |
 | `src/replay` | sessions and demos played on `core` alone (`MemHost`, no render / audio), per-row trace hashes | — |
 | `tools/lib` | trace, draw-log and comparison helpers behind the tool binaries | — |
 | app modules in `src/` | winit window and event loop, direct startup & rootless installer, settings, `Host` implementation, data sources, pacer and input | logic |
-| `src/bin/`, `tools/bin/` | `th08` plus the 12 replay, viewer, repack and comparison tools (see [`tools/README.md`](../tools/README.md)) | — |
+| `src/bin/`, `tools/bin/` | `th08` plus the 11 replay, viewer and comparison tools (see [`tools/README.md`](../tools/README.md)) | — |
 | `tools/testkit.rs` | test support: tests that need game data or a GPU print `skipped: <test>: <why>`, or fail under `TH08_REQUIRE_DATA=1` | everything else |
 
 ## One frame
@@ -52,15 +50,17 @@ original.
 - **Host** (`src/core/host.rs`): input polls, the boot clock, play-time ticks, local time and save storage
   (`read` / `write` / `list` / `mkdir`). The app implements it in `src/platform.rs`, storing files on disk; tests
   and `th08-replay` use `MemHost`.
-- **Game data** (`src/core/assets.rs` traits, `src/sources.rs`): a game folder supplying `.dat` or the repacked
-  `.pak` ([arch/ASSETS_FORMAT.md](arch/ASSETS_FORMAT.md)).
-- **Settings** (`src/settings.rs`): one typed table for command line, environment and optional `port.cfg` values;
-  CLI help displays its rows. The core gets only `CoreConfig`.
+- **Game data** (`src/core/assets.rs` traits, `src/sources.rs`): a game folder supplying the original `.dat` files
+  ([FORMATS.md](FORMATS.md)).
+- **Settings** (`src/settings.rs`): environment-only developer/test switches (`TH08_*`) and the resolved data/save
+  directory. Player configuration is the original `th08.cfg` from the in-game Options; the CLI exposes only
+  `--assets`, `install`, `verify` and `--help`. The core gets only `CoreConfig`.
 - **Renderer**: the core owns the renderer as `Ctx.renderer: Box<dyn Renderer>` (handed in through `Io`); the app
   gets its `Gfx` back by a downcast (`gfx(&mut ctx)` in `src/app.rs`) for resize, surface lifecycle, captures and
   blit options.
-- **Saves**: `score.dat`, `th08.cfg` and replays go through `Host` and are stored under the XDG config
-  directory (`~/.config/th08/`), never in the game folder.
+- **Saves**: `score.dat`, `th08.cfg` and `replay/` go through `Host` and live in the resolved game data directory
+  (`~/.local/share/th08-rs/` for an installed game), matching th06-rs/th07-rs; saves are never written into an
+  unrelated folder.
 
 ## How determinism is kept and checked
 

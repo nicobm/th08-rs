@@ -9,21 +9,20 @@ use crate::core::host::{Host, LocalTime, MAX_PLAYERS, RawInput, Words};
 use crate::core::input::*;
 use winit::keyboard::KeyCode;
 
-// Word bits of key `k` under the original table.
+// Word bits of key `k` under the fixed table.
 #[cfg(test)]
 pub fn map_key(k: KeyCode) -> u16 {
-    keymap::KeyMap::default()
-        .table()
+    keymap::table()
         .iter()
         .find(|e| e.0 == k)
         .map_or(0, |e| e.1)
 }
 
-// The keyboard device over a key table (`keymap.rs`; default = the original DIK table): held keys (bit i = table[i]
-// down); each held key ORs its bits into the word.
+// The keyboard device over the fixed `keymap.rs` table: held keys (bit i = table[i] down); each held key ORs its
+// bits into the word.
 #[derive(Clone, Debug)]
 pub struct Keyboard {
-    table: std::sync::Arc<[(KeyCode, u16)]>,
+    table: &'static [(KeyCode, u16)],
     keys: u64,
     // The keyboard read fails. Port: winit has no device read, so focus loss stands in for a failing
     // GetDeviceState (keys released).
@@ -32,21 +31,15 @@ pub struct Keyboard {
 
 impl Default for Keyboard {
     fn default() -> Self {
-        Self::new(&keymap::KeyMap::default())
-    }
-}
-
-impl Keyboard {
-    pub fn new(map: &keymap::KeyMap) -> Self {
-        let mut t = map.table();
-        t.truncate(64);
         Self {
-            table: t.into(),
+            table: keymap::table(),
             keys: 0,
             failed: false,
         }
     }
+}
 
+impl Keyboard {
     pub fn key(&mut self, k: KeyCode, down: bool) {
         let Some(i) = self.table.iter().position(|e| e.0 == k) else {
             return;
@@ -127,7 +120,6 @@ impl Storage {
         let path = dir.join(name);
         if let Err(e) = write_atomic(&path, data) {
             log::warn!("{}: {e}", path.display());
-            crate::crashlog::save_failed(name, &e.to_string());
         }
     }
 
@@ -288,18 +280,10 @@ pub struct AppHost {
 }
 
 impl AppHost {
-    pub fn new(
-        storage: Storage,
-        keys: &keymap::KeyMap,
-        pads: &padmap::PadMap,
-    ) -> Self {
-        let mut joystick = crate::joystick::Joystick::new();
-        joystick.map = pads.clone();
+    pub fn new(storage: Storage) -> Self {
         Self {
-            joystick,
-            input: InputMux {
-                keyboard: Keyboard::new(keys),
-            },
+            joystick: crate::joystick::Joystick::new(),
+            input: InputMux::default(),
             storage,
             ..Default::default()
         }
@@ -471,26 +455,6 @@ mod tests {
         k.key(KeyCode::Home, true);
         k.key(KeyCode::Home, false);
         assert_eq!(k.word(), UP | KEY_HOME);
-    }
-
-    // A remapped keyboard: WASD moves, the old keys of a rebound input go quiet, an unbound input sends nothing.
-    #[test]
-    fn remapped_keyboard() {
-        let mut map = keymap::KeyMap::default();
-        map.set(0, "KeyW").unwrap();
-        map.set(4, "KeyJ,KeyZ").unwrap();
-        map.set(5, "none").unwrap();
-        let mut k = Keyboard::new(&map);
-        k.key(KeyCode::ArrowUp, true);
-        k.key(KeyCode::KeyX, true);
-        assert_eq!(k.word(), 0);
-        k.key(KeyCode::KeyW, true);
-        assert_eq!(k.word(), UP);
-        k.key(KeyCode::KeyW, false);
-        k.key(KeyCode::KeyJ, true);
-        assert_eq!(k.word(), SHOT);
-        k.key(KeyCode::Numpad7, true);
-        assert_eq!(k.word(), SHOT | UP | LEFT);
     }
 
     // A failed keyboard read gives the joystick bits only; focus loss releases the keys.

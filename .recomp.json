@@ -19,5 +19,5 @@
     { "label": "GitHub", "url": "https://github.com/nicobm/th08-rs" }
   ],
   "tags": ["rust", "touhou", "linux", "wayland", "vulkan", "source-port"],
-  "notes": "Bit-exact Touhou 08 v1.00d (original Japanese edition) Rust implementation forked from kauri-off/th08-rs and aligned with GensokyoClub/th08. Linux x86_64 only, Wayland-only, wgpu Vulkan-only, pure safe Rust 2024 with pure-Rust audio and gamepad backends, direct startup with no launcher UI and no networking. Users must supply their own game files (th08.dat and thbgm.dat); the repo includes no assets."
+  "notes": "Bit-exact Touhou 08 v1.00d (original Japanese edition) Rust implementation forked from kauri-off/th08-rs and aligned with GensokyoClub/th08. Linux x86_64 only, Wayland-only, wgpu Vulkan-only, pure safe Rust 2024 with pure-Rust audio and gamepad backends, direct startup with no launcher UI and no networking. Users must supply their own game files (th08.dat and optional thbgm.dat); the repo includes no assets."
 }

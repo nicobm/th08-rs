@@ -222,20 +222,28 @@ impl LinuxJsDevice {
 pub struct Joystick {
     dev: Option<LinuxJsDevice>,
     next_scan: Option<Instant>,
-    pub map: crate::platform::padmap::PadMap,
+}
+
+fn disabled() -> bool {
+    std::env::var_os("TH08_NO_GAMEPAD").is_some()
 }
 
 impl Joystick {
     pub fn new() -> Self {
+        if disabled() {
+            return Self::default();
+        }
         Self {
             dev: LinuxJsDevice::try_open(),
             next_scan: Some(Instant::now() + JS_SCAN_INTERVAL),
-            ..Default::default()
         }
     }
 
     // Polls `/dev/input/js*` events and handles plug-and-play hot-plugging.
     pub fn pump(&mut self) {
+        if disabled() {
+            return;
+        }
         if let Some(dev) = &mut self.dev {
             let disconnected = dev.drain();
             if disconnected {
@@ -262,7 +270,7 @@ impl Joystick {
 
     pub fn poll(&mut self) -> (PadState, u16) {
         let (phys, axis) = self.read();
-        self.map.apply(phys, axis)
+        crate::platform::padmap::map(phys, axis)
     }
 }
 
