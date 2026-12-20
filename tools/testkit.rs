@@ -1,8 +1,7 @@
 //! Test support: tests that need game data or a GPU report a skip, or fail under `TH08_REQUIRE_DATA=1`.
 
 use std::io::Write;
-use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::path::PathBuf;
 
 pub const NO_DATA: &str = "no game data (TH08_DIR unset)";
 pub const NO_GPU: &str = "no GPU adapter";
@@ -30,28 +29,6 @@ pub fn need<T>(v: Option<T>, why: &str) -> Option<T> {
         skip(why);
     }
     v
-}
-
-// A session only the maintainer has (tools/private_sessions), with a skip reported when it is absent.
-pub fn private_session(name: &str) -> Option<PathBuf> {
-    if std::env::var_os("TH08_PUBLIC_SESSIONS_ONLY").is_some_and(|v| v == "1") {
-        let t = std::thread::current();
-        report_skip(t.name().unwrap_or("?"), "TH08_PUBLIC_SESSIONS_ONLY=1");
-        return None;
-    }
-    let tool = Path::new(env!("CARGO_MANIFEST_DIR")).join("tools/private_sessions");
-    let found = Command::new(tool).arg(name).output();
-    match found {
-        Ok(o) if o.status.success() => Some(String::from_utf8_lossy(&o.stdout).trim().into()),
-        Ok(o) => {
-            skip(String::from_utf8_lossy(&o.stderr).trim());
-            None
-        }
-        Err(e) => {
-            skip(&format!("tools/private_sessions did not run: {e}"));
-            None
-        }
-    }
 }
 
 // The game directory (TH08_DIR), with a skip reported when it is unset.
