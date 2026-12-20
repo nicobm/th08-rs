@@ -111,6 +111,8 @@ Compare your files against the official **SHA-256** checksums of the original Ja
 
 The original `th08.exe` is not required: the port never executes it. `thbgm.dat` is optional (the game runs without BGM if absent), and repacked `th08.pak` / `thbgm.pak` archives are also accepted in place of the `.dat` files.
 
+Community-translated or patched copies differ from these checksums. In particular, the Chinese-patched `th08.dat` (`bbs1`, 46,986,337 bytes) has SHA-256 `93d35664d7aa7e4315fa3b4df29c378a594a2c4a74eea5a7bb3db72c0df54773` and is **not** the original Japanese v1.00d archive.
+
 ---
 
 ## 5. Requirements & Dependencies
