@@ -446,7 +446,7 @@ struct Gpu {
 #[expect(clippy::struct_excessive_bools, reason = "independent device switches")]
 pub struct Gfx {
     pub surface: Option<wgpu::Surface<'static>>,
-    // Touch overlay (app), painted after `blit`.
+    // HUD overlay (app), painted after `blit`.
     pub overlay: Option<Box<dyn Overlay>>,
     // Port labels and strips (app), painted after `overlay`.
     pub hud: Option<Box<dyn Overlay>>,

@@ -185,10 +185,10 @@ fn input_shapes(
         );
     }
     let keys = [
-        (SHOT, "touch_shot"),
-        (BOMB, "touch_bomb"),
-        (FOCUS, "touch_focus"),
-        (PAUSE, "touch_pause"),
+        (SHOT, "input_shot"),
+        (BOMB, "input_bomb"),
+        (FOCUS, "input_focus"),
+        (PAUSE, "input_pause"),
     ];
     let (kw, kh) = (u * 2.6, u * 1.3);
     for (i, (bit, id)) in keys.into_iter().enumerate() {
