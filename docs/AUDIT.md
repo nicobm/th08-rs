@@ -93,12 +93,16 @@ assets extracted from the local archive (`th08.dat` SHA-256
   4. current working directory
   A normal launch calls `Settings::for_game(dir)`, so saves (`th08.cfg`, `score.dat`, `replay/`) and diagnostic
   logs live in the resolved game data directory, matching th06-rs/th07-rs; the binary creates `replay/` on launch.
+  A normal launch also holds `$XDG_RUNTIME_DIR/th08-rs.lock` for its lifetime and rejects a second instance with
+  the original `二つは起動できません` fatal message (the Linux equivalent of the named `Touhou 08 App` mutex);
+  `--help`, `verify`, `install` and failed asset resolution never take the lock.
   `TH08_DIR` and the other `TH08_*` switches are developer/test-only environment variables, not player CLI flags.
   Runtime device overrides are `TH08_NO_AUDIO=1` and `TH08_NO_GAMEPAD=1` (plus font/soundfont path overrides).
 - Verified by:
   - `cargo test --offline --bin th08`: **0 tests** (the entry point has no unit tests)
+  - `cargo test --offline --lib single_instance`: **1 passed, 0 failed**
   - `cargo test --offline --lib settings::tests`: **2 passed, 0 failed**
-  - `cargo test --offline --test cli -- --test-threads=1`: **12 passed, 0 failed**
+  - `cargo test --offline --test cli -- --test-threads=1`: **13 passed, 0 failed**
 - **Verdict:** **Verified.**
 
 ### Claim 2.3: Rootless XDG installer & ZIP/directory safety
@@ -219,10 +223,10 @@ assets extracted from the local archive (`th08.dat` SHA-256
 | :--- | :--- | :--- | :--- |
 | `cargo check --offline --all-targets` | All targets (no optional features) | **Pass (exit 0)** | 0 warnings |
 | `cargo clippy --offline --all-targets -- -D warnings` | All targets | **Pass (exit 0)** | 0 warnings |
-| `cargo test --offline --lib` | Full library unit tests (no `TH08_DIR`) | **463 passed, 0 failed, 1 ignored** | data-dependent tests return early and report skips |
-| `TH08_DIR=/tmp/opencode/th08data cargo test --offline --lib` | Same suite with official v1.00d assets | **463 passed, 0 failed, 1 ignored** | data-dependent formats/core/audio/GPU tests exercised; 158.4 s |
+| `cargo test --offline --lib` | Full library unit tests (no `TH08_DIR`) | **464 passed, 0 failed, 1 ignored** | data-dependent tests return early and report skips |
+| `TH08_DIR=/tmp/opencode/th08data cargo test --offline --lib` | Same suite with official v1.00d assets | **464 passed, 0 failed, 1 ignored** | data-dependent formats/core/audio/GPU tests exercised; 158.4 s |
 | `cargo test --offline --bin th08` | CLI entry point unit tests | **0 tests** | CLI behavior covered by `tools/cli.rs` |
-| `cargo test --offline --test cli -- --test-threads=1` | End-to-end CLI/installer/help sandbox tests | **12 passed, 0 failed** | Runs with `env_clear()` in temp dirs |
+| `cargo test --offline --test cli -- --test-threads=1` | End-to-end CLI/installer/help sandbox tests | **13 passed, 0 failed** | Runs with `env_clear()` in temp dirs |
 | `cargo run --offline --example verify_gameplay -- /tmp/opencode/th08data` | Live Wayland/Vulkan scripted screenshot checks | **Passed** | title 86.5% non-black / 4096 colors; difficulty non-black 68.1% / 1476 colors, diff 92.7%; menu→stage non-black 89.8% / 2097 colors, diff 97.7%; direct stage non-black 89.8% / 2305 colors; pause non-black 83.3% / 1501 colors; music room diff 88.4% |
 
 Additional live scripted captures inspected against the official assets under `WAYLAND_DISPLAY=wayland-0` with the

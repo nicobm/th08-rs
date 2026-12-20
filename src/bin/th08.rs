@@ -128,6 +128,18 @@ fn main() -> ExitCode {
     th08::crashlog::Tee::install(Box::new(logger), max);
     th08::crashlog::set_dir(Some(&dir));
     th08::crashlog::install_panic_hook();
+    let _instance = match th08::single_instance::SingleInstance::acquire() {
+        Ok(lock) => Some(lock),
+        Err(th08::single_instance::LockError::AlreadyRunning) => {
+            log::error!("{}", th08::single_instance::ALREADY_RUNNING);
+            eprintln!("{}", th08::single_instance::ALREADY_RUNNING);
+            return ExitCode::FAILURE;
+        }
+        Err(e) => {
+            log::warn!("single-instance lock: {e}");
+            None
+        }
+    };
     let s = th08::settings::Settings::for_game(dir.clone());
     th08::app::run(th08::sources::native(dir), s);
     ExitCode::SUCCESS

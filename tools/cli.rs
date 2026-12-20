@@ -23,6 +23,7 @@ struct Sandbox {
     data: PathBuf,
     bin: PathBuf,
     runtime: PathBuf,
+    tmp: PathBuf,
     cwd: PathBuf,
     fontconfig: PathBuf,
 }
@@ -45,11 +46,12 @@ impl Sandbox {
             data: root.join("data"),
             bin: root.join("bin"),
             runtime: root.join("runtime"),
+            tmp: root.join("tmp"),
             cwd: root.join("cwd"),
             fontconfig: root.join("fontconfig-off.conf"),
             root,
         };
-        for dir in [&sandbox.home, &sandbox.cwd] {
+        for dir in [&sandbox.home, &sandbox.cwd, &sandbox.tmp] {
             fs::create_dir_all(dir).expect("create sandbox directory");
         }
         sandbox
@@ -66,6 +68,7 @@ impl Sandbox {
             .env("XDG_DATA_HOME", &self.data)
             .env("XDG_BIN_HOME", &self.bin)
             .env("XDG_RUNTIME_DIR", &self.runtime)
+            .env("TMPDIR", &self.tmp)
             .env("FONTCONFIG_FILE", &self.fontconfig)
             .env("PATH", "/usr/bin:/bin")
             .current_dir(&self.cwd);
@@ -435,6 +438,30 @@ fn asset_zip_is_rejected_with_install_hint() {
     let err = stderr(&output);
     assert!(err.contains("is a .zip archive"), "unexpected error: {err}");
     assert!(err.contains("th08 install"), "missing install hint: {err}");
+    sandbox.assert_no_install_writes();
+}
+
+#[test]
+fn second_instance_is_rejected_before_opening_the_game() {
+    let sandbox = Sandbox::new();
+    let source = sandbox.root.join("source");
+    write_fake_assets(&source);
+    fs::create_dir_all(&sandbox.runtime).expect("create runtime dir");
+    let lock = fs::OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .truncate(false)
+        .open(sandbox.runtime.join("th08-rs.lock"))
+        .expect("open lock");
+    lock.try_lock().expect("hold first-instance lock");
+    let output = sandbox.command().args(["--assets", source.to_str().expect("UTF-8 path")]).output().expect("run th08");
+    assert_eq!(output.status.code(), Some(1), "stderr: {}", stderr(&output));
+    assert!(
+        stderr(&output).contains("二つは起動できません"),
+        "missing original already-running message: {}",
+        stderr(&output)
+    );
     sandbox.assert_no_install_writes();
 }
 

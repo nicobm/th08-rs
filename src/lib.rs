@@ -21,5 +21,6 @@ pub mod testkit;
 #[path = "../tools/lib/mod.rs"]
 pub mod tools;
 pub mod settings;
+pub mod single_instance;
 pub mod sources;
 pub mod startup;
