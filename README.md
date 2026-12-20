@@ -100,13 +100,16 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the module dependency graph
 
 ## 4. Required Game Assets (v1.00d Japanese)
 
-The authentic v1.00d release of Touhou 08 is in **Japanese** (Shift-JIS). Provide these files from your own legal copy of *東方永夜抄 ～ Imperishable Night*:
+The authentic v1.00d release of Touhou 08 is **100% in Japanese** (encoded in Shift-JIS). No official English translation ever existed; English versions circulate only as community fan patches.
 
-| File | Alternative | Role |
+Compare your files against the official **SHA-256** checksums of the original Japanese archives:
+
+| Original File | Role | Official v1.00d SHA-256 |
 | :--- | :--- | :--- |
-| `th08.dat` | `th08.pak` | Main archive (ANM, STD, ECL, MSG, sprites, SFX, scripts) |
-| `thbgm.dat` | `thbgm.pak` | Stereo PCM soundtrack *(optional; the game runs without BGM if absent)* |
-| `th08.exe` | — | *(not required and never executed)* |
+| `th08.dat` | Main archive (ANM, STD, ECL, MSG, sprites, SFX, scripts) | `9d7edf43b8ddd347cbb641836f6b5050745dd936f688daebbf9382ca557043bb` |
+| `thbgm.dat` | Stereo PCM soundtrack | `2c2ef05f9ff6f43f752dae5da519a2477372c3f8875b7b44996a8f69fdad4d89` |
+
+The original `th08.exe` is not required: the port never executes it. `thbgm.dat` is optional (the game runs without BGM if absent), and repacked `th08.pak` / `thbgm.pak` archives are also accepted in place of the `.dat` files.
 
 ---
 
