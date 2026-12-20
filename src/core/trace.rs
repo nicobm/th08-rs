@@ -76,7 +76,7 @@ pub fn sample(ctx: &mut Ctx, present: i64, poll: i64, scene_frame: i64) -> Row {
     r
 }
 
-// The port's state in demo-trace column order (specs/data/demoN_trace.txt, session columns 0–21); `rng_ctr` counts
+// The port's state in demo-trace column order (docs/specs/data/demoN_trace.txt, session columns 0–21); `rng_ctr` counts
 // from `rng_base`.
 pub fn demo_sample(ctx: &Ctx, rng_base: u32) -> [i64; 22] {
     let g = &ctx.w.game;

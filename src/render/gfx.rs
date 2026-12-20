@@ -1399,7 +1399,7 @@ impl Gfx {
             return;
         }
         // No K record: the original's texture-to-texture copy (D3DXLoadSurfaceFromSurface) makes no device call
-        // (specs/data/drawlog/FORMAT.md §3 K).
+        // (docs/specs/data/drawlog/FORMAT.md §3 K).
         self.drop_texts(dst, [to[0], to[1], w, h]);
         let mut enc = encoder(&self.device);
         self.copy_scaled(&mut enc, src, from, dst, to, [w, h]);

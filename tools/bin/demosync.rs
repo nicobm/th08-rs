@@ -24,7 +24,7 @@ fn main() -> anyhow::Result<()> {
         false,
     ))?;
     let trace = std::fs::read_to_string(
-        th08::core::testdata::repo_root().join(format!("specs/data/demo{n}_trace.txt")),
+        th08::core::testdata::repo_root().join(format!("docs/specs/data/demo{n}_trace.txt")),
     )?;
     if range.is_none() && rng_frame.is_none() {
         println!("{}", th08::tools::demosync::run(&mut ctx, n, &trace)?);

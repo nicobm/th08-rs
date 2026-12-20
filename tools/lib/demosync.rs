@@ -285,7 +285,7 @@ mod tests {
             ))
             .unwrap();
             let trace = std::fs::read_to_string(
-                crate::core::testdata::repo_root().join(format!("specs/data/demo{n}_trace.txt")),
+                crate::core::testdata::repo_root().join(format!("docs/specs/data/demo{n}_trace.txt")),
             )
             .unwrap();
             let rep = super::run(&mut ctx, n, &trace).unwrap();

@@ -1,7 +1,7 @@
 # Architecture
 
 How the port is built today. The design reasoning behind it is in [DECISIONS.md](DECISIONS.md); behaviour itself is
-described only by the specs in [`specs/`](../specs/).
+described only by the specs in [`specs/`](specs/).
 
 ## Package and modules
 

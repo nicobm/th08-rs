@@ -39,7 +39,7 @@ th08
 
 ## 1. Overview
 
-**[GensokyoClub/th08](https://github.com/GensokyoClub/th08)** is the C++ decompilation targeting the original 32-bit Windows executable (`th08.exe` v1.00d). **`th08-rs`** is a **native 64-bit Linux (`x86_64`) Rust implementation** aligned with that decompilation (built on the fork of [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs) and its 17 behavioral specifications in [`specs/`](specs/)) — **not** a static recompilation of the `.exe`.
+**[GensokyoClub/th08](https://github.com/GensokyoClub/th08)** is the C++ decompilation targeting the original 32-bit Windows executable (`th08.exe` v1.00d). **`th08-rs`** is a **native 64-bit Linux (`x86_64`) Rust implementation** aligned with that decompilation (built on the fork of [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs) and its 17 behavioral specifications in [`specs/`](docs/specs/)) — **not** a static recompilation of the `.exe`.
 
 It preserves:
 
@@ -72,8 +72,8 @@ th08-rs/
 ├── LICENSE                # GPL-3.0-or-later License
 ├── assets/
 │   └── th08-rs.svg        # Scalable application icon
-├── specs/                 # 17 behavioral specifications (source of truth for game logic)
 ├── docs/                  # Architecture notes, audit, status, decisions & playing guide
+│   └── specs/             # 17 behavioral specifications (source of truth for game logic)
 ├── src/
 │   ├── lib.rs             # Crate root; exports all library modules
 │   ├── bin/               # `th08` game entry point

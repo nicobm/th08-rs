@@ -274,7 +274,7 @@ mod native {
 
     pub fn data_dir(name: &str) -> PathBuf {
         crate::core::testdata::repo_root()
-            .join("specs/data/sessions")
+            .join("docs/specs/data/sessions")
             .join(name)
     }
 }

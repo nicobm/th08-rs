@@ -8,4 +8,4 @@ Draw: every remaining difference group in the batch500 set plus the golden sessi
 recordings × frames per class). Accepted classes: precision (orbit stars, particles, glyph / particle snap ties,
 enemy ≤ 0.1 px; 13 §2.6c, 05 §10), loader race (12 §5.9), host FPS digits, the menu after a game, draw-log artefacts
 (the Youmu rectangle, mis-paired aura quads with identical logs). The evidence for each class is in
-`specs/changelog/answers_re_q64.md` … `answers_re_q71.md`; the behaviour itself is in the numbered specs.
+`../specs/changelog/answers_re_q64.md` … `answers_re_q71.md`; the behaviour itself is in the numbered specs.

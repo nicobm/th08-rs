@@ -126,7 +126,7 @@ const KEY_DESCRIPTIONS: [&str; 12] = [
     "おおよそ終了します",
 ];
 
-// Shot names 0x4C7F4C, padded to 8 full-width cells (specs/data/spell_tables.md §5).
+// Shot names 0x4C7F4C, padded to 8 full-width cells (docs/specs/data/spell_tables.md §5).
 const SHOT_NAMES: [&str; 13] = [
     "霊夢＆紫　　　　",
     "魔理沙＆アリス　",

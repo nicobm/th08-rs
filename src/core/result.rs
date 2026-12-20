@@ -1993,7 +1993,7 @@ mod tests {
     // 16 §2.7 against its reference dump (written from the same score.dat by the original).
     #[test]
     fn score_txt_reference() {
-        let dir = crate::core::testdata::repo_root().join("specs/data/drawlog");
+        let dir = crate::core::testdata::repo_root().join("docs/specs/data/drawlog");
         let dat_path = dir.join("menu_mopup1.score.dat");
         if !dat_path.is_file() {
             return;

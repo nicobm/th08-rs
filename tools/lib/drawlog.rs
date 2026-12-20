@@ -1729,7 +1729,7 @@ pub fn menu_start_state(ctx: &mut crate::core::game::Ctx, name: &str) -> anyhow:
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("replay"))?;
     if name == "menu_mopup1" {
-        let data = crate::core::testdata::repo_root().join("specs/data/drawlog");
+        let data = crate::core::testdata::repo_root().join("docs/specs/data/drawlog");
         let score = std::fs::read(data.join("menu_mopup1.score.dat"))?;
         let now = ctx.host.ticks_ms();
         ctx.w.game.load_score(Some(&score), now);
@@ -2030,7 +2030,7 @@ mod tests {
     #[cfg(feature = "xz-tools")]
     fn data(p: &str) -> std::path::PathBuf {
         crate::core::testdata::repo_root()
-            .join("specs/data/drawlog")
+            .join("docs/specs/data/drawlog")
             .join(p)
     }
 

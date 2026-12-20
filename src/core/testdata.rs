@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-// Repository root (specs/data): the package manifest dir.
+// Repository root (docs/specs/data): the package manifest dir.
 // Pure path arithmetic, no file system access.
 pub fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf()

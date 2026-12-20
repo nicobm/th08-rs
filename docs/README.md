@@ -1,7 +1,7 @@
 # Documentation
 
 Reference documents for the port. Behaviour itself is described only in the numbered specifications in
-[`specs/`](../specs/); everything here is about the port, its decisions and its status.
+[`specs/`](specs/); everything here is about the port, its decisions and its status.
 
 | Document | Contents |
 |---|---|
@@ -17,4 +17,4 @@ Reference documents for the port. Behaviour itself is described only in the numb
 Elsewhere in the repository:
 
 - [`../tools/README.md`](../tools/README.md): every tool binary and support library, and who can run it.
-- [`../specs/`](../specs/): the specifications, the only source of truth for behaviour.
+- [`specs/`](specs/): the specifications, the only source of truth for behaviour.
