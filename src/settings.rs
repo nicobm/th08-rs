@@ -145,7 +145,7 @@ const I64_MIN: i64 = i64::MIN;
 type Setter = fn(&mut Settings, &str) -> Result<(), String>;
 
 // One setting: `key` is the port.cfg key and the `--key` flag (`-` or `_`); `env` the env var; the lower-case name
-// without `TH08_` is retained as a CLI alias (the former web URL parameter name). `default` is the value text
+// without `TH08_` is retained as a CLI alias. `default` is the value text
 // ("" = unset). `label`, `summary`, `unit`, `words`, `audience`, `platforms` and `persist` are settings-screen metadata
 // (used by the port menu and CLI help).
 pub struct Entry {
@@ -696,7 +696,7 @@ pub const ENTRIES: &[Entry] = &[
         audience: Audience::Player,
         persist: true,
         live: true,
-        help: "open the port menu when the window or browser tab loses focus during a stage",
+        help: "open the port menu when the window loses focus during a stage",
         set: |s, v| {
             s.pause_unfocused = parse_bool(v)?;
             Ok(())
@@ -854,7 +854,7 @@ pub const ENTRIES: &[Entry] = &[
         audience: Audience::Player,
         persist: true,
         live: true,
-        help: "mute the sound while the window or browser tab is not focused",
+        help: "mute the sound while the window is not focused",
         set: |s, v| {
             s.mute_unfocused = parse_bool(v)?;
             Ok(())
@@ -1722,7 +1722,7 @@ pub const ENTRIES: &[Entry] = &[
         audience: Audience::Dev,
         persist: false,
         live: false,
-        help: "save /tmp/th08_shot.png at that frame and exit (web: freeze)",
+        help: "save /tmp/th08_shot.png at that frame and exit",
         set: |s, v| {
             s.shot = Some(num(v)?);
             Ok(())
@@ -2487,7 +2487,7 @@ pub fn command(dirs: &PlatformDirs) -> clap::Command {
         .about("Touhou 8 (Imperishable Night) engine port")
         .args_override_self(true)
         .after_help(format!(
-            "Each switch is also an env var (shown), a web URL parameter (name without TH08_, lowercase) and a\n\
+            "Each switch is also an env var (shown) and a\n\
              `key = value` line in port.cfg. Priority: command line > env > port.cfg > default.\n\
              Booleans take 1/0, true/false or on/off; `--switch` alone means on, `--no-switch` off.\n\
              In the game: F1 port menu, F11 or Alt+Enter fullscreen, F3 hitbox viewer (off → player → all). While a\n\
