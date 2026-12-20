@@ -149,17 +149,8 @@ fn coverage_u8(c: f32) -> u8 {
 }
 
 impl Raster {
-    // One text row, RGBA w×size (10 §6): GDI height 2·size − 2 at 2×, outline ±2 px (2× space), then 2:1 downsample.
-    pub fn render(&mut self, s: &str, color: [u8; 3], w: usize, size: usize) -> Vec<u8> {
-        self.render_at(s, color, w, size, 0.0)
-    }
-
-    // As `render`, with the text starting at x (strip pixels).
-    pub fn render_at(&mut self, s: &str, color: [u8; 3], w: usize, size: usize, x: f32) -> Vec<u8> {
-        self.render_outline(s, color, w, size, x, 0)
-    }
-
-    // As `render_at` with the outline argument: −1 → ±1 px offsets (2× space), else ±2 px (10 §6).
+    // One text row, RGBA w×size (10 §6): GDI height 2·size − 2 at 2×, outline ±2 px (10 §6), then 2:1 downsample.
+    // `outline` = −1 → ±1 px offsets (2× space), else ±2 px; `x` is the text start in strip pixels.
     pub fn render_outline(
         &mut self,
         s: &str,
