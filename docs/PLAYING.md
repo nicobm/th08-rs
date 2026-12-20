@@ -44,6 +44,7 @@ game that is `~/.local/share/th08-rs/` or `$XDG_DATA_HOME/th08-rs/`):
 
 - `th08.cfg` — game configuration, edited in the original in-game Options menu;
 - `score.dat` — scores, spell-card history and unlocks;
+- `backup/` — rotated `score.dat` backups (`score_1.YYMMDD.bak` … `score_5.YYMMDD.bak`);
 - `replay/` — recorded replays (`th08_XX.rpy`);
 - `th08.log` / `last_error.txt` — diagnostic log and crash report.
 

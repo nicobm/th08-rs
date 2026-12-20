@@ -52,6 +52,9 @@ pub trait Host {
     fn local_time(&mut self) -> LocalTime;
     fn read(&mut self, name: &str) -> Option<Vec<u8>>;
     fn write(&mut self, name: &str, data: &[u8]);
+    // Rename/delete saved files (score.dat backup rotation).
+    fn rename(&mut self, from: &str, to: &str);
+    fn remove(&mut self, name: &str);
     // Result state 12 creates the directory `replay` (16 §2.6).
     fn mkdir(&mut self, name: &str);
     // Save names starting with `prefix` ("replay/th8_ud").
@@ -95,6 +98,14 @@ impl Host for MemHost {
     }
     fn write(&mut self, name: &str, data: &[u8]) {
         self.files.insert(name.to_string(), data.to_vec());
+    }
+    fn rename(&mut self, from: &str, to: &str) {
+        if let Some(data) = self.files.remove(from) {
+            self.files.insert(to.to_string(), data);
+        }
+    }
+    fn remove(&mut self, name: &str) {
+        self.files.remove(name);
     }
     // Directories are implicit in the names.
     fn mkdir(&mut self, _: &str) {}

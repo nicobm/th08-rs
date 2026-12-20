@@ -106,6 +106,14 @@ impl Host for ReplayHost {
     fn write(&mut self, name: &str, data: &[u8]) {
         self.files.insert(name.to_string(), data.to_vec());
     }
+    fn rename(&mut self, from: &str, to: &str) {
+        if let Some(data) = self.files.remove(from) {
+            self.files.insert(to.to_string(), data);
+        }
+    }
+    fn remove(&mut self, name: &str) {
+        self.files.remove(name);
+    }
     fn mkdir(&mut self, _: &str) {}
     fn list(&mut self, prefix: &str) -> Vec<String> {
         self.files

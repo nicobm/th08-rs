@@ -123,6 +123,20 @@ impl Storage {
         }
     }
 
+    pub fn rename(&self, from: &str, to: &str) {
+        let Some(dir) = &self.save_dir else { return };
+        if let Err(e) = std::fs::rename(dir.join(from), dir.join(to)) {
+            log::warn!("{from} -> {to}: {e}");
+        }
+    }
+
+    pub fn remove(&self, name: &str) {
+        let Some(dir) = &self.save_dir else { return };
+        if let Err(e) = std::fs::remove_file(dir.join(name)) {
+            log::warn!("{name}: {e}");
+        }
+    }
+
     // Result state 12 creates the directory `replay`.
     pub fn mkdir(&self, name: &str) {
         if let Some(dir) = &self.save_dir
@@ -286,6 +300,12 @@ impl Host for AppHost {
     fn write(&mut self, name: &str, data: &[u8]) {
         self.storage.write(name, data);
     }
+    fn rename(&mut self, from: &str, to: &str) {
+        self.storage.rename(from, to);
+    }
+    fn remove(&mut self, name: &str) {
+        self.storage.remove(name);
+    }
     fn mkdir(&mut self, name: &str) {
         self.storage.mkdir(name);
     }
@@ -359,6 +379,12 @@ impl Host for ToolHost {
     }
     fn write(&mut self, name: &str, data: &[u8]) {
         self.storage.write(name, data);
+    }
+    fn rename(&mut self, from: &str, to: &str) {
+        self.storage.rename(from, to);
+    }
+    fn remove(&mut self, name: &str) {
+        self.storage.remove(name);
     }
     fn mkdir(&mut self, name: &str) {
         self.storage.mkdir(name);

@@ -347,6 +347,9 @@ impl Ctx {
             // The whole file is loaded once; equivalent to the original's boot PLST take (15 §2.2, INFERRED).
             let own = ctx.host.read("score.dat");
             let from_host = own.is_some();
+            if let Some(f) = &own {
+                crate::core::scoredat::backup_score(&mut *ctx.host, f);
+            }
             let file = match own {
                 Some(f) => Some(f),
                 None => source.read("score.dat").await.ok(),
@@ -615,6 +618,36 @@ mod tests {
 
     fn ctx() -> Option<super::Ctx> {
         crate::core::testdata::ctx(crate::core::coreconfig::CoreConfig::default())
+    }
+
+    // Startup rotates backup/score_1..5.YYMMDD.bak and stores the current score.dat as score_1.
+    #[test]
+    fn score_backup_rotates() {
+        let mut host = crate::core::host::MemHost {
+            time: crate::core::host::LocalTime {
+                year: 2026,
+                month: 12,
+                day: 20,
+                hour: 0,
+                minute: 0,
+                second: 0,
+            },
+            ..Default::default()
+        };
+        for slot in 1..=5 {
+            host.files
+                .insert(format!("backup/score_{slot}.250101.bak"), vec![u8::try_from(slot).unwrap()]);
+        }
+        host.files.insert("backup/keep.bak".into(), b"keep".to_vec());
+        crate::core::scoredat::backup_score(&mut host, b"new");
+        assert_eq!(host.files["backup/score_1.261220.bak"], b"new");
+        for slot in 2..=5 {
+            assert_eq!(
+                host.files[&format!("backup/score_{slot}.250101.bak")],
+                vec![u8::try_from(slot - 1).unwrap()]
+            );
+        }
+        assert_eq!(host.files["backup/keep.bak"], b"keep");
     }
 
     // Restart: back to the boot scene, then logo and loading reach the menu again with the live config kept.
