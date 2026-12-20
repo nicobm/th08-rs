@@ -197,7 +197,9 @@ assets extracted from the local archive (`th08.dat` SHA-256
   - updated docs, deleted obsolete `docs/handover_prompt.md`, `docs/UI_RULES.md`, the historical `docs/arch/`
     design/format documents and the historical i18n design documents, and removed unused dependencies (`toml`,
     `serde_json`, `swash`, `budoux-phf-rs`, `ruzstd`, `lewton`, `zstd`, `liblzma`); `.xz` draw-log/session support
-    and its `xz-tools` feature were removed, and the remaining tools use plain-text logs only.
+    and its `xz-tools` feature were removed, and the remaining tools use plain-text logs only;
+  - removed the obsolete fork packaging `[profile.ship]` and the broken private-session test hooks that referenced
+    the deleted `tools/private_sessions` script.
 - **Verdict:** **Verified by `cargo check`, `cargo clippy -D warnings` and the test suite.**
 
 ---

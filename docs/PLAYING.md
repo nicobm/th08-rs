@@ -20,7 +20,7 @@ copy does not exist yet.
 
 ## Game files
 
-From your Imperishable Night. folder take:
+From your *Imperishable Night.* folder take:
 
 - `th08.dat`: the game itself (required);
 - `thbgm.dat`: the music.
