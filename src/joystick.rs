@@ -21,15 +21,103 @@ const JS_SCAN_INTERVAL: Duration = Duration::from_secs(1);
 // Button index of Select / Back / View: opens the port menu.
 pub const MENU_BUTTON: usize = 8;
 
+// Linux input event codes (ABI-stable across kernels) used to map joydev button indices
+// to canonical physical positions matching `th06-rs`.
+const BTN_MISC: u16 = 0x100;
+const BTN_JOYSTICK: u16 = 0x120;
+const BTN_A: u16 = 0x130; // BTN_SOUTH — Xbox A / PS Cross
+const BTN_B: u16 = 0x131; // BTN_EAST — Xbox B / PS Circle
+const BTN_X: u16 = 0x133; // BTN_NORTH — Xbox X / PS Square (Linux xpad sends 0x133 for X)
+const BTN_Y: u16 = 0x134; // BTN_WEST — Xbox Y / PS Triangle (Linux xpad sends 0x134 for Y)
+const BTN_TL: u16 = 0x136; // Xbox LB / PS L1
+const BTN_TR: u16 = 0x137; // Xbox RB / PS R1
+const BTN_TL2: u16 = 0x138; // Xbox LT / PS L2
+const BTN_TR2: u16 = 0x139; // Xbox RT / PS R2
+const BTN_SELECT: u16 = 0x13a; // Xbox View / Back
+const BTN_START: u16 = 0x13b; // Xbox Menu (≡) / Start
+const BTN_THUMBL: u16 = 0x13d;
+const BTN_THUMBR: u16 = 0x13e;
+const BTN_DPAD_UP: u16 = 0x220;
+const BTN_DPAD_DOWN: u16 = 0x221;
+const BTN_DPAD_LEFT: u16 = 0x222;
+const BTN_DPAD_RIGHT: u16 = 0x223;
+const KEY_MAX: u16 = 0x2ff;
+
 // Presses kept for `take_presses`.
 const MAX_PRESSES: usize = 16;
 
 // Stick deflection (of ±1000) that counts as using the pad.
 const IN_USE: i32 = 300;
 
+/// Parses a Linux sysfs hex bitmask (e.g. `/sys/class/input/js0/device/capabilities/key`)
+/// into an ascending list of set bit indices.
+fn parse_linux_bitmask(text: &str) -> Vec<u16> {
+    let word_bits = usize::BITS as usize;
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let mut set_bits = Vec::new();
+    for (word_idx, word) in words.iter().rev().enumerate() {
+        let Ok(val) = usize::from_str_radix(word, 16) else {
+            continue;
+        };
+        if val == 0 {
+            continue;
+        }
+        for bit in 0..word_bits {
+            if (val & (1usize << bit)) != 0
+                && let Ok(code) = u16::try_from(word_idx * word_bits + bit)
+            {
+                set_bits.push(code);
+            }
+        }
+    }
+    set_bits
+}
+
+/// Computes the exact `joydev` button-index -> Linux `BTN_*` mapping from the
+/// set bits in `capabilities/key`, mirroring `drivers/input/joydev.c`.
+fn joydev_button_map_from_key_bits(key_bits: &[u16]) -> Vec<u16> {
+    let mut out = Vec::new();
+    for &code in key_bits {
+        if (BTN_JOYSTICK..=KEY_MAX).contains(&code) {
+            out.push(code);
+        }
+    }
+    for &code in key_bits {
+        if (BTN_MISC..BTN_JOYSTICK).contains(&code) {
+            out.push(code);
+        }
+    }
+    out
+}
+
+/// Maps a Linux `BTN_*` code to `padmap`'s canonical physical bit index.
+fn canonical_button(code: u16) -> Option<usize> {
+    match code {
+        BTN_A => Some(0),
+        BTN_B => Some(1),
+        BTN_X => Some(2),
+        BTN_Y => Some(3),
+        BTN_TL => Some(4),
+        BTN_TR => Some(5),
+        BTN_TL2 => Some(6),
+        BTN_TR2 => Some(7),
+        BTN_SELECT => Some(MENU_BUTTON),
+        BTN_START => Some(9),
+        BTN_THUMBL => Some(10),
+        BTN_THUMBR => Some(11),
+        BTN_DPAD_UP => Some(DPAD_UP),
+        BTN_DPAD_DOWN => Some(DPAD_DOWN),
+        BTN_DPAD_LEFT => Some(DPAD_LEFT),
+        BTN_DPAD_RIGHT => Some(DPAD_RIGHT),
+        _ => None,
+    }
+}
+
 struct LinuxJsDevice {
     file: File,
     name: String,
+    button_map: Vec<u16>,
+    semantic_gamepad: bool,
     buttons: u32,
     axis: [i32; 2],
     dpad: [i32; 2],
@@ -47,10 +135,18 @@ impl LinuxJsDevice {
                 let name = std::fs::read_to_string(format!("/sys/class/input/js{idx}/device/name"))
                     .map(|s| s.trim().to_owned())
                     .unwrap_or_else(|_| format!("Gamepad {idx}"));
+                let button_map = std::fs::read_to_string(format!(
+                    "/sys/class/input/js{idx}/device/capabilities/key"
+                ))
+                .map(|s| joydev_button_map_from_key_bits(&parse_linux_bitmask(&s)))
+                .unwrap_or_default();
+                let semantic_gamepad = button_map.contains(&BTN_A);
                 log::info!("gamepad connected: {name} ({path})");
                 return Some(Self {
                     file,
                     name,
+                    button_map,
+                    semantic_gamepad,
                     buttons: 0,
                     axis: [0, 0],
                     dpad: [0, 0],
@@ -58,6 +154,17 @@ impl LinuxJsDevice {
             }
         }
         None
+    }
+
+    fn map_button(&self, num: usize) -> Option<usize> {
+        if self.semantic_gamepad {
+            let code = *self.button_map.get(num)?;
+            canonical_button(code)
+        } else if num < 16 {
+            Some(num)
+        } else {
+            None
+        }
     }
 
     fn queue_press(presses: &mut Vec<usize>, button: usize) {
@@ -90,19 +197,21 @@ impl LinuxJsDevice {
                         let num = ev[7] as usize;
                         let is_init = kind & JS_EVENT_INIT != 0;
                         match kind & !JS_EVENT_INIT {
-                            JS_EVENT_BUTTON if num < 16 => {
-                                let pressed = val != 0;
-                                if pressed {
-                                    self.buttons |= 1 << num;
-                                    if !is_init {
-                                        used = true;
-                                        if num == MENU_BUTTON {
-                                            menu = true;
+                            JS_EVENT_BUTTON => {
+                                if let Some(btn) = self.map_button(num) {
+                                    let pressed = val != 0;
+                                    if pressed {
+                                        self.buttons |= 1 << btn;
+                                        if !is_init {
+                                            used = true;
+                                            if btn == MENU_BUTTON {
+                                                menu = true;
+                                            }
+                                            Self::queue_press(&mut presses, btn);
                                         }
-                                        Self::queue_press(&mut presses, num);
+                                    } else {
+                                        self.buttons &= !(1 << btn);
                                     }
-                                } else {
-                                    self.buttons &= !(1 << num);
                                 }
                             }
                             JS_EVENT_AXIS => {
@@ -275,5 +384,32 @@ mod tests {
     #[test]
     fn button_limit() {
         assert_eq!(MAX_PRESSES, 16);
+    }
+
+    #[test]
+    fn xpad_semantic_mapping() {
+        // Typical Linux xpad order: A, B, X, Y, LB, RB, SELECT, START, MODE, THUMBL, THUMBR.
+        const BTN_MODE: u16 = 0x13c;
+        let map = joydev_button_map_from_key_bits(&[
+            BTN_A, BTN_B, BTN_X, BTN_Y, BTN_TL, BTN_TR, BTN_SELECT, BTN_START, BTN_MODE,
+            BTN_THUMBL, BTN_THUMBR,
+        ]);
+        let mapped: Vec<Option<usize>> = map.iter().copied().map(canonical_button).collect();
+        assert_eq!(
+            mapped,
+            vec![
+                Some(0),           // A -> South (Shot)
+                Some(1),           // B -> East (Bomb)
+                Some(2),           // X -> West (Skip)
+                Some(3),           // Y -> North
+                Some(4),           // LB -> LeftTrigger
+                Some(5),           // RB -> RightTrigger (Focus)
+                Some(MENU_BUTTON), // Select -> port menu
+                Some(9),           // Start -> original Pause
+                None,              // Mode (Xbox guide) -> ignored
+                Some(10),          // L3
+                Some(11),          // R3
+            ]
+        );
     }
 }
