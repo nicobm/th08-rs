@@ -352,7 +352,7 @@ impl Writer {
         Self::new(Sink::Memory(Vec::new()))
     }
 
-    // Text log into `w` (a file or an xz stream opened by the app / tool), only the frames in `range`.
+    // Text log into `w` (a plain file opened by the app / tool), only the frames in `range`.
     pub fn stream(w: Box<dyn std::io::Write>, range: Option<Range>) -> Self {
         let mut w = Self::new(Sink::Stream(w));
         w.range = range;

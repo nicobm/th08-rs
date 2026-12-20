@@ -74,7 +74,7 @@ original.
   report their skips unless `TH08_DIR` is set (or fail under `TH08_REQUIRE_DATA=1`).
 - Pixels: renderer tests cover texture rebuilds, self-copies and the 640×480 frame path; live captures are checked by
   `verify_gameplay`.
-- `session` on `docs/specs/data/sessions/*` and `demosync 0..3`: port against the original's own traces (requires `--features xz-tools` for `.xz` traces and draw logs).
+- `session` on `docs/specs/data/sessions/*` and `demosync 0..3`: port against the original's own plain-text traces and draw logs.
 - `drawrun` writes draw logs or draw hashes from the recorded draw commands, without needing GPU pixels.
 - `th08-replay` plays a recorded session or demo on the core alone and prints per-row trace hashes, for comparing a
   run against a saved trace.

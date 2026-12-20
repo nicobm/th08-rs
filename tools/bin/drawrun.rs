@@ -40,13 +40,13 @@ fn main() -> anyhow::Result<()> {
     } else {
         None
     };
-    let (mut xz, mut plain) = if hash_on {
-        (None, None)
-    } else if args[0].ends_with(".xz") {
-        (Some(th08::tools::xz::create(args[0].as_ref())?), None)
+    if !hash_on && args[0].ends_with(".xz") {
+        anyhow::bail!("draw logs are plain text; choose an output path without .xz");
+    }
+    let mut plain = if hash_on {
+        None
     } else {
-        let f = std::fs::File::create(&args[0])?;
-        (None, Some(std::io::BufWriter::new(f)))
+        Some(std::io::BufWriter::new(std::fs::File::create(&args[0])?))
     };
     let mut put = |s: String| {
         let present = s.split_ascii_whitespace().nth(1);
@@ -54,11 +54,10 @@ fn main() -> anyhow::Result<()> {
         if !(window.0..=window.1).contains(&present) {
             return;
         }
-        let w: &mut dyn Write = match (&mut xz, &mut plain, &mut hash) {
-            (_, _, Some(h)) => return h.frame(&s),
-            (Some(w), _, _) => w,
-            (_, Some(w), _) => w,
-            _ => unreachable!(),
+        let w: &mut dyn Write = match (&mut plain, &mut hash) {
+            (_, Some(h)) => return h.frame(&s),
+            (Some(w), _) => w,
+            (None, None) => unreachable!(),
         };
         let _ = w.write_all(s.as_bytes());
     };
@@ -86,9 +85,6 @@ fn main() -> anyhow::Result<()> {
             th08::tools::drawlog::run_demo(&mut ctx, n, last, &mut put)?;
         }
         m => anyhow::bail!("unknown mode {m}"),
-    }
-    if let Some(w) = xz {
-        th08::tools::xz::finish(w)?;
     }
     if let Some(h) = hash {
         h.finish()?;

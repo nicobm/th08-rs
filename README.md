@@ -237,9 +237,7 @@ Package checks used in this repository:
 
 ```bash
 cargo check --offline --all-targets
-cargo check --offline --all-features --all-targets
 cargo clippy --offline --all-targets -- -D warnings
-cargo clippy --offline --all-features --all-targets -- -D warnings
 cargo test --offline --lib
 TH08_DIR="/path/to/TH08_folder" cargo test --offline --lib   # also runs the data-dependent tests
 cargo test --offline --bin th08

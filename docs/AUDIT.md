@@ -19,8 +19,7 @@ assets extracted from the local archive (`th08.dat` SHA-256
 ### Claim 1.1: Pure safe Rust (`#![forbid(unsafe_code)]`)
 - **Verification:** `Cargo.toml` sets `[lints.rust] unsafe_code = "forbid"`, and `src/lib.rs`, `src/bin/th08.rs`,
   `src/core/mod.rs`, `src/formats/mod.rs`, and `src/out/mod.rs` enforce `#![forbid(unsafe_code)]`.
-  `cargo check --offline --all-targets` and `cargo check --offline --all-features --all-targets` exit `0` with zero
-  compiler warnings; Clippy with `-D warnings` exits `0` for default and all features.
+  `cargo check --offline --all-targets` exits `0` with zero compiler warnings; Clippy with `-D warnings` exits `0`.
 - **Verdict:** **Verified.**
 
 ### Claim 1.2: Linux-only, Wayland-only, Vulkan-only
@@ -127,16 +126,14 @@ assets extracted from the local archive (`th08.dat` SHA-256
 
 ## 3. Dependencies, Features & Configuration
 
-### Claim 3.1: Runtime dependencies are pure Rust; only `xz-tools` is feature-gated
-- **Verification:** `Cargo.toml` uses `default = []`; `liblzma` is the sole optional dependency behind `xz-tools`
-  for `.xz` draw logs/session traces (`drawdiff`, `drawrun`, `session`). The default game build has no C/C++
-  dependency; `zstd`/`ruzstd`/`lewton`, `nan-probe`, `clap` and `zstd-encode` were removed.
+### Claim 3.1: All dependencies are used and pure Rust; no optional features
+- **Verification:** `Cargo.toml` declares no optional dependencies or feature flags, and every dependency is used by
+  the game or tool binaries. The optional `liblzma` C dependency and `xz-tools` feature were removed; draw logs and
+  session traces are plain text only. Earlier cleanup also removed `zstd`/`ruzstd`/`lewton`, `nan-probe`, `clap`
+  and `zstd-encode`.
   Verified with:
   - `cargo check --offline --all-targets`: **exit 0, 0 warnings**
-  - `cargo check --offline --all-features --all-targets`: **exit 0, 0 warnings**
   - `cargo clippy --offline --all-targets -- -D warnings`: **exit 0**
-  - `cargo clippy --offline --all-features --all-targets -- -D warnings`: **exit 0**
-  - `cargo test --offline --all-features --lib -- tools::xz::tests`: **1 passed, 0 failed**
 - **Verdict:** **Verified.**
 
 ### Claim 3.2: Audio backend on `oxisound-core` + `oxisound-pulse`
@@ -198,7 +195,8 @@ assets extracted from the local archive (`th08.dat` SHA-256
     `execute`/`present`) left behind by the removed shell;
   - updated docs, deleted obsolete `docs/handover_prompt.md`, `docs/UI_RULES.md`, the historical `docs/arch/`
     design/format documents and the historical i18n design documents, and removed unused dependencies (`toml`,
-    `serde_json`, `swash`, `budoux-phf-rs`, `ruzstd`, `lewton`, `zstd`).
+    `serde_json`, `swash`, `budoux-phf-rs`, `ruzstd`, `lewton`, `zstd`, `liblzma`); `.xz` draw-log/session support
+    and its `xz-tools` feature were removed, and the remaining tools use plain-text logs only.
 - **Verdict:** **Verified by `cargo check`, `cargo clippy -D warnings` and the test suite.**
 
 ---
@@ -207,13 +205,10 @@ assets extracted from the local archive (`th08.dat` SHA-256
 
 | Command | Scope | Result | Notes |
 | :--- | :--- | :--- | :--- |
-| `cargo check --offline --all-targets` | Default features, all targets | **Pass (exit 0)** | 0 warnings |
-| `cargo check --offline --all-features --all-targets` | `xz-tools` | **Pass (exit 0)** | 0 warnings |
-| `cargo clippy --offline --all-targets -- -D warnings` | Default features, all targets | **Pass (exit 0)** | 0 warnings |
-| `cargo clippy --offline --all-features --all-targets -- -D warnings` | All features, all targets | **Pass (exit 0)** | 0 warnings |
-| `cargo test --offline --lib` | Full library unit tests (no `TH08_DIR`) | **462 passed, 0 failed, 1 ignored** | data-dependent tests return early and report skips |
-| `TH08_DIR=/tmp/opencode/th08data cargo test --offline --lib` | Same suite with official v1.00d assets | **462 passed, 0 failed, 1 ignored** | data-dependent formats/core/audio/GPU tests exercised; 165.8 s |
-| `cargo test --offline --all-features --lib -- tools::xz::tests` | Feature-gated `xz` test | **1 passed, 0 failed** | — |
+| `cargo check --offline --all-targets` | All targets (no optional features) | **Pass (exit 0)** | 0 warnings |
+| `cargo clippy --offline --all-targets -- -D warnings` | All targets | **Pass (exit 0)** | 0 warnings |
+| `cargo test --offline --lib` | Full library unit tests (no `TH08_DIR`) | **464 passed, 0 failed, 1 ignored** | data-dependent tests return early and report skips |
+| `TH08_DIR=/tmp/opencode/th08data cargo test --offline --lib` | Same suite with official v1.00d assets | **464 passed, 0 failed, 1 ignored** | data-dependent formats/core/audio/GPU tests exercised; 158.4 s |
 | `cargo test --offline --bin th08` | CLI entry point unit tests | **0 tests** | CLI behavior covered by `tools/cli.rs` |
 | `cargo test --offline --test cli -- --test-threads=1` | End-to-end CLI/installer/help sandbox tests | **12 passed, 0 failed** | Runs with `env_clear()` in temp dirs |
 | `cargo run --offline --example verify_gameplay -- /tmp/opencode/th08data` | Live Wayland/Vulkan scripted screenshot checks | **Passed** | title 86.5% non-black / 4096 colors; difficulty non-black 68.1% / 1476 colors, diff 92.7%; menu→stage non-black 89.8% / 2097 colors, diff 97.7%; direct stage non-black 89.8% / 2305 colors; pause non-black 83.3% / 1501 colors; music room diff 88.4% |

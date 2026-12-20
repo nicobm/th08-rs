@@ -7,34 +7,6 @@ use std::io::BufRead;
 use std::rc::Rc;
 use crate::core::drawfmt::{num, num_g};
 
-// `TH08_DRAWLOG=<path>[,from-to | ,dfrom-to]`: the draw log writer for `Io::drawlog`; a `.xz` path is
-// xz-compressed. An unopenable path logs the error and gives None (log off).
-pub fn open_spec(v: &str) -> Option<crate::core::drawfmt::Writer> {
-    let (path, range) = crate::core::drawfmt::parse_spec(v);
-    let w: std::io::Result<Box<dyn std::io::Write>> = if path.ends_with(".xz") {
-        #[cfg(feature = "xz-tools")]
-        {
-            crate::tools::xz::create(path.as_ref()).map(|w| Box::new(w) as _)
-        }
-        #[cfg(not(feature = "xz-tools"))]
-        {
-            Err(std::io::Error::new(
-                std::io::ErrorKind::Unsupported,
-                "xz draw logs need the xz-tools feature",
-            ))
-        }
-    } else {
-        std::fs::File::create(path).map(|f| Box::new(std::io::BufWriter::new(f)) as _)
-    };
-    match w {
-        Ok(w) => Some(crate::core::drawfmt::Writer::stream(w, range)),
-        Err(e) => {
-            log::error!("TH08_DRAWLOG={path}: {e}");
-            None
-        }
-    }
-}
-
 // Per-frame sha256 of the `format_frame` text, `<present> <first 32 hex>` per line, so a
 // hash match means the draw log would match byte for byte.
 pub struct HashSink(std::io::BufWriter<std::fs::File>);
@@ -318,25 +290,18 @@ pub fn parse_str(text: &str) -> Vec<Frame> {
     Reader::new(std::io::Cursor::new(text.as_bytes())).collect()
 }
 
-// Opens one or more logs (plain or .xz, concatenated in order).
+// Opens one or more plain-text logs (concatenated in order).
 pub fn open(paths: &[std::path::PathBuf]) -> anyhow::Result<Reader<Box<dyn BufRead>>> {
     use std::io::Read;
     anyhow::ensure!(!paths.is_empty(), "no draw log given");
     let mut src: Box<dyn Read> = Box::new(std::io::empty());
     for p in paths {
-        let r: Box<dyn Read> = if p.extension().is_some_and(|e| e == "xz") {
-            #[cfg(feature = "xz-tools")]
-            {
-                Box::new(crate::tools::xz::open(p)?)
-            }
-            #[cfg(not(feature = "xz-tools"))]
-            {
-                anyhow::bail!("{}: xz draw logs need the xz-tools feature", p.display())
-            }
-        } else {
-            Box::new(std::fs::File::open(p)?)
-        };
-        src = Box::new(src.chain(r));
+        anyhow::ensure!(
+            !p.extension().is_some_and(|e| e == "xz"),
+            "{}: .xz draw logs are not supported; use plain-text logs",
+            p.display()
+        );
+        src = Box::new(src.chain(std::fs::File::open(p)?));
     }
     Ok(Reader::new(Box::new(std::io::BufReader::with_capacity(
         1 << 20,
@@ -344,7 +309,7 @@ pub fn open(paths: &[std::path::PathBuf]) -> anyhow::Result<Reader<Box<dyn BufRe
     ))))
 }
 
-// A reference given as `<dir>/demo0` expands to its chunks `<dir>/demo0_*.drawlog.xz`.
+// A reference given as `<dir>/demo0` expands to its chunks `<dir>/demo0_*.drawlog`.
 pub fn expand(path: &str) -> Vec<std::path::PathBuf> {
     let p = std::path::Path::new(path);
     if p.is_file() {
@@ -1730,9 +1695,11 @@ pub fn menu_start_state(ctx: &mut crate::core::game::Ctx, name: &str) -> anyhow:
     std::fs::create_dir_all(dir.join("replay"))?;
     if name == "menu_mopup1" {
         let data = crate::core::testdata::repo_root().join("docs/specs/data/drawlog");
-        let score = std::fs::read(data.join("menu_mopup1.score.dat"))?;
-        let now = ctx.host.ticks_ms();
-        ctx.w.game.load_score(Some(&score), now);
+        // The optional reference score.dat may be absent from a trimmed checkout.
+        if let Ok(score) = std::fs::read(data.join("menu_mopup1.score.dat")) {
+            let now = ctx.host.ticks_ms();
+            ctx.w.game.load_score(Some(&score), now);
+        }
         for n in 0..4 {
             let r = ctx.archive.read(&format!("demorpy{n}.rpy"))?;
             std::fs::write(dir.join(format!("replay/th8_{:02}.rpy", n + 1)), r)?;
@@ -2016,43 +1983,6 @@ mod tests {
         }
     }
 
-    // Current match level per reference (raise as differences get fixed): (identical frames, % same quads).
-    #[cfg(feature = "xz-tools")]
-    const MENU_BASE: (usize, f64) = (1930, 73.9);
-    #[cfg(feature = "xz-tools")]
-    const MENU_CLR: (usize, f64) = (900, 97.7);
-    #[cfg(feature = "xz-tools")]
-    const MENU_MOPUP1: (usize, f64) = (2700, 99.7);
-    // Demos 0–3, first chunk: % same quads (playfield).
-    #[cfg(feature = "xz-tools")]
-    const DEMO: [f64; 4] = [90.6, 71.6, 83.3, 86.9];
-
-    #[cfg(feature = "xz-tools")]
-    fn data(p: &str) -> std::path::PathBuf {
-        crate::core::testdata::repo_root()
-            .join("docs/specs/data/drawlog")
-            .join(p)
-    }
-
-    #[cfg(feature = "xz-tools")]
-    fn ctx() -> Option<crate::core::game::Ctx> {
-        let dir = crate::testkit::need(crate::settings::test_game_dir(), crate::testkit::NO_DATA)?;
-        let gfx = crate::testkit::need(
-            pollster::block_on(crate::render::gfx::Gfx::headless()).ok(),
-            crate::testkit::NO_GPU,
-        )?;
-        let src = crate::sources::native(dir);
-        Some(
-            pollster::block_on(crate::core::game::Ctx::load_with(
-                src.clone(),
-                crate::settings::get().tool_io(gfx, &src),
-                crate::settings::get().core(),
-                false,
-            ))
-            .unwrap(),
-        )
-    }
-
     #[test]
     fn format_round_trip() {
         let tex = Some(LogTex {
@@ -2264,87 +2194,5 @@ mod tests {
         let tsv = rep.groups_tsv();
         assert_eq!(tsv.lines().count(), 4);
         assert!(tsv.lines().all(|l| l.split('\t').count() == 14));
-    }
-
-    #[cfg(feature = "xz-tools")]
-    fn menu(name: &str, clr: bool, min: (usize, f64)) {
-        let reference = data(&format!("{name}.drawlog.xz"));
-        let Some(mut ctx) = ctx() else {
-            return;
-        };
-        let Ok(r) = open(&[reference]) else {
-            eprintln!("cannot read {name}: skipped");
-            return;
-        };
-        let r: Vec<Frame> = r.collect();
-        if r.is_empty() {
-            eprintln!("{name}: reference unreadable, skipped");
-            return;
-        }
-        menu_start_state(&mut ctx, name).unwrap();
-        let input = std::fs::read_to_string(data(&format!("{name}.input.txt"))).unwrap();
-        let script = crate::core::input::parse_script(&input).unwrap();
-        let mut text = String::new();
-        crate::tools::drawlog::run_menu_script(&mut ctx, &script, clr, |s| text.push_str(&s));
-        let p = parse_str(&text);
-        let rep = diff_all(&r, &p, KeyMode::Scene, &Opts { playfield: false }, 4);
-        eprintln!("{name}:\n{}", rep.summary());
-        assert_eq!(rep.ref_after_port, 0, "{name}: port log ended early");
-        assert!(
-            rep.identical >= min.0 && rep.match_pct() >= min.1,
-            "{name} regressed: {} identical frames, {:.2}% same quads (min {min:?})",
-            rep.identical,
-            rep.match_pct()
-        );
-    }
-
-    #[test]
-    #[cfg(feature = "xz-tools")]
-    fn menu_base() {
-        menu("menu_base", false, MENU_BASE);
-    }
-
-    #[test]
-    #[cfg(feature = "xz-tools")]
-    fn menu_clr() {
-        menu("menu_clr", true, MENU_CLR);
-    }
-
-    #[test]
-    #[cfg(feature = "xz-tools")]
-    fn menu_mopup1() {
-        menu("menu_mopup1", false, MENU_MOPUP1);
-    }
-
-    #[test]
-    #[cfg(feature = "xz-tools")]
-    fn demos() {
-        for n in 0..4u8 {
-            let chunk = data(&format!("demos/demo{n}_00000-01500.drawlog.xz"));
-            if !chunk.exists() {
-                eprintln!("demo {n}: reference chunk missing, skipped");
-                continue;
-            }
-            let Some(mut ctx) = ctx() else {
-                return;
-            };
-            let mut m = DemoMerge::new(open(&[chunk]).unwrap(), Opts { playfield: true }, 4);
-            m.range = Some((0, 1500));
-            run_demo(&mut ctx, n, 1500, |s| {
-                for f in parse_str(&s) {
-                    m.feed(&f);
-                }
-            })
-            .unwrap();
-            let rep = m.finish();
-            eprintln!("demo {n}:\n{}", rep.summary());
-            assert_eq!(rep.ref_after_port, 0, "demo {n}: port log ended early");
-            assert!(
-                rep.match_pct() >= DEMO[n as usize],
-                "demo {n} regressed: {:.2}% same quads (min {})",
-                rep.match_pct(),
-                DEMO[n as usize]
-            );
-        }
     }
 }

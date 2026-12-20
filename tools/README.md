@@ -20,10 +20,10 @@ end-to-end CLI test [`cli.rs`](cli.rs), and this README. Test support that needs
 |---|---|---|
 | `th08` | all | Direct game entry point and rootless `install`/`verify` CLI (developer switches are env-only) |
 | `th08-replay` | all | Plays a recorded session or demo headless on the core alone and prints per-row trace hashes |
-| `session` | data | Replays a recorded original session headless and compares its trace and draw log (`--features xz-tools`) |
+| `session` | data | Replays a recorded original session headless and compares its plain-text trace and draw log |
 | `demosync` | data | Attract demo 0–3 against `docs/specs/data/demo<N>_trace.txt`; `rng-frame` lists that frame's RNG call sites |
-| `drawrun` | data | Headless run that writes a draw log, or draw hashes, for a menu script or attract demo (`--features xz-tools`) |
-| `drawdiff` | all | Per-frame diff of two draw logs; writes HTML with renders of both (`--features xz-tools`) |
+| `drawrun` | data | Headless run that writes a plain-text draw log, or draw hashes, for a menu script or attract demo |
+| `drawdiff` | all | Per-frame diff of two plain-text draw logs; writes HTML with renders of both |
 | `anmview` | data | Dumps ANM textures to PNG with sprite rects; `--dis` prints the scripts |
 | `eclview` | data | Disassembles an `.ecl` file; `-o` adds the decoded `ecl::Op` |
 | `stdview` | data | Prints an `.std` file: header, objects, quads, instances and script |

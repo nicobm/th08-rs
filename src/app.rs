@@ -502,13 +502,11 @@ fn gfx_rec(ctx: &mut Ctx) -> (&mut Gfx, &mut crate::core::drawlist::Recorder) {
     (g, &mut ctx.rec)
 }
 
-// `TH08_DRAWLOG` in the game: plain text only (`.xz` logs are written by the tools, which own liblzma).
+// `TH08_DRAWLOG` in the game: plain-text draw log.
 fn open_drawlog(v: &str) -> Option<crate::core::drawfmt::Writer> {
     let (path, range) = crate::core::drawfmt::parse_spec(v);
     if path.ends_with(".xz") {
-        log::error!(
-            "TH08_DRAWLOG={path}: the game writes plain text; use the session / drawrun tools for .xz logs"
-        );
+        log::error!("TH08_DRAWLOG={path}: .xz draw logs are not supported; use a plain-text path");
         return None;
     }
     match std::fs::File::create(path) {

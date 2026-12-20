@@ -114,7 +114,7 @@ fn main() -> anyhow::Result<()> {
     let hash_on = a.hash_on && a.emit;
     let drawlog_on = a.drawlog_on && a.emit && !port_only && !hash_on && !ref_paths.is_empty();
     if !drawlog_on && !port_only && !hash_on {
-        eprintln!("draw log: off (no reference draw_*.drawlog.xz or --no-drawlog)");
+        eprintln!("draw log: off (no reference draw_*.drawlog or --no-drawlog)");
     }
     let mut ctx = load_ctx(&s, &a)?;
 
@@ -128,10 +128,10 @@ fn main() -> anyhow::Result<()> {
             Ok(m)
         })
         .transpose()?;
-    let port_log = out.join("draw.drawlog.xz");
+    let port_log = out.join("draw.drawlog");
     // `--port-drawlog`: the port's own log of rows from..to, with or without a reference log.
-    let mut xz = if drawlog_on || port_only {
-        Some(th08::tools::xz::create(&port_log)?)
+    let mut log = if drawlog_on || port_only {
+        Some(std::io::BufWriter::new(std::fs::File::create(&port_log)?))
     } else {
         None
     };
@@ -163,7 +163,7 @@ fn main() -> anyhow::Result<()> {
             if port_only && !keep {
                 return;
             }
-            if let Some(w) = &mut xz {
+            if let Some(w) = &mut log {
                 let _ = w.write_all(text.as_bytes());
             }
             if let Some(m) = &mut merge {
@@ -195,8 +195,8 @@ fn main() -> anyhow::Result<()> {
     }
     trace.flush()?;
     drop(trace);
-    if let Some(w) = xz.take() {
-        th08::tools::xz::finish(w)?;
+    if let Some(mut w) = log.take() {
+        w.flush()?;
     }
     if let Some(h) = hash.take() {
         h.finish()?;
@@ -223,7 +223,13 @@ fn report_trace(
     (from, to): (usize, usize),
     port_rows: &[th08::core::trace::Row],
 ) -> anyhow::Result<()> {
-    let mut rec = s.recorded()?;
+    let mut rec = match s.recorded() {
+        Ok(rec) => rec,
+        Err(e) => {
+            println!("trace: recorded trace unavailable ({e})");
+            return Ok(());
+        }
+    };
     // `--to` stops the run before poll `to`: cut the recording there too.
     let end = int(to.min(1 << 40));
     if let Some(i) = rec.iter().position(|r| r[25] >= end) {
