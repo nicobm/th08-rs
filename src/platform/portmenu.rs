@@ -129,7 +129,7 @@ pub fn layout(safe: SafeArea, (w, h): (u32, u32), density: f32, integer: bool) -
 }
 
 impl Layout {
-    // A font size of `mock` points, at least `min_dp` dp (touch) / OS points (desktop).
+    // A font size of `mock` points, at least `min_dp` OS points.
     fn font(&self, mock: f32, min_dp: f32) -> f32 {
         mock.max(min_dp * self.density / self.ppp)
     }

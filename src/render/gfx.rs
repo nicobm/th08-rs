@@ -1165,8 +1165,8 @@ impl Gpu {
 }
 
 impl Gfx {
-    // `vsync` = port display setting; logic pacing is separate (app.rs). The display handle lets GL present (EGL on
-    // X11 / Wayland); `WGPU_BACKEND` and the other wgpu variables are honoured.
+    // `vsync` = port display setting; logic pacing is separate (app.rs). The display handle backs the Wayland surface;
+    // `WGPU_BACKEND` and the other wgpu variables are honoured.
     pub async fn new(
         window: Arc<winit::window::Window>,
         display: winit::event_loop::OwnedDisplayHandle,
