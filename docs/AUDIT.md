@@ -126,11 +126,19 @@ assets extracted from the local archive (`th08.dat` SHA-256
 
 ## 3. Dependencies, Features & Configuration
 
-### Claim 3.1: All dependencies are used and pure Rust; no optional features
+### Claim 3.1: All dependencies are used and pure Rust; no optional features or compiled C code
 - **Verification:** `Cargo.toml` declares no optional dependencies or feature flags, and every dependency is used by
   the game or tool binaries. The optional `liblzma` C dependency and `xz-tools` feature were removed; draw logs and
   session traces are plain text only. Earlier cleanup also removed `zstd`/`ruzstd`/`lewton`, `nan-probe`, `clap`
   and `zstd-encode`.
+  A dependency-tree audit (`cargo tree --offline --target x86_64-unknown-linux-gnu`) confirms all compiled crates
+  are pure Rust; there are no `ring`, OpenSSL, `libz-sys`, `zstd-sys`, `liblzma-sys` or other native builds. PNG and
+  ZIP compression use pure-Rust `zlib-rs`/`miniz_oxide`/`zopfli`; JPEG uses `zune-jpeg`; PulseAudio protocol
+  handling uses the pure-Rust `pulseaudio` crate; `ash`, `wayland-sys` and `libloading` load their system libraries
+  dynamically. The transitive `cc`/`pkg-config` build-dependency crates are pure-Rust build helpers whose C and
+  pkg-config branches are disabled by the selected features (`wayland-dlopen`; no Wayland `log`/`xkbcommon`
+  features). CSD font selection uses `ab_glyph` and filesystem scanning only (the external `fc-list` probe was
+  removed).
   Verified with:
   - `cargo check --offline --all-targets`: **exit 0, 0 warnings**
   - `cargo clippy --offline --all-targets -- -D warnings`: **exit 0**
