@@ -72,6 +72,14 @@ fn collect_cjk_font_candidates_in_dir(dir: &Path, out: &mut Vec<PathBuf>, depth:
         "han",
         "mplus",
         "vlgothic",
+        "noto",
+        "sourcehan",
+        "source-han",
+        "takao",
+        "ipag",
+        "migmix",
+        "koz",
+        "ume",
     ];
     if depth > 4 {
         return;
@@ -127,33 +135,15 @@ pub fn find_cjk_latin_font(title: &str) -> Option<PathBuf> {
         }
     }
 
-    if let Ok(output) = std::process::Command::new("fc-list")
-        .args([":lang=ja", "-f", "%{file}\n"])
-        .output()
-        && output.status.success()
-    {
-        let mut paths: Vec<PathBuf> = String::from_utf8_lossy(&output.stdout)
-            .lines()
-            .map(str::trim)
-            .filter(|line| !line.is_empty())
-            .map(PathBuf::from)
-            .filter(|p| p.is_file())
-            .collect();
-        paths.sort_by_key(|p| cjk_font_sort_key(p));
-        paths.dedup();
-        for p in paths {
-            if font_supports_title(&p, title) {
-                return Some(p);
-            }
-        }
-    }
-
     let mut roots = vec![
         PathBuf::from("/usr/share/fonts"),
         PathBuf::from("/usr/local/share/fonts"),
     ];
     if let Some(home) = std::env::var_os("HOME") {
         roots.push(PathBuf::from(home).join(".local/share/fonts"));
+    }
+    if let Some(data) = std::env::var_os("XDG_DATA_HOME") {
+        roots.push(PathBuf::from(data).join("fonts"));
     }
     let mut walked = Vec::new();
     for root in &roots {
