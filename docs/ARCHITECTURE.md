@@ -26,7 +26,7 @@ formats ─► out ─┬──────────────► render �
 | `src/core` | all game logic: `World`, the frame driver `Ctx`, every ported subsystem, the emits that turn state into draw commands, `fmath` | window, GPU, sound device, file system, clocks, threads |
 | `src/render` | `Gfx`: executes the `DrawCmd` / `ResCmd` lists on wgpu; text rasterising | game state |
 | `src/audio` | `Audio`: executes the core's `SoundCmd`s on pure-Rust `oxisound-core` + `oxisound-pulse`; WAV BGM from `thbgm.dat`, MIDI sequencer and synth | game state |
-| `src/replay` | sessions and demos played on `core` alone (`MemHost`, no render / audio), per-row trace hashes | — |
+| `src/replay` | sessions and demos played on `core` alone (`ReplayHost`, no render / audio), per-row trace hashes | — |
 | `tools/lib` | trace, draw-log and comparison helpers behind the tool binaries | — |
 | app modules in `src/` | winit window and event loop, direct startup & rootless installer, settings, `Host` implementation, data sources, pacer and input | logic |
 | `src/bin/`, `tools/bin/` | `th08` plus the 9 replay, viewer and comparison tools (see [`tools/README.md`](../tools/README.md)) | — |
@@ -49,7 +49,7 @@ original.
 
 - **Host** (`src/core/host.rs`): input polls, the boot clock, play-time ticks, local time and save storage
   (`read` / `write` / `list` / `mkdir`). The app implements it in `src/platform.rs`, storing files on disk; tests
-  and `th08-replay` use `MemHost`.
+  use `MemHost`; `th08-replay` uses its own in-memory `ReplayHost`.
 - **Game data** (`src/core/assets.rs` traits, `src/sources.rs`): a game folder supplying the original `.dat` files
   ([FORMATS.md](FORMATS.md)).
 - **Settings** (`src/settings.rs`): environment-only developer/test switches (`TH08_*`) and the resolved data/save
