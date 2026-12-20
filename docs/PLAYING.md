@@ -70,6 +70,7 @@ Both WASD + JKLI and the classic Touhou bindings are active simultaneously:
 | Fast-forward dialogue (Skip) | `I` | `Left Ctrl` / `Right Ctrl` |
 | Pause (in-game) | `Esc` | — |
 | Fullscreen toggle | `F11` | `Alt+Enter` |
+| Screenshot (`snapshot/thNNN.bmp`) | `Home` / `P` | — |
 
 - Gamepads work on Linux (Xbox layout): Left Stick / D-Pad moves, `A` shoots, `B` bombs, `RB` focuses, `X` skips
   dialogue, and `Start` pauses.

@@ -1557,6 +1557,11 @@ impl Gfx {
         self.encode(enc, &target, &depth);
     }
 
+    // Reads the last rendered 640×480 frame target as RGBA without re-rendering it.
+    pub fn read_frame(&self) -> image::RgbaImage {
+        self.read_texture(encoder(&self.device), &self.gpu.frame)
+    }
+
     // Renders the pending batches at 640x480 into memory, optionally scaled to `size` like the window (RGBA).
     pub fn capture(&mut self, rec: &mut Recorder, size: Option<(u32, u32)>) -> image::RgbaImage {
         self.submit(rec);

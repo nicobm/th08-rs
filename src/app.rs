@@ -390,8 +390,63 @@ fn frame(r: &mut Running, window: &Window) -> Frame {
     r.ctx.present();
     pace_log(r, now);
     crate::core::ascii::apply_pending_captures(&mut r.ctx.w.anm, &mut r.ctx.rec);
+    // Frame_Present 0x442060: Home/P (`TH_BUTTON_HOME`) saves the last presented frame.
+    if r.ctx.w.input.pressed(crate::core::input::KEY_HOME) {
+        save_snapshot(&mut r.ctx);
+    }
     window.request_redraw();
     Frame::Continue
+}
+
+// GameWindow::Present: write the last presented 640×480 frame as snapshot/thNNN.bmp (24-bit, bottom-up, BI_RGB),
+// choosing the first free name th000..th999.
+fn save_snapshot(ctx: &mut Ctx) {
+    let frame = gfx(ctx).read_frame();
+    write_snapshot(&mut *ctx.host, &frame);
+}
+
+fn write_snapshot(
+    host: &mut dyn crate::core::host::Host,
+    frame: &image::RgbaImage,
+) -> Option<String> {
+    host.mkdir("snapshot");
+    let names = host.list("snapshot/th");
+    let path = (0..1000)
+        .map(|i| format!("snapshot/th{i:03}.bmp"))
+        .find(|p| !names.contains(p))?;
+    host.write(&path, &snapshot_bmp(frame));
+    Some(path)
+}
+
+// 40-byte BITMAPINFOHEADER + 14-byte file header, 24 bpp, bottom-up rows, no padding (640×3 is already aligned).
+fn snapshot_bmp(frame: &image::RgbaImage) -> Vec<u8> {
+    let (w, h) = (frame.width(), frame.height());
+    let row = usize::try_from(w)
+        .ok()
+        .and_then(|w| w.checked_mul(3))
+        .expect("snapshot width fits");
+    let image_bytes = row.checked_mul(usize::try_from(h).expect("snapshot height fits")).expect("snapshot size fits");
+    let file_size = u32::try_from(54 + image_bytes).expect("snapshot size fits u32");
+    let mut out = Vec::with_capacity(54 + image_bytes);
+    out.extend_from_slice(b"BM");
+    out.extend_from_slice(&file_size.to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes());
+    out.extend_from_slice(&54u32.to_le_bytes());
+    out.extend_from_slice(&40u32.to_le_bytes());
+    out.extend_from_slice(&i32::try_from(w).expect("snapshot width fits i32").to_le_bytes());
+    out.extend_from_slice(&i32::try_from(h).expect("snapshot height fits i32").to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&24u16.to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes());
+    out.extend_from_slice(&u32::try_from(image_bytes).expect("snapshot image size fits u32").to_le_bytes());
+    out.extend_from_slice(&[0u8; 16]);
+    for y in (0..h).rev() {
+        for x in 0..w {
+            let p = frame.get_pixel(x, y);
+            out.extend_from_slice(&[p.0[2], p.0[1], p.0[0]]);
+        }
+    }
+    out
 }
 
 // Logic frames and presents per wall second, every 10 s (debug log).
@@ -646,5 +701,25 @@ mod tests {
         }
         assert_eq!(r.ctx.w.game.scene, crate::core::types::SceneId::Game);
         let _ = std::fs::remove_dir_all(&saves);
+    }
+
+    #[test]
+    fn snapshot_bmp_encoding_and_names() {
+        let img = image::RgbaImage::from_fn(2, 2, |x, y| {
+            image::Rgba([(x + y * 10) as u8, 20, 30, 255])
+        });
+        let b = snapshot_bmp(&img);
+        assert_eq!(&b[..2], b"BM");
+        assert_eq!(u32::from_le_bytes(b[2..6].try_into().unwrap()), 54 + 2 * 2 * 3);
+        assert_eq!(u32::from_le_bytes(b[10..14].try_into().unwrap()), 54);
+        assert_eq!(i32::from_le_bytes(b[18..22].try_into().unwrap()), 2);
+        assert_eq!(i32::from_le_bytes(b[22..26].try_into().unwrap()), 2);
+        assert_eq!(u16::from_le_bytes(b[28..30].try_into().unwrap()), 24);
+        // Bottom-up BGR: bottom row first, left-to-right.
+        assert_eq!(&b[54..], &[30, 20, 10, 30, 20, 11, 30, 20, 0, 30, 20, 1]);
+        let mut host = crate::core::host::MemHost::default();
+        assert_eq!(write_snapshot(&mut host, &img).as_deref(), Some("snapshot/th000.bmp"));
+        assert_eq!(write_snapshot(&mut host, &img).as_deref(), Some("snapshot/th001.bmp"));
+        assert!(host.files.contains_key("snapshot/th000.bmp"));
     }
 }
