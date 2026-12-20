@@ -140,7 +140,6 @@ pub fn load(game: std::path::PathBuf) -> anyhow::Result<Ctx> {
         audio: Box::new(NoAudio),
         host: Box::<ReplayHost>::default(),
         drawlog: None,
-        overlay: None,
     };
     block_on(Ctx::load_with(
         Source::new(GameDir(game)),

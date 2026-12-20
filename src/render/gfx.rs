@@ -125,83 +125,6 @@ fn decode_image(bytes: &[u8], w: u32, h: u32) -> Arc<[u8]> {
     }
 }
 
-// A presentation-pack image override: decoded and scaled to the vanilla `w` × `h` (HD
-// overrides keep the logical size and UVs); undecodable → transparent like `decode_image`.
-fn decode_fitted(bytes: &[u8], w: u32, h: u32) -> Arc<[u8]> {
-    match image::load_from_memory(bytes) {
-        Ok(img) if (img.width(), img.height()) == (w, h) => Arc::from(img.to_rgba8().into_raw()),
-        Ok(img) => {
-            let fitted = image::imageops::resize(
-                &img.to_rgba8(),
-                w,
-                h,
-                image::imageops::FilterType::Triangle,
-            );
-            Arc::from(fitted.into_raw())
-        }
-        Err(e) => {
-            log::warn!("pack image decode failed: {e}");
-            Arc::from(vec![0; 4 * w as usize * h as usize])
-        }
-    }
-}
-
-// `ResCmd::CreateAnmOver`: the pack image at the THTX size `w` × `h` (same size, or the same aspect at
-// a larger size → scaled; any other size is a partial sheet placed 1:1 at the top left), then per sprite rect: a
-// rect with no visible pixel in the image keeps `base`. Undecodable → `base`.
-fn decode_over(bytes: &[u8], base: &Arc<[u8]>, rects: &[[u32; 4]], w: u32, h: u32) -> Arc<[u8]> {
-    let img = match image::load_from_memory(bytes) {
-        Ok(img) => img.to_rgba8(),
-        Err(e) => {
-            log::warn!("pack image decode failed: {e}");
-            return base.clone();
-        }
-    };
-    let (iw, ih) = img.dimensions();
-    let over: Vec<u8> = if (iw, ih) == (w, h) {
-        img.into_raw()
-    } else if iw >= w && u64::from(iw) * u64::from(h) == u64::from(ih) * u64::from(w) {
-        image::imageops::resize(&img, w, h, image::imageops::FilterType::Triangle).into_raw()
-    } else {
-        log::info!("pack image {iw}x{ih} placed 1:1 on a {w}x{h} texture");
-        let mut v = vec![0; 4 * w as usize * h as usize];
-        let (cw, ch) = (iw.min(w) as usize * 4, ih.min(h) as usize);
-        for y in 0..ch {
-            let src = y * iw as usize * 4;
-            let dst = y * w as usize * 4;
-            v[dst..dst + cw].copy_from_slice(&img.as_raw()[src..src + cw]);
-        }
-        v
-    };
-    if base.len() != over.len() {
-        return Arc::from(over);
-    }
-    let row = w as usize * 4;
-    let span = |r: &[u32; 4], y: u32| {
-        let o = (r[1] + y) as usize * row + r[0] as usize * 4;
-        o..o + r[2] as usize * 4
-    };
-    let mut out = over.clone();
-    for r in rects {
-        if r[0] + r[2] > w || r[1] + r[3] > h {
-            continue;
-        }
-        let empty = (0..r[3]).all(|y| {
-            over[span(r, y)]
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .all(|p| p[3] == 0)
-        });
-        if empty {
-            for y in 0..r[3] {
-                out[span(r, y)].copy_from_slice(&base[span(r, y)]);
-            }
-        }
-    }
-    Arc::from(out)
-}
-
 // True when rect `inner` lies inside `outer` (both `[x, y, w, h]`).
 fn rect_within(inner: [u32; 4], outer: [u32; 4]) -> bool {
     inner[0] >= outer[0]
@@ -217,58 +140,6 @@ struct Batch {
     clip: Rect,
     start: u32,
     end: u32,
-}
-
-// Port-only UI drawn onto the window target after the blit, never into the 640×480 frame: the
-// frame texture is what `capture_screen` (12 §1) copies, so overlay pixels must stay out of it.
-pub trait Overlay {
-    fn append(
-        &self,
-        scene: &mut crate::ui::scene::Scene,
-        layout: OverlayLayout,
-        measure: &dyn crate::ui::text::Measure,
-    );
-    fn as_any_mut(&mut self) -> &mut dyn std::any::Any;
-}
-
-#[derive(Clone, Copy)]
-pub struct OverlayLayout {
-    pub size: (u32, u32),
-    pub safe: [f32; 4],
-    pub frame: [f32; 4],
-}
-
-// What an overlay draws with: the device and the window-sized target (surface or the scaled `--shot` texture).
-#[derive(Clone, Copy)]
-pub struct OverlayTarget<'a> {
-    pub device: &'a wgpu::Device,
-    pub queue: &'a wgpu::Queue,
-    pub view: &'a wgpu::TextureView,
-    pub format: wgpu::TextureFormat,
-    pub size: (u32, u32),
-    // Where `blit` puts the 640×480 frame in the target: `[x, y, w, h]` px (`Gfx::frame_rect`).
-    pub frame: [f32; 4],
-}
-
-// Port-only: physical px of the window kept clear on each edge (the `screen_margin` setting and any insets the
-// desktop reports); zero when no insets are set. The frame is letterboxed inside the rest.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct SafeArea {
-    pub left: u32,
-    pub top: u32,
-    pub right: u32,
-    pub bottom: u32,
-}
-
-impl SafeArea {
-    // The safe rect `[x, y, w, h]` of a w×h target, at least 1×1 px.
-    pub fn rect(&self, w: u32, h: u32) -> [f32; 4] {
-        let x = self.left.min(w.saturating_sub(1));
-        let y = self.top.min(h.saturating_sub(1));
-        let sw = w.saturating_sub(x + self.right).max(1);
-        let sh = h.saturating_sub(y + self.bottom).max(1);
-        [x as f32, y as f32, sw as f32, sh as f32]
-    }
 }
 
 // Window blit sampling: plain bilinear, sharp-bilinear (crisp texels, smooth seams) or nearest.
@@ -446,14 +317,6 @@ struct Gpu {
 #[expect(clippy::struct_excessive_bools, reason = "independent device switches")]
 pub struct Gfx {
     pub surface: Option<wgpu::Surface<'static>>,
-    // HUD overlay (app), painted after `blit`.
-    pub overlay: Option<Box<dyn Overlay>>,
-    // Port labels and strips (app), painted after `overlay`.
-    pub hud: Option<Box<dyn Overlay>>,
-    // Read-only game-state overlay (hitbox viewer), painted after `overlay`.
-    pub overlay_top: Option<Box<dyn Overlay>>,
-    // Set by the app on every resize / resume; `blit` and the port menu keep out of it.
-    pub safe: SafeArea,
     pub blit_options: BlitOptions,
     pub render_scale: RenderScale,
     // Scale of the current frame target (`render_scale` resolved at the last rendered frame).
@@ -493,12 +356,7 @@ pub struct Gfx {
     pub persistent: bool,
     // `ResCmd::Text` rasteriser (10 §6), made with `font` at the first text command.
     text: Option<crate::render::text::Raster>,
-    // Translations for `TextCmd` keys, pack font, overflow per site; empty = vanilla text.
-    pack: crate::render::textdb::PackText,
     font: Option<String>,
-    // Port UI scenes: made with the device, so no menu transition makes a GPU object.
-    scene: Option<crate::render::scene_draw::SceneRenderer>,
-    overlay_scene: crate::ui::scene::Scene,
 }
 
 // Texture × diffuse (05 §12.4 stage 0 MODULATE), alpha test ALPHAREF 4 / GREATEREQUAL, then 06 §10.1 step 3 fog mix.
@@ -1244,10 +1102,6 @@ impl Gfx {
         config: wgpu::SurfaceConfiguration,
     ) -> Self {
         let gpu = Gpu::new(&device, config.format);
-        let scene = Some(crate::render::scene_draw::SceneRenderer::new(
-            &device,
-            config.format,
-        ));
         let lost = watch_loss(&device);
         #[cfg(debug_assertions)]
         let loss_at = std::env::var("TH08_DEVICE_LOSS")
@@ -1259,10 +1113,6 @@ impl Gfx {
             headless: surface.is_none(),
             window: None,
             surface,
-            overlay: None,
-            hud: None,
-            overlay_top: None,
-            safe: SafeArea::default(),
             blit_options: BlitOptions::default(),
             render_scale: RenderScale::default(),
             scale: 1,
@@ -1272,8 +1122,6 @@ impl Gfx {
             queue,
             config,
             gpu,
-            scene,
-            overlay_scene: crate::ui::scene::Scene::new(1.0),
             depth: None,
             depth_test: false,
             textures: Vec::new(),
@@ -1291,17 +1139,11 @@ impl Gfx {
             log_fog: None,
             persistent: false,
             text: None,
-            pack: crate::render::textdb::PackText::default(),
             font: None,
         };
         // A fresh recorder's white texture (slot 0), so a Gfx without a core recorder (loading, tools) has it too.
         g.submit(&mut Recorder::new());
         g
-    }
-
-    // For toolkits that create their own renderer on this device.
-    pub fn instance(&self) -> &wgpu::Instance {
-        &self.instance
     }
 
     // Number of `rebuild`s so far: a caller holding its own GPU objects remakes them when it changes.
@@ -1327,10 +1169,6 @@ impl Gfx {
         }
     }
 
-    pub fn is_lost(&self) -> bool {
-        self.lost.load(Ordering::Acquire)
-    }
-
     // Device loss: a new device and surface on the same instance and window, pipelines and frame
     // made again, every live slot uploaded from its provenance with its edits replayed. Captures come back black.
     pub fn rebuild(&mut self) -> anyhow::Result<()> {
@@ -1347,10 +1185,6 @@ impl Gfx {
         let (device, queue) = pollster::block_on(request_device(&adapter))?;
         self.lost = watch_loss(&device);
         self.gpu = Gpu::new(&device, self.config.format);
-        self.scene = Some(crate::render::scene_draw::SceneRenderer::new(
-            &device,
-            self.config.format,
-        ));
         self.scale = 1;
         self.device = device;
         self.queue = queue;
@@ -1358,7 +1192,6 @@ impl Gfx {
         self.reconfigure();
         self.reupload();
         self.generation += 1;
-        self.set_scene_font();
         Ok(())
     }
 
@@ -1423,16 +1256,6 @@ impl Gfx {
         self.queue.submit([enc.finish()]);
     }
 
-    // Port display setting `vsync`, changed after the surface exists.
-    pub fn set_vsync(&mut self, vsync: bool) {
-        self.config.present_mode = if vsync {
-            wgpu::PresentMode::AutoVsync
-        } else {
-            wgpu::PresentMode::AutoNoVsync
-        };
-        self.reconfigure();
-    }
-
     // App `Suspended`: the native window goes away; the device and textures stay.
     pub fn detach(&mut self) {
         self.surface = None;
@@ -1486,10 +1309,6 @@ impl Gfx {
 
     pub fn surface_format(&self) -> wgpu::TextureFormat {
         self.config.format
-    }
-
-    pub fn surface_size(&self) -> (u32, u32) {
-        (self.config.width, self.config.height)
     }
 
     pub fn resize(&mut self, w: u32, h: u32) {
@@ -2233,134 +2052,23 @@ impl Gfx {
         let mut enc = encoder(&self.device);
         self.render_frame(&mut enc);
         self.blit(&mut enc, &target, self.config.width, self.config.height);
-        self.paint_overlay(
-            &mut enc,
-            &target,
-            (self.config.width, self.config.height),
-            true,
-        );
         self.queue.submit([enc.finish()]);
         self.queue.present(frame);
         self.clear_batches();
     }
 
-    fn paint_held(
-        &mut self,
-        paint: impl FnOnce(&mut Self, &wgpu::TextureView, &mut wgpu::CommandEncoder),
-    ) -> bool {
-        self.recover_if_lost();
-        let Some(frame) = self.acquire() else {
-            return false;
-        };
-        let target = view(&frame.texture);
-        let mut enc = encoder(&self.device);
-        let size = (self.config.width, self.config.height);
-        self.blit(&mut enc, &target, size.0, size.1);
-        paint(self, &target, &mut enc);
-        self.queue.submit([enc.finish()]);
-        self.queue.present(frame);
-        self.presented();
-        true
-    }
-
-    // Draws `scene` over the held frame.
-    pub fn present_scene(&mut self, scene: &crate::ui::scene::Scene) -> bool {
-        self.paint_held(|g, view, enc| {
-            g.draw_scene(scene, view, (g.config.width, g.config.height), enc);
-        })
-    }
-
-    // `scene` drawn on `view`, for tools and tests with no window.
-    pub fn draw_scene(
-        &mut self,
-        scene: &crate::ui::scene::Scene,
-        view: &wgpu::TextureView,
-        size: (u32, u32),
-        enc: &mut wgpu::CommandEncoder,
-    ) {
-        let t = OverlayTarget {
-            device: &self.device,
-            queue: &self.queue,
-            view,
-            format: self.config.format,
-            size,
-            frame: self.frame_rect(size.0, size.1),
-        };
-        if let Some(r) = &mut self.scene {
-            r.draw(scene, &t, enc);
-        }
-    }
-
-    pub fn scene_renderer(&mut self) -> Option<&mut crate::render::scene_draw::SceneRenderer> {
-        self.scene.as_mut()
-    }
-
-    // Redraws the held frame and this device's overlays.
-    pub fn present_held(&mut self) -> bool {
-        self.paint_held(|g, view, enc| {
-            g.paint_overlay(enc, view, (g.config.width, g.config.height), false);
-        })
-    }
-
-    fn paint_overlay(
-        &mut self,
-        enc: &mut wgpu::CommandEncoder,
-        view: &wgpu::TextureView,
-        size: (u32, u32),
-        include_top: bool,
-    ) {
-        let layout = OverlayLayout {
-            size,
-            frame: self.frame_rect(size.0, size.1),
-            safe: self.safe.rect(size.0, size.1),
-        };
-        let Some(renderer) = &mut self.scene else {
-            return;
-        };
-        let scene = &mut self.overlay_scene;
-        scene.cmds.clear();
-        // One draw keeps the shared vertex upload valid through submission.
-        for o in [
-            self.overlay.as_deref(),
-            self.hud.as_deref(),
-            self.overlay_top.as_deref().filter(|_| include_top),
-        ]
-        .into_iter()
-        .flatten()
-        {
-            o.append(scene, layout, renderer.measure());
-        }
-        if !scene.cmds.is_empty() {
-            let t = OverlayTarget {
-                device: &self.device,
-                queue: &self.queue,
-                view,
-                format: self.config.format,
-                size,
-                frame: layout.frame,
-            };
-            renderer.draw(scene, &t, enc);
-        }
-    }
-
-    fn set_scene_font(&mut self) {
-        if let Some(r) = &mut self.scene {
-            r.set_fallback(crate::render::text::system_font(self.font.as_deref()));
-        }
-    }
-
-    // The letterboxed frame rect `[x, y, w, h]` of a w×h target: the safe rect, scaled (whole steps with
-    // `integer_scale`), centred.
+    // The letterboxed frame rect `[x, y, w, h]` of a w×h target, scaled (whole steps with integer scaling), centred.
     pub fn frame_rect(&self, w: u32, h: u32) -> [f32; 4] {
-        let [x, y, w, h] = self.safe.rect(w, h);
-        let mut scale = (w / SCREEN_W).min(h / SCREEN_H);
+        let (wf, hf) = (w as f32, h as f32);
+        let (x, y) = (0.0, 0.0);
+        let mut scale = (wf / SCREEN_W).min(hf / SCREEN_H);
         if self.blit_options.integer && scale >= 1.0 {
             scale = scale.floor();
         }
         let (vw, vh) = ((SCREEN_W * scale).round(), (SCREEN_H * scale).round());
         [
-            x + ((w - vw) / 2.0).floor(),
-            y + ((h - vh) / 2.0).floor(),
+            x + ((wf - vw) / 2.0).floor(),
+            y + ((hf - vh) / 2.0).floor(),
             vw,
             vh,
         ]
@@ -2409,20 +2117,15 @@ impl Gfx {
         clippy::cast_possible_truncation,
         reason = "small positive multiple"
     )]
-    pub fn wanted_scale(&self) -> u32 {
+    fn wanted_scale(&self) -> u32 {
         match self.render_scale {
             RenderScale::Fixed(k) => k.clamp(1, MAX_RENDER_SCALE),
             RenderScale::Auto if self.surface.is_none() => 1,
             RenderScale::Auto => {
-                let [_, _, w, h] = self.safe.rect(self.config.width, self.config.height);
+                let (w, h) = (self.config.width as f32, self.config.height as f32);
                 ((w / SCREEN_W).min(h / SCREEN_H).floor() as u32).clamp(1, MAX_RENDER_SCALE)
             }
         }
-    }
-
-    // Scale of the frame target now: the last rendered frame is 640k × 480k texels.
-    pub fn frame_scale(&self) -> u32 {
-        self.scale
     }
 
     fn ensure_scale(&mut self) {
@@ -2469,26 +2172,6 @@ impl Gfx {
     // The last rendered frame at its own scale (RGBA, 640k × 480k).
     pub fn read_frame(&self) -> image::RgbaImage {
         self.read_texture(encoder(&self.device), &self.gpu.frame)
-    }
-
-    // The last rendered frame blitted at its own size (640k × 480k) with the overlays painted over it, like the window.
-    pub fn read_frame_overlaid(&mut self) -> image::RgbaImage {
-        let (w, h) = (self.gpu.frame.width(), self.gpu.frame.height());
-        let t = self.device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("overlaid frame"),
-            size: extent(w, h),
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: self.config.format,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-            view_formats: &[],
-        });
-        let mut enc = encoder(&self.device);
-        let target = view(&t);
-        self.blit(&mut enc, &target, w, h);
-        self.paint_overlay(&mut enc, &target, (w, h), true);
-        self.read_texture(enc, &t)
     }
 
     // Renders the pending batches into the 640x480 frame without presenting (tools).
@@ -2570,7 +2253,6 @@ impl Gfx {
             });
             let target = view(&t);
             self.blit(&mut enc, &target, w, h);
-            self.paint_overlay(&mut enc, &target, (w, h), true);
             t
         });
         let src = scaled.as_ref().unwrap_or(&self.gpu.frame);
@@ -2624,86 +2306,6 @@ impl Gfx {
                 .for_each(|p| p.swap(0, 2));
         }
         image::RgbaImage::from_raw(w, h, px).unwrap()
-    }
-
-    // Starts a read-back of the last rendered frame at 640x480 (a k× frame averaged down), or of it blitted like the
-    // window into a w×h target (no overlays); `Readback::poll` returns the RGBA image once the copy has landed.
-    pub fn snapshot(&mut self, size: Option<(u32, u32)>) -> Readback {
-        let mut enc = encoder(&self.device);
-        let target = |w: u32, h: u32| {
-            self.device.create_texture(&wgpu::TextureDescriptor {
-                label: None,
-                size: extent(w.max(1), h.max(1)),
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: self.config.format,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-                view_formats: &[],
-            })
-        };
-        let scaled = match size {
-            Some((w, h)) => {
-                let t = target(w, h);
-                self.blit(&mut enc, &view(&t), t.width(), t.height());
-                Some(t)
-            }
-            None if self.scale > 1 => {
-                let t = target(FRAME.0, FRAME.1);
-                let from = [0, 0, self.gpu.frame.width(), self.gpu.frame.height()];
-                let src = self.gpu.frame_near.clone();
-                self.gpu.resample_pass(
-                    &self.device,
-                    &mut enc,
-                    &src,
-                    from,
-                    &t,
-                    [0, 0, FRAME.0, FRAME.1],
-                );
-                Some(t)
-            }
-            None => None,
-        };
-        let src = scaled.as_ref().unwrap_or(&self.gpu.frame);
-        let (w, h) = (src.width(), src.height());
-        let row = (w * 4).div_ceil(256) * 256;
-        let buf = self.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("snapshot"),
-            size: u64::from(row * h),
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
-        enc.copy_texture_to_buffer(
-            src.as_image_copy(),
-            wgpu::TexelCopyBufferInfo {
-                buffer: &buf,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(row),
-                    rows_per_image: Some(h),
-                },
-            },
-            extent(w, h),
-        );
-        self.queue.submit([enc.finish()]);
-        let state = std::sync::Arc::new(std::sync::atomic::AtomicU8::new(0));
-        let st = state.clone();
-        buf.slice(..).map_async(wgpu::MapMode::Read, move |r| {
-            st.store(
-                if r.is_ok() { 1 } else { 2 },
-                std::sync::atomic::Ordering::Release,
-            );
-        });
-        Readback {
-            buf,
-            size: (w, h),
-            row,
-            bgra: matches!(
-                self.config.format,
-                wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb
-            ),
-            state,
-        }
     }
 
     fn clear_batches(&mut self) {
@@ -2820,24 +2422,8 @@ impl Gfx {
                 bytes,
                 w,
                 h,
-                fit,
             } => {
-                let rgba = if *fit {
-                    decode_fitted(bytes, *w, *h)
-                } else {
-                    decode_image(bytes, *w, *h)
-                };
-                self.create_texture_fmt(*id, *w, *h, Some(&rgba), wgpu::TextureFormat::Rgba8Unorm);
-            }
-            ResCmd::CreateAnmOver {
-                id,
-                w,
-                h,
-                base,
-                rects,
-                bytes,
-            } => {
-                let rgba = decode_over(bytes, base, rects, *w, *h);
+                let rgba = decode_image(bytes, *w, *h);
                 self.create_texture_fmt(*id, *w, *h, Some(&rgba), wgpu::TextureFormat::Rgba8Unorm);
             }
             ResCmd::CaptureScreen { id, label } => self.do_capture_screen(*id, label),
@@ -2872,19 +2458,7 @@ impl Gfx {
         }
     }
 
-    pub fn pack(&self) -> &crate::render::textdb::PackText {
-        &self.pack
-    }
-
-    // A mounted presentation pack's text side: texts, FileFont, overflow modes.
-    pub fn set_pack(&mut self, pack: crate::render::textdb::PackText) {
-        self.pack = pack;
-        self.text = None;
-    }
-
-    // Text_RenderToVm 0x4663B0 (10 §6): translation or Shift-JIS decode, CPU raster, upload over the strip.
-    // Text equal to the vanilla decode takes the vanilla path (system font, byte-formula `x`), so untranslated
-    // strings keep their pixels with a pack mounted.
+    // Text_RenderToVm 0x4663B0 (10 §6): Shift-JIS decode, CPU raster, upload over the strip.
     // At render scale k the strip's texture is made k× and the text rasterised at k×.
     fn do_text(&mut self, t: &crate::out::drawlist::TextCmd) {
         self.rescale_texture(t.dst, self.scale);
@@ -2902,28 +2476,13 @@ impl Gfx {
             .get(t.dst.index())
             .and_then(Option::as_ref)
             .map_or(1, |x| x.scale);
-        let s = self.pack.db.resolve(&t.key, &t.text);
-        let translated = !self.pack.db.is_empty() && s != t.text.decode();
-        let (font, pack_font) = (self.font.as_deref(), &self.pack.fonts);
+        let font = self.font.as_deref();
         let raster = self
             .text
-            .get_or_insert_with(|| crate::render::text::Raster::new(font, pack_font.clone()));
+            .get_or_insert_with(|| crate::render::text::Raster::new(font));
         raster.scale = k as usize;
-        let (w, size) = (t.w as usize, t.size as usize);
-        let rgba = if translated {
-            let overflow = self.pack.overflow(t.site);
-            raster.render_layout(
-                &s,
-                t.color,
-                w,
-                size,
-                t.outline,
-                (t.align, t.x, t.edge),
-                overflow,
-            )
-        } else {
-            raster.render_outline(&s, t.color, w, size, t.x, t.outline)
-        };
+        let s = t.text.decode();
+        let rgba = raster.render_outline(&s, t.color, t.w as usize, t.size as usize, t.x, t.outline);
         self.do_write_texture(t.dst, 0, t.y, t.w, t.size, &rgba, k);
     }
 }
@@ -2944,8 +2503,6 @@ impl crate::out::drawlist::Renderer for Gfx {
     fn set_font(&mut self, font: Option<&str>) {
         self.font = font.map(str::to_owned);
         self.text = None;
-        crate::ui::text::set_font(font);
-        self.set_scene_font();
     }
 
     fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
@@ -3063,46 +2620,6 @@ fn copy_region(
     enc.copy_texture_to_texture(info(&scratch, [0, 0]), info(dst, to), ext);
 }
 
-// A frame copy in flight (`Gfx::snapshot`).
-pub struct Readback {
-    buf: wgpu::Buffer,
-    size: (u32, u32),
-    row: u32,
-    bgra: bool,
-    // 0 pending, 1 mapped, 2 failed.
-    state: std::sync::Arc<std::sync::atomic::AtomicU8>,
-}
-
-impl Readback {
-    // Waits for the GPU buffer map and returns the image.
-    pub fn poll(&self, device: &wgpu::Device) -> Option<Result<image::RgbaImage, String>> {
-        let _ = device.poll(wgpu::PollType::wait_indefinitely());
-        match self.state.load(std::sync::atomic::Ordering::Acquire) {
-            0 => None,
-            2 => Some(Err("the frame could not be read back".into())),
-            _ => {
-                let (w, h) = self.size;
-                let data = self.buf.slice(..).get_mapped_range().ok()?.to_vec();
-                let mut px: Vec<u8> = data
-                    .chunks_exact(self.row as usize)
-                    .flat_map(|r| &r[..(w * 4) as usize])
-                    .copied()
-                    .collect();
-                if self.bgra {
-                    px.as_chunks_mut::<4>()
-                        .0
-                        .iter_mut()
-                        .for_each(|p| p.swap(0, 2));
-                }
-                Some(
-                    image::RgbaImage::from_raw(w, h, px)
-                        .ok_or_else(|| "bad frame size".to_string()),
-                )
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3112,27 +2629,6 @@ mod tests {
         static GPU: std::sync::Mutex<()> = std::sync::Mutex::new(());
         GPU.lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-    }
-
-    fn png(w: u32, h: u32, f: impl Fn(u32, u32) -> [u8; 4]) -> Vec<u8> {
-        let img = image::RgbaImage::from_fn(w, h, |x, y| image::Rgba(f(x, y)));
-        let mut out = std::io::Cursor::new(Vec::new());
-        img.write_to(&mut out, image::ImageFormat::Png).unwrap();
-        out.into_inner()
-    }
-
-    // Empty sprite rects keep the vanilla pixels; drawn ones are replaced; a partial sheet is placed 1:1.
-    #[test]
-    fn pack_image_merges_per_sprite() {
-        let base: Arc<[u8]> = Arc::from(vec![9u8; 4 * 4 * 4]);
-        let rects = [[0, 0, 2, 2], [2, 0, 2, 2], [0, 2, 4, 2]];
-        let over = png(4, 4, |x, y| if x >= 2 && y < 2 { [1; 4] } else { [0; 4] });
-        let out = decode_over(&over, &base, &rects, 4, 4);
-        let px = |x: usize, y: usize| out[(y * 4 + x) * 4];
-        assert_eq!((px(0, 0), px(3, 1), px(1, 3)), (9, 1, 9));
-        let strip = png(4, 1, |_, _| [5; 4]);
-        let out = decode_over(&strip, &base, &rects, 4, 4);
-        assert_eq!((out[0], out[4 * 4 * 3]), (5, 9));
     }
 
     // One frame drawing an 8×8 texture made of bytes, a write and a copy, scaled over the frame.

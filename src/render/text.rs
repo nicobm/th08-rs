@@ -2,8 +2,6 @@
 //! Renderer side: `Gfx` runs it for `ResCmd::Text`; core never rasterises or reads fonts.
 //! SPEC-GAP: GDI "ＭＳ ゴシック" pixels are not reproducible; a system Japanese font is used.
 
-use crate::out::drawlist::Align;
-
 // Port font metric, no spec section: baseline of the glyph cell as a fraction of the cell height (MS Gothic ascent ≈ 0.86 em).
 const BASELINE: f32 = 0.86;
 
@@ -11,9 +9,6 @@ const BASELINE: f32 = 0.86;
 #[derive(Default)]
 pub struct Raster {
     font: Option<Face>,
-    // Presentation-pack FileFont chain: translated text only, first font with the glyph
-    // wins, the system font last.
-    pack: Vec<Face>,
     // Output texels per strip texel (render scale); 0 is taken as 1.
     pub scale: usize,
 }
@@ -31,19 +26,10 @@ pub const FONT_PATHS: &[&str] = &[
     "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
 ];
 
-// A pack font file (TTF / OTF, first face of a collection); None with a warning when it does not parse.
-pub fn file_font(data: Vec<u8>) -> Option<Face> {
-    ab_glyph::FontVec::try_from_vec_and_index(data, 0)
-        .map(Face::new)
-        .map_err(|e| log::warn!("pack font: {e}"))
-        .ok()
-}
-
-// A parsed face; system fonts borrow the process-wide bytes, pack fonts own theirs.
+// A parsed face; system fonts borrow the process-wide bytes.
 pub type Face = ab_glyph::FontArc;
 
-// Each system font file is read once per process and kept for its lifetime: the port menu, the overlays and game
-// text share the bytes.
+// Each system font file is read once per process and kept for its lifetime: game text shares the bytes.
 static READ: std::sync::Mutex<Vec<(String, &'static [u8])>> = std::sync::Mutex::new(Vec::new());
 
 fn read_once(path: &str) -> Option<&'static [u8]> {
@@ -70,67 +56,24 @@ pub fn system_font(font: Option<&str>) -> Option<&'static [u8]> {
 }
 
 impl Raster {
-    // `font` = TH08_FONT (`CoreConfig::font`, via `Renderer::set_font`), tried before FONT_PATHS; `pack` = the
-    // mounted pack's font files in chain order.
-    pub fn new(font: Option<&str>, pack: Vec<Vec<u8>>) -> Self {
+    // `font` = TH08_FONT (`CoreConfig::font`, via `Renderer::set_font`), tried before FONT_PATHS.
+    pub fn new(font: Option<&str>) -> Self {
         let font = system_font(font)
             .and_then(|b| ab_glyph::FontRef::try_from_slice_and_index(b, 0).ok())
             .map(Face::new);
         if font.is_none() {
             log::warn!("no Japanese font found (set TH08_FONT); dialogue text stays blank");
         }
-        Self {
-            font,
-            pack: pack.into_iter().filter_map(file_font).collect(),
-            scale: 1,
-        }
+        Self { font, scale: 1 }
     }
 
-    // Vanilla text: the system font only, exactly as before packs existed.
     fn mask(&mut self, s: &str, cell: f32, x: f32, y: f32, w: usize, h: usize) -> Vec<u8> {
         let mut out = vec![0u8; w * h];
         let fonts: Vec<&Face> = self.font.iter().collect();
         glyph_mask(&fonts, &Run::plain(s, cell, x, y), &mut out, w, h);
         out
     }
-
-    // Translated text: pack font first, the system font for the glyphs it lacks.
-    fn mask_runs(&mut self, runs: &[Run], w: usize, h: usize) -> Vec<u8> {
-        let mut out = vec![0u8; w * h];
-        let fonts: Vec<&Face> = self.pack.iter().chain(self.font.iter()).collect();
-        for r in runs {
-            glyph_mask(&fonts, r, &mut out, w, h);
-        }
-        out
-    }
-
-    fn measure(&mut self, s: &str, cell: f32) -> f32 {
-        let fonts: Vec<&Face> = self.pack.iter().chain(self.font.iter()).collect();
-        glyph_width(&fonts, s, cell)
-    }
-
-    // pack-check: the first pack-chain font with a glyph for `ch` (index), and whether the system font has
-    // one (None = no system font).
-    pub fn has_glyph(&self, ch: char) -> (Option<usize>, Option<bool>) {
-        use ab_glyph::Font;
-        let has = |f: &Face| f.glyph_id(ch).0 != 0;
-        (self.pack.iter().position(has), self.font.as_ref().map(has))
-    }
-
-    pub fn pack_fonts(&self) -> usize {
-        self.pack.len()
-    }
-
-    // pack-check: measured width of translated text over the room `render_layout` gives it in a strip whose sprite
-    // ends at `edge`, font size `size` (> 1 = the overflow mode applies; > 1 / MIN_FIT = still too wide after fitting).
-    pub fn fit_ratio(&mut self, s: &str, size: usize, (align, x, edge): (Align, f32, f32)) -> f32 {
-        let cell = (2 * size - 2) as f32;
-        self.measure(s, cell) / (2.0 * avail(align, x, edge))
-    }
 }
-
-// Smallest fitted scale, for pack-check (`fit_ratio` above 1 / this is cut even after shrink / squeeze).
-pub const MIN_FIT_SCALE: f32 = MIN_FIT;
 
 // One line of translated text in 2× work-surface pixels: glyph cell height, horizontal scale, pen start, cell top.
 struct Run<'a> {
@@ -171,20 +114,6 @@ fn font_scale(font: &Face, cell: f32, sx: f32) -> ab_glyph::PxScale {
     ab_glyph::PxScale { x: v * sx, y: v }
 }
 
-// Advance width of `s` at cell height `cell`, in the same pixels.
-fn glyph_width(fonts: &[&Face], s: &str, cell: f32) -> f32 {
-    use ab_glyph::{Font, ScaleFont};
-    s.chars()
-        .filter_map(|ch| {
-            let f = pick(fonts, ch)?;
-            Some(
-                f.as_scaled(font_scale(f, cell, 1.0))
-                    .h_advance(f.glyph_id(ch)),
-            )
-        })
-        .sum()
-}
-
 // Coverage of run `r` max-blended into the w×h buffer `out`.
 fn glyph_mask(fonts: &[&Face], r: &Run, out: &mut [u8], w: usize, h: usize) {
     use ab_glyph::{Font, ScaleFont, point};
@@ -221,69 +150,6 @@ fn coverage_u8(c: f32) -> u8 {
     (c.clamp(0.0, 1.0) * 255.0) as u8
 }
 
-// Overflow mode of translated text that is wider than its strip; port-only presentation.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Overflow {
-    // Cut at the strip edge.
-    Clip,
-    // Smaller glyphs (down to half size), centred in the strip rows.
-    #[default]
-    Shrink,
-    // Narrower glyphs (horizontal scale down to one half).
-    Squeeze,
-    // Two lines of half height in the same strip rows, each squeezed if still too wide.
-    Wrap,
-}
-
-impl Overflow {
-    pub fn from_name(s: &str) -> Option<Self> {
-        Some(match s {
-            "clip" => Self::Clip,
-            "shrink" => Self::Shrink,
-            "squeeze" => Self::Squeeze,
-            "wrap" => Self::Wrap,
-            _ => return None,
-        })
-    }
-}
-
-// Smallest scale a fitted line gets (shrink, squeeze, wrap).
-const MIN_FIT: f32 = 0.5;
-
-// Free width in strip pixels for a placement in a sprite whose right edge is `edge`.
-fn avail(align: Align, x: f32, edge: f32) -> f32 {
-    match align {
-        Align::Left => edge - x,
-        Align::Centre(c) => 2.0 * c.min(edge - c),
-        Align::Right(e) => e,
-    }
-    .max(1.0)
-}
-
-// Pen start in strip pixels for a line `width` wide (measured; truncated like the vanilla formulas).
-fn place(align: Align, x: f32, width: f32) -> f32 {
-    match align {
-        Align::Left => x,
-        Align::Centre(c) => (c - width / 2.0).trunc().max(0.0),
-        Align::Right(e) => (e - width).trunc().max(0.0),
-    }
-}
-
-// Split for `Wrap`: the space nearest the middle, else the middle character.
-fn split_two(s: &str) -> (&str, &str) {
-    let mid = s.chars().count() / 2;
-    let idx: Vec<usize> = s.char_indices().map(|(i, _)| i).collect();
-    let best = s
-        .char_indices()
-        .filter(|(_, c)| c.is_whitespace())
-        .min_by_key(|(i, _)| idx.iter().position(|j| j == i).unwrap_or(0).abs_diff(mid))
-        .map(|(i, _)| i);
-    match best {
-        Some(i) => (s[..i].trim_end(), s[i..].trim_start()),
-        None => s.split_at(idx.get(mid).copied().unwrap_or(s.len())),
-    }
-}
-
 impl Raster {
     fn k(&self) -> usize {
         self.scale.max(1)
@@ -317,64 +183,6 @@ impl Raster {
         finish(&mask, color, w, size, outline, k)
     }
 
-    // Translated text: placed by its measured width (`align`, `x` for Left) and fitted by `overflow` to
-    // the visible sprite (`edge`, not the texture row); the 2× surface, outline, gradient and 2:1 filter are the vanilla ones (10 §6).
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the vanilla text arguments plus placement and overflow"
-    )]
-    pub fn render_layout(
-        &mut self,
-        s: &str,
-        color: [u8; 3],
-        w: usize,
-        size: usize,
-        outline: i32,
-        (align, x, edge): (Align, f32, f32),
-        overflow: Overflow,
-    ) -> Vec<u8> {
-        let k = self.k();
-        let (w2, h2) = work_size(w, size, k);
-        let cell = (2 * size - 2) as f32;
-        let room = 2.0 * avail(align, x, edge);
-        let fit = |width: f32| (room / width.max(1.0)).clamp(MIN_FIT, 1.0);
-        let mut runs = Vec::new();
-        let width = self.measure(s, cell);
-        let lines: Vec<&str> = if overflow == Overflow::Wrap && width > room {
-            let (a, b) = split_two(s);
-            vec![a, b]
-        } else {
-            vec![s]
-        };
-        let n = lines.len() as f32;
-        for (i, line) in lines.into_iter().enumerate() {
-            let (c, top) = if n > 1.0 {
-                (cell / n, cell / n * i as f32)
-            } else {
-                (cell, 0.0)
-            };
-            let lw = self.measure(line, c);
-            let (c, sx, top) = match overflow {
-                Overflow::Shrink if lw > room => {
-                    let k = fit(lw);
-                    (c * k, 1.0, top + c * (1.0 - k) / 2.0)
-                }
-                Overflow::Squeeze | Overflow::Wrap if lw > room => (c, fit(lw), top),
-                _ => (c, 1.0, top),
-            };
-            let drawn = self.measure(line, c) * sx;
-            let kf = k as f32;
-            runs.push(Run {
-                s: line,
-                cell: c * kf,
-                sx,
-                x: 2.0 * place(align, x, drawn / 2.0) * kf,
-                y: top * kf,
-            });
-        }
-        let mask = self.mask_runs(&runs, w2, h2);
-        finish(&mask, color, w, size, outline, k)
-    }
 }
 
 // The 2× work rect: a fresh 1024-wide A1R5G5B5 DIB per call, copied as (0, 0, min(2w, 1024), 2·size) (10 §6),
@@ -526,82 +334,6 @@ mod tests {
             rgb: [31; 3],
             alpha: true,
         }
-    }
-
-    #[test]
-    fn placement() {
-        assert_eq!(avail(Align::Left, 20.0, 320.0), 300.0);
-        assert_eq!(avail(Align::Centre(256.0), 0.0, 512.0), 512.0);
-        assert_eq!(avail(Align::Right(320.0), 0.0, 512.0), 320.0);
-        assert_eq!(place(Align::Left, 7.0, 99.0), 7.0);
-        assert_eq!(place(Align::Centre(256.0), 0.0, 101.0), 205.0);
-        assert_eq!(place(Align::Right(320.0), 0.0, 100.5), 219.0);
-        assert_eq!(place(Align::Right(320.0), 0.0, 400.0), 0.0);
-        assert_eq!(split_two("Hello there, world!"), ("Hello there,", "world!"));
-        assert_eq!(split_two("abcd"), ("ab", "cd"));
-        assert_eq!(Overflow::from_name("wrap"), Some(Overflow::Wrap));
-        assert_eq!(Overflow::from_name("x"), None);
-    }
-
-    // With no translation the layout path is not taken; with one, measured placement moves the ink (needs a
-    // system font, skipped without one).
-    #[test]
-    fn layout_right_aligns_by_measured_width() {
-        let mut r = Raster::new(None, Vec::new());
-        if r.font.is_none() {
-            return;
-        }
-        let ink_x = |rgba: &[u8], w: usize| {
-            (0..w)
-                .filter(|x| rgba.chunks_exact(4 * w).any(|row| row[x * 4 + 3] != 0))
-                .collect::<Vec<_>>()
-        };
-        let w = 512;
-        let right = r.render_layout(
-            "Abc",
-            [255; 3],
-            w,
-            15,
-            0,
-            (Align::Right(320.0), 0.0, 512.0),
-            Overflow::Clip,
-        );
-        let xs = ink_x(&right, w);
-        assert!(
-            *xs.last().unwrap() <= 322 && *xs.last().unwrap() >= 300,
-            "{xs:?}"
-        );
-        let long = "Long translated text that does not fit into the strip at all, really much longer now so clip crosses 400px";
-        for mode in [Overflow::Shrink, Overflow::Squeeze, Overflow::Wrap] {
-            let fit = r.render_layout(
-                long,
-                [255; 3],
-                w,
-                15,
-                0,
-                (Align::Right(320.0), 0.0, 512.0),
-                mode,
-            );
-            let xs = ink_x(&fit, w);
-            assert!(*xs.last().unwrap() <= 322, "{mode:?} {xs:?}");
-            let left = r.render_layout(long, [255; 3], w, 15, 0, (Align::Left, 0.0, 320.0), mode);
-            // Column 0 also feeds column w − 1 (TRIANGLE taps wrap, 10 §6).
-            let xs = ink_x(&left, w);
-            assert!(
-                xs.iter().all(|&x| x <= 322 || x == w - 1),
-                "{mode:?} {xs:?}"
-            );
-        }
-        let clip = r.render_layout(
-            long,
-            [255; 3],
-            w,
-            15,
-            0,
-            (Align::Left, 0.0, 512.0),
-            Overflow::Clip,
-        );
-        assert!(*ink_x(&clip, w).last().unwrap() > 400);
     }
 
     // 10 §6: one white opaque source pixel → 0x3333 in its destination pixel, nothing elsewhere.

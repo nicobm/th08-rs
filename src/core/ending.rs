@@ -328,7 +328,7 @@ impl Ending {
                         .archive
                         .present()
                         .image(&file)
-                        .and_then(|(b, over)| ctx.rec.load_image_over(&file, &b, over));
+                        .and_then(|b| ctx.rec.load_image(&file, &b));
                     match tex {
                         Ok(t) => {
                             if let Some(old) = self.picture.replace(t) {

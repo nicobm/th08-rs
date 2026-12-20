@@ -167,12 +167,6 @@ struct Mixer {
     generation: u32,
     out_rate: f64,
     volume: f32,
-    // Port volume rows (0–1) applied after the game's own gains; `muted` silences the output, positions still advance.
-    bgm_gain: f32,
-    se_gain: f32,
-    muted: bool,
-    // Port: the device callback gets silence and nothing advances (port menu, paused replay).
-    held: bool,
     // Streaming object +0x30 playing flag cleared by `Stop` with the position kept (command 6, mode-1 fade end).
     stopped: bool,
     // MIDI mode (02 §5): the sequencer + synth, driven by the output sample clock; not scaled by the BGM volume.
@@ -212,17 +206,12 @@ impl Mixer {
 
     #[expect(clippy::cast_sign_loss, reason = "voice positions are ≥ 0")]
     fn render(&mut self, out: &mut [f32], channels: usize) {
-        if self.held {
-            out.fill(0.0);
-            return;
-        }
         let step = BGM_RATE / self.out_rate;
         let n = out.len() / channels;
         if self.midi.is_some() {
             self.midi();
         }
         let midi = self.midi.as_mut().map(|p| p.render(n));
-        let (bg, sg) = (self.bgm_gain, self.se_gain);
         for (k, fr) in out.chunks_exact_mut(channels).enumerate() {
             let (l, r) = match &mut self.music {
                 Some(m) if !m.samples.is_empty() && !self.stopped => m.next(step),
@@ -233,7 +222,6 @@ impl Mixer {
                 l += ml[k];
                 r += mr[k];
             }
-            (l, r) = (l * bg, r * bg);
             for vc in self.voices.iter_mut().filter(|v| v.playing) {
                 let Some(w) = &vc.wave else { continue };
                 let i = vc.pos as usize;
@@ -242,12 +230,9 @@ impl Mixer {
                     continue;
                 }
                 let s = w.samples[i];
-                l += s[0] * (vc.gain[0] * sg);
-                r += s[1] * (vc.gain[1] * sg);
+                l += s[0] * vc.gain[0];
+                r += s[1] * vc.gain[1];
                 vc.pos += w.rate / self.out_rate;
-            }
-            if self.muted {
-                (l, r) = (0.0, 0.0);
             }
             if channels > 1 {
                 fr[0] = l.clamp(-1.0, 1.0);
@@ -265,44 +250,6 @@ impl Mixer {
 pub struct AudioConfig {
     pub soundfont: Option<std::path::PathBuf>,
     pub soundfont_dirs: Vec<std::path::PathBuf>,
-    pub volume: PortVolume,
-    // Output callback size in frames; None = the device default.
-    pub buffer: Option<u32>,
-}
-
-// Port volume rows as gains 0–1: `master` scales both the BGM (WAV and MIDI) and the SE mix.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct PortVolume {
-    pub master: f32,
-    pub bgm: f32,
-    pub se: f32,
-}
-
-impl Default for PortVolume {
-    fn default() -> Self {
-        Self {
-            master: 1.0,
-            bgm: 1.0,
-            se: 1.0,
-        }
-    }
-}
-
-// Port volume rows of a running `Audio` (port menu changes).
-#[derive(Clone)]
-pub struct VolumeHandle(Arc<Mutex<Mixer>>);
-
-impl VolumeHandle {
-    pub fn set(&self, v: PortVolume) {
-        let mut m = lock(&self.0);
-        m.bgm_gain = v.master * v.bgm;
-        m.se_gain = v.master * v.se;
-    }
-}
-
-// Background loader, standing in for the original's loader threads (00 §3.2, §6).
-pub fn spawn(fut: impl std::future::Future<Output = ()> + Send + 'static) {
-    std::thread::spawn(move || pollster::block_on(fut));
 }
 
 // Device side of the sound manager: SE voices, the BGM stream and the MIDI object; driven only by `exec`.
@@ -334,11 +281,8 @@ pub struct Audio {
 
 impl Audio {
     pub fn new(source: Source, cfg: AudioConfig) -> Self {
-        let v = cfg.volume;
         let mixer = Arc::new(Mutex::new(Mixer {
             volume: 1.0,
-            bgm_gain: v.master * v.bgm,
-            se_gain: v.master * v.se,
             out_rate: BGM_RATE,
             ..Default::default()
         }));
@@ -514,19 +458,9 @@ impl Audio {
         self.started
     }
 
-    // Port: silence the output without holding it (window unfocused); BGM and SE keep playing underneath.
-    pub fn set_muted(&mut self, on: bool) {
-        lock(&self.mixer).muted = on;
-    }
-
-    // A handle that sets the port volume rows while the game holds this device behind `AudioOut`.
-    pub fn volume_handle(&self) -> VolumeHandle {
-        VolumeHandle(self.mixer.clone())
-    }
-
     // Starts output unless held, paused, or already started.
     pub fn ensure_started(&mut self) {
-        if !self.started && !self.paused && !lock(&self.mixer).held {
+        if !self.started && !self.paused {
             self.open();
         }
     }
@@ -555,7 +489,6 @@ impl Audio {
             self.mixer.clone(),
             self.lost.clone(),
             self.stats.clone(),
-            self.cfg.buffer,
         ) {
             Ok(s) => {
                 self.stream = Some(s);
@@ -565,36 +498,12 @@ impl Audio {
         }
     }
 
-    // Port: the mixer goes silent and frozen within one device callback, with no stream call on the main thread while
-    // only held. A stream that died while held is rebuilt on release.
+    // Port: the app in the background closes the stream; foreground reopens it.
     pub fn set_state(&mut self, state: AudioState) {
-        let held = state == AudioState::Held;
-        let was_held = std::mem::replace(&mut lock(&self.mixer).held, held);
-        if was_held != held {
-            log::info!(
-                "audio: {} (stream {})",
-                if held { "held" } else { "released" },
-                if self.stream.is_some() {
-                    "open"
-                } else {
-                    "none"
-                }
-            );
-        }
         if state == AudioState::Closed {
             return self.pause();
         }
         self.resume();
-        if was_held
-            && !held
-            && !self.offline
-            && self.started
-            && (self.stream.is_none() || self.lost.load(Ordering::Relaxed))
-        {
-            log::warn!("audio: stream lost while held; reopening");
-            self.stream = None;
-            self.open();
-        }
     }
 
 // Port: app in the background. The stream is closed, which discards the samples the device still queues instead
@@ -710,7 +619,7 @@ impl Audio {
             pollster::block_on(job);
             return;
         }
-        spawn(job);
+        std::thread::spawn(move || pollster::block_on(job));
     }
 
     // Sound_LoadSE 0x45D3F0: one buffer per SE id, each a copy of its wave file; the table volume is not
@@ -792,9 +701,6 @@ impl crate::core::game::AudioOut for Audio {
     }
     fn set_state(&mut self, s: AudioState) {
         Audio::set_state(self, s);
-    }
-    fn set_muted(&mut self, on: bool) {
-        Audio::set_muted(self, on);
     }
 }
 
@@ -894,20 +800,18 @@ type OpenStream = fn(
     Arc<Mutex<Mixer>>,
     Arc<AtomicBool>,
     Arc<Stats>,
-    Option<u32>,
 ) -> Result<Box<dyn OutputStream>>;
 
 fn open_stream(
     mixer: Arc<Mutex<Mixer>>,
     lost: Arc<AtomicBool>,
     stats: Arc<Stats>,
-    buffer: Option<u32>,
 ) -> Result<Box<dyn OutputStream>> {
     use oxisound_core::{AudioDevice, OutputStream as _, OxiSoundError, StreamConfig};
     use oxisound_pulse::PulseDevice;
     let rate = 44_100u32;
     let channels = 2usize;
-    let chunk_frames = buffer.unwrap_or(512).max(128) as usize;
+    let chunk_frames = 512usize;
     let config = StreamConfig::builder()
         .sample_rate(rate)
         .channels(channels as u16)
@@ -998,8 +902,6 @@ mod tests {
         });
         let mut m = Mixer {
             volume: 1.0,
-            bgm_gain: 1.0,
-            se_gain: 1.0,
             out_rate: 44100.0,
             voices: vec![Voice {
                 wave: Some(wave),
@@ -1018,35 +920,6 @@ mod tests {
         assert_eq!(out[2 * 110], 0.0);
         assert!(!m.voices[0].playing);
         assert!((db_gain(-2000) - 0.1).abs() < 1e-6 && db_gain(-10000) == 0.0);
-    }
-
-    // Port SE gain scales the voice; mute writes silence while the voice still advances.
-    #[test]
-    fn port_gain_and_mute() {
-        let wave = Arc::new(Wave {
-            samples: vec![[0.5, 0.5]; 100],
-            rate: 44100.0,
-        });
-        let mut m = Mixer {
-            volume: 1.0,
-            bgm_gain: 1.0,
-            se_gain: 0.5,
-            out_rate: 44100.0,
-            voices: vec![Voice {
-                wave: Some(wave),
-                gain: [1.0, 1.0],
-                playing: true,
-                ..Voice::default()
-            }],
-            ..Default::default()
-        };
-        let mut out = vec![0.0; 2 * 10];
-        m.render(&mut out, 2);
-        assert!((out[0] - 0.25).abs() < 1e-6);
-        m.muted = true;
-        m.render(&mut out, 2);
-        assert!(out.iter().all(|&x| x == 0.0));
-        assert!((m.voices[0].pos - 20.0).abs() < 1e-9);
     }
 
     // No game files: BGM reads fail as with an empty directory.
@@ -1093,7 +966,7 @@ mod tests {
     // A poisoned mixer keeps taking commands; a panicking render yields silence and leaves the lock usable.
     #[test]
     fn mixer_survives_panics() {
-        let mut a = Audio::new(Source::new(NoFiles), AudioConfig::default());
+        let a = Audio::new(Source::new(NoFiles), AudioConfig::default());
         let m = a.mixer.clone();
         let _ = std::thread::spawn(move || {
             let _g = m.lock().unwrap();
@@ -1101,8 +974,6 @@ mod tests {
         })
         .join();
         assert!(a.mixer.is_poisoned());
-        a.set_muted(true);
-        assert!(lock(&a.mixer).muted);
         let mut out = [1.0f32; 4];
         render_guarded(&a.mixer, &mut out, 0);
         assert_eq!(out, [0.0; 4]);
@@ -1118,7 +989,6 @@ mod tests {
             _: Arc<Mutex<Mixer>>,
             _: Arc<AtomicBool>,
             _: Arc<Stats>,
-            _: Option<u32>,
         ) -> Result<Box<dyn OutputStream>> {
             OPENS.with(|n| n.set(n.get() + 1));
             anyhow::bail!("no device")
@@ -1162,7 +1032,6 @@ mod tests {
         _: Arc<Mutex<Mixer>>,
         _: Arc<AtomicBool>,
         _: Arc<Stats>,
-        _: Option<u32>,
     ) -> Result<Box<dyn OutputStream>> {
         STREAMS.with(|c| c.set((c.get().0 + 1, c.get().1)));
         Ok(Box::new(CountingStream))
@@ -1182,31 +1051,7 @@ mod tests {
         STREAMS.with(std::cell::Cell::get)
     }
 
-    // Opening and closing the port menu never touches the stream; the held mixer is silent and frozen.
-    #[test]
-    fn menu_hold_keeps_the_stream() {
-        let mut a = counting_audio();
-        lock(&a.mixer).music = ring_mixer(1000, 0).music.take();
-        let mut out = [0.0f32; 20];
-        render_guarded(&a.mixer, &mut out, 2);
-        let cursor = |a: &Audio| lock(&a.mixer).music.as_ref().unwrap().cursor;
-        let at = cursor(&a);
-        a.set_state(AudioState::Held);
-        a.set_state(AudioState::Held);
-        a.set_state(AudioState::Playing);
-        assert_eq!(streams(), (0, 0));
-        a.set_state(AudioState::Held);
-        out.fill(1.0);
-        render_guarded(&a.mixer, &mut out, 2);
-        assert_eq!(out, [0.0; 20]);
-        assert_eq!(cursor(&a), at);
-        a.set_state(AudioState::Playing);
-        assert_eq!(streams(), (0, 0));
-        render_guarded(&a.mixer, &mut out, 2);
-        assert_eq!(cursor(&a), at + 10.0);
-    }
-
-    // Suspend closes the stream, from play or from the menu; foreground opens it again, still held in the menu.
+    // Suspend closes the stream; foreground opens it again.
     #[test]
     fn suspend_closes_the_stream() {
         let mut a = counting_audio();
@@ -1214,25 +1059,10 @@ mod tests {
         assert_eq!(streams(), (0, 1));
         a.set_state(AudioState::Playing);
         assert_eq!(streams(), (1, 1));
-        a.set_state(AudioState::Held);
         a.set_state(AudioState::Closed);
         assert_eq!(streams(), (1, 2));
-        a.set_state(AudioState::Held);
-        assert_eq!(streams(), (2, 2));
-        assert!(lock(&a.mixer).held);
-    }
-
-    // A stream that dies while held is rebuilt on release, not before.
-    #[test]
-    fn stream_lost_while_held_recovers() {
-        let mut a = counting_audio();
-        a.set_state(AudioState::Held);
-        a.lost.store(true, Ordering::Relaxed);
-        a.set_state(AudioState::Held);
-        assert_eq!(streams(), (0, 0));
         a.set_state(AudioState::Playing);
-        assert_eq!(streams(), (1, 1));
-        assert!(!a.lost.load(Ordering::Relaxed));
+        assert_eq!(streams(), (2, 2));
     }
 
     // The offline mix yields exactly ⌊n × rate / 60⌋ sample frames after n game frames (735 per frame at 44.1 kHz),
@@ -1416,8 +1246,6 @@ mod tests {
         let samples = Pcm::from_frames(&samples);
         Mixer {
             volume: 1.0,
-            bgm_gain: 1.0,
-            se_gain: 1.0,
             out_rate: BGM_RATE,
             music: Some(Music::new(samples, loop_start)),
             ..Default::default()

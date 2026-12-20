@@ -27,7 +27,7 @@ fn flag_is_bool_no(name: &str) -> bool {
     name.strip_prefix("no-")
         .or_else(|| name.strip_prefix("no_"))
         .and_then(th08::settings::find)
-        .is_some_and(|e| e.is_bool())
+        .is_some_and(th08::settings::Entry::is_bool)
 }
 
 fn parse_cli(args: &[String]) -> Cli {
@@ -110,14 +110,13 @@ fn parse_launch_args(args: &[String]) -> Cli {
                 continue;
             }
             launch.settings_args.push(arg.clone());
-            if !arg.contains('=') {
-                if let Some(value) = args.get(i + 1) {
-                    if !value.starts_with('-') || value == "-" {
-                        launch.settings_args.push(value.clone());
-                        i += 2;
-                        continue;
-                    }
-                }
+            if !arg.contains('=')
+                && let Some(value) = args.get(i + 1)
+                && (!value.starts_with('-') || value == "-")
+            {
+                launch.settings_args.push(value.clone());
+                i += 2;
+                continue;
             }
             i += 1;
             continue;
@@ -186,15 +185,15 @@ fn fail_install(message: impl std::fmt::Display) -> ! {
 }
 
 fn run_launch(mut launch: LaunchArgs) {
-    if let Some(dir) = &launch.assets {
-        if is_zip_path(dir) {
-            eprintln!(
-                "{} is a .zip archive. Install it into ~/.local first:\n  th08 install {:?}",
-                dir.display(),
-                dir
-            );
-            std::process::exit(2);
-        }
+    if let Some(dir) = &launch.assets
+        && is_zip_path(dir)
+    {
+        eprintln!(
+            "{} is a .zip archive. Install it into ~/.local first:\n  th08 install {:?}",
+            dir.display(),
+            dir
+        );
+        std::process::exit(2);
     }
 
     // Reject bad flags before a positional ZIP can write anything, and before fontconfig or
@@ -338,7 +337,7 @@ mod tests {
         let Cli::Launch(launch) = parse_cli(&strings(&[
             "--assets",
             "game",
-            "--fullscreen",
+            "--vsync",
             "off",
             "--font",
             "Noto Sans",
@@ -348,14 +347,14 @@ mod tests {
         assert_eq!(launch.assets, Some(PathBuf::from("game")));
         assert_eq!(
             launch.settings_args,
-            strings(&["--fullscreen=off", "--font", "Noto Sans"])
+            strings(&["--vsync=off", "--font", "Noto Sans"])
         );
 
-        let Cli::Launch(launch) = parse_cli(&strings(&["--assets=game", "--stats"])) else {
+        let Cli::Launch(launch) = parse_cli(&strings(&["--assets=game", "--vsync"])) else {
             panic!("expected launch");
         };
         assert_eq!(launch.assets, Some(PathBuf::from("game")));
-        assert_eq!(launch.settings_args, strings(&["--stats"]));
+        assert_eq!(launch.settings_args, strings(&["--vsync"]));
     }
 
     #[test]

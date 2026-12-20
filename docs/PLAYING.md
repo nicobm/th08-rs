@@ -46,19 +46,9 @@ There is no GUI launcher or folder picker. `th08` launches directly and resolves
 | `port.cfg` (port settings) | `~/.config/th08/` (`$XDG_CONFIG_HOME/th08/`) |
 | `score.dat`, `th08.cfg` | same folder |
 | replays (`replay/`) | `~/.config/th08/replay/` |
-| presentation packs (`packs/`) | `~/.config/th08/packs/` |
 
 - The `save_dir` setting (`th08 --help`) moves `score.dat`, `th08.cfg` and the replays elsewhere.
-- With any cheat setting on, `score.dat` and replays are not written (the port menu displays a note).
-
-## Game text
-
-The game text is the original Japanese by default. To use another language, put a local presentation pack in
-`~/.config/th08/packs/` or `<game folder>/packs/` (a folder or a `.zip` file) and select its language in
-**Game text language** (or leave it at "Same as the screens"). Packs are discovered from those folders; there is
-no download, install or update workflow.
-
-English is the only bundled UI text table; the Japanese and Russian UI tables are not shipped.
+- With any cheat setting on, `score.dat` and replays are not written (a warning is logged).
 
 ## Updates
 
@@ -66,13 +56,12 @@ The port has no update check, update feed, or update setting, and it does not ac
 
 ## Controls
 
-- Keyboard: as in the original. Arrow keys move, `Z` shoots, `X` bombs, `Shift` focuses, `Esc` pauses. `F1` opens
-  the port menu.
+- Keyboard: as in the original. Arrow keys move, `Z` shoots, `X` bombs, `Shift` focuses, `Esc` pauses.
+  `F11` / `Alt+Enter` toggles fullscreen.
 - Gamepads work on Linux (Xbox layout): Left Stick / D-Pad moves, `A` shoots, `B` bombs, `RB` focuses, `X` skips
-  dialogue, `Start` pauses, and `Select` opens the port menu.
+  dialogue, and `Start` pauses.
 
 ## Legal
 
 This is an unofficial fan project, not affiliated with Team Shanghai Alice. It contains no game data; play it only
-with a copy of Touhou 8 you own. Presentation packs may contain translations by Touhou Patch Center and its
-contributors (CC BY-SA 4.0).
+with a copy of Touhou 8 you own.

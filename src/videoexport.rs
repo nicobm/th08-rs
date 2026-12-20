@@ -1,7 +1,5 @@
 //! Replay to video: plays a .rpy or attract demo headless on a virtual clock, mixes its sound offline and encodes both through ffmpeg (or writes PNG + WAV).
 
-use crate::platform::hitbox::{self, Hitboxes};
-use crate::platform::overlay::{Corner, InputView, TransportOverlay};
 use crate::settings::Settings;
 use anyhow::{Context, Result, bail};
 use std::io::Write;
@@ -15,6 +13,7 @@ use crate::render::gfx::Gfx;
 pub const FPS: u32 = 60;
 // Boot frames allowed before the playback must have started.
 const BOOT_LIMIT: u64 = 2000;
+const MAX_REPLAY: u64 = 16 << 20;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Source {
@@ -51,8 +50,6 @@ pub struct Options {
     // Video frames `from..=to`, counted from the first frame of the playback.
     pub from: u64,
     pub to: Option<u64>,
-    pub hitboxes: Hitboxes,
-    pub inputs: Option<Corner>,
     pub rate: u32,
     pub crf: u32,
     pub preset: String,
@@ -68,17 +65,11 @@ impl Options {
             stage: None,
             from: 0,
             to: None,
-            hitboxes: Hitboxes::Off,
-            inputs: None,
             rate: 44100,
             crf: 18,
             preset: "fast".into(),
             ffmpeg: "ffmpeg".into(),
         }
-    }
-
-    fn overlays(&self) -> bool {
-        self.hitboxes != Hitboxes::Off || self.inputs.is_some()
     }
 }
 
@@ -198,15 +189,7 @@ fn run(
         filter: crate::render::gfx::ScaleFilter::Nearest,
         ..Default::default()
     };
-    if o.hitboxes != Hitboxes::Off {
-        hitbox::install(&mut g, o.hitboxes);
-    }
-    if o.inputs.is_some() {
-        let lang = crate::i18n::resolve(s.language);
-        g.hud = Some(Box::new(TransportOverlay::new(lang)));
-    }
-    let mut renderer: Box<dyn crate::core::drawlist::Renderer> = Box::new(g);
-    let overlay = s.mount_pack(renderer.as_mut());
+    let renderer: Box<dyn crate::core::drawlist::Renderer> = Box::new(g);
     let (audio, mut mix) = crate::audio::audio::Audio::offline(src.clone(), s.audio(), o.rate);
     // No save dir: the game's own defaults (th08.cfg, score.dat) and nothing written.
     let mut host = crate::platform::ToolHost::new(crate::platform::Storage::new(None));
@@ -216,7 +199,6 @@ fn run(
         audio: Box::new(audio),
         host: Box::new(host),
         drawlog: None,
-        overlay,
     };
     let core = crate::core::coreconfig::CoreConfig {
         font: s.font.clone(),
@@ -271,32 +253,7 @@ fn run(
         if i < o.from {
             continue;
         }
-        let img = if o.overlays() {
-            hitbox::update(&mut ctx);
-            let word = {
-                let inp = &ctx.w.input;
-                if ctx.w.game.scene == SceneId::Game {
-                    inp.game[0]
-                } else {
-                    inp.held
-                }
-            };
-            let g = gfx(&mut ctx);
-            if let Some(h) = g
-                .hud
-                .as_mut()
-                .and_then(|h| h.as_any_mut().downcast_mut::<TransportOverlay>())
-            {
-                h.view.inputs = o.inputs.map(|corner| InputView {
-                    word,
-                    corner,
-                    opacity: s.input_opacity,
-                });
-            }
-            g.read_frame_overlaid()
-        } else {
-            gfx(&mut ctx).read_frame()
-        };
+        let img = gfx(&mut ctx).read_frame();
         anyhow::ensure!(
             img.dimensions() == size,
             "frame is {:?}, expected {size:?}",
@@ -326,7 +283,7 @@ fn read_replay(p: &Path) -> Result<Vec<u8>> {
         .with_context(|| p.display().to_string())?
         .len();
     anyhow::ensure!(
-        len <= crate::saves::MAX_REPLAY,
+        len <= MAX_REPLAY,
         "{}: too large",
         p.display()
     );

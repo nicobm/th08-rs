@@ -15,8 +15,8 @@ pub const RSTICK_DOWN: usize = 19;
 pub const RSTICK_LEFT: usize = 20;
 pub const RSTICK_RIGHT: usize = 21;
 
-// The buttons a row may hold: (physical bit, row value name, short label). Select (port menu) and the d-pad (fixed
-// directions) are not bindable.
+// The buttons a row may hold: (physical bit, row value name, short label). Select and the d-pad (fixed directions)
+// are not bindable.
 const BINDABLE: &[(usize, &str, &str)] = &[
     (0, "South", "A"),
     (1, "East", "B"),
@@ -96,10 +96,6 @@ pub fn button(name: &str) -> Option<usize> {
 
 pub fn name(bit: usize) -> Option<&'static str> {
     BINDABLE.iter().find(|b| b.0 == bit).map(|b| b.1)
-}
-
-pub fn label(bit: usize) -> &'static str {
-    BINDABLE.iter().find(|b| b.0 == bit).map_or("?", |b| b.2)
 }
 
 // The lowest bindable physical bit set in `mask`.
@@ -279,7 +275,6 @@ mod tests {
         }
         for b in BINDABLE {
             assert_eq!(format(&parse(b.1).unwrap()), b.1);
-            assert_eq!(label(b.0), b.2);
         }
         assert_eq!(format(&[]), "none");
         assert_eq!(

@@ -18,8 +18,8 @@ const JS_EVENT_AXIS: u8 = 0x02;
 const JS_EVENT_INIT: u8 = 0x80;
 const JS_SCAN_INTERVAL: Duration = Duration::from_secs(1);
 
-// Button index of Select / Back / View: opens the port menu.
-pub const MENU_BUTTON: usize = 8;
+// Linux js button index of Select in the Xbox layout (kept so later buttons keep their canonical index).
+pub const SELECT_BUTTON: usize = 8;
 
 // Linux input event codes (ABI-stable across kernels) used to map joydev button indices
 // to canonical physical positions matching `th06-rs`.
@@ -42,12 +42,6 @@ const BTN_DPAD_DOWN: u16 = 0x221;
 const BTN_DPAD_LEFT: u16 = 0x222;
 const BTN_DPAD_RIGHT: u16 = 0x223;
 const KEY_MAX: u16 = 0x2ff;
-
-// Presses kept for `take_presses`.
-const MAX_PRESSES: usize = 16;
-
-// Stick deflection (of ±1000) that counts as using the pad.
-const IN_USE: i32 = 300;
 
 /// Parses a Linux sysfs hex bitmask (e.g. `/sys/class/input/js0/device/capabilities/key`)
 /// into an ascending list of set bit indices.
@@ -101,7 +95,7 @@ fn canonical_button(code: u16) -> Option<usize> {
         BTN_TR => Some(5),
         BTN_TL2 => Some(6),
         BTN_TR2 => Some(7),
-        BTN_SELECT => Some(MENU_BUTTON),
+        BTN_SELECT => Some(SELECT_BUTTON),
         BTN_START => Some(9),
         BTN_THUMBL => Some(10),
         BTN_THUMBR => Some(11),
@@ -167,48 +161,22 @@ impl LinuxJsDevice {
         }
     }
 
-    fn queue_press(presses: &mut Vec<usize>, button: usize) {
-        if presses.len() < MAX_PRESSES {
-            presses.push(button);
-        }
-    }
-
-    fn edge_pressed(presses: &mut Vec<usize>, from: i32, to: i32, negative: bool, button: usize) {
-        let down = |v: i32| if negative { v < -300 } else { v > 300 };
-        if !down(from) && down(to) {
-            Self::queue_press(presses, button);
-        }
-    }
-
-    /// Reads all queued 8-byte Linux `js_event` packets.
-    /// Returns `(disconnected, used, menu_pressed, button_presses)`.
-    fn drain(&mut self) -> (bool, bool, bool, Vec<usize>) {
+    /// Reads all queued 8-byte Linux `js_event` packets; returns whether the device disconnected.
+    fn drain(&mut self) -> bool {
         let mut buf = [0u8; 8 * 16];
-        let mut used = false;
-        let mut menu = false;
-        let mut presses = Vec::new();
         loop {
             match self.file.read(&mut buf) {
-                Ok(0) => return (true, used, menu, presses),
+                Ok(0) => return true,
                 Ok(n) => {
                     for ev in buf[..n].as_chunks::<8>().0 {
                         let val = i16::from_le_bytes([ev[4], ev[5]]);
                         let kind = ev[6];
                         let num = ev[7] as usize;
-                        let is_init = kind & JS_EVENT_INIT != 0;
                         match kind & !JS_EVENT_INIT {
                             JS_EVENT_BUTTON => {
                                 if let Some(btn) = self.map_button(num) {
-                                    let pressed = val != 0;
-                                    if pressed {
+                                    if val != 0 {
                                         self.buttons |= 1 << btn;
-                                        if !is_init {
-                                            used = true;
-                                            if btn == MENU_BUTTON {
-                                                menu = true;
-                                            }
-                                            Self::queue_press(&mut presses, btn);
-                                        }
                                     } else {
                                         self.buttons &= !(1 << btn);
                                     }
@@ -219,60 +187,17 @@ impl LinuxJsDevice {
                                 match num {
                                     0 => self.axis[0] = scaled,
                                     1 => self.axis[1] = scaled,
-                                    6 => {
-                                        let was = self.dpad[0];
-                                        self.dpad[0] = scaled;
-                                        if !is_init {
-                                            Self::edge_pressed(
-                                                &mut presses,
-                                                was,
-                                                scaled,
-                                                true,
-                                                DPAD_LEFT,
-                                            );
-                                            Self::edge_pressed(
-                                                &mut presses,
-                                                was,
-                                                scaled,
-                                                false,
-                                                DPAD_RIGHT,
-                                            );
-                                        }
-                                    }
-                                    7 => {
-                                        let was = self.dpad[1];
-                                        self.dpad[1] = scaled;
-                                        if !is_init {
-                                            Self::edge_pressed(
-                                                &mut presses,
-                                                was,
-                                                scaled,
-                                                true,
-                                                DPAD_UP,
-                                            );
-                                            Self::edge_pressed(
-                                                &mut presses,
-                                                was,
-                                                scaled,
-                                                false,
-                                                DPAD_DOWN,
-                                            );
-                                        }
-                                    }
+                                    6 => self.dpad[0] = scaled,
+                                    7 => self.dpad[1] = scaled,
                                     _ => {}
-                                }
-                                if !is_init && scaled.abs() > IN_USE {
-                                    used = true;
                                 }
                             }
                             _ => {}
                         }
                     }
                 }
-                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                    return (false, used, menu, presses);
-                }
-                Err(_) => return (true, used, menu, presses),
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => return false,
+                Err(_) => return true,
             }
         }
     }
@@ -298,9 +223,6 @@ pub struct Joystick {
     dev: Option<LinuxJsDevice>,
     next_scan: Option<Instant>,
     pub map: crate::platform::padmap::PadMap,
-    menu: bool,
-    presses: Vec<usize>,
-    used: bool,
 }
 
 impl Joystick {
@@ -315,18 +237,7 @@ impl Joystick {
     // Polls `/dev/input/js*` events and handles plug-and-play hot-plugging.
     pub fn pump(&mut self) {
         if let Some(dev) = &mut self.dev {
-            let (disconnected, used, menu, mut presses) = dev.drain();
-            if used {
-                self.used = true;
-            }
-            if menu {
-                self.menu = true;
-            }
-            for p in presses.drain(..) {
-                if self.presses.len() < MAX_PRESSES {
-                    self.presses.push(p);
-                }
-            }
+            let disconnected = dev.drain();
             if disconnected {
                 log::info!("gamepad disconnected: {}", dev.name);
                 self.dev = None;
@@ -339,23 +250,6 @@ impl Joystick {
                 self.next_scan = Some(now + JS_SCAN_INTERVAL);
             }
         }
-    }
-
-    pub fn take_menu(&mut self) -> bool {
-        std::mem::take(&mut self.menu)
-    }
-
-    pub fn take_presses(&mut self) -> Vec<usize> {
-        std::mem::take(&mut self.presses)
-    }
-
-    pub fn take_used(&mut self) -> bool {
-        self.pump();
-        std::mem::take(&mut self.used)
-    }
-
-    pub fn active_name(&self) -> Option<String> {
-        self.dev.as_ref().map(|d| d.name.clone())
     }
 
     pub fn read(&mut self) -> (u32, [i32; 2]) {
@@ -377,13 +271,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn menu_button_is_select() {
-        assert_eq!(MENU_BUTTON, 8);
-    }
-
-    #[test]
-    fn button_limit() {
-        assert_eq!(MAX_PRESSES, 16);
+    fn select_button_index_matches_xbox_layout() {
+        assert_eq!(SELECT_BUTTON, 8);
     }
 
     #[test]
@@ -404,7 +293,7 @@ mod tests {
                 Some(3),           // Y -> North
                 Some(4),           // LB -> LeftTrigger
                 Some(5),           // RB -> RightTrigger (Focus)
-                Some(MENU_BUTTON), // Select -> port menu
+                Some(SELECT_BUTTON), // Select -> Xbox index
                 Some(9),           // Start -> original Pause
                 None,              // Mode (Xbox guide) -> ignored
                 Some(10),          // L3

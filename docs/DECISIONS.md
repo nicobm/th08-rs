@@ -2,8 +2,9 @@
 
 Technical choices and why they were made.
 
-- Rust 2024, winit 0.30 + wgpu 30 (Vulkan/OpenGL on Linux) + pure-Rust `oxisound-pulse` audio, anyhow for errors.
-  Native 64-bit Linux is the only target; earlier browser, Windows and Android plans were dropped.
+- Rust 2024, winit 0.30 (Wayland only) + wgpu 30 (Vulkan only) + pure-Rust `oxisound-pulse` audio, anyhow for errors.
+  Native 64-bit Linux is the only target; earlier browser, Windows and Android plans were dropped. The game has no
+  networking, updater or download path.
 - Logical screen 640x480, letterboxed via the viewport; sprite batcher with Alpha/Add pipelines
   (`src/render/gfx.rs`). The surface format is forced to 8-bit (Bgra8Unorm/Rgba8Unorm): the default pick
   was Rgb10a2 and broke screen capture.

@@ -1,6 +1,5 @@
-//! Neutral start-up and game-folder helpers (independent of any settings UI).
+//! Neutral start-up and game-folder helpers.
 
-use crate::i18n::Lang;
 use crate::settings;
 use crate::settings::{Origin, Settings};
 use std::fs;
@@ -8,10 +7,6 @@ use std::path::{Path, PathBuf};
 
 pub fn version_line() -> String {
     env!("CARGO_PKG_VERSION").to_owned()
-}
-
-pub fn short_version() -> &'static str {
-    env!("CARGO_PKG_VERSION")
 }
 
 // A game folder holds th08.dat or its repacked th08.pak (any letter case).
@@ -121,35 +116,4 @@ pub fn resolve_game_dir(s: &Settings, explicit: Option<&Path>) -> Result<PathBuf
         "no game assets found (need th08.dat or th08.pak; thbgm.dat/thbgm.pak is optional)"
             .to_owned(),
     )
-}
-
-// "Cheats on: …; no saves" for the active Cheats rows (keys), None when there are none.
-pub fn cheats_note(lang: Lang, keys: &[&str]) -> Option<String> {
-    if keys.is_empty() {
-        return None;
-    }
-    let names: Vec<&str> = keys
-        .iter()
-        .filter_map(|k| settings::find(k))
-        .map(|e| crate::i18n::label(lang, e))
-        .collect();
-    Some(crate::i18n::ui_fmt(
-        lang,
-        "cheats_nosave",
-        &[("list", &names.join(", "))],
-    ))
-}
-
-// What a menu pass asks the app to do.
-pub enum Action {
-    // Port menu: back to the paused game.
-    Resume,
-    // Port menu: a PNG screenshot of the paused game's frame.
-    Screenshot,
-    // Port menu: practice slow motion / replay transport rate (logic frames, frame periods).
-    Speed((u32, u32)),
-    // Port menu: back to the game, which then quits to the title through its own pause menu.
-    QuitToTitle,
-    // Port menu: back to the game, which then restarts the run through its own pause menu (R).
-    Retry,
 }

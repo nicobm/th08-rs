@@ -53,10 +53,10 @@ It preserves:
 
 - **Language:** Rust (Edition 2024).
 - **Windowing & Input:** `winit` 0.30 (Wayland-only via `wayland`, `wayland-dlopen`, `wayland-csd-adwaita`, `rwh_06`; no X11, with automatic CJK+Latin font selection for GNOME/Adwaita CSD window titles rendering `東方永夜抄 ～ Imperishable Night`).
-- **Graphics:** `wgpu` 30 (Vulkan only) executing `src/out` draw command lists, plus the in-game `SceneRenderer` for the F1 port menu and overlays.
+- **Graphics:** `wgpu` 30 (Vulkan only) executing `src/out` draw command lists.
 - **Audio:** Non-blocking **100% pure-Rust** stereo mixer backed by `oxisound-core` + `oxisound-pulse`, speaking the native PulseAudio/PipeWire IPC protocol directly over Unix sockets with zero C audio libraries (`no alsa-lib`, `no libpulse`, `no cpal`).
 - **Gamepad:** **100% pure-Rust** plug-and-play Linux `/dev/input/js*` reader using non-blocking `std::fs` (zero `libudev`, zero `unsafe`).
-- **Formats & Utilities:** `image` (PNG/JPEG), `zip`, `toml`, `serde_json`, `clap`, `hound`.
+- **Formats & Utilities:** `image` (PNG/JPEG), `zip`, `clap`, `hound`.
 
 ---
 
@@ -66,7 +66,7 @@ Single-package layout (aligned with `th06-rs` and `th07-rs`):
 
 ```text
 th08-rs/
-├── Cargo.toml             # Package manifest (`th08`, v0.2.1; library, 15 binaries (`th08` + 14 tools), and tests)
+├── Cargo.toml             # Package manifest (`th08`, v0.2.1; library, 13 binaries (`th08` + 12 tools), and tests)
 ├── Cargo.lock             # Pinned dependency lockfile
 ├── LICENSE                # GPL-3.0-or-later License
 ├── assets/
@@ -77,7 +77,7 @@ th08-rs/
 │   ├── lib.rs             # Crate root; exports all library modules
 │   ├── bin/               # `th08` game entry point
 │   ├── installer.rs       # Headless `verify` and rootless XDG `install` support
-│   ├── startup.rs         # Direct asset-resolution helpers (no GUI launcher)
+│   ├── startup.rs         # Direct asset-resolution helpers
 │   ├── formats/           # Parsers & writers for original formats (archive, ANM, ECL, STD, MSG, replay, score.dat)
 │   ├── out/               # Shared draw/resource/text command lists & draw log format
 │   ├── core/              # Pure deterministic game logic (`World`, `Ctx`, `fmath`, emits)
@@ -85,10 +85,10 @@ th08-rs/
 │   ├── audio/             # Audio output executing `SoundCmd`s (pure-Rust `oxisound-pulse`, WAV BGM, MIDI synth)
 │   ├── repack/            # `.dat` → `.pak` repacker
 │   ├── replay/            # Headless replay/session runner (core only)
-│   └── …                  # App, settings, platform, input, pacer, UI and save helpers
+│   └── …                  # App, settings, platform, input, pacer and helpers
 ├── tools/                 # Tool binaries, support libraries and integration test
-│   ├── bin/               # 14 replay, format, viewer and screenshot tools
-│   ├── lib/               # Trace, draw-log, pack-check and session helpers
+│   ├── bin/               # 12 replay, format, viewer and comparison tools
+│   ├── lib/               # Trace, draw-log and session helpers
 │   ├── testkit.rs         # Test helpers for data/GPU-dependent tests
 │   ├── port_cfg.rs        # Integration test for the port configuration format
 │   └── README.md
@@ -205,10 +205,9 @@ Both ergonomic **WASD + JKLI** and classic Touhou bindings are active simultaneo
 | Focus (slow movement) | `L` | `Left Shift` / `Right Shift` |
 | Fast-forward dialogue (Skip) | `I` | `Left Ctrl` / `Right Ctrl` |
 | Pause (in-game) | `Esc` | — |
-| Port menu (in-game) | `F1` | Pad `Select` |
 | Fullscreen toggle | `F11` | `Alt+Enter` |
 
-**Gamepad support (Xbox layout):** USB/Bluetooth gamepads are supported on Linux through the pure-Rust `/dev/input/js*` reader, with no optional feature or `libudev` dependency. Default bindings match `th06-rs`: Left Stick / D-Pad moves, `A` shoots & confirms, `B` bombs & cancels, `RB` focuses (slow movement), `X` fast-forwards dialogue (Skip), `Start` pauses, and `Select` opens the port menu.
+**Gamepad support (Xbox layout):** USB/Bluetooth gamepads are supported on Linux through the pure-Rust `/dev/input/js*` reader, with no optional feature or `libudev` dependency. Default bindings match `th06-rs`: Left Stick / D-Pad moves, `A` shoots & confirms, `B` bombs & cancels, `RB` focuses (slow movement), `X` fast-forwards dialogue (Skip), `Start` pauses, and `Select` is not bound.
 
 ---
 

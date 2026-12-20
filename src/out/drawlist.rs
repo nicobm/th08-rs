@@ -300,24 +300,11 @@ pub enum ResCmd {
         rgba: Arc<[u8]>,
     },
     // Standalone .jpg / .png file bytes (03 §1); the renderer decodes them to RGBA8 of the header's `w` × `h`.
-    // `fit`: a presentation-pack override, scaled to `w` × `h` when its size differs (the logical size and
-    // every UV stay the vanilla ones).
     CreateImage {
         id: TexId,
         bytes: Arc<[u8]>,
         w: u32,
         h: u32,
-        fit: bool,
-    },
-    // ANM entry texture with a pack image over its vanilla THTX pixels `base`: per sprite rect (THTX
-    // pixels), an override rect without one non-transparent pixel keeps the vanilla rect, as thcrap's patcher does.
-    CreateAnmOver {
-        id: TexId,
-        w: u32,
-        h: u32,
-        base: Arc<[u8]>,
-        rects: Arc<[[u32; 4]]>,
-        bytes: Arc<[u8]>,
     },
     // Post-present capture into a new 640×480 surface-format texture (12 §1, 0x44886F).
     CaptureScreen {
@@ -379,7 +366,6 @@ pub struct TextCmd {
     // How the original placed the text (10 §6 entry points). The vanilla path always draws at `x` (the original's
     // byte-length formula); a translation is placed by its measured width.
     pub align: Align,
-    // Which recorder made it: the presentation pack picks the overflow mode per site.
     pub site: TextSite,
 }
 
@@ -392,7 +378,6 @@ pub enum Align {
     Right(f32),
 }
 
-// The six text recorders; the key of a pack's `[targets]` overflow table.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TextSite {
     // Dialogue strips (10 §6, hud.rs).
@@ -419,7 +404,6 @@ impl TextSite {
         TextSite::MenuDesc,
     ];
 
-    // Name in a pack's `[targets]` table.
     pub fn name(self) -> &'static str {
         match self {
             TextSite::Dialogue => "dialogue",
@@ -721,42 +705,6 @@ impl Recorder {
         self.create_entry(width, height, src, Arc::from(rgba))
     }
 
-    // ANM entry texture with a pack image: same provenance and THTX size, pixels decoded, placed and merged with
-    // `base` per sprite rect by the renderer.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "provenance, size, vanilla pixels, rects, image"
-    )]
-    pub fn create_anm_texture_over(
-        &mut self,
-        file: &str,
-        entry: u32,
-        width: u32,
-        height: u32,
-        base: &[u8],
-        rects: Vec<[u32; 4]>,
-        image: Arc<[u8]>,
-    ) -> TexId {
-        let id = self.table.alloc(TexEntry {
-            width,
-            height,
-            label: None,
-            src: TexSource::Anm {
-                file: file.into(),
-                entry,
-            },
-        });
-        self.res_cmd(ResCmd::CreateAnmOver {
-            id,
-            w: width,
-            h: height,
-            base: Arc::from(base),
-            rects: Arc::from(rects),
-            bytes: image,
-        });
-        id
-    }
-
     #[expect(clippy::cast_sign_loss, reason = "640.0 × 480.0 screen constants")]
     pub fn capture_screen(&mut self, label: &str) -> TexId {
         let (w, h) = (SCREEN_W as u32, SCREEN_H as u32);
@@ -809,16 +757,6 @@ impl Recorder {
     // Standalone .jpg / .png images (03 §1): size from the header, pixels decoded by the renderer; `name` is the
     // draw-log label.
     pub fn load_image(&mut self, name: &str, bytes: &[u8]) -> anyhow::Result<TexId> {
-        self.load_image_over(name, bytes, None)
-    }
-
-    // `load_image` with a pack override (`PresentView::image`): the size still comes from the vanilla `bytes`.
-    pub fn load_image_over(
-        &mut self,
-        name: &str,
-        bytes: &[u8],
-        over: Option<Arc<[u8]>>,
-    ) -> anyhow::Result<TexId> {
         let (w, h) = crate::formats::img::dims(bytes)?;
         let id = self.table.alloc(TexEntry {
             width: w,
@@ -826,13 +764,11 @@ impl Recorder {
             label: None,
             src: TexSource::Image { name: name.into() },
         });
-        let fit = over.is_some();
         self.res_cmd(ResCmd::CreateImage {
             id,
-            bytes: over.unwrap_or_else(|| Arc::from(bytes)),
+            bytes: Arc::from(bytes),
             w,
             h,
-            fit,
         });
         self.set_label(id, name, w, h);
         Ok(id)

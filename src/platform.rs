@@ -1,27 +1,8 @@
 //! Platform side of `host::Host`: save storage, clocks, keyboard / joystick input and the tools' scripted host.
 
-// A desktop window this many times 640×480 (in OS points) shows the UI at the OS scale; bigger windows grow it.
-const DESKTOP_FIT: f32 = 1.75;
-const DESKTOP_MAX_GROW: f32 = 1.5;
-
-// Window px per point for a `sw`×`sh` px area: the OS scale, growing with the window up to 1.5×, shrinking only
-// for windows under 640×480 pt.
-pub(crate) fn ui_scale(sw: f32, sh: f32, density: f32) -> f32 {
-    let fit = (sw / 640.0).min(sh / 480.0);
-    let grow = (fit / (DESKTOP_FIT * density)).clamp(1.0, DESKTOP_MAX_GROW);
-    (density * grow).min(fit).max(0.5)
-}
-
 pub mod csd_font;
-pub mod hitbox;
 pub mod keymap;
-pub mod overlay;
 pub mod padmap;
-pub mod portmenu;
-pub mod quittitle;
-pub mod safearea;
-pub mod screenshot;
-pub mod transition;
 
 use crate::core::host::{Host, LocalTime, MAX_PLAYERS, RawInput, Words};
 #[cfg(test)]
@@ -44,9 +25,6 @@ pub fn map_key(k: KeyCode) -> u16 {
 pub struct Keyboard {
     table: std::sync::Arc<[(KeyCode, u16)]>,
     keys: u64,
-    // Port-only key pulses (quit-to-title): one poll down, then one poll up, so the edge detection sees each.
-    pulses: std::collections::VecDeque<u16>,
-    pulse_gap: bool,
     // The keyboard read fails. Port: winit has no device read, so focus loss stands in for a failing
     // GetDeviceState (keys released).
     failed: bool,
@@ -65,8 +43,6 @@ impl Keyboard {
         Self {
             table: t.into(),
             keys: 0,
-            pulses: std::collections::VecDeque::new(),
-            pulse_gap: false,
             failed: false,
         }
     }
@@ -82,16 +58,6 @@ impl Keyboard {
         }
     }
 
-    pub fn pulse(&mut self, bit: u16) {
-        if self.pulses.len() < 4 {
-            self.pulses.push_back(bit);
-        }
-    }
-
-    pub fn pulse_pending(&self) -> bool {
-        self.pulse_gap || !self.pulses.is_empty()
-    }
-
     pub fn set_focus(&mut self, focused: bool) {
         self.failed = !focused;
         if !focused {
@@ -104,20 +70,11 @@ impl Keyboard {
         if self.failed {
             return 0;
         }
-        let mut w = self
-            .table
+        self.table
             .iter()
             .enumerate()
             .filter(|(i, _)| self.keys >> i & 1 != 0)
-            .fold(0, |w, (_, e)| w | e.1);
-        // A pulse is one poll down, then one poll up, so the edge detection sees each.
-        if !std::mem::take(&mut self.pulse_gap)
-            && let Some(b) = self.pulses.pop_front()
-        {
-            self.pulse_gap = true;
-            w |= b;
-        }
-        w
+            .fold(0, |w, (_, e)| w | e.1)
     }
 }
 
@@ -235,8 +192,8 @@ fn write_atomic_with(
     Ok(())
 }
 
-// Wall clock and monotonic clock of the platform. While the replay transport is off
-// 1× (paused, slow, fast) `ticks_ms` is virtual: 1000/60 ms per logic frame, so the game's timings stay as at 1×.
+// Wall clock and monotonic clock of the platform. While virtual time is on (video export and tests) `ticks_ms`
+// advances 1000/60 ms per logic frame, so replay timing is independent of wall-clock speed.
 #[derive(Clone, Debug)]
 pub struct Clock {
     epoch: std::time::Instant,
@@ -325,17 +282,9 @@ pub struct AppHost {
     pub joystick: crate::joystick::Joystick,
     pub storage: Storage,
     pub clock: Clock,
-    // Practice slow motion was used: score.dat, score.txt and replays are dropped for the rest of the session (the
-    // score data in memory keeps the slowed run's records).
-    pub no_score_saves: bool,
     // True during an unpaused stage, where pad Pause (`Start`) pauses the game; false in menus and while paused,
     // where `PAUSE` is remapped to `ENTER` so `Start` never triggers Cancel / Quit.
     pub pad_can_pause: bool,
-}
-
-// Files a slowed practice run must not reach.
-fn is_score_file(name: &str) -> bool {
-    name == "score.dat" || name == "score.txt" || name.starts_with("replay/")
 }
 
 impl AppHost {
@@ -385,10 +334,6 @@ impl Host for AppHost {
         self.storage.read(name)
     }
     fn write(&mut self, name: &str, data: &[u8]) {
-        if self.no_score_saves && is_score_file(name) {
-            log::info!("{name}: not written (slow motion was used)");
-            return;
-        }
         self.storage.write(name, data);
     }
     fn mkdir(&mut self, name: &str) {
@@ -487,19 +432,6 @@ pub fn tool_host(ctx: &mut crate::core::game::Ctx) -> &mut ToolHost {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn scale() {
-        assert_eq!(ui_scale(1120.0, 840.0, 1.0), 1.0);
-        assert!((ui_scale(1280.0, 960.0, 1.0) - 2.0 / 1.75).abs() < 1e-4);
-        assert!((ui_scale(2000.0, 1200.0, 1.0) - 2.5 / 1.75).abs() < 1e-4);
-        assert_eq!(ui_scale(3840.0, 2160.0, 1.0), 1.5);
-        assert!((ui_scale(3840.0, 2160.0, 2.0) - 2.0 * 4.5 / 3.5).abs() < 1e-4);
-        assert_eq!(ui_scale(640.0, 480.0, 1.0), 1.0);
-        assert_eq!(ui_scale(400.0, 300.0, 1.0), 0.625);
-        assert_eq!(ui_scale(2400.0, 1080.0, 2.625), 2.25);
-        assert_eq!(ui_scale(2560.0, 1600.0, 2.0), 2.0);
-    }
 
     // Virtual time: 1000/60 ms per logic frame from where real time stood; back to real time without a jump back.
     #[test]
@@ -602,24 +534,6 @@ mod tests {
         let st = Storage::new(Some(dir.clone()));
         std::fs::write(dir.join("score.dat.tmp"), b"x").unwrap();
         assert_eq!(st.list("score"), ["score.dat"]);
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn slowed_session_keeps_no_scores() {
-        let dir = std::env::temp_dir().join(format!("th08-noscore-{}", std::process::id()));
-        let mut h = AppHost {
-            storage: Storage::new(Some(dir.clone())),
-            no_score_saves: true,
-            ..Default::default()
-        };
-        h.mkdir("replay");
-        for f in ["score.dat", "score.txt", "replay/th8_01.rpy", "th08.cfg"] {
-            h.write(f, b"x");
-        }
-        assert!(h.read("score.dat").is_none() && h.read("score.txt").is_none());
-        assert!(h.read("replay/th8_01.rpy").is_none());
-        assert_eq!(h.read("th08.cfg").as_deref(), Some(&b"x"[..]));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -146,7 +146,7 @@ impl InfoNotices {
                         .archive
                         .present()
                         .image(file)
-                        .and_then(|(b, over)| ctx.rec.load_image_over(file, &b, over))
+                        .and_then(|b| ctx.rec.load_image(file, &b))
                     {
                         Ok(t) => ctx.w.info.cur = Some((t, 0)),
                         Err(e) => log::warn!("{file}: {e:#}"),
@@ -374,7 +374,7 @@ impl MainMenu {
             .archive
             .present()
             .image(name)
-            .and_then(|(b, over)| ctx.rec.load_image_over(name, &b, over))
+            .and_then(|b| ctx.rec.load_image(name, &b))
         {
             Ok(t) => self.surface = Some((t, name)),
             Err(e) => log::warn!("{name}: {e:#}"),

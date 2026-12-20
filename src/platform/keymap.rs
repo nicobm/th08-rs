@@ -203,22 +203,7 @@ pub fn name(k: KeyCode) -> Option<&'static str> {
     CODES.iter().find(|c| c.0 == k).map(|c| c.1)
 }
 
-// Short label on settings screens: `KeyZ` → `Z`, `ArrowUp` → `Up`, `Numpad8` → `Num8`.
-pub fn label(name: &str) -> String {
-    for (p, r) in [("Key", ""), ("Digit", ""), ("Arrow", ""), ("Numpad", "Num")] {
-        if let Some(rest) = name.strip_prefix(p) {
-            return format!("{r}{rest}");
-        }
-    }
-    match name {
-        "ShiftLeft" => "LShift".into(),
-        "ShiftRight" => "RShift".into(),
-        "ControlLeft" => "LCtrl".into(),
-        "ControlRight" => "RCtrl".into(),
-        "Escape" => "Esc".into(),
-        n => n.into(),
-    }
-}
+
 
 // A row value: `none` or up to `MAX_PER_INPUT` distinct key names, comma-separated.
 pub fn parse(v: &str) -> Result<Vec<KeyCode>, String> {
@@ -352,10 +337,6 @@ mod tests {
             assert_eq!(format(&parse(i.wasd).unwrap()), i.wasd);
         }
         assert_eq!(format(&[]), "none");
-        assert_eq!(label("KeyZ"), "Z");
-        assert_eq!(label("ArrowUp"), "Up");
-        assert_eq!(label("Numpad8"), "Num8");
-        assert_eq!(label("ShiftLeft"), "LShift");
     }
 
     #[test]

@@ -105,7 +105,5 @@ Formats the port defines itself; no spec behind them, the code is the reference.
   trailer. Background and measurements: [arch/ASSETS_FORMAT.md](arch/ASSETS_FORMAT.md).
 - `port.cfg` (src/settings.rs): `key = value` lines, `#` comments; keys and values are those of the settings table
   (`th08 --help`). Precedence: command line > env / URL > `port.cfg` > table defaults.
-- `stats.jsonl` (src/stats.rs) in the save folder: one JSON object per line, append-only, `{"v": version, "t": unix
-  seconds, "ev": "start" | "stage" | "death" | "bomb" | "spell" | "spell_end" | "continue" | "end", …}`.
-- The typed table in `src/settings.rs` is the schema for `port.cfg`, `--help`, and the port menu; no
-  standalone generated schema file or `settings_schema` binary is shipped.
+- The typed table in `src/settings.rs` is the schema for `port.cfg` and `--help`; no standalone generated schema
+  file or `settings_schema` binary is shipped.

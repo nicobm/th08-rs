@@ -1,23 +1,19 @@
 //! Window and message loop on winit (00 §1, §2: WinMain 0x4418C0, `Frame_Run` 0x441E70 pacing); plus debug run modes.
 
-use crate::pacer::{Pacer, Tick};
-use crate::platform::transition;
-use crate::settings::Settings;
-use crate::startup::Action;
-use crate::transport::{Action as Transp, Transport};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
 use crate::core::assets::Source;
 use crate::core::game::{AudioState, Ctx};
 use crate::core::task::Flow;
+use crate::pacer::{Pacer, Tick};
 use crate::render::gfx::Gfx;
+use crate::settings::Settings;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Instant;
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
-use winit::window::Fullscreen;
-use winit::window::{Window, WindowId};
+use winit::window::{Fullscreen, Window, WindowId};
 
 // A loaded game: the game owns its host settings by value (display, dirs, debug switches); the core ones went into
 // its `CoreConfig` at load. The global `settings::get` is only for tools and tests.
@@ -27,48 +23,15 @@ struct Running {
     // Grid origin of the debug `present_hz` vsync.
     vsync_epoch: Instant,
     settings: Settings,
-    replay: ReplayTransport,
-    // A save failure or screenshot toast and when it goes.
-    toast: Option<(String, Instant)>,
-    // A screenshot whose frame copy is still in flight (readback completes asynchronously).
-    snapshot: Option<crate::render::gfx::Readback>,
     // When the event loop next wakes the game for a redraw (None: on the next request only).
     wake: Option<Instant>,
-    // While held: the last picture must be presented again (hold, resize, transport input, port menu closed).
-    held_dirty: bool,
-    // Practice slow motion: index into `transport::SLOW`; 0 = 1×.
-    slow: usize,
-    // BGM starts seen by the sound device (`now_playing` on), titles by file stem, the toast and when it goes.
-    started: Option<crate::nowplaying::Started>,
-    titles: Vec<(String, String)>,
-    now_playing: Option<(String, Instant)>,
-    // Play statistics recorder (`stats` on, live game with a save dir).
-    stats: Option<crate::stats::Log>,
-    // The sound device's port volume (port menu rows).
-    volume: Option<crate::audio::audio::VolumeHandle>,
-    // "Quit to title" from the port menu: input pulses still to send (quittitle.rs).
-    quit: Option<crate::platform::quittitle::Quit>,
 }
 
-// Replay transport state of a running game (transport.rs); inert while no replay plays.
-#[derive(Default)]
-struct ReplayTransport {
-    t: Transport,
-    // A replay played at the last frame.
-    playing: bool,
-    // Score at the last frame of playback, logged when it ends.
-    score: i64,
-    label_until: Option<Instant>,
-}
-
-// The port shell around the game. Loading(game) → Running; Running ⇄ PortMenu on F1 /
-// pad Select or a resume from the background (in a stage); Quit / close from any state.
+// The shell around the game: Loading(game) → Running; Quit / close from any state.
 enum Shell {
-    // A start-up step runs: the window's device, its "Loading" frame, then th08.dat / audio.
+    // A start-up step runs: the window's device, then th08.dat / audio.
     Loading,
     Running(Box<Running>),
-    // The port menu over the game's last frame; the game's pacer is suspended and its audio held.
-    PortMenu(Box<Running>, Box<crate::platform::portmenu::PortMenu>),
 }
 
 enum UserEvent {
@@ -85,7 +48,6 @@ async fn failed(e: anyhow::Error) -> UserEvent {
     }
 }
 
-#[expect(clippy::struct_excessive_bools, reason = "independent event-loop flags")]
 struct App {
     shell: Shell,
     // Created at the first `Resumed`, with the event loop's display handle (every device's wgpu instance gets it).
@@ -102,14 +64,8 @@ struct App {
     source: Source,
     // Between `Suspended` and the next `Resumed` (no surface, no logic frames).
     suspended: bool,
-    // The game's audio was last synced with a paused replay.
-    replay_held: bool,
-    // Last safe-area read (`refresh_safe`).
-    safe_at: Option<Instant>,
     // The refresh rate the window's monitor last reported (Hz), logged on change.
     refresh_hz: Option<Option<f64>>,
-    // Window focus (`mute_unfocused`).
-    focused: bool,
     display: Display,
 }
 
@@ -131,26 +87,16 @@ async fn load(source: Source, gfx: Gfx, s: Settings) -> anyhow::Result<Box<Runni
         })
     };
     crate::core::assets::yield_now().await;
-    let mut renderer: Box<dyn crate::core::drawlist::Renderer> = Box::new(gfx);
-    let overlay = s.mount_pack(renderer.as_mut());
+    let renderer: Box<dyn crate::core::drawlist::Renderer> = Box::new(gfx);
     crate::core::assets::yield_now().await;
     let device = crate::audio::audio::Audio::new(source.clone(), s.audio());
-    let volume = device.volume_handle();
-    let mut audio: Box<dyn crate::core::game::AudioOut> = Box::new(device);
-    let mut started = None;
-    // The port menu can switch `now_playing` on: the game watches BGM starts unless it is a tool run.
-    if s.now_playing || !s.is_tool_run() {
-        let (w, st) = crate::nowplaying::Watch::new(audio);
-        audio = Box::new(w);
-        started = Some(st);
-    }
+    let audio: Box<dyn crate::core::game::AudioOut> = Box::new(device);
     crate::core::assets::yield_now().await;
     let io = crate::core::game::Io {
         renderer,
         audio,
         host: s.app_host(),
         drawlog,
-        overlay,
     };
     let mut ctx = Ctx::load_with(source, io, s.core(), s.uses_saves()).await?;
     {
@@ -159,16 +105,6 @@ async fn load(source: Source, gfx: Gfx, s: Settings) -> anyhow::Result<Box<Runni
         }
         let _ = font.join();
     }
-    let titles = if started.is_some() {
-        let cmt = ctx
-            .archive
-            .present()
-            .read("musiccmt.txt")
-            .unwrap_or_default();
-        crate::nowplaying::titles(&cmt, &self::gfx(&mut ctx).pack().db)
-    } else {
-        Vec::new()
-    };
     let cheats = s.active_cheats();
     if !cheats.is_empty() {
         log::warn!(
@@ -177,27 +113,12 @@ async fn load(source: Source, gfx: Gfx, s: Settings) -> anyhow::Result<Box<Runni
         );
         ctx.w.game.persist = false;
     }
-    let stats = s
-        .storage_dir()
-        .filter(|_| s.stats && s.uses_saves() && !s.is_tool_run())
-        .map(|d| crate::stats::Log::new(&d));
     Ok(Box::new(Running {
         ctx,
         pacer: Pacer::new(s.turbo),
         vsync_epoch: Instant::now(),
         settings: s,
-        replay: ReplayTransport::default(),
-        toast: None,
-        snapshot: None,
         wake: None,
-        held_dirty: false,
-        slow: 0,
-        started,
-        titles,
-        now_playing: None,
-        stats,
-        volume: Some(volume),
-        quit: None,
     }))
 }
 
@@ -215,7 +136,7 @@ impl ApplicationHandler<UserEvent> for App {
             return self.reattach();
         }
         let window = Arc::new(
-            el.create_window(window_attrs(self.setup.scale, self.display.fullscreen))
+            el.create_window(window_attrs(self.display.fullscreen))
                 .expect("window"),
         );
         self.window = Some(window.clone());
@@ -233,10 +154,7 @@ impl ApplicationHandler<UserEvent> for App {
             crate::out::drawlist::Renderer::set_font(&mut g, s.font.as_deref());
             // A suspend while the device was being made leaves no usable surface until `fix_surface` in `Ready`.
             if surface_gen.load(Ordering::Relaxed) == start_gen {
-                g.safe = crate::platform::safearea::read(&window, s.screen_margin);
-                if !s.is_tool_run() {
-                    draw_loading(&window, &mut g, &s);
-                }
+                // no extra start-up frame
             }
             match load(source, g, s).await {
                 Ok(r) => UserEvent::Ready(r),
@@ -251,11 +169,8 @@ impl ApplicationHandler<UserEvent> for App {
         log::info!("lifecycle: suspended");
         self.suspended = true;
         self.surface_gen.fetch_add(1, Ordering::Relaxed);
-        if let Shell::PortMenu(_, m) = &self.shell {
-            m.save();
-        }
         match &mut self.shell {
-            Shell::Running(r) | Shell::PortMenu(r, _) => {
+            Shell::Running(r) => {
                 r.pacer.suspend();
                 gfx(&mut r.ctx).detach();
                 let n = r.ctx.save_from_clone().len();
@@ -265,7 +180,6 @@ impl ApplicationHandler<UserEvent> for App {
         }
         self.sync_audio();
     }
-
 
     fn user_event(&mut self, el: &ActiveEventLoop, ev: UserEvent) {
         let fix = surface_fix(
@@ -278,15 +192,7 @@ impl ApplicationHandler<UserEvent> for App {
                 self.fix_surface(gfx(&mut r.ctx), fix);
                 r.ctx.start();
                 r.ctx.set_windowed(!self.display.fullscreen);
-                gfx(&mut r.ctx).hud =
-                    Some(Box::new(crate::platform::overlay::TransportOverlay::new(
-                        crate::i18n::resolve(r.settings.language),
-                    )));
                 r.pacer.start(Instant::now());
-                gfx(&mut r.ctx).safe = self.read_safe();
-                gfx(&mut r.ctx).blit_options = r.settings.blit;
-                gfx(&mut r.ctx).render_scale = r.settings.render_scale;
-                crate::platform::hitbox::install(gfx(&mut r.ctx), r.settings.hitboxes);
                 if self.suspended {
                     r.pacer.suspend();
                 } else {
@@ -296,7 +202,7 @@ impl ApplicationHandler<UserEvent> for App {
                 self.refresh_display();
                 self.sync_audio();
             }
-            UserEvent::Failed { msg } => self.report_failure(el, msg),
+            UserEvent::Failed { msg } => self.report_failure(el, &msg),
         }
     }
 
@@ -304,7 +210,6 @@ impl ApplicationHandler<UserEvent> for App {
         if self.step.is_some() {
             return self.poll_step(el);
         }
-        // The running game sleeps until its wake time (frame deadline, paused-replay HUD check).
         if let Shell::Running(r) = &mut self.shell {
             let due = r.wake.is_some_and(|t| t <= Instant::now());
             if due {
@@ -316,38 +221,10 @@ impl ApplicationHandler<UserEvent> for App {
             }
             return el.set_control_flow(flow);
         }
-        if let (Shell::PortMenu(r, m), Some(w)) = (&mut self.shell, &self.window) {
-            m.request_frames(w, gfx(&mut r.ctx).blit_options);
-        }
-        if matches!(self.shell, Shell::Loading) {
-            return;
-        }
-        // The game does not poll in the port menu: the joystick is pumped here for Select (resume) and menu navigation.
-        if let Shell::PortMenu(r, menu) = &mut self.shell
-            && let Some(h) = r.ctx.host_as::<crate::platform::AppHost>()
-        {
-            h.joystick.pump();
-            if h.joystick.take_menu() {
-                transition::input();
-                return self.resume_game(el);
-            }
-            let mut redraw = false;
-            for b in h.joystick.take_presses() {
-                redraw |= menu.pad_button(b);
-            }
-            if redraw {
-                transition::input();
-                self.window().request_redraw();
-            }
-            return el.set_control_flow(ControlFlow::WaitUntil(Instant::now() + PAD_PUMP));
-        }
         el.set_control_flow(ControlFlow::Wait);
     }
 
     fn window_event(&mut self, el: &ActiveEventLoop, _: WindowId, ev: WindowEvent) {
-        if is_user_input(&ev) {
-            transition::input();
-        }
         if let WindowEvent::ModifiersChanged(m) = &ev {
             self.display.alt = m.state().alt_key();
         }
@@ -362,23 +239,14 @@ impl ApplicationHandler<UserEvent> for App {
             return;
         }
         match &ev {
-            WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
-                self.refresh_safe(true);
+            WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } | WindowEvent::Moved(_) => {
                 self.refresh_display();
             }
-            WindowEvent::Moved(_) => self.refresh_display(),
             WindowEvent::Focused(f) => {
-                self.focused = *f;
                 if !*f {
                     self.display.alt = false;
                 }
-                if *f {
-                    self.refresh_safe(true);
-                }
                 self.sync_audio();
-            }
-            WindowEvent::RedrawRequested => {
-                self.refresh_safe(false);
             }
             _ => {}
         }
@@ -389,7 +257,6 @@ impl ApplicationHandler<UserEvent> for App {
                 }
             }
             Shell::Running(_) => self.game_event(el, ev),
-            Shell::PortMenu(..) => self.menu_event(el, ev),
         }
     }
 }
@@ -409,10 +276,7 @@ impl App {
             setup: s,
             source,
             suspended: false,
-            replay_held: false,
-            safe_at: None,
             refresh_hz: None,
-            focused: true,
         }
     }
 
@@ -468,60 +332,38 @@ impl App {
         }
     }
 
-
-    // A second `Resumed`: a new surface for the native window on the same device. In a stage the port
-    // menu opens over the last frame (the player is not dropped into live play); elsewhere the pacer deadline restarts
-    // at now (no catch-up). Audio resumes unless the port menu holds the game.
+    // A second `Resumed`: a new surface for the native window on the same device; pacer deadline restarts at now.
     fn reattach(&mut self) {
         if !std::mem::take(&mut self.suspended) {
             return;
         }
         log::info!("lifecycle: resumed");
-        transition::input();
         let window = self.window().clone();
         let res = match &mut self.shell {
-            Shell::Running(r) | Shell::PortMenu(r, _) => gfx(&mut r.ctx).attach(window.clone()),
+            Shell::Running(r) => gfx(&mut r.ctx).attach(window.clone()),
             Shell::Loading => Ok(()),
         };
         if let Err(e) = res {
             log::error!("surface: {e:#}");
         }
         if let Shell::Running(r) = &mut self.shell {
-            r.held_dirty = true;
-            if in_stage(r) {
-                self.open_port_menu();
-            } else {
-                r.pacer.resume(Instant::now());
-            }
+            r.pacer.resume(Instant::now());
         }
         self.sync_audio();
-        match &self.shell {
-            Shell::PortMenu(..) => {
-                transition::begin("background-resume to menu".into());
-            }
-            Shell::Running(_) => transition::begin("background-resume to game".into()),
-            _ => {}
-        }
-        self.refresh_safe(true);
+        self.refresh_display();
         window.request_redraw();
     }
 
-    // Applies `audio_state`; `mute_unfocused` silences the output without holding it.
+    // What the output does: closed in the background, else playing.
     fn sync_audio(&mut self) {
-        let replay = matches!(&self.shell, Shell::Running(r) if r.pacer.is_held());
-        self.replay_held = replay;
-        let menu = matches!(&self.shell, Shell::PortMenu(..));
-        let state = audio_state(self.suspended, menu || replay);
-        let focused = self.focused;
-        if let Shell::Running(r) | Shell::PortMenu(r, _) = &mut self.shell {
-            r.ctx.audio.set_muted(r.settings.mute_unfocused && !focused);
+        let state = if self.suspended {
+            AudioState::Closed
+        } else {
+            AudioState::Playing
+        };
+        if let Shell::Running(r) = &mut self.shell {
             r.ctx.audio.set_state(state);
         }
-    }
-
-    // The window's safe area now (platform insets + `screen_margin`).
-    fn read_safe(&self) -> crate::platform::safearea::SafeArea {
-        crate::platform::safearea::read(self.window(), self.setup.screen_margin)
     }
 
     // The window's monitor refresh rate: logged when it changes, handed to the game's pacer (`present_hz` overrides).
@@ -538,81 +380,27 @@ impl App {
             }
             self.refresh_hz = Some(hz);
         }
-        if let Shell::Running(r) | Shell::PortMenu(r, _) = &mut self.shell {
+        if let Shell::Running(r) = &mut self.shell {
             let sim = r.settings.present_hz.map(f64::from);
             r.pacer.set_display_hz(sim.or(hz));
         }
     }
 
-    // Re-reads the safe area into the current Gfx: forced on resize / rotation / resume / focus; insets can arrive
-    // after the resize, so redraws re-read it too, at most every `SAFE_EVERY`.
-    fn refresh_safe(&mut self, force: bool) {
-        let now = Instant::now();
-        if self.window.is_none() || (!force && self.safe_at.is_some_and(|t| now < t + SAFE_EVERY)) {
-            return;
-        }
-        self.safe_at = Some(now);
-        let safe = self.read_safe();
-        let g = match &mut self.shell {
-            Shell::Running(r) | Shell::PortMenu(r, _) => gfx(&mut r.ctx),
-            Shell::Loading => return,
-        };
-        if g.safe != safe {
-            log::info!("safe area {safe:?}");
-            g.safe = safe;
-            if let Shell::Running(r) = &mut self.shell {
-                r.held_dirty = true;
-            }
-            self.window().request_redraw();
-        }
-    }
-
-    // The one fullscreen owner: F11 / Alt+Enter and the game's restart land here (never persisted to port.cfg).
+    // The one fullscreen owner: F11 / Alt+Enter and the game's restart land here.
     fn set_fullscreen(&mut self, on: bool) {
         self.display.fullscreen = on;
         self.window()
             .set_fullscreen(on.then_some(Fullscreen::Borderless(None)));
-        if let Shell::Running(r) | Shell::PortMenu(r, _) = &mut self.shell {
+        if let Shell::Running(r) = &mut self.shell {
             r.ctx.set_windowed(!self.display.fullscreen);
         }
     }
 
-    fn act(&mut self, el: &ActiveEventLoop, a: &Action) {
-        match a {
-            Action::Resume => self.resume_game(el),
-            Action::QuitToTitle | Action::Retry => {
-                use crate::platform::quittitle::Quit;
-                let exit = menu_exit(a);
-                if let Shell::PortMenu(r, _) = &mut self.shell {
-                    log::info!("port menu: {exit:?}");
-                    r.quit = Some(Quit::new(exit));
-                }
-                self.resume_game(el);
-            }
-            Action::Screenshot => {
-                let window = self.window().clone();
-                if let Shell::PortMenu(r, _) = &mut self.shell {
-                    start_screenshot(r, window_size(&window));
-                    window.request_redraw();
-                }
-            }
-            Action::Speed(rate) => {
-                let window = self.window().clone();
-                if let Shell::PortMenu(r, menu) = &mut self.shell {
-                    set_speed(r, *rate, Instant::now());
-                    menu.speed = menu_speed(r);
-                    menu.no_saves = no_score_saves(r);
-                    window.request_redraw();
-                }
-            }
-        }
-    }
-
     // A start-up error: a message box and exit. Tool runs only log it and exit.
-    fn report_failure(&mut self, el: &ActiveEventLoop, msg: String) {
+    fn report_failure(&mut self, el: &ActiveEventLoop, msg: &str) {
         let tool = self.setup.is_tool_run();
         if !tool {
-            crate::crashlog::report("start-up failure", &msg, None);
+            crate::crashlog::report("start-up failure", msg, None);
         }
         if tool {
             std::process::exit(1);
@@ -621,159 +409,7 @@ impl App {
         el.exit();
     }
 
-    // F1 / MENU control / pad Select / resume from the background: the port menu over the game; its pacer stops, audio is held and held
-    // keys are released (as on focus loss).
-    fn open_port_menu(&mut self) {
-        let Shell::Running(mut r) = std::mem::replace(&mut self.shell, Shell::Loading) else {
-            return;
-        };
-        log::info!("port menu: open");
-        let open_began = Instant::now();
-        r.pacer.suspend();
-        if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() {
-            h.input.set_focus(false);
-        }
-        if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() {
-            h.joystick.take_presses();
-        }
-        let setup = open_began.elapsed().as_micros();
-        let mut menu = crate::platform::portmenu::PortMenu::new(&r.settings);
-        menu.quit_ok = r.quit.is_none() && crate::platform::quittitle::available(&r.ctx.w);
-        menu.cheats = r.settings.active_cheats();
-        menu.stage = crate::platform::portmenu::stage_line(&r.ctx.w);
-        menu.speed = menu_speed(&r);
-        menu.no_saves = no_score_saves(&mut r);
-        let built = open_began.elapsed().as_micros();
-        transition::begin_menu_open();
-        self.shell = Shell::PortMenu(r, Box::new(menu));
-        self.sync_audio();
-        log::info!(
-            "port menu open: input and pacer {setup} us, menu state {} us, audio {} us",
-            built - setup,
-            open_began.elapsed().as_micros() - built,
-        );
-        self.window().request_redraw();
-    }
-
-    // Resume: the menu's GPU objects go, the pacer deadline restarts at now (the time in the menu is not caught up).
-    fn resume_game(&mut self, el: &ActiveEventLoop) {
-        let Shell::PortMenu(mut r, screen) = std::mem::replace(&mut self.shell, Shell::Loading)
-        else {
-            return;
-        };
-        screen.save();
-        refresh_overlays(&mut r, screen.opened_with());
-        drop(screen);
-        if !self.suspended {
-            r.pacer.resume(Instant::now());
-        }
-        r.held_dirty = true;
-        if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() {
-            h.input.set_focus(true);
-        }
-        log::info!("port menu: resume");
-        transition::begin("menu-resume".into());
-        self.shell = Shell::Running(r);
-        self.sync_audio();
-        el.set_control_flow(ControlFlow::Wait);
-        self.window().request_redraw();
-    }
-
-    fn menu_event(&mut self, el: &ActiveEventLoop, ev: WindowEvent) {
-        let window = self.window().clone();
-        let Shell::PortMenu(r, screen) = &mut self.shell else {
-            return;
-        };
-        match ev {
-            // The pause menu is keyboard/pad only: pointer, touch and gesture input never reaches it.
-            ev if is_pointer_event(&ev) => {}
-            WindowEvent::CloseRequested => {
-                screen.save();
-                close(r, el);
-            }
-            WindowEvent::KeyboardInput { event, .. }
-                if event.physical_key == PhysicalKey::Code(SCREENSHOT_KEY) =>
-            {
-                if event.state == ElementState::Pressed && !event.repeat {
-                    start_screenshot(r, window_size(&window));
-                    window.request_redraw();
-                }
-            }
-            WindowEvent::RedrawRequested => {
-                if let Some(m) = poll_screenshot(r) {
-                    screen.status = Some(m);
-                } else if r.snapshot.is_some() {
-                    window.request_redraw();
-                }
-                screen.controller = r
-                    .ctx
-                    .host_as::<crate::platform::AppHost>()
-                    .and_then(|h| h.joystick.active_name());
-                let a = screen.redraw(&window, gfx(&mut r.ctx));
-                let changed = screen.take_changed();
-                if let Some(rows) = &changed {
-                    for (k, v) in rows {
-                        apply_row(&mut r.settings, k, v);
-                        apply_row(&mut self.setup, k, v);
-                    }
-                    apply_live(r);
-                }
-                if changed.is_some() {
-                    self.sync_audio();
-                }
-                if let Some(a) = a {
-                    self.act(el, &a);
-                }
-            }
-            // F1 / F10 closes the menu (the layout editor first); Esc goes one level back.
-            WindowEvent::KeyboardInput { event, .. }
-                if event.state == ElementState::Pressed
-                    && !event.repeat
-                    && matches!(
-                        event.physical_key,
-                        PhysicalKey::Code(KeyCode::F1 | KeyCode::F10)
-                    ) =>
-            {
-                log::info!("port menu: close key {:?}", event.physical_key);
-                self.resume_game(el);
-            }
-            WindowEvent::KeyboardInput { event, .. }
-                if event.state == ElementState::Pressed
-                    && !event.repeat
-                    && matches!(
-                        event.physical_key,
-                        PhysicalKey::Code(KeyCode::F1 | KeyCode::F10 | KeyCode::Escape)
-                    ) =>
-            {
-                log::info!("back: key {:?}", event.physical_key);
-                if screen.back() {
-                    self.window().request_redraw();
-                } else {
-                    self.resume_game(el);
-                }
-            }
-            ev => {
-                if let WindowEvent::Resized(s) = ev {
-                    gfx(&mut r.ctx).resize(s.width, s.height);
-                }
-                let redraw = screen.on_event(&ev);
-                if redraw {
-                    window.request_redraw();
-                }
-            }
-        }
-    }
-
     fn game_event(&mut self, el: &ActiveEventLoop, ev: WindowEvent) {
-        self.game_event_inner(el, ev);
-        if let Shell::Running(r) = &self.shell
-            && r.pacer.is_held() != self.replay_held
-        {
-            self.sync_audio();
-        }
-    }
-
-    fn game_event_inner(&mut self, el: &ActiveEventLoop, ev: WindowEvent) {
         let window = self.window().clone();
         let Shell::Running(r) = &mut self.shell else {
             return;
@@ -782,61 +418,16 @@ impl App {
             WindowEvent::CloseRequested => close(r, el),
             WindowEvent::Resized(s) => {
                 gfx(&mut r.ctx).resize(s.width, s.height);
-                r.held_dirty = true;
                 r.wake = Some(Instant::now());
+                window.request_redraw();
             }
             WindowEvent::Occluded(false) => {
-                r.held_dirty = true;
                 r.wake = Some(Instant::now());
+                window.request_redraw();
             }
             WindowEvent::Focused(f) => {
-                r.held_dirty = true;
                 if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() {
                     h.input.set_focus(f);
-                }
-                if !f && pauses_unfocused(r) {
-                    self.open_port_menu();
-                }
-            }
-            // Port-only F1 / F10: custom settings menu; the key press does not reach the game.
-            WindowEvent::KeyboardInput { event, .. }
-                if matches!(
-                    event.physical_key,
-                    PhysicalKey::Code(KeyCode::F1 | KeyCode::F10)
-                ) =>
-            {
-                if event.state == ElementState::Pressed && !event.repeat {
-                    self.open_port_menu();
-                }
-            }
-            // Enter opens the original in-game pause menu during a stage (unless already paused).
-            WindowEvent::KeyboardInput { event, .. }
-                if event.physical_key == PhysicalKey::Code(KeyCode::Enter)
-                    && event.state == ElementState::Pressed
-                    && !event.repeat
-                    && in_stage(r)
-                    && !r.ctx.w.ascii_mgr.as_ref().is_some_and(|m| m.is_paused()) =>
-            {
-                if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() {
-                    h.input.keyboard.pulse(crate::core::input::PAUSE);
-                }
-            }
-            // Port-only replay transport keys (F5–F8): never in the input word; inert while no replay plays.
-            WindowEvent::KeyboardInput { event, .. } if transport_key(&event).is_some() => {
-                let a = transport_key(&event).expect("transport key");
-                if event.state == ElementState::Pressed && (!event.repeat || a == Transp::Step) {
-                    transport_act(r, a, Instant::now());
-                }
-            }
-            // Port-only hitbox viewer and screenshot keys: the press does not reach the game.
-            WindowEvent::KeyboardInput { event, .. } if port_key(event.physical_key).is_some() => {
-                if event.state == ElementState::Pressed && !event.repeat {
-                    match port_key(event.physical_key) {
-                        Some(SCREENSHOT_KEY) => game_screenshot(r, &window),
-                        _ => {
-                            crate::platform::hitbox::cycle(gfx(&mut r.ctx));
-                        }
-                    }
                 }
             }
             WindowEvent::KeyboardInput { event, .. } => {
@@ -850,11 +441,7 @@ impl App {
                 }
             }
             WindowEvent::RedrawRequested => match frame(r, &window) {
-                Frame::Continue => {
-                    if pad_frame(r) {
-                        self.open_port_menu();
-                    }
-                }
+                Frame::Continue => {}
                 Frame::Exit => el.exit(),
                 Frame::Restarted(on) => {
                     self.set_fullscreen(on);
@@ -866,89 +453,9 @@ impl App {
     }
 }
 
-// After a game frame: a joystick Select (in a stage) asks for the port menu.
-fn pad_frame(r: &mut Running) -> bool {
-    let stage = in_stage(r);
-    let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() else {
-        return false;
-    };
-    let _ = h.joystick.take_used();
-    h.joystick.take_menu() && stage
-}
-
-// A port menu row's value into a game's settings (the row widgets only give values the entry accepts).
-fn apply_row(s: &mut Settings, key: &str, v: &str) {
-    if let Err(e) = s.set_from(crate::settings::Origin::Edited, key, v) {
-        log::warn!("port menu: {key} = {v}: {e}");
-    }
-}
-
-// The port menu's live rows on the held game at once: picture filters and port volume. Mute, the
-// overlays and the screenshot size are read from the settings where they are used.
-fn apply_live(r: &mut Running) {
-    gfx(&mut r.ctx).blit_options = r.settings.blit;
-    gfx(&mut r.ctx).render_scale = r.settings.render_scale;
-    if let Some(v) = &r.volume {
-        v.set(r.settings.volume);
-    }
-}
-
-fn refresh_overlays(r: &mut Running, (lang, _): (crate::i18n::Lang, bool)) {
-    use crate::platform::overlay::TransportOverlay;
-    let new_lang = crate::i18n::resolve(r.settings.language);
-    if new_lang == lang {
-        return;
-    }
-    let g = gfx(&mut r.ctx);
-    g.hud = Some(Box::new(TransportOverlay::new(new_lang)));
-}
-
-// What the output does: closed in the background, else held at the mixer while the game is stopped.
-fn audio_state(background: bool, stopped: bool) -> AudioState {
-    if background {
-        AudioState::Closed
-    } else if stopped {
-        AudioState::Held
-    } else {
-        AudioState::Playing
-    }
-}
-
-// A discrete user action: the moment a transition's latency counts from.
-fn is_user_input(ev: &WindowEvent) -> bool {
-    match ev {
-        WindowEvent::KeyboardInput { event, .. } => event.state == ElementState::Pressed,
-        _ => false,
-    }
-}
-
-// Mouse, touch, and touchpad/gesture events: ignored while the port menu is open.
-fn is_pointer_event(ev: &WindowEvent) -> bool {
-    matches!(
-        ev,
-        WindowEvent::CursorMoved { .. }
-            | WindowEvent::CursorEntered { .. }
-            | WindowEvent::CursorLeft { .. }
-            | WindowEvent::MouseWheel { .. }
-            | WindowEvent::MouseInput { .. }
-            | WindowEvent::PinchGesture { .. }
-            | WindowEvent::PanGesture { .. }
-            | WindowEvent::DoubleTapGesture { .. }
-            | WindowEvent::RotationGesture { .. }
-            | WindowEvent::TouchpadPressure { .. }
-            | WindowEvent::AxisMotion { .. }
-            | WindowEvent::Touch(_)
-    )
-}
-
-// In a stage (scene game): where pad Select and a resume from the background open the port menu.
+// In a stage (scene game): where pad Pause may pause the game.
 fn in_stage(r: &Running) -> bool {
     r.ctx.w.game.scene == crate::core::types::SceneId::Game
-}
-
-// `pause_unfocused`: focus loss in a stage opens the port menu.
-fn pauses_unfocused(r: &Running) -> bool {
-    r.settings.pause_unfocused && !r.settings.is_tool_run() && in_stage(r)
 }
 
 // Closing the window mid-game: score.dat is written from a World clone (play time, card history, unlocks since the
@@ -978,28 +485,10 @@ fn close_save(r: &mut Running) -> Option<Vec<u8>> {
 fn frame(r: &mut Running, window: &Window) -> Frame {
     let now = Instant::now();
     r.wake = None;
-    if let Some(m) = poll_screenshot(r) {
-        r.toast = Some((m, now + TOAST));
-        r.held_dirty = true;
-    }
-    follow_replay(r, now);
-    follow_practice(r, now);
     let shot = r.settings.shot;
     let (per_draw, draws) = match r.pacer.poll(now) {
         Tick::Run { per_draw, draws } => (per_draw, draws),
         Tick::Suspended => return Frame::Continue,
-        // Paused replay: the last picture is presented again only when it or the HUD changes.
-        Tick::Held => {
-            let changed = update_hud(r, window, now);
-            let redraw = changed || std::mem::take(&mut r.held_dirty);
-            if redraw && gfx(&mut r.ctx).present_held() {
-                transition::presented();
-            } else if redraw {
-                r.held_dirty = true;
-            }
-            r.wake = Some(now + HELD_POLL);
-            return Frame::Continue;
-        }
         // Native: the event loop sleeps until SPIN before the deadline, then ≤ 1 ms sleeps for Sleep(0).
         Tick::Wait(left) => {
             {
@@ -1021,8 +510,6 @@ fn frame(r: &mut Running, window: &Window) -> Frame {
         return f;
     }
     gfx(&mut r.ctx).resize(size.width, size.height);
-    update_hud(r, window, now);
-    crate::platform::hitbox::update(&mut r.ctx);
     r.ctx.draw();
     // Debug `TH08_SHOT` frame (`TH08_SHOT_SIZE=WxH`: through the window's scaling blit).
     if shot.is_some_and(|f| r.ctx.w.frame >= f) {
@@ -1036,7 +523,6 @@ fn frame(r: &mut Running, window: &Window) -> Frame {
     r.pacer
         .record_work(now.elapsed().as_secs_f64(), per_draw * draws);
     r.ctx.present();
-    transition::presented();
     if let Some(hz) = r.settings.present_hz {
         sim_vsync(r.vsync_epoch, f64::from(hz));
     }
@@ -1076,9 +562,8 @@ fn pace_log(r: &mut Running, now: Instant) {
     );
 }
 
-// Replay transport above 1× or the pacer's catch-up below 60 Hz: `draws` × (`per_draw` logic frames, draw); every draw
-// but the last runs with emit off (draw-phase steps only), the last is the caller's, recorded and presented. Above 1×
-// fewer when playback ends inside.
+// Pacer catch-up below 60 Hz: `draws` × (`per_draw` logic frames, draw); every draw but the last runs with emit
+// off (draw-phase steps only), the last is the caller's, recorded and presented.
 fn run_batch(
     r: &mut Running,
     per_draw: u32,
@@ -1088,13 +573,6 @@ fn run_batch(
     for d in 0..draws {
         if let Some(f) = logic_frames(r, per_draw, frozen) {
             return Some(f);
-        }
-        // Above 1× the batch ends with playback; at 1× it is the pacer's catch-up and every frame runs.
-        if !replay_active(&r.ctx) && !r.pacer.is_original() {
-            break;
-        }
-        if let Some(p) = r.ctx.w.player.as_deref() {
-            r.replay.score = p.stats.score10 * 10;
         }
         if d + 1 == draws {
             break;
@@ -1117,11 +595,7 @@ fn logic_frames(r: &mut Running, n: u32, frozen: bool) -> Option<Frame> {
         if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() {
             h.pad_can_pause = can_pause;
         }
-        quit_step(r);
         let flow = if frozen { Flow::Continue } else { r.ctx.calc() };
-        if !frozen && let Some(st) = &mut r.stats {
-            st.frame(&r.ctx.w);
-        }
         if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() {
             h.clock.frame();
         }
@@ -1133,7 +607,7 @@ fn logic_frames(r: &mut Running, n: u32, frozen: bool) -> Option<Frame> {
                 return Some(Frame::Exit);
             }
             // Result 2 (00 §2): the program restarts in the live config's mode; this frame has no draw and no
-            // Present. Port: window mode +0x22 is applied as the port's fullscreen setting.
+            // Present. Port: window mode +0x22 is applied as the current fullscreen state.
             Flow::Error => {
                 if let Err(e) = r.ctx.restart() {
                     log::error!("restart failed: {e:#}");
@@ -1146,355 +620,15 @@ fn logic_frames(r: &mut Running, n: u32, frozen: bool) -> Option<Frame> {
     None
 }
 
-// The game's own pause path a port menu action takes.
-fn menu_exit(a: &Action) -> crate::platform::quittitle::Exit {
-    use crate::platform::quittitle::Exit;
-    if matches!(a, Action::Retry) {
-        Exit::Retry
-    } else {
-        Exit::Title
-    }
-}
-
-// Port menu "Quit to title": the next Esc / Q pulse into the keyboard, before a logic frame.
-fn quit_step(r: &mut Running) {
-    let Some(q) = &mut r.quit else { return };
-    let pending = r
-        .ctx
-        .host_as::<crate::platform::AppHost>()
-        .is_some_and(|h| h.input.keyboard.pulse_pending());
-    match q.next(&r.ctx.w, pending) {
-        Some(Some(bit)) => {
-            if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() {
-                h.input.keyboard.pulse(bit);
-            }
-        }
-        Some(None) => {}
-        None => r.quit = None,
-    }
-}
-
 // A replay (not an attract demo) is playing.
+#[cfg(test)]
 fn replay_active(ctx: &Ctx) -> bool {
     let g = &ctx.w.game;
     g.replay() && g.rpy.is_some() && !g.has(crate::core::gamemgr::GameFlags::DEMO)
 }
 
-// Playback started: the transport starts at the `replay_rate` setting; ended: back to 1× and the final score logged.
-fn follow_replay(r: &mut Running, now: Instant) {
-    let on = replay_active(&r.ctx);
-    if on && !r.replay.playing {
-        r.replay.t = Transport {
-            rate: r.settings.replay_rate,
-            paused: false,
-        };
-        if r.replay.t != Transport::default() {
-            r.replay.label_until = Some(now + LABEL);
-        }
-        apply_transport(r, now);
-    } else if !on && r.replay.playing {
-        log::info!("replay: playback ended, score {}", r.replay.score);
-        r.replay.t = Transport::default();
-        r.replay.label_until = None;
-        apply_transport(r, now);
-    }
-    r.replay.playing = on;
-}
-
-fn apply_transport(r: &mut Running, now: Instant) {
-    let t = r.replay.t;
-    let rate = if r.replay.playing || replay_active(&r.ctx) {
-        t.ratio()
-    } else {
-        crate::transport::SLOW[r.slow]
-    };
-    if r.pacer.rate() != rate {
-        r.pacer.set_rate(rate, now);
-    }
-    if r.pacer.is_held() != t.paused {
-        r.pacer.hold(t.paused, now);
-    }
-    // Off 1× the game's clock is virtual from this moment, so time spent paused or slowed never reaches it.
-    let virt = !r.pacer.is_original();
-    if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() {
-        h.clock.set_virtual(virt);
-    }
-}
-
-// Live practice (stage or spell practice): slow motion may be set in a stage and stays through retry,
-// reload and the next stage.
-fn practice_live(g: &crate::core::gamemgr::Game, set: bool) -> bool {
-    use crate::core::types::SceneId;
-    let scene_ok = if set {
-        g.scene == SceneId::Game
-    } else {
-        matches!(
-            g.scene,
-            SceneId::Game | SceneId::Retry | SceneId::Reload | SceneId::NextStage
-        )
-    };
-    (g.practice() || g.spell_practice()) && !g.replay() && scene_ok
-}
-
-fn slow_allowed(r: &Running) -> bool {
-    practice_live(&r.ctx.w.game, true)
-}
-
-// Slow motion ends with the practice run.
-fn follow_practice(r: &mut Running, now: Instant) {
-    if r.slow != 0 && !practice_live(&r.ctx.w.game, false) {
-        log::info!("practice slow motion: off (practice left)");
-        r.slow = 0;
-        apply_transport(r, now);
-    }
-}
-
-// The port menu's speed row: the rate now, None when it is hidden (no live practice stage, no replay playing).
-fn menu_speed(r: &Running) -> Option<(u32, u32)> {
-    if r.replay.playing {
-        Some(r.replay.t.ratio())
-    } else if slow_allowed(r) {
-        Some(crate::transport::SLOW[r.slow])
-    } else {
-        None
-    }
-}
-
-fn no_score_saves(r: &mut Running) -> bool {
-    r.ctx
-        .host_as::<crate::platform::AppHost>()
-        .is_some_and(|h| h.no_score_saves)
-}
-
-// Port menu speed: the replay transport rate during playback, else practice slow motion. A slowed live run keeps
-// no score.dat or replay for the rest of the session.
-fn set_speed(r: &mut Running, rate: (u32, u32), now: Instant) {
-    if r.replay.playing {
-        if let Some(i) = crate::transport::RATES.iter().position(|&x| x == rate) {
-            r.replay.t.rate = i;
-        }
-    } else if slow_allowed(r) {
-        let Some(i) = crate::transport::SLOW.iter().position(|&x| x == rate) else {
-            return;
-        };
-        r.slow = i;
-        if i != 0 && !no_score_saves(r) {
-            if let Some(h) = r.ctx.host_as::<crate::platform::AppHost>() {
-                h.no_score_saves = true;
-            }
-            log::warn!(
-                "practice slow motion: score.dat and replays are not saved for the rest of the session"
-            );
-            let lang = crate::i18n::resolve(r.settings.language);
-            r.toast = Some((
-                crate::i18n::ui(lang, "slow_nosave").to_string(),
-                now + TOAST,
-            ));
-        }
-    } else {
-        return;
-    }
-    log::info!(
-        "speed: {}",
-        crate::transport::rate_label(crate::i18n::Lang::En, rate)
-    );
-    apply_transport(r, now);
-    r.replay.label_until = Some(now + LABEL);
-}
-
-fn transport_act(r: &mut Running, a: Transp, now: Instant) {
-    if !r.replay.playing {
-        return;
-    }
-    r.replay.t.act(a);
-    apply_transport(r, now);
-    if a == Transp::Step {
-        r.pacer.step();
-    }
-    r.held_dirty = true;
-    r.wake = Some(now);
-    r.replay.label_until = Some(now + LABEL);
-    log::info!(
-        "replay transport: {}",
-        r.replay.t.label(crate::i18n::Lang::En)
-    );
-}
-
-fn transport_key(e: &winit::event::KeyEvent) -> Option<Transp> {
-    match e.physical_key {
-        PhysicalKey::Code(k) => Transp::of_key(k),
-        PhysicalKey::Unidentified(_) => None,
-    }
-}
-
-// Port-only screenshot key.
-const SCREENSHOT_KEY: KeyCode = KeyCode::F12;
-
-// The in-game hitbox viewer and screenshot keys.
-fn port_key(k: PhysicalKey) -> Option<KeyCode> {
-    match k {
-        PhysicalKey::Code(c) if c == SCREENSHOT_KEY || c == crate::platform::hitbox::KEY => Some(c),
-        _ => None,
-    }
-}
-
-// Starts a screenshot of the last rendered frame (640×480, or the window size with `screenshot_size = window`).
-fn start_screenshot(r: &mut Running, window: (u32, u32)) {
-    if r.snapshot.is_some() {
-        return;
-    }
-    let size = r.settings.screenshot_window.then_some(window);
-    r.snapshot = Some(gfx(&mut r.ctx).snapshot(size));
-}
-
-fn window_size(w: &Window) -> (u32, u32) {
-    let s = w.inner_size();
-    (s.width, s.height)
-}
-
-// F12 in the game: the toast shows once the PNG is saved (native: at once).
-fn game_screenshot(r: &mut Running, window: &Window) {
-    start_screenshot(r, window_size(window));
-    if let Some(m) = poll_screenshot(r) {
-        r.toast = Some((m, Instant::now() + TOAST));
-        r.held_dirty = true;
-        window.request_redraw();
-    }
-}
-
-// A finished screenshot saved: the toast text (None while none is pending or its copy is still in flight).
-fn poll_screenshot(r: &mut Running) -> Option<String> {
-    let res = r.snapshot.as_ref()?.poll(&gfx(&mut r.ctx).device)?;
-    r.snapshot = None;
-    let dir = r.settings.storage_dir();
-    let lang = crate::i18n::resolve(r.settings.language);
-    Some(
-        match res.and_then(|img| crate::platform::screenshot::save(&img, dir.as_deref())) {
-            Ok(p) => {
-                log::info!("screenshot: {p}");
-                crate::i18n::ui_fmt(lang, "screenshot_saved", &[("path", &p)])
-            }
-            Err(e) => {
-                log::warn!("screenshot failed: {e}");
-                crate::i18n::ui_fmt(lang, "screenshot_failed", &[("err", &e)])
-            }
-        },
-    )
-}
-
-// The transport HUD: the label while it lasts (always while paused).
-// True when what it shows changed.
-fn update_hud(r: &mut Running, window: &Window, now: Instant) -> bool {
-    let _ = window;
-    let t = r.replay.t;
-    let lang = crate::i18n::resolve(r.settings.language);
-    let fresh = r.replay.label_until.is_some_and(|u| now < u);
-    let label = if r.replay.playing {
-        (t.paused || fresh).then(|| t.label(lang))
-    } else {
-        (r.slow != 0 && fresh)
-            .then(|| crate::transport::rate_label(lang, crate::transport::SLOW[r.slow]))
-    };
-    if let Some(stem) = r
-        .started
-        .as_ref()
-        .and_then(crate::nowplaying::Started::take)
-        && r.settings.now_playing
-        && let Some(title) = crate::nowplaying::title(&r.titles, &stem)
-    {
-        let text = crate::i18n::ui_fmt(lang, "now_playing", &[("title", title)]);
-        r.now_playing = Some((text, now + NOW_PLAYING));
-    }
-    if r.now_playing
-        .as_ref()
-        .is_some_and(|t| now >= t.1 || !r.settings.now_playing)
-    {
-        r.now_playing = None;
-    }
-    let now_playing = r.now_playing.as_ref().map(|t| t.0.clone());
-    let inputs = r.settings.input_display.map(|corner| {
-        let i = &r.ctx.w.input;
-        crate::platform::overlay::InputView {
-            word: if in_stage(r) { i.game[0] } else { i.held },
-            corner,
-            opacity: r.settings.input_opacity,
-        }
-    });
-    if r.toast.as_ref().is_none_or(|t| now >= t.1)
-        && let Some((name, err)) = crate::crashlog::take_save_error()
-    {
-        let text = crate::i18n::ui_fmt(lang, "save_failed", &[("name", &name), ("err", &err)]);
-        r.toast = Some((text, now + TOAST));
-    }
-    if r.toast.as_ref().is_some_and(|t| now >= t.1) {
-        r.toast = None;
-    }
-    let toast = r.toast.as_ref().map(|t| t.0.clone());
-    if let Some(o) = gfx(&mut r.ctx).hud.as_mut().and_then(|o| {
-        o.as_any_mut()
-            .downcast_mut::<crate::platform::overlay::TransportOverlay>()
-    }) {
-        let view = crate::platform::overlay::TransportView {
-            label,
-            paused: t.paused,
-            toast,
-            now_playing,
-            inputs,
-        };
-        if o.view != view {
-            o.view = view;
-            return true;
-        }
-    }
-    false
-}
-
-const LABEL: std::time::Duration = std::time::Duration::from_millis(1500);
-// Native frame wait: the last stretch before a deadline, slept in ≤ 1 ms steps instead of left to the event loop.
+// Time to sleep before the next frame's present deadline, measured from the pacer epoch.
 const SPIN: std::time::Duration = std::time::Duration::from_micros(1500);
-// A paused replay re-checks its HUD (label, save toast) this often.
-const HELD_POLL: std::time::Duration = std::time::Duration::from_millis(200);
-const TOAST: std::time::Duration = std::time::Duration::from_secs(5);
-const NOW_PLAYING: std::time::Duration = std::time::Duration::from_secs(4);
-
-// Joystick pump interval while the port menu is open.
-const PAD_PUMP: std::time::Duration = std::time::Duration::from_millis(50);
-
-// Safe-area re-read interval on redraws (`App::refresh_safe`).
-const SAFE_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
-
-fn draw_loading(window: &Window, gfx: &mut Gfx, settings: &Settings) {
-    use crate::ui::scene::{Color, Face, Rect, Scene, Text};
-    use crate::ui::text::Measure;
-    let size = window.inner_size();
-    gfx.resize(size.width, size.height);
-    let (w, h) = gfx.surface_size();
-    let [x, y, sw, sh] = gfx.safe.rect(w, h);
-    let scale = crate::platform::ui_scale(sw, sh, window.scale_factor() as f32);
-    let [x, y, sw, sh] = [x, y, sw, sh].map(|px| px / scale);
-    let lang = crate::i18n::resolve(settings.language);
-    let text = crate::i18n::ui(lang, "loading");
-    let face = Face::Serif;
-    let measure = gfx.scene_renderer().expect("Scene renderer").measure();
-    let width = measure.width(text, face, 24.0);
-    let size = 24.0 * (sw * 0.9 / width).min(1.0);
-    let line = measure.line(face, size);
-    let mut scene = Scene::new(scale);
-    scene.rect(
-        Rect::new(0.0, 0.0, w as f32 / scale, h as f32 / scale),
-        Color::rgb(14, 8, 9),
-    );
-    scene.text(Text {
-        x: x + (sw - measure.width(text, face, size)) * 0.5,
-        baseline: y + (sh - line.height) * 0.5 + line.ascent,
-        text: text.into(),
-        face,
-        size,
-        color: Color::rgb(196, 188, 203),
-        ring: None,
-    });
-    gfx.present_scene(&scene);
-}
 
 // Start-up error without a window to draw in.
 fn message_box(msg: &str) {
@@ -1514,7 +648,7 @@ fn is_fullscreen_key(alt: bool, key: PhysicalKey) -> bool {
 pub const WINDOW_TITLE: &str = "東方永夜抄 ～ Imperishable Night";
 
 // Fixed 1024×768 (4:3) windowed size; starts borderless fullscreen by default.
-fn window_attrs(_scale: u32, fullscreen: bool) -> winit::window::WindowAttributes {
+fn window_attrs(fullscreen: bool) -> winit::window::WindowAttributes {
     let attrs = Window::default_attributes().with_title(WINDOW_TITLE);
     let attrs = crate::icon::attrs(attrs);
     attrs
@@ -1599,45 +733,6 @@ fn open_drawlog(v: &str) -> Option<crate::core::drawfmt::Writer> {
 mod tests {
     use super::*;
 
-    // A new `live` row must reach the held game: through `apply_live` / `refresh_overlays`, or by being read from
-    // `Running.settings` where it is used. Listed here once that is done.
-    #[test]
-    fn live_rows_are_wired() {
-        const WIRED: &[&str] = &[
-            "language",              // refresh_overlays, menus
-            "pause_unfocused",       // pauses_unfocused
-            "scale_filter",          // apply_live: blit options
-            "integer_scale",         // apply_live: blit options
-            "render_scale",          // apply_live
-            "volume_master",         // apply_live: port volume
-            "volume_bgm",            // apply_live: port volume
-            "volume_se",             // apply_live: port volume
-            "mute_unfocused",        // focus handling
-            "now_playing",           // refresh_overlays, toasts
-            "color_filter",          // apply_live: blit options
-            "brightness",            // apply_live: blit options
-            "screenshot_size",       // screenshot path
-            "input_display",         // input display overlay
-            "input_display_opacity", // input display overlay
-        ];
-        for e in crate::settings::ENTRIES.iter().filter(|e| e.live) {
-            assert!(
-                WIRED.contains(&e.key),
-                "live row `{}` is not applied to the held game: wire it in app::apply_live (or read it from \
-                 Running.settings where it is used) and list it in WIRED",
-                e.key
-            );
-        }
-        for k in WIRED {
-            assert!(
-                crate::settings::ENTRIES
-                    .iter()
-                    .any(|e| e.live && e.key == *k),
-                "`{k}` is no longer a live row"
-            );
-        }
-    }
-
     // A `Running` over the game files that plays demo 0's record as an ordinary replay; None without TH08_DIR.
     fn running(tag: &str) -> Option<Running> {
         let dir = crate::testkit::need(crate::settings::test_game_dir(), crate::testkit::NO_DATA)?;
@@ -1664,103 +759,10 @@ mod tests {
             pacer: Pacer::new(0),
             vsync_epoch: Instant::now(),
             settings: s,
-            replay: ReplayTransport::default(),
-            toast: None,
-            snapshot: None,
             wake: None,
-            held_dirty: false,
-            slow: 0,
-            started: None,
-            titles: Vec::new(),
-            now_playing: None,
-            stats: None,
-            volume: None,
-            quit: None,
         })
     }
 
-    // F12 path on a headless GPU: 300 frames, then the read-back of the frame saved as PNG under
-    // `<save dir>/screenshots/`, equal to the frame `capture` renders; the window-size variant scales it.
-    #[test]
-    fn screenshot_saves_frame() {
-        let Some(dir) = crate::testkit::need(crate::settings::test_game_dir(), crate::testkit::NO_DATA)
-        else {
-            return;
-        };
-        let Some(g) = crate::testkit::need(
-            pollster::block_on(Gfx::headless()).ok(),
-            crate::testkit::NO_GPU,
-        ) else {
-            return;
-        };
-        let src = crate::sources::native(dir);
-        let mut s = crate::settings::get().clone();
-        let saves = std::env::temp_dir().join(format!("th08_screenshot_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&saves);
-        std::fs::create_dir_all(&saves).unwrap();
-        s.save_dir = Some(saves.clone());
-        let io = s.tool_io(g, &src);
-        let ctx = pollster::block_on(Ctx::load_with(src.clone(), io, s.core(), false)).unwrap();
-        let mut r = Running {
-            ctx,
-            pacer: Pacer::new(0),
-            vsync_epoch: Instant::now(),
-            settings: s,
-            replay: ReplayTransport::default(),
-            toast: None,
-            snapshot: None,
-            wake: None,
-            held_dirty: false,
-            slow: 0,
-            started: None,
-            titles: Vec::new(),
-            now_playing: None,
-            stats: None,
-            volume: None,
-            quit: None,
-        };
-        for _ in 0..300 {
-            r.ctx.calc();
-            r.ctx.draw();
-            r.ctx.present();
-        }
-        r.ctx.calc();
-        r.ctx.draw();
-        let (g, rec) = gfx_rec(&mut r.ctx);
-        let want = g.capture(rec, None);
-        start_screenshot(&mut r, (1280, 960));
-        let msg = poll_screenshot(&mut r).expect("native read-back is immediate");
-        let shots: Vec<_> = std::fs::read_dir(saves.join("screenshots"))
-            .unwrap()
-            .map(|e| e.unwrap().path())
-            .collect();
-        assert_eq!(shots.len(), 1, "{msg}");
-        let name = shots[0].file_name().unwrap().to_string_lossy().into_owned();
-        assert!(name.starts_with("th08_") && name.ends_with(".png") && msg.contains(&name));
-        let got = image::open(&shots[0]).unwrap().to_rgb8();
-        assert_eq!(got.dimensions(), (640, 480));
-        let want = image::DynamicImage::ImageRgba8(want).to_rgb8();
-        assert!(got == want, "screenshot differs from the rendered frame");
-        assert!(
-            got.pixels().any(|p| p != got.get_pixel(0, 0)),
-            "blank frame"
-        );
-        std::fs::remove_file(&shots[0]).unwrap();
-        r.settings.screenshot_window = true;
-        start_screenshot(&mut r, (1280, 960));
-        poll_screenshot(&mut r).unwrap();
-        let p = std::fs::read_dir(saves.join("screenshots"))
-            .unwrap()
-            .next()
-            .unwrap()
-            .unwrap()
-            .path();
-        assert_eq!(image::image_dimensions(&p).unwrap(), (1280, 960));
-        let _ = std::fs::remove_dir_all(&saves);
-    }
-
-    // Port menu "Quit to title" in stage 1: the Esc / Q pulses take the game's own pause menu to the title scene;
-    // score.dat keeps every record.
     // A run in stage 1 (game data and the user's settings), saving into a temp folder.
     fn stage_one(dir: std::path::PathBuf, tag: &str) -> (Running, std::path::PathBuf) {
         let src = crate::sources::native(dir);
@@ -1779,179 +781,9 @@ mod tests {
             pacer: Pacer::new(0),
             vsync_epoch: Instant::now(),
             settings: s,
-            replay: ReplayTransport::default(),
-            toast: None,
-            snapshot: None,
             wake: None,
-            held_dirty: false,
-            slow: 0,
-            started: None,
-            titles: Vec::new(),
-            now_playing: None,
-            stats: None,
-            volume: None,
-            quit: None,
         };
         (r, saves)
-    }
-
-    #[test]
-    fn quit_to_title() {
-        let Some(dir) = crate::testkit::need(crate::settings::test_game_dir(), crate::testkit::NO_DATA)
-        else {
-            return;
-        };
-        let (mut r, saves) = stage_one(dir, "quit_title");
-        let step = |r: &mut Running| {
-            assert!(logic_frames(r, 1, false).is_none());
-            r.ctx.draw();
-            r.ctx.present();
-        };
-        for _ in 0..300 {
-            step(&mut r);
-        }
-        let scene = |r: &Running| r.ctx.w.game.scene;
-        assert_eq!(scene(&r), crate::core::types::SceneId::Game);
-        assert!(crate::platform::quittitle::available(&r.ctx.w));
-        let score = || std::fs::read(saves.join("score.dat")).ok();
-        let before = score();
-        r.quit = Some(crate::platform::quittitle::Quit::default());
-        let mut n = 0;
-        let mut paused = false;
-        while r.quit.is_some() {
-            step(&mut r);
-            paused |= r.ctx.w.game.paused != 0;
-            n += 1;
-            assert!(n < 1000, "quit to title did not finish");
-        }
-        assert!(paused, "the pause menu never opened");
-        assert_eq!(
-            scene(&r),
-            crate::core::types::SceneId::Menu,
-            "after {n} frames"
-        );
-        assert!(!crate::platform::quittitle::available(&r.ctx.w));
-        eprintln!(
-            "title after {n} frames; score.dat {} → {} bytes",
-            before.as_ref().map_or(0, Vec::len),
-            score().as_ref().map_or(0, Vec::len)
-        );
-        for _ in 0..120 {
-            step(&mut r);
-        }
-        assert_eq!(scene(&r), crate::core::types::SceneId::Menu);
-        // The pause-menu quit saves (Result_Register(2)): only the PLST play statistics (15 §2.9) and the
-        // container header may differ; scores, clears and card history stay as they were.
-        let old = crate::formats::scoredat::decode_container(&before.unwrap()).unwrap();
-        let new = crate::formats::scoredat::decode_container(&score().unwrap()).unwrap();
-        assert_eq!(old.len(), new.len());
-        let plst = old.windows(4).position(|w| w == b"PLST").unwrap();
-        let header = old.windows(4).position(|w| w == b"HSCR").unwrap();
-        for i in (0..old.len()).filter(|&i| old[i] != new[i]) {
-            assert!(
-                i < header || (plst..plst + 0x228).contains(&i),
-                "score.dat byte {i:#x} changed"
-            );
-        }
-        let _ = std::fs::remove_dir_all(&saves);
-    }
-
-    // Port menu "Give up and retry" in stage 1: Esc then R take the game's own pause menu to its retry state, which
-    // starts the run again (12 §3 state 10: scene 10 / 11, back in the stage scene within the frame).
-    #[test]
-    fn retry_restarts() {
-        use crate::core::types::SceneId;
-        let Some(dir) = crate::testkit::need(crate::settings::test_game_dir(), crate::testkit::NO_DATA)
-        else {
-            return;
-        };
-        let (mut r, saves) = stage_one(dir, "retry");
-        let step = |r: &mut Running| {
-            assert!(logic_frames(r, 1, false).is_none());
-            r.ctx.draw();
-            r.ctx.present();
-        };
-        for _ in 0..300 {
-            step(&mut r);
-        }
-        let scene = |r: &Running| r.ctx.w.game.scene;
-        assert_eq!(scene(&r), crate::core::types::SceneId::Game);
-        r.quit = Some(crate::platform::quittitle::Quit::new(
-            crate::platform::quittitle::Exit::Retry,
-        ));
-        let started = r.ctx.w.game.stages_started;
-        let mut n = 0;
-        let mut seen = None;
-        while r.quit.is_some() || n < 120 {
-            step(&mut r);
-            n += 1;
-            let g = &r.ctx.w.game;
-            if g.stages_started > started {
-                seen.get_or_insert(n);
-            }
-            assert!(n < 1000, "retry did not finish");
-        }
-        let seen = seen.expect("the stage never started again");
-        assert_eq!(scene(&r), SceneId::Game);
-        assert_eq!((r.ctx.w.game.paused, r.ctx.w.game.stage), (0, 0));
-        eprintln!("stage started again after {seen} frames");
-        let _ = std::fs::remove_dir_all(&saves);
-    }
-
-    #[test]
-    fn scene_card_retry_and_quit() {
-        use crate::menu_model::{Effect, Item};
-        use crate::platform::portmenu::{Shot, scene_check};
-        use crate::core::types::SceneId;
-        use crate::render::gfx::SafeArea;
-        let Some(dir) = crate::testkit::need(crate::settings::test_game_dir(), crate::testkit::NO_DATA)
-        else {
-            return;
-        };
-        for (item, want) in [(Item::Retry, Effect::Retry), (Item::Quit, Effect::Quit)] {
-            let (mut r, saves) = stage_one(dir.clone(), &format!("scene_{item:?}"));
-            let step = |r: &mut Running| {
-                assert!(logic_frames(r, 1, false).is_none());
-                r.ctx.draw();
-                r.ctx.present();
-            };
-            for _ in 0..300 {
-                step(&mut r);
-            }
-            assert!(crate::platform::quittitle::available(&r.ctx.w));
-            let shot = Shot {
-                quit: true,
-                density: 2.75,
-                ..Shot::default()
-            };
-            let size = (2400, 1080);
-            let safe = SafeArea::default();
-            let mut rig = scene_check::Rig::new(&r.settings, size, safe, &shot);
-            assert!(rig.tap_item(item).is_empty());
-            assert!(rig.asking());
-            let done = rig.tap_answer(true);
-            assert_eq!(done, [want]);
-            let action = done[0].action().unwrap();
-            let started = r.ctx.w.game.stages_started;
-            r.quit = Some(crate::platform::quittitle::Quit::new(menu_exit(&action)));
-            let mut n = 0;
-            while r.quit.is_some() || n < 120 {
-                step(&mut r);
-                n += 1;
-                assert!(n < 1000, "{item:?} did not finish");
-            }
-            let g = &r.ctx.w.game;
-            if want == Effect::Retry {
-                assert!(g.stages_started > started, "the stage never started again");
-                assert_eq!(g.scene, SceneId::Game);
-            } else {
-                assert!(
-                    !crate::platform::quittitle::available(&r.ctx.w),
-                    "still in the stage"
-                );
-            }
-            let _ = std::fs::remove_dir_all(&saves);
-        }
     }
 
     fn state(r: &Running) -> (u64, i8, [i64; 22]) {
@@ -1970,7 +802,7 @@ mod tests {
         r.ctx.present();
     }
 
-    // 4×: the same states as 1× at every fourth frame (each logic frame keeps its draw).
+    // 4× catch-up: the same states as 1× at every fourth frame (each logic frame keeps its draw).
     #[test]
     fn four_x_matches_one_x() {
         const N: usize = 1600;
@@ -1989,15 +821,6 @@ mod tests {
             assert_eq!(state(&b), want[4 * k + 3], "4× batch {k}");
         }
         assert!(want[N - 1].2[0] > 600, "game frames {}", want[N - 1].2[0]);
-    }
-
-    // The menu and a paused replay hold the stream; only the background closes it.
-    #[test]
-    fn audio_state_closes_only_in_the_background() {
-        assert_eq!(audio_state(false, false), AudioState::Playing);
-        assert_eq!(audio_state(false, true), AudioState::Held);
-        assert_eq!(audio_state(true, false), AudioState::Closed);
-        assert_eq!(audio_state(true, true), AudioState::Closed);
     }
 
     #[test]
@@ -2048,68 +871,19 @@ mod tests {
         assert!(close_save(&mut r).is_none());
     }
 
-    // Paused: no logic frames; a step runs exactly one; resuming runs again.
-    // Slow motion is offered in a live practice stage, kept through retry and reload, dropped at the result screen
-    // and never offered for a normal run or a replay.
     #[test]
-    fn practice_slow_scope() {
-        use crate::core::gamemgr::{Game, GameFlags};
-        use crate::core::types::SceneId;
-        let mut g = Game::default();
-        g.scene = SceneId::Game;
-        assert!(!practice_live(&g, true));
-        g.set_game_flags(GameFlags::PRACTICE);
-        assert!(practice_live(&g, true));
-        g.scene = SceneId::Retry;
-        assert!(!practice_live(&g, true) && practice_live(&g, false));
-        g.scene = SceneId::Result;
-        assert!(!practice_live(&g, false));
-        g.scene = SceneId::Game;
-        g.set_game_flags(GameFlags::SPELL_PRACTICE);
-        assert!(practice_live(&g, true));
-        g.set_game_flags(GameFlags::PRACTICE | GameFlags::REPLAY);
-        assert!(!practice_live(&g, true));
-    }
-
-    #[test]
-    fn pause_and_step() {
-        let Some(mut r) = running("pause") else {
+    fn stage_one_loads_without_assets() {
+        let Some(dir) = crate::testkit::need(crate::settings::test_game_dir(), crate::testkit::NO_DATA)
+        else {
             return;
         };
-        let t0 = Instant::now();
-        r.pacer.start(t0);
-        follow_replay(&mut r, t0);
-        assert!(r.replay.playing);
-        // Polls 20 ms apart on a synthetic clock: always past the 1/60 s deadline.
-        let mut ms = 0;
-        let run = |r: &mut Running, ms: &mut u64| {
-            *ms += 20;
-            match r.pacer.poll(t0 + std::time::Duration::from_millis(*ms)) {
-                Tick::Run { per_draw, draws } => present(r, per_draw, draws),
-                Tick::Held => {}
-                t => panic!("{t:?}"),
-            }
-        };
-        let act = |r: &mut Running, a: Transp, ms: u64| {
-            transport_act(r, a, t0 + std::time::Duration::from_millis(ms));
-        };
-        for _ in 0..5 {
-            run(&mut r, &mut ms);
+        let (mut r, saves) = stage_one(dir, "stage_one");
+        for _ in 0..300 {
+            assert!(logic_frames(&mut r, 1, false).is_none());
+            r.ctx.draw();
+            r.ctx.present();
         }
-        act(&mut r, Transp::Pause, ms);
-        let f = r.ctx.w.frame;
-        for _ in 0..5 {
-            run(&mut r, &mut ms);
-        }
-        assert_eq!(r.ctx.w.frame, f);
-        act(&mut r, Transp::Step, ms);
-        run(&mut r, &mut ms);
-        assert_eq!(r.ctx.w.frame, f + 1);
-        run(&mut r, &mut ms);
-        assert_eq!(r.ctx.w.frame, f + 1);
-        act(&mut r, Transp::Faster, ms);
-        act(&mut r, Transp::Pause, ms);
-        run(&mut r, &mut ms);
-        assert_eq!(r.ctx.w.frame, f + 3);
+        assert_eq!(r.ctx.w.game.scene, crate::core::types::SceneId::Game);
+        let _ = std::fs::remove_dir_all(&saves);
     }
 }

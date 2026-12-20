@@ -1,4 +1,4 @@
-//! Frame_Run 0x441E70 logic pacing (00 §2) without the window, plus the port's turbo, replay transport and suspend / resume.
+//! Frame_Run 0x441E70 logic pacing (00 §2) without the window, plus turbo, catch-up and suspend / resume.
 
 use std::time::{Duration, Instant};
 
@@ -29,8 +29,6 @@ const CATCH_MAX: u32 = 4;
 pub enum Tick {
     // `draws` times: `per_draw` logic frames, then one draw; one Present at the end.
     Run { per_draw: u32, draws: u32 },
-    // Replay transport paused: no logic frames, no draw; the last frame is presented again.
-    Held,
     // Not yet due: seconds until the deadline.
     Wait(f64),
     // Suspended: no logic frames, no draw.
@@ -112,11 +110,6 @@ pub struct Pacer {
     // Debug `TH08_TURBO=<n>`: n logic frames per drawn frame, no pacing; 0 = off.
     turbo: u32,
     suspended: bool,
-    // Replay transport / practice slow motion: `rate.0` logic frames per `rate.1` frame periods; held = paused,
-    // `step` = one frame owed.
-    rate: (u32, u32),
-    held: bool,
-    step: bool,
     // Seconds a frame may be due early / late without moving the grid (exact by default).
     tol: (f64, f64),
     catch: Catch,
@@ -135,9 +128,6 @@ impl Pacer {
             deadline: 0.0,
             turbo,
             suspended: false,
-            rate: (1, 1),
-            held: false,
-            step: false,
             tol: (0.0, 0.0),
             catch: Catch::new(),
             stats: (0.0, 0, 0),
@@ -165,36 +155,25 @@ impl Pacer {
         }
         let now = self.secs(now);
         let (early, late) = self.tol;
-        let paced = self.turbo == 0 || self.held;
+        let paced = self.turbo == 0;
         if paced && now <= self.deadline - early {
             return Tick::Wait(self.deadline - early - now);
         }
-        let (period, draws) = self.period_draws();
-        let step = if self.held { FRAME } else { period };
+        let draws = 1;
         // A paced run always takes its grid point (native: the deadline is already behind `now`).
         if paced {
-            self.deadline += step;
+            self.deadline += FRAME;
         }
         let mut extra = 0;
         if self.paced_original() {
             let max = self.catch.track(now);
             while extra < max && self.deadline - early <= now {
-                self.deadline += step;
+                self.deadline += FRAME;
                 extra += 1;
             }
         }
         while self.deadline + late < now {
-            self.deadline += step;
-        }
-        if self.held {
-            return if std::mem::take(&mut self.step) {
-                Tick::Run {
-                    per_draw: 1,
-                    draws: 1,
-                }
-            } else {
-                Tick::Held
-            };
+            self.deadline += FRAME;
         }
         self.stats.1 += u64::from(self.turbo.max(1) * (draws + extra));
         self.stats.2 += 1;
@@ -204,18 +183,8 @@ impl Pacer {
         }
     }
 
-    // Below 1× one logic frame per `den / num` frame periods; else `num` per `den` periods.
-    fn period_draws(&self) -> (f64, u32) {
-        let (num, den) = self.rate;
-        if num < den {
-            (FRAME * f64::from(den) / f64::from(num), 1)
-        } else {
-            (FRAME * f64::from(den), num)
-        }
-    }
-
     fn paced_original(&self) -> bool {
-        self.turbo == 0 && self.is_original()
+        self.turbo == 0
     }
 
     // Host time for the logic frames and draws of the last run, before its present (s), and how many logic frames.
@@ -249,38 +218,6 @@ impl Pacer {
 
     pub fn turbo(&self) -> u32 {
         self.turbo
-    }
-
-    // 1× and running: the original pacing (and the real clock).
-    pub fn is_original(&self) -> bool {
-        self.rate == (1, 1) && !self.held
-    }
-
-    // `num` logic frames per `den` frame periods; the deadline restarts at `now`.
-    pub fn set_rate(&mut self, rate: (u32, u32), now: Instant) {
-        self.rate = rate;
-        self.deadline = self.secs(now);
-        self.catch.last_run = None;
-    }
-
-    pub fn rate(&self) -> (u32, u32) {
-        self.rate
-    }
-
-    pub fn hold(&mut self, on: bool, now: Instant) {
-        self.held = on;
-        self.step = false;
-        self.deadline = self.secs(now);
-        self.catch.last_run = None;
-    }
-
-    pub fn is_held(&self) -> bool {
-        self.held
-    }
-
-    // While held: the next due poll runs one logic frame and one draw.
-    pub fn step(&mut self) {
-        self.step = self.held;
     }
 
     pub fn suspend(&mut self) {
@@ -376,50 +313,6 @@ mod tests {
         assert!(matches!(p.poll(at(&p, 10.0)), Tick::Wait(_)));
         assert_eq!(p.poll(at(&p, 10.001)), ONE);
         assert!(matches!(p.poll(at(&p, 10.002)), Tick::Wait(_)));
-    }
-
-    // 4×: four draws of one frame per deadline; ¼×: one frame every fourth deadline.
-    #[test]
-    fn rates() {
-        let mut p = Pacer::with_epoch(Instant::now(), 0);
-        p.set_rate((4, 1), at(&p, 0.0));
-        assert_eq!(
-            p.poll(at(&p, 0.001)),
-            Tick::Run {
-                per_draw: 1,
-                draws: 4
-            }
-        );
-        assert!(!p.is_original());
-        p.set_rate((1, 4), at(&p, 0.002));
-        let total: u32 = (1..=600)
-            .map(|i| runs(p.poll(at(&p, 0.002 + f64::from(i) * 0.001))))
-            .sum();
-        assert_eq!(total, 9);
-        p.set_rate((3, 4), at(&p, 1.0));
-        let total: u32 = (1..1000)
-            .map(|i| runs(p.poll(at(&p, 1.0 + f64::from(i) * 0.001))))
-            .sum();
-        assert_eq!(total, 45);
-        p.set_rate((1, 1), at(&p, 3.0));
-        assert!(p.is_original());
-    }
-
-    // Held: polls re-present without logic frames; a step runs exactly one frame, then holds again.
-    #[test]
-    fn hold_and_step() {
-        let mut p = Pacer::with_epoch(Instant::now(), 0);
-        p.set_rate((8, 1), at(&p, 0.0));
-        p.hold(true, at(&p, 0.0));
-        assert_eq!(p.poll(at(&p, 0.001)), Tick::Held);
-        assert!(matches!(p.poll(at(&p, 0.002)), Tick::Wait(_)));
-        p.step();
-        assert_eq!(p.poll(at(&p, 0.020)), ONE);
-        assert_eq!(p.poll(at(&p, 0.040)), Tick::Held);
-        p.hold(false, at(&p, 0.050));
-        assert_eq!(runs(p.poll(at(&p, 0.051))), 8);
-        p.step();
-        assert_eq!(runs(p.poll(at(&p, 0.070))), 8);
     }
 
     // Deadlines dropped over `polls` polls at `hz` (phase `phase` s, deterministic jitter within ±1.5 ms, σ 0.5 ms):

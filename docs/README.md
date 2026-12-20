@@ -5,7 +5,7 @@ Reference documents for the port. Behaviour itself is described only in the numb
 
 | Document | Contents |
 |---|---|
-| [PLAYING.md](PLAYING.md) | for players: install, where the game files go, saves, presentation packs, controls |
+| [PLAYING.md](PLAYING.md) | for players: install, where the game files go, saves, controls |
 | [STATUS.md](STATUS.md) | what works, known differences from the original, what is next |
 | [AUDIT.md](AUDIT.md) | claim-by-claim verification audit and unperformed checks |
 | [DECISIONS.md](DECISIONS.md) | technical choices (libraries, rendering, assets, timing) and why |
@@ -15,8 +15,6 @@ Reference documents for the port. Behaviour itself is described only in the numb
 | [ARCHITECTURE.md](ARCHITECTURE.md) | the architecture as built: crates, frame flow, host interface, how determinism is checked |
 | [arch/ARCH_SUMMARY.md](arch/ARCH_SUMMARY.md) | design record (historical): the rewrite plan and its day-0 decisions |
 | [arch/ASSETS_FORMAT.md](arch/ASSETS_FORMAT.md) | the repacked game-data format (`.pak`, Vorbis BGM) |
-| [arch/I18N.md](arch/I18N.md) | design record: translated game text and local presentation packs |
-| [arch/I18N_STRINGS.md](arch/I18N_STRINGS.md), [arch/I18N_QUESTIONS.md](arch/I18N_QUESTIONS.md) | inventory of displayed strings, open i18n points |
 | [research/RE_SPEC_METHODS.md](research/RE_SPEC_METHODS.md) | how other projects document reverse-engineering results |
 
 Elsewhere in the repository:

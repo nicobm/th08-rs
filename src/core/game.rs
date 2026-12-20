@@ -41,12 +41,10 @@ pub struct View<'a> {
     pub core: &'a crate::core::coreconfig::CoreConfig,
 }
 
-// Port: `Held` feeds silence on a live stream (port menu, paused replay); `Closed` has no stream (app in the background).
-// Both freeze every BGM / SE position.
+// Port: `Closed` has no stream (app in the background) and freezes every BGM / SE position.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AudioState {
     Playing,
-    Held,
     Closed,
 }
 
@@ -64,8 +62,6 @@ pub trait AudioOut {
     fn ensure_started(&mut self);
     // Port: what the output does while the app is in this state; no logic effect.
     fn set_state(&mut self, _: AudioState) {}
-    // Port: output silenced (unfocused window) while it keeps running; no logic effect.
-    fn set_muted(&mut self, _: bool) {}
 }
 
 // The IO side of `Ctx`, built by the app or tool.
@@ -75,8 +71,6 @@ pub struct Io {
     pub host: Box<dyn crate::core::host::Host>,
     // Draw log writer (None = off); `Ctx::load_with` enables the renderer's log when present.
     pub drawlog: Option<crate::core::drawfmt::Writer>,
-    // Presentation pack images, mounted over `archive.present()` only.
-    pub overlay: Option<std::sync::Arc<crate::core::content::Overlay>>,
 }
 
 // Disjoint borrows of the `Ctx` state that stage subsystems without a `Ctx` read and write mid-frame: SE queue,
@@ -308,12 +302,8 @@ impl Ctx {
             mut audio,
             mut host,
             drawlog,
-            overlay,
         } = io;
-        let mut archive = LogicView::new(crate::core::content::Content::load(&source).await?);
-        if let Some(o) = overlay {
-            archive.mount(o);
-        }
+        let archive = LogicView::new(crate::core::content::Content::load(&source).await?);
         crate::core::assets::yield_now().await;
         // Supervisor_OnRegister 0x4461A0: the exe-check version list, archive only; missing fails start-up (15 §2.10).
         let ver = archive
@@ -527,8 +517,8 @@ impl Ctx {
         self.w.clone().save_files(&mut *self.host)
     }
 
-    // Port: the host's real window mode (port.cfg `fullscreen`) written into th08.cfg +0x22 (15 §1), whose only
-    // reader is the option menu; its entry snapshot follows, so a host toggle never triggers the result-2 restart.
+    // Port: the current window mode written into th08.cfg +0x22 (15 §1), whose only reader is the option menu;
+    // its entry snapshot follows, so a host toggle never triggers the result-2 restart.
     pub fn set_windowed(&mut self, windowed: bool) {
         let v = u8::from(windowed);
         self.w.game.cfg.windowed = v;
@@ -685,7 +675,6 @@ mod tests {
             audio: Box::new(crate::core::testdata::NullAudio),
             host: Box::new(host),
             drawlog: None,
-            overlay: None,
         };
         let core = crate::core::coreconfig::CoreConfig::default();
         let mut c = block_on(super::Ctx::load_with(src, io, core, true)).unwrap();

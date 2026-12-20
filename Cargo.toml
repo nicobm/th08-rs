@@ -77,14 +77,6 @@ name = "hirescmp"
 path = "tools/bin/hirescmp.rs"
 
 [[bin]]
-name = "pack-check"
-path = "tools/bin/pack-check.rs"
-
-[[bin]]
-name = "portmenushot"
-path = "tools/bin/portmenushot.rs"
-
-[[bin]]
 name = "repack"
 path = "tools/bin/repack.rs"
 required-features = ["zstd-encode"]
@@ -119,11 +111,9 @@ path = "tools/cli.rs"
 anyhow = "1.0.104"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 log = "0.4.34"
-serde_json = "1"
-toml = "1.1"
 wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "vulkan", "wgsl"] }
 winit = { version = "0.30", default-features = false, features = ["wayland", "wayland-dlopen", "wayland-csd-adwaita", "rwh_06"] }
-# Presentation packs (packs.rs) and save backups (saves.rs) as .zip.
+# Installer archives (installer.rs) as .zip.
 zip = { version = "9", default-features = false, features = ["deflate"] }
 directories = "6"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
@@ -144,10 +134,6 @@ thiserror = "2"
 bitflags = "2.13.2"
 bytemuck = { version = "1.25.2", features = ["derive"] }
 libm = "=0.2.16"
-
-# UI.
-budoux-phf-rs = { version = "0.1.10", default-features = false, features = ["std", "ja"] }
-swash = "0.2"
 
 # Audio.
 oxisound-core = "0.2.1"

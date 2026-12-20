@@ -3,7 +3,6 @@
 pub mod demosync;
 pub mod drawlog;
 pub mod drawreport;
-pub mod packcheck;
 pub mod session;
 #[cfg(feature = "xz-tools")]
 pub mod xz;

@@ -18,34 +18,31 @@ formats ─► out ─┬──────────────► render �
                             └─► replay (headless runner, core only)
 ```
 
-`ui` is the GPU-free port-menu model used by `render` and the app; `tools` holds trace and draw-log helpers;
-`testkit` is the shared test support module. There are no separate test-support or packaging crates.
+`tools` holds trace and draw-log helpers; `testkit` is the shared test support module. There are no separate test-support or packaging crates.
 
 | Module | Owns | Does not touch |
 |---|---|---|
 | `src/formats` | parsers and writers of the original files (archive, ANM, ECL, STD, MSG, replay, score.dat…); bytes in, structs out | IO, `unsafe` |
 | `src/out` | output types both sides write: `Recorder`, `DrawCmd` / `ResCmd` / `TextCmd`, `TexId`s, the draw log format (`drawfmt`), text keys (`textref`, `builtin`); `src/core` re-exports them under `core::*` | game state |
 | `src/core` | all game logic: `World`, the frame driver `Ctx`, every ported subsystem, the emits that turn state into draw commands, `fmath` | window, GPU, sound device, file system, clocks, threads |
-| `src/render` | `Gfx`: executes the `DrawCmd` / `ResCmd` lists on wgpu; text rasterising and translated text (`textdb`); port-menu renderer | game state |
+| `src/render` | `Gfx`: executes the `DrawCmd` / `ResCmd` lists on wgpu; text rasterising | game state |
 | `src/audio` | `Audio`: executes the core's `SoundCmd`s on pure-Rust `oxisound-core` + `oxisound-pulse`; WAV BGM from `thbgm.dat`, MIDI sequencer and synth | game state |
 | `src/repack` | `th08.pak` / `thbgm.pak` from the `.dat` files | logic |
 | `src/replay` | sessions and demos played on `core` alone (`MemHost`, no render / audio), per-row trace hashes | — |
 | `tools/lib` | trace, draw-log and comparison helpers behind the tool binaries | — |
-| `src/ui` | port-menu scenes, text shaping, atlas and batching, with no GPU types | GPU |
-| app modules in `src/` | winit window and event loop, direct startup & rootless installer, settings, `Host` implementation, data sources, pacer, input, port menu and overlays | logic |
-| `src/bin/`, `tools/bin/` | `th08` plus the 14 replay, viewer, repack, screenshot and comparison tools (see [`tools/README.md`](../tools/README.md)) | — |
+| app modules in `src/` | winit window and event loop, direct startup & rootless installer, settings, `Host` implementation, data sources, pacer and input | logic |
+| `src/bin/`, `tools/bin/` | `th08` plus the 12 replay, viewer, repack and comparison tools (see [`tools/README.md`](../tools/README.md)) | — |
 | `tools/testkit.rs` | test support: tests that need game data or a GPU print `skipped: <test>: <why>`, or fail under `TH08_REQUIRE_DATA=1` | everything else |
 
 ## One frame
 
-1. The app's pacer (`src/pacer.rs`) decides when a logic frame is due (60 Hz, or turbo / replay transport).
+1. The app's pacer (`src/pacer.rs`) decides when a logic frame is due (60 Hz, or turbo).
 2. `Ctx::calc` runs the calc chain over `World`: input comes only through `Host::poll_input`, then Sound_Update
    queues `SoundCmd`s, which `AudioOut` (`src/audio`) executes in order. Nothing is read back from audio.
 3. `Ctx::draw` runs the draw chain: each draw node's draw-phase step updates logic state that the original changes
    while drawing, then its emit (`src/core/emit/`) reads a read-only `View` of the `World` and records
    `DrawCmd`s / `ResCmd`s into the `Recorder`.
-4. At Present the `Renderer` (`Gfx`) executes the recorded list. Port-only layers (hitboxes, port menu, replay
-   transport HUD; `src/platform/`) use Scene and draw after the game frame, outside the core.
+4. At Present the `Renderer` (`Gfx`) executes the recorded list and blits the 640×480 frame to the window.
 
 `World` holds all deterministic state and is `Clone`; `worldclone.rs` tests that a clone continues like the
 original.
@@ -57,16 +54,13 @@ original.
   and `th08-replay` use `MemHost`.
 - **Game data** (`src/core/assets.rs` traits, `src/sources.rs`): a game folder supplying `.dat` or the repacked
   `.pak` ([arch/ASSETS_FORMAT.md](arch/ASSETS_FORMAT.md)).
-- **Settings** (`src/settings.rs`): one typed table, command line > env > `port.cfg` > defaults; the port menu and
-  CLI help display its rows. The core gets only `CoreConfig`. A `live` row reaches the held game only through
-  `app::apply_live` (or where the app reads `Running.settings`).
-- **Renderer and port overlays**: the core owns the renderer as `Ctx.renderer: Box<dyn Renderer>` (handed in
-  through `Io`); the app gets its `Gfx` back by a downcast (`gfx(&mut ctx)` in `src/app.rs`) to set blit options
-  and render scale and to install the port's Scene layers in `Gfx.hud` / `Gfx.overlay`, which draw on the window
-  after the blit, never into the frame.
-- **Saves**: `score.dat`, `th08.cfg` and replays go through `Host`; `src/saves.rs` zips and restores them.
-- **Translations** (`src/packs.rs`, `src/render/textdb.rs`): a local presentation pack replaces presentation text,
-  fonts and images only; logic keys are refused ([arch/I18N.md](arch/I18N.md)).
+- **Settings** (`src/settings.rs`): one typed table for command line, environment and optional `port.cfg` values;
+  CLI help displays its rows. The core gets only `CoreConfig`.
+- **Renderer**: the core owns the renderer as `Ctx.renderer: Box<dyn Renderer>` (handed in through `Io`); the app
+  gets its `Gfx` back by a downcast (`gfx(&mut ctx)` in `src/app.rs`) for resize, surface lifecycle, captures and
+  blit options.
+- **Saves**: `score.dat`, `th08.cfg` and replays go through `Host` and are stored under the XDG config
+  directory (`~/.config/th08/`), never in the game folder.
 
 ## How determinism is kept and checked
 

@@ -294,7 +294,7 @@ harness use them.
   lag 0, using the `bgmcheck` metrics from this report as asserts (seam SNR ≥ global SNR − 1 dB, junction RMS ≤ 1.5×
   global).
 - The Android/AppImage/NSIS packaging scripts that used to stage the `.pak` pair were removed by the Linux-only
-  cleanup; the launcher and `DirSource` still accept a folder holding only the `.pak` files.
+  cleanup; `DirSource` and `src/startup.rs` still accept a folder holding only the `.pak` files.
 - **Trace checks stay valid:** the trace tools keep running from the original game folder (`TH08_DIR`). Run
   `session` on 2 sessions + demo 0 with `TH08_DIR` pointing at a
   folder holding only the two `.pak` files. Expect identical trace **and** draw hash, because content bytes, texture
@@ -319,7 +319,7 @@ harness use them.
 | **AS3** packaging — **DONE 2026-11-04** (see "AS3 result" below) | (1) packaging scripts and Gradle `GameData` + `noCompress "pak"`, prefer `.pak`, launcher folder check accepts `.pak`; (2) AppImage / NSIS staging use the packs; (3) progressive BGM decode (growing buffer, first ring first) | packaging scripts (since removed), src/launcher.rs, src/sources.rs, src/audio/bgm.rs | after AS2; original check was a headless Android emulator run (target since removed) |
 
 The Android and packaging parts of AS3 no longer exist in this tree; the surviving behavior is pack preference in
-the launcher and `DirSource`, and progressive BGM decoding.
+`DirSource`/`src/startup.rs` and progressive BGM decoding.
 
 **Schedule (orchestrator, 2026-11-04):** AS1 starts right after step-11 wave 1 is merged (needs 11b's formats work), in
 parallel with wave 2 (only `game.rs` one-line overlap with 11j); AS2 right after AS1 (audio crate, no step-11 run touches
@@ -418,8 +418,8 @@ synchronous per play command on the loader thread (progressive decode is AS3).
 ### AS3 result (2026-11-04)
 
 **Files.** Surviving in the current tree: `src/core/content.rs` (`CONTENT_PACK`, `CONTENT_FILES`,
-`has_content`), `src/launcher.rs` (`is_game_dir` / `folder_ok` accept th08.pak; test `pack_folder_is_game_dir`),
-`src/sources.rs` (`DirSource`; the Android asset source is gone), `src/audio/bgm.rs` (`Pcm`, `PcmWriter`,
+`has_content`), `src/startup.rs` (`is_game_dir` accepts th08.pak), `src/sources.rs` (`DirSource`; the Android asset
+source is gone), `src/audio/bgm.rs` (`Pcm`, `PcmWriter`,
 `BgmSource::stream`, `decode_vorbis_into`), `src/audio/audio.rs` (`Music` over `Arc<Pcm>`, progressive `play_wav`).
 The removed packaging files were `xtask/src/assets.rs`, `xtask/src/util.rs`, `xtask/src/android.rs`,
 `android/app/build.gradle.kts`, `LauncherActivity.kt`, `tools/android/build_apk.sh` and `tools/android/run_debug.sh`.

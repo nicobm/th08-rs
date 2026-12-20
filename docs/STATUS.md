@@ -9,13 +9,10 @@
   third-party replay sets (ref500 490/490, ref_b2 498/498) produce identical per-frame traces, RNG calls included.
 - Drawing is visually identical; every remaining draw-log difference is in an accepted class
   ([parity/README.md](parity/README.md)).
-- Platform: native 64-bit Linux (Wayland, with Vulkan/OpenGL through `wgpu`), built locally from source with
+- Platform: native 64-bit Linux (Wayland only, with Vulkan through `wgpu`), built locally from source with
   `cargo build --release`, with a headless `verify` / rootless `~/.local` `install` CLI and direct game launch;
   player guide in [PLAYING.md](PLAYING.md).
 - Input: keyboard and pure-Rust Linux gamepads (`/dev/input/js*`).
-- In-game `F1` port menu (`SceneRenderer`); English is the only bundled UI text table.
-- Translated game text: original Japanese plus local presentation packs selected with `game_text`
-  ([arch/I18N.md](arch/I18N.md)).
 - Optional repacked game data (`.pak`, Vorbis BGM) for smaller local packages
   ([arch/ASSETS_FORMAT.md](arch/ASSETS_FORMAT.md)).
 - The idiomatic rewrite is done up to and including the module pass: one cloneable `World`, drawing as a command
@@ -29,7 +26,8 @@
 - Draw-log-only differences that are invisible on screen and accepted ([PARITY_POLICY.md](PARITY_POLICY.md)):
   sub-pixel float rounding of orbit stars, particles and glyph snapping; the frame on which a loader finishes; the
   host FPS digits; the HUD repaints the whole side panel instead of only the changed rows.
-- Port-only additions (CLI/installer, port settings, port menu, presentation packs) are not part of the original.
+- Port-only additions (CLI/installer and command-line settings) are not part of the original; the custom port
+  menu, overlays and presentation-pack translation system have been removed.
 
 ## Next
 

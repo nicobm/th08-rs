@@ -319,7 +319,7 @@ impl MusicRoom {
             .archive
             .present()
             .image("music.jpg")
-            .and_then(|(b, over)| ctx.rec.load_image_over("music.jpg", &b, over))
+            .and_then(|b| ctx.rec.load_image("music.jpg", &b))
         {
             Ok(t) => self.surface = Some(t),
             Err(e) => log::warn!("music.jpg: {e:#}"),

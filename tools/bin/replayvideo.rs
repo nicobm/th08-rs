@@ -1,8 +1,6 @@
 //! Replay to video: renders a .rpy or attract demo headless and encodes it with its sound (ffmpeg, or PNG + WAV).
 
 use clap::{Arg, ArgAction, Command, value_parser};
-use th08::platform::hitbox::Hitboxes;
-use th08::platform::overlay::Corner;
 use th08::videoexport::{self, Options, Output, Source};
 
 fn cli() -> Command {
@@ -21,10 +19,6 @@ fn cli() -> Command {
         .arg(Arg::new("from").long("from").default_value("0").value_parser(value_parser!(u64))
             .help("first video frame (0 = the first frame of the playback)"))
         .arg(Arg::new("to").long("to").value_parser(value_parser!(u64)).help("last video frame"))
-        .arg(Arg::new("hitboxes").long("hitboxes").default_value("off")
-            .value_parser(["off", "player", "all"]).help("hitbox overlay"))
-        .arg(Arg::new("inputs").long("inputs").default_value("off").value_parser(Corner::IDS)
-            .help("input display corner"))
         .arg(Arg::new("rate").long("rate").default_value("44100").value_parser(value_parser!(u32))
             .help("audio sample rate"))
         .arg(Arg::new("crf").long("crf").default_value("18").value_parser(value_parser!(u32).range(0..=51))
@@ -48,8 +42,6 @@ fn main() -> anyhow::Result<()> {
     o.stage = m.get_one::<u64>("stage").map(|&s| s as usize - 1);
     o.from = *m.get_one("from").unwrap();
     o.to = m.get_one("to").copied();
-    o.hitboxes = Hitboxes::parse(&get("hitboxes")).unwrap_or_default();
-    o.inputs = Corner::parse(&get("inputs"));
     o.rate = *m.get_one("rate").unwrap();
     o.crf = *m.get_one("crf").unwrap();
     o.preset = get("preset");

@@ -1366,7 +1366,7 @@ impl ResultScreen {
             .archive
             .present()
             .image("result.jpg")
-            .and_then(|(b, over)| ctx.rec.load_image_over("result.jpg", &b, over))
+            .and_then(|b| ctx.rec.load_image("result.jpg", &b))
         {
             Ok(t) => self.surface = Some(t),
             Err(e) => log::warn!("result.jpg: {e:#}"),
