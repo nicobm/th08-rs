@@ -36,7 +36,7 @@ version = "0.2.1"
 license = "GPL-3.0-or-later"
 edition = "2024"
 rust-version = "1.98"
-description = "Clean-room reimplementation of 東方永夜抄 ～ Imperishable Night"
+description = "Clean-room reimplementation of 東方永夜抄 ～ Imperishable Night."
 default-run = "th08"
 
 [lib]

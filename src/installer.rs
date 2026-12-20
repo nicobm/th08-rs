@@ -625,7 +625,7 @@ fn exec_quote(value: &str) -> String {
 pub fn desktop_entry(paths: &InstallPaths) -> String {
     let exec = exec_quote(&paths.bin_path.to_string_lossy());
     format!(
-        "[Desktop Entry]\nType=Application\nName=東方永夜抄 ～ Imperishable Night\nComment=Pure-Rust Wayland/Vulkan port of 東方永夜抄 ～ Imperishable Night\nExec={exec}\nPath={}\nIcon=th08-rs\nStartupWMClass=th08\nTerminal=false\nCategories=Game;ArcadeGame;\n",
+        "[Desktop Entry]\nType=Application\nName=東方永夜抄 ～ Imperishable Night.\nComment=Pure-Rust Wayland/Vulkan port of 東方永夜抄 ～ Imperishable Night.\nExec={exec}\nPath={}\nIcon=th08-rs\nStartupWMClass=th08\nTerminal=false\nCategories=Game;ArcadeGame;\n",
         desktop_escape(&paths.data_dir.to_string_lossy())
     )
 }
@@ -779,7 +779,7 @@ pub fn install_from_source_at(
 
 pub fn print_cli_help() {
     println!(
-        "th08-rs — Pure-Rust Wayland/Vulkan port of 東方永夜抄 ～ Imperishable Night (v1.00d)\n\
+        "th08-rs — Pure-Rust Wayland/Vulkan port of 東方永夜抄 ～ Imperishable Night. (v1.00d)\n\
          \n\
          USAGE:\n\
            th08 [--assets <DIR>]              Launch the game\n\
@@ -806,7 +806,7 @@ pub fn print_missing_assets_help() {
     )
     .map_or_else(|_| "~/.local/share/th08-rs".to_owned(), |p| p.data_dir.display().to_string());
     eprintln!(
-        "東方永夜抄 ～ Imperishable Night (v1.00d) assets were not found.\n\
+        "東方永夜抄 ～ Imperishable Night. (v1.00d) assets were not found.\n\
          \n\
          This repository contains NO game data. Provide your own legal Japanese copy\n\
          (a folder containing th08.dat, plus optional thbgm.dat).\n\
@@ -1042,6 +1042,7 @@ mod tests {
         );
         let desktop = desktop_entry(&paths);
         assert!(desktop.contains("Type=Application\n"));
+        assert!(desktop.contains("Name=東方永夜抄 ～ Imperishable Night.\n"));
         assert!(desktop.contains(&format!(
             "Exec={}\n",
             exec_quote(paths.bin_path.to_str().unwrap())
