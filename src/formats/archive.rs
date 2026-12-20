@@ -359,13 +359,15 @@ pub fn wrap_edz(tag: u8, payload: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
-// PBGZ writer: stored bytes (see `read_stored` / `wrap_edz`) LZSS-compressed in order, then the encrypted
-// file table, then the biased header dwords. Any valid layout loads; byte-identical output is not a goal.
+// PBGZ writer used by parser tests: stored bytes (see `read_stored` / `wrap_edz`) LZSS-compressed in order, then
+// the encrypted file table, then the biased header dwords.
+#[cfg(test)]
 pub fn pack(files: &[(&str, &[u8])]) -> Vec<u8> {
     pack_with(files.len() as u32, 0, files)
 }
 
 // `count` and the table-offset bias are free so tests can build invalid headers.
+#[cfg(test)]
 fn pack_with(count: u32, table_off_delta: i32, files: &[(&str, &[u8])]) -> Vec<u8> {
     let (h, t) = (HEADER_KEY, TABLE_KEY);
     let mut out = b"PBGZ".to_vec();

@@ -1,16 +1,6 @@
-/target
-# Local dev state outside target/ (reference data and config, agent task log): never committed.
-/devdata/
-re/ghidra/
-re/extracted/
-re/decoded/
-re/work/
-# not published: process history, personal packaging, screenshots of the original game
-/docs/briefs/
-/docs/archive/
-*.png
-*.jpg
-/CLAUDE.local.md
-*.jpeg
-*.bmp
-*.webp
+# Rust / Cargo
+/target/
+*.rs.bk
+
+# Logs
+*.log
