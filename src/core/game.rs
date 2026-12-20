@@ -607,11 +607,6 @@ impl Ctx {
         self.emit = on;
         self.rec.mute = !on;
     }
-
-    // App and tools: the concrete renderer (`gfx::Gfx`), None for another type.
-    pub fn renderer_as<T: 'static>(&mut self) -> Option<&mut T> {
-        self.renderer.as_any_mut().downcast_mut()
-    }
 }
 
 #[cfg(test)]

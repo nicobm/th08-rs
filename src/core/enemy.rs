@@ -1017,17 +1017,6 @@ pub struct EnemyManager {
     pub stage_index: usize,
 }
 
-pub fn parse_difficulty(s: &str) -> Option<i32> {
-    Some(match s.trim().to_ascii_lowercase().as_str() {
-        "easy" | "e" | "0" => 0,
-        "normal" | "n" | "1" => 1,
-        "hard" | "h" | "2" => 2,
-        "lunatic" | "l" | "3" => 3,
-        "extra" | "x" | "4" => 4,
-        _ => return None,
-    })
-}
-
 impl EnemyManager {
     pub fn new(ecl: Ecl, player: &mut Player, difficulty: i32) -> Self {
         let timelines = ecl

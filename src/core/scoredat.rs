@@ -19,11 +19,6 @@ impl VerList {
         self.0.as_deref()
     }
 
-    // ExeCheck 0x44858D against the boot-loaded list: true = pass (0), false = fail (−1).
-    pub fn exe_check(&self, tag: &[u8], size: u32, sum: u32) -> bool {
-        exe_check_in(self.get(), tag, size, sum)
-    }
-
     // ScoreDat_Load chunk walk (§2.1) with the boot-loaded version list.
     pub fn parse(&self, file: &[u8]) -> Result<ScoreDat> {
         ScoreDat::parse(file, self.get())

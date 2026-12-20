@@ -150,7 +150,7 @@ pub struct Gfx {
     instance: wgpu::Instance,
     // No window: `attach` fails, `rebuild` asks for any adapter.
     headless: bool,
-    // The native window `surface` was made for (None while detached): `rebuild` makes a new surface on it.
+    // The native window `surface` was made for: `rebuild` makes a new surface on it.
     window: Option<Arc<winit::window::Window>>,
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
@@ -1156,19 +1156,6 @@ impl Gfx {
         );
     }
 
-    // D3D vertex order: v0 top-left, v1 top-right, v2 bottom-left, v3 bottom-right; triangles (v0 v1 v2), (v1 v2 v3).
-    fn do_quad_strip(
-        &mut self,
-        tex: TexId,
-        blend: Blend,
-        pos: [[f32; 2]; 4],
-        uv: [[f32; 2]; 4],
-        color: [u8; 4],
-    ) {
-        let v = std::array::from_fn(|i| Vertex::screen(pos[i][0], pos[i][1], 0.0, uv[i], color));
-        self.do_strip(tex, blend, false, v);
-    }
-
     fn do_strip(&mut self, tex: TexId, blend: Blend, zwrite: bool, v: [Vertex; 4]) {
         self.push(
             tex,
@@ -1284,11 +1271,6 @@ impl Gfx {
             uv,
             color,
         );
-    }
-
-    fn do_solid_quad(&mut self, blend: Blend, corners: [[f32; 2]; 4], color: [u8; 4]) {
-        let uv = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
-        self.do_quad(self.white, blend, corners, uv, color);
     }
 
     // Full-surface copy to the screen (logged as a K record).
@@ -1697,13 +1679,6 @@ impl Gfx {
                 uv,
                 color,
             } => self.do_quad(tex, blend, corners, uv, color),
-            DrawCmd::QuadStrip {
-                tex,
-                blend,
-                pos,
-                uv,
-                color,
-            } => self.do_quad_strip(tex, blend, pos, uv, color),
             DrawCmd::Strip {
                 tex,
                 blend,
@@ -1714,11 +1689,6 @@ impl Gfx {
             DrawCmd::ClearDepth(color) => self.do_clear_depth(color),
             DrawCmd::ClearZ(arg) => self.do_clear_z(arg),
             DrawCmd::Rect { x, y, w, h, color } => self.do_rect(x, y, w, h, color),
-            DrawCmd::SolidQuad {
-                blend,
-                corners,
-                color,
-            } => self.do_solid_quad(blend, corners, color),
             DrawCmd::Image { tex, x, y } => self.do_image(tex, x, y),
             DrawCmd::ImageRect {
                 tex,

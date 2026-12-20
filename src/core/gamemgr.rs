@@ -412,11 +412,6 @@ impl Game {
         Difficulty::try_from(self.difficulty.clamp(0, 4)).unwrap_or(Difficulty::Extra)
     }
 
-    // 0x418130 / 0x418180: spell practice of card `id` (GM +0x3DBB0) / of a card in lo..=hi.
-    pub fn is_practice_card(&self, id: i16) -> bool {
-        self.spell_practice() && self.card == id
-    }
-
     pub fn is_practice_card_in(&self, lo: i16, hi: i16) -> bool {
         self.spell_practice() && (lo..=hi).contains(&self.card)
     }

@@ -15,6 +15,7 @@ pub mod pacer;
 pub mod platform;
 pub mod render;
 pub mod replay;
+#[cfg(test)]
 #[path = "../tools/testkit.rs"]
 pub mod testkit;
 #[path = "../tools/lib/mod.rs"]

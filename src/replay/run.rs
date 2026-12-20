@@ -155,11 +155,6 @@ fn fnv(mut h: u64, bytes: &[u8]) -> u64 {
     h
 }
 
-// FNV-1a of a trace row as the session tool writes it (one trace.txt line).
-pub fn row_hash(r: &Row) -> u64 {
-    fnv(FNV_BASIS, format_row(r).as_bytes())
-}
-
 // Receives one hash line per trace row and the final digest.
 pub struct Stream<W: std::io::Write> {
     pub out: W,

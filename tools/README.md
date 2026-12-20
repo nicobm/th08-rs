@@ -1,8 +1,8 @@
 # Tools
 
 Headless replay, format, screenshot and comparison tools are binaries in [`tools/bin`](bin), run from the
-single root package with `cargo run --release --bin NAME -- …`. Every bin has a one-line `//!` header and prints
-usage on `--help` or bad arguments. The live Wayland/Vulkan verifier is the example in
+single root package with `cargo run --release --bin NAME -- …`. Every bin has a one-line `//!` header; the ones with
+options accept `--help`. The live Wayland/Vulkan verifier is the example in
 [`verify_gameplay.rs`](verify_gameplay.rs).
 
 **Who:** *all* = any contributor; *data* = needs your own game files (`TH08_DIR` or a game folder); *GPU* = needs

@@ -231,13 +231,6 @@ pub enum DrawCmd {
         uv: [[f32; 2]; 4],
         color: [u8; 4],
     },
-    QuadStrip {
-        tex: TexId,
-        blend: Blend,
-        pos: [[f32; 2]; 4],
-        uv: [[f32; 2]; 4],
-        color: [u8; 4],
-    },
     Strip {
         tex: TexId,
         blend: Blend,
@@ -252,11 +245,6 @@ pub enum DrawCmd {
         y: f32,
         w: f32,
         h: f32,
-        color: [u8; 4],
-    },
-    SolidQuad {
-        blend: Blend,
-        corners: [[f32; 2]; 4],
         color: [u8; 4],
     },
     Image {
@@ -516,23 +504,6 @@ impl Recorder {
         });
     }
 
-    pub fn quad_strip(
-        &mut self,
-        tex: TexId,
-        blend: Blend,
-        pos: [[f32; 2]; 4],
-        uv: [[f32; 2]; 4],
-        color: [u8; 4],
-    ) {
-        self.draw(DrawCmd::QuadStrip {
-            tex,
-            blend,
-            pos,
-            uv,
-            color,
-        });
-    }
-
     pub fn strip(&mut self, tex: TexId, blend: Blend, zwrite: bool, v: [Vertex; 4]) {
         self.draw(DrawCmd::Strip {
             tex,
@@ -557,14 +528,6 @@ impl Recorder {
 
     pub fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, color: [u8; 4]) {
         self.draw(DrawCmd::Rect { x, y, w, h, color });
-    }
-
-    pub fn solid_quad(&mut self, blend: Blend, corners: [[f32; 2]; 4], color: [u8; 4]) {
-        self.draw(DrawCmd::SolidQuad {
-            blend,
-            corners,
-            color,
-        });
     }
 
     pub fn image(&mut self, tex: TexId, x: f32, y: f32) {

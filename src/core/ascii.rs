@@ -794,11 +794,6 @@ pub fn percent_glyphs(
     vm.scale = [1.0, 1.0];
 }
 
-// Width of a one-line string: bytes × advance × scale (12 §2.9).
-pub fn text_width(s: &str, advance: f32, scale: f32) -> f32 {
-    s.len() as f32 * advance * scale
-}
-
 // Sets R, G, B of the VM colour from 0x..RRGGBB; alpha is untouched.
 pub(crate) fn set_rgb(vm: &mut AnmVm, argb: u32) {
     vm.color[anmvm::R] = (argb >> 16) as u8;

@@ -432,6 +432,8 @@ fn logic_frames(r: &mut Running, n: u32) -> Option<Frame> {
                     log::error!("restart failed: {e:#}");
                     return Some(Frame::Exit);
                 }
+                // WinMain's restart loop resets the frame clock before the first frame.
+                r.pacer.start(Instant::now());
                 return Some(Frame::Restarted(r.ctx.w.game.cfg.windowed == 0));
             }
         }
@@ -488,7 +490,7 @@ fn run_on(el: EventLoop<UserEvent>, source: Source, s: Settings) {
     el.run_app(&mut app).expect("run");
 }
 
-// The app's `Ctx` always runs on a `Gfx` (resize, surface attach / detach, screenshot).
+// The app's `Ctx` always runs on a `Gfx` (resize, surface recovery, captures, screenshot).
 fn gfx(ctx: &mut Ctx) -> &mut Gfx {
     gfx_rec(ctx).0
 }

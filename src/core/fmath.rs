@@ -101,9 +101,6 @@ const fn rsqrt_column(off: usize) -> [u32; RSQRT_RUNS] {
     t
 }
 
-/// Number of runs in the checked-in table (report/tests).
-pub const RSQRT_TABLE_RUNS: usize = RSQRT_RUNS;
-
 /// AMD `rsqrtss`, bit-exact on every target. Inputs outside the positive normal range follow the instruction's
 /// IEEE special cases (±0 and subnormals as zero → ±∞, negative → default NaN, +∞ → +0).
 pub fn rsqrt_amd(s: f32) -> f32 {
