@@ -102,14 +102,16 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the module dependency graph
 
 The authentic v1.00d release of Touhou 08 is **100% in Japanese** (encoded in Shift-JIS). No official English translation ever existed; English versions circulate only as community fan patches.
 
-Compare your files against the official **SHA-256** checksums of the original Japanese archives:
+These are the only files required from your copy of the game. Compare them against the official **SHA-256** checksums of the original Japanese archives:
 
 | Original File | Role | Official v1.00d SHA-256 |
 | :--- | :--- | :--- |
-| `th08.dat` | Main archive (ANM, STD, ECL, MSG, sprites, SFX, scripts) | `9d7edf43b8ddd347cbb641836f6b5050745dd936f688daebbf9382ca557043bb` |
-| `thbgm.dat` | Stereo PCM soundtrack | `2c2ef05f9ff6f43f752dae5da519a2477372c3f8875b7b44996a8f69fdad4d89` |
+| `th08.dat` | Main archive (**required**; or `th08.pak`) — ANM, STD, ECL, MSG, sprites, scripts, sound effects (`se_*.wav`), and MIDI tracks | `9d7edf43b8ddd347cbb641836f6b5050745dd936f688daebbf9382ca557043bb` |
+| `thbgm.dat` | Stereo PCM soundtrack (*optional*; or `thbgm.pak`) | `2c2ef05f9ff6f43f752dae5da519a2477372c3f8875b7b44996a8f69fdad4d89` |
 
-The original `th08.exe` is not required: the port never executes it. `thbgm.dat` is optional (the game runs without BGM if absent), and repacked `th08.pak` / `thbgm.pak` archives are also accepted in place of the `.dat` files.
+No separate `.wav`, `.mid`, or other audio files are needed: sound effects and MIDI tracks are already inside `th08.dat`, and the music is streamed from `thbgm.dat` (or `thbgm.pak`). `thbgm.dat` is optional — the game runs without BGM if it is absent. File names are matched case-insensitively, and repacked `th08.pak` / `thbgm.pak` archives are accepted in place of the `.dat` files.
+
+The original `th08.exe` is not required: the port never executes it.
 
 Community-translated or patched copies differ from these checksums. In particular, the Chinese-patched `th08.dat` (`bbs1`, 46,986,337 bytes) has SHA-256 `93d35664d7aa7e4315fa3b4df29c378a594a2c4a74eea5a7bb3db72c0df54773` and is **not** the original Japanese v1.00d archive.
 
