@@ -117,7 +117,7 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg"]
 log = "0.4.34"
 serde_json = "1"
 toml = "1.1"
-wgpu = "30"
+wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "vulkan", "wgsl"] }
 winit = { version = "0.30", default-features = false, features = ["wayland", "wayland-dlopen", "wayland-csd-adwaita", "rwh_06"] }
 # Presentation packs (packs.rs) and save backups (saves.rs) as .zip.
 zip = { version = "9", default-features = false, features = ["deflate"] }
