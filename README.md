@@ -1,4 +1,6 @@
-# th08-rs
+# th08-rs _(th08)_
+
+Clean-room reimplementation of 東方永夜抄　～ Imperishable Night.
 
 **Direct Wayland port — Linux-only, Wayland-only, pure safe Rust.**
 
@@ -8,36 +10,23 @@ The repository provides a **native 64-bit Linux Wayland application** with Vulka
 
 > **Important:** This repository contains **no game data or copyrighted assets**. You must legally own the original Japanese v1.00d edition of *東方永夜抄　～ Imperishable Night.* by Team Shanghai Alice and supply your own game files (`th08.dat` and optional `thbgm.dat`).
 
-## How to build
+The repository is named `th08-rs` while the Cargo package and binary are named `th08`.
 
-```bash
-cargo build --release --bin th08
-```
+## Table of Contents
 
-Verify your game assets and install the binary, desktop entry, and icon into `~/.local` (no `sudo` required):
+- [Background](#background)
+- [Install](#install)
+- [Usage](#usage)
+- [Game Assets (v1.00d Japanese)](#game-assets-v100d-japanese)
+- [Project Layout](#project-layout)
+- [Testing & Verification](#testing--verification)
+- [Troubleshooting](#troubleshooting)
+- [Maintainers](#maintainers)
+- [Thanks](#thanks)
+- [Contributing](#contributing)
+- [License](#license)
 
-```bash
-cargo run --release -- verify "/path/to/TH08_folder_or_archive.zip"
-cargo run --release -- install "/path/to/TH08_folder_or_archive.zip"
-th08
-```
-
-## Index
-
-1. [Overview](#1-overview)
-2. [Technologies Used](#2-technologies-used)
-3. [Project Layout](#3-project-layout)
-4. [Required Game Assets (v1.00d Japanese)](#4-required-game-assets-v100d-japanese)
-5. [Requirements & Dependencies](#5-requirements--dependencies)
-6. [Usage & Controls](#6-usage--controls)
-7. [Testing & Verification](#7-testing--verification)
-8. [Troubleshooting](#8-troubleshooting)
-9. [License](#9-license)
-10. [Credits and Acknowledgments](#10-credits-and-acknowledgments)
-
----
-
-## 1. Overview
+## Background
 
 **[GensokyoClub/th08](https://github.com/GensokyoClub/th08)** is the C++ decompilation targeting the original 32-bit Windows executable (`th08.exe` v1.00d). **`th08-rs`** is a **native 64-bit Linux (`x86_64`) Rust implementation** aligned with that decompilation (built on the fork of [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs) and its 17 behavioral specifications in [`specs/`](docs/specs/)) — **not** a static recompilation of the `.exe`.
 
@@ -49,7 +38,7 @@ It preserves:
 
 ---
 
-## 2. Technologies Used
+### Technologies Used
 
 - **Language:** Rust (Edition 2024).
 - **Windowing & Input:** `winit` 0.30 (Wayland-only via `wayland`, `wayland-dlopen`, `wayland-csd-adwaita`, `rwh_06`; no X11, with automatic CJK+Latin font selection for GNOME/Adwaita CSD window titles rendering `東方永夜抄　～ Imperishable Night.`).
@@ -60,72 +49,16 @@ It preserves:
 
 ---
 
-## 3. Project Layout
+## Install
 
-Single-package layout (aligned with `th06-rs` and `th07-rs`):
-
-```text
-th08-rs/
-├── Cargo.toml             # Package manifest (`th08`, v0.2.1; library, 10 binaries (`th08` + 9 tools), example and tests)
-├── Cargo.lock             # Pinned dependency lockfile
-├── clippy.toml            # Clippy wall: banned float math / interior mutability and lint thresholds
-├── LICENSE                # GPL-3.0-or-later License
-├── assets/
-│   └── th08-rs.svg        # Scalable application icon
-├── docs/                  # Architecture notes, audit, status, decisions & playing guide
-│   └── specs/             # 17 behavioral specifications (source of truth for game logic)
-├── src/
-│   ├── lib.rs             # Crate root; exports all library modules
-│   ├── bin/               # `th08` game entry point
-│   ├── installer.rs       # Headless `verify` and rootless XDG `install` support
-│   ├── startup.rs         # Direct asset-resolution helpers
-│   ├── formats/           # Parsers & writers for original formats (archive, ANM, ECL, STD, MSG, replay, score.dat)
-│   ├── out/               # Shared draw/resource/text command lists & draw log format
-│   ├── core/              # Pure deterministic game logic (`World`, `Ctx`, `fmath`, emits)
-│   ├── render/            # `wgpu` renderer executing `out` command lists + text rasterizing
-│   ├── audio/             # Audio output executing `SoundCmd`s (pure-Rust `oxisound-pulse`, WAV BGM, MIDI synth)
-│   ├── replay/            # Headless replay/session runner (core only)
-│   └── …                  # App, settings, platform, input, pacer and helpers
-├── tools/                 # Tool binaries, support libraries, integration tests and live verifier
-│   ├── bin/               # 9 replay, format, viewer and comparison tools
-│   ├── lib/               # Trace, draw-log and session helpers
-│   ├── verify_gameplay.rs # Live Wayland/Vulkan smoke test (example)
-│   ├── testkit.rs         # Test helpers for data/GPU-dependent tests
-│   ├── cli.rs             # End-to-end CLI/installer integration test
-│   └── README.md
-```
-
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the module dependency graph and frame pipeline.
-
----
-
-## 4. Required Game Assets (v1.00d Japanese)
-
-The authentic v1.00d release of 東方永夜抄　～ Imperishable Night. is **100% in Japanese** (encoded in Shift-JIS). No official English translation ever existed; English versions circulate only as community fan patches.
-
-These are the only files required from your copy of the game. Compare them against the official **SHA-256** checksums of the original Japanese archives:
-
-| Original File | Role | Official v1.00d SHA-256 |
-| :--- | :--- | :--- |
-| `th08.dat` | Main archive (**required**) — ANM, STD, ECL, MSG, sprites, scripts, sound effects (`se_*.wav`), and MIDI tracks | `9d7edf43b8ddd347cbb641836f6b5050745dd936f688daebbf9382ca557043bb` |
-| `thbgm.dat` | Stereo PCM soundtrack (*optional*) | `2c2ef05f9ff6f43f752dae5da519a2477372c3f8875b7b44996a8f69fdad4d89` |
-
-No separate `.wav`, `.mid`, or other audio files are needed: sound effects and MIDI tracks are already inside `th08.dat`, and the music is streamed from `thbgm.dat`. `thbgm.dat` is optional — the game runs without BGM if it is absent. File names are matched case-insensitively.
-
-The original `th08.exe` is not required: the port never executes it.
-
-Community-translated or patched copies differ from these checksums. In particular, the Chinese-patched `th08.dat` (`bbs1`, 46,986,337 bytes) has SHA-256 `93d35664d7aa7e4315fa3b4df29c378a594a2c4a74eea5a7bb3db72c0df54773` and is **not** the original Japanese v1.00d archive.
-
----
-
-## 5. Requirements & Dependencies
+### Dependencies
 
 ### Minimum System Requirements
 
 - **OS:** Any 64-bit (`x86_64`) Linux distribution (Fedora, Debian, Ubuntu, Arch, Void, Alpine, openSUSE, NixOS, SteamOS, etc.).
 - **Display & Graphics:** A Wayland desktop session with a Vulkan-capable GPU driver.
 - **Audio:** PipeWire or PulseAudio (standard on modern Linux desktops; pure-Rust `oxisound-pulse` needs zero C audio libraries).
-- **Game Data:** Your own legal copy of the original Japanese v1.00d edition of *東方永夜抄　～ Imperishable Night.* (see [Section 4](#4-required-game-assets-v100d-japanese)).
+- **Game Data:** Your own legal copy of the original Japanese v1.00d edition of *東方永夜抄　～ Imperishable Night.* (see [Game Assets](#game-assets-v100d-japanese)).
 
 ### What Each Component Does (in plain language)
 
@@ -172,9 +105,23 @@ On immutable/atomic distributions (Fedora Silverblue, Bazzite, SteamOS) you can 
 
 ---
 
-## 6. Usage & Controls
+### Build
+
+```bash
+cargo build --release --bin th08
+```
+
+## Usage
 
 ### Running the game
+
+Verify your game assets and install the binary, desktop entry, and icon into `~/.local` (no `sudo` required):
+
+```bash
+cargo run --release -- verify "/path/to/TH08_folder_or_archive.zip"
+cargo run --release -- install "/path/to/TH08_folder_or_archive.zip"
+th08
+```
 
 `install` accepts a game folder (any directory tree) or a `.zip` archive, validates `th08.dat` and installs without
 root privileges:
@@ -232,7 +179,65 @@ Both ergonomic **WASD + JKLI** and classic Touhou bindings are active simultaneo
 
 ---
 
-## 7. Testing & Verification
+## Game Assets (v1.00d Japanese)
+
+The authentic v1.00d release of 東方永夜抄　～ Imperishable Night. is **100% in Japanese** (encoded in Shift-JIS). No official English translation ever existed; English versions circulate only as community fan patches.
+
+These are the only files required from your copy of the game. Compare them against the official **SHA-256** checksums of the original Japanese archives:
+
+| Original File | Role | Official v1.00d SHA-256 |
+| :--- | :--- | :--- |
+| `th08.dat` | Main archive (**required**) — ANM, STD, ECL, MSG, sprites, scripts, sound effects (`se_*.wav`), and MIDI tracks | `9d7edf43b8ddd347cbb641836f6b5050745dd936f688daebbf9382ca557043bb` |
+| `thbgm.dat` | Stereo PCM soundtrack (*optional*) | `2c2ef05f9ff6f43f752dae5da519a2477372c3f8875b7b44996a8f69fdad4d89` |
+
+No separate `.wav`, `.mid`, or other audio files are needed: sound effects and MIDI tracks are already inside `th08.dat`, and the music is streamed from `thbgm.dat`. `thbgm.dat` is optional — the game runs without BGM if it is absent. File names are matched case-insensitively.
+
+The original `th08.exe` is not required: the port never executes it.
+
+Community-translated or patched copies differ from these checksums. In particular, the Chinese-patched `th08.dat` (`bbs1`, 46,986,337 bytes) has SHA-256 `93d35664d7aa7e4315fa3b4df29c378a594a2c4a74eea5a7bb3db72c0df54773` and is **not** the original Japanese v1.00d archive.
+
+---
+
+## Project Layout
+
+Single-package layout (aligned with `th06-rs` and `th07-rs`):
+
+```text
+th08-rs/
+├── Cargo.toml             # Package manifest (`th08`, v0.2.1; library, 10 binaries (`th08` + 9 tools), example and tests)
+├── Cargo.lock             # Pinned dependency lockfile
+├── clippy.toml            # Clippy wall: banned float math / interior mutability and lint thresholds
+├── LICENSE                # GPL-3.0-or-later License
+├── assets/
+│   └── th08-rs.svg        # Scalable application icon
+├── docs/                  # Architecture notes, audit, status, decisions & playing guide
+│   └── specs/             # 17 behavioral specifications (source of truth for game logic)
+├── src/
+│   ├── lib.rs             # Crate root; exports all library modules
+│   ├── bin/               # `th08` game entry point
+│   ├── installer.rs       # Headless `verify` and rootless XDG `install` support
+│   ├── startup.rs         # Direct asset-resolution helpers
+│   ├── formats/           # Parsers & writers for original formats (archive, ANM, ECL, STD, MSG, replay, score.dat)
+│   ├── out/               # Shared draw/resource/text command lists & draw log format
+│   ├── core/              # Pure deterministic game logic (`World`, `Ctx`, `fmath`, emits)
+│   ├── render/            # `wgpu` renderer executing `out` command lists + text rasterizing
+│   ├── audio/             # Audio output executing `SoundCmd`s (pure-Rust `oxisound-pulse`, WAV BGM, MIDI synth)
+│   ├── replay/            # Headless replay/session runner (core only)
+│   └── …                  # App, settings, platform, input, pacer and helpers
+├── tools/                 # Tool binaries, support libraries, integration tests and live verifier
+│   ├── bin/               # 9 replay, format, viewer and comparison tools
+│   ├── lib/               # Trace, draw-log and session helpers
+│   ├── verify_gameplay.rs # Live Wayland/Vulkan smoke test (example)
+│   ├── testkit.rs         # Test helpers for data/GPU-dependent tests
+│   ├── cli.rs             # End-to-end CLI/installer integration test
+│   └── README.md
+```
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the module dependency graph and frame pipeline.
+
+---
+
+## Testing & Verification
 
 Package checks used in this repository:
 
@@ -257,7 +262,7 @@ For headless replay/session checks and tool usage, see [tools/README.md](tools/R
 
 ---
 
-## 8. Troubleshooting
+## Troubleshooting
 
 - **Audio device unavailable:** The pure-Rust `oxisound-pulse` backend talks to PipeWire or PulseAudio over the user socket; make sure `XDG_RUNTIME_DIR` is set and a PipeWire/PulseAudio server is running.
 - **Wayland / XKB errors in minimal containers:** Launch the compiled binary directly on the host session instead of inside the build container.
@@ -265,15 +270,21 @@ For headless replay/session checks and tool usage, see [tools/README.md](tools/R
 
 ---
 
-## 9. License
+## Maintainers
 
-Released under the **GPL-3.0-or-later** license ([`LICENSE`](LICENSE)). Original Touhou Project assets and music remain the property of Team Shanghai Alice and are not included in this repository.
+- [nicobm](https://github.com/nicobm)
 
----
-
-## 10. Credits and Acknowledgments
+## Thanks
 
 - **[GensokyoClub/th08](https://github.com/GensokyoClub/th08)** for the decompilation of the original Japanese v1.00d release of 東方永夜抄　～ Imperishable Night.
 - **[kauri-off/th08-rs](https://github.com/kauri-off/th08-rs)** for the upstream Rust implementation and 17 behavioral specifications that this repository is forked from.
 - **[nicobm/th06-rs](https://github.com/nicobm/th06-rs)** and **[nicobm/th07-rs](https://github.com/nicobm/th07-rs)** for the Linux-only, Wayland-only, pure safe Rust architecture and repository organization.
 - **Team Shanghai Alice (ZUN)** for *東方永夜抄　～ Imperishable Night.*
+
+## Contributing
+
+Questions and bug reports are welcome in [GitHub Issues](https://github.com/nicobm/th08-rs/issues). Pull requests are accepted; avoid adding copyrighted game data, keep the code pure safe Rust, and make sure formatting, Clippy, and the tests pass before opening one.
+
+## License
+
+Released under the **GPL-3.0-or-later** license ([`LICENSE`](LICENSE), © 2026 nicobm and contributors). Original Touhou Project assets and music remain the property of Team Shanghai Alice and are not included in this repository.
