@@ -535,7 +535,7 @@ fn is_fullscreen_key(alt: bool, key: PhysicalKey) -> bool {
 }
 
 /// Canonical visible game title: kanji + U+3000 + U+FF5E + ASCII space + English subtitle + `.`.
-pub const WINDOW_TITLE: &str = "東方永夜抄\u{3000}\u{ff5e} Imperishable Night.";
+pub const WINDOW_TITLE: &str = "東方永夜抄　～ Imperishable Night.";
 
 // Fixed 1024×768 (4:3) windowed size; starts borderless fullscreen by default.
 const WINDOWED_W: u32 = 1024;
@@ -730,11 +730,11 @@ mod tests {
     fn window_title_uses_canonical_unicode() {
         let t = WINDOW_TITLE;
         let chars: Vec<char> = t.chars().collect();
-        assert_eq!(chars[5], '\u{3000}');
-        assert_eq!(chars[6], '\u{ff5e}');
+        assert_eq!(chars[5], '　');
+        assert_eq!(chars[6], '～');
         assert_eq!(chars[7], ' ');
         assert!(t.ends_with('.'));
-        assert_eq!(t, "東方永夜抄\u{3000}\u{ff5e} Imperishable Night.");
+        assert_eq!(t, "東方永夜抄　～ Imperishable Night.");
     }
 
     #[test]
