@@ -20,7 +20,7 @@ copy does not exist yet.
 
 ## Game files
 
-From your *Imperishable Night.* folder take:
+From your *東方永夜抄　～ Imperishable Night.* folder take:
 
 - `th08.dat`: the game itself (required);
 - `thbgm.dat`: the music.
@@ -79,4 +79,4 @@ Both WASD + JKLI and the classic Touhou bindings are active simultaneously:
 ## Legal
 
 This is an unofficial fan project, not affiliated with Team Shanghai Alice. It contains no game data; play it only
-with a copy of Touhou 8 you own.
+with a copy of *東方永夜抄　～ Imperishable Night.* you own.

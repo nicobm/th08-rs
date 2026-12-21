@@ -1,4 +1,4 @@
-//! End-to-end live Wayland/Vulkan verification for `th08` with real Touhou 8 assets.
+//! End-to-end live Wayland/Vulkan verification for `th08` with real 東方永夜抄　～ Imperishable Night. assets.
 //!
 //! Runs the compiled game binary headlessly with scripted input and screenshots, checks that the title,
 //! difficulty select, stage gameplay, pause menu and music room render, and exits non-zero on any failure.

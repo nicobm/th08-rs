@@ -7,7 +7,7 @@
   "project": "th08-rs",
   "status": "in-progress",
   "targets": ["Linux"],
-  "approach": "Pure-Rust port of Touhou 08 v1.00d (aligned with GensokyoClub/th08's decompilation and forked from kauri-off/th08-rs). Native 64-bit Linux, Wayland-only, wgpu (Vulkan), pure safe Rust, and zero non-Linux targets or networking.",
+  "approach": "Pure-Rust port of 東方永夜抄　～ Imperishable Night. targeting the original Japanese v1.00d release (aligned with GensokyoClub/th08's decompilation and forked from kauri-off/th08-rs). Native 64-bit Linux, Wayland-only, wgpu (Vulkan), pure safe Rust, and zero non-Linux targets or networking.",
   "original": {
     "region": "Japan",
     "revision": "1.00d"
@@ -19,5 +19,5 @@
     { "label": "GitHub", "url": "https://github.com/nicobm/th08-rs" }
   ],
   "tags": ["rust", "touhou", "linux", "wayland", "vulkan", "source-port"],
-  "notes": "Bit-exact Touhou 08 v1.00d (original Japanese edition) Rust implementation forked from kauri-off/th08-rs and aligned with GensokyoClub/th08. Linux x86_64 only, Wayland-only, wgpu Vulkan-only, pure safe Rust 2024 with pure-Rust audio and gamepad backends, direct startup with no launcher UI and no networking. Users must supply their own game files (th08.dat and optional thbgm.dat); the repo includes no assets."
+  "notes": "Bit-exact Rust implementation of 東方永夜抄　～ Imperishable Night. targeting the original Japanese v1.00d release, forked from kauri-off/th08-rs and aligned with GensokyoClub/th08. Linux x86_64 only, Wayland-only, wgpu Vulkan-only, pure safe Rust 2024 with pure-Rust audio and gamepad backends, direct startup with no launcher UI and no networking. Users must supply their own game files (th08.dat and optional thbgm.dat); the repo includes no assets."
 }

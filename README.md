@@ -17,8 +17,8 @@ cargo build --release --bin th08
 Verify your game assets and install the binary, desktop entry, and icon into `~/.local` (no `sudo` required):
 
 ```bash
-cargo run --release -- verify "/path/to/Touhou 8 - Imperishable Night.zip"
-cargo run --release -- install "/path/to/Touhou 8 - Imperishable Night.zip"
+cargo run --release -- verify "/path/to/TH08_folder_or_archive.zip"
+cargo run --release -- install "/path/to/TH08_folder_or_archive.zip"
 th08
 ```
 
@@ -101,7 +101,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the module dependency graph
 
 ## 4. Required Game Assets (v1.00d Japanese)
 
-The authentic v1.00d release of Touhou 08 is **100% in Japanese** (encoded in Shift-JIS). No official English translation ever existed; English versions circulate only as community fan patches.
+The authentic v1.00d release of 東方永夜抄　～ Imperishable Night. is **100% in Japanese** (encoded in Shift-JIS). No official English translation ever existed; English versions circulate only as community fan patches.
 
 These are the only files required from your copy of the game. Compare them against the official **SHA-256** checksums of the original Japanese archives:
 
@@ -125,7 +125,7 @@ Community-translated or patched copies differ from these checksums. In particula
 - **OS:** Any 64-bit (`x86_64`) Linux distribution (Fedora, Debian, Ubuntu, Arch, Void, Alpine, openSUSE, NixOS, SteamOS, etc.).
 - **Display & Graphics:** A Wayland desktop session with a Vulkan-capable GPU driver.
 - **Audio:** PipeWire or PulseAudio (standard on modern Linux desktops; pure-Rust `oxisound-pulse` needs zero C audio libraries).
-- **Game Data:** Your own legal copy of *Touhou 08 v1.00d* (see [Section 4](#4-required-game-assets-v100d-japanese)).
+- **Game Data:** Your own legal copy of the original Japanese v1.00d edition of *東方永夜抄　～ Imperishable Night.* (see [Section 4](#4-required-game-assets-v100d-japanese)).
 
 ### What Each Component Does (in plain language)
 
@@ -273,7 +273,7 @@ Released under the **GPL-3.0-or-later** license ([`LICENSE`](LICENSE)). Original
 
 ## 10. Credits and Acknowledgments
 
-- **[GensokyoClub/th08](https://github.com/GensokyoClub/th08)** for the decompilation of Touhou 08 (*Imperishable Night.* v1.00d).
+- **[GensokyoClub/th08](https://github.com/GensokyoClub/th08)** for the decompilation of the original Japanese v1.00d release of 東方永夜抄　～ Imperishable Night.
 - **[kauri-off/th08-rs](https://github.com/kauri-off/th08-rs)** for the upstream Rust implementation and 17 behavioral specifications that this repository is forked from.
 - **[nicobm/th06-rs](https://github.com/nicobm/th06-rs)** and **[nicobm/th07-rs](https://github.com/nicobm/th07-rs)** for the Linux-only, Wayland-only, pure safe Rust architecture and repository organization.
 - **Team Shanghai Alice (ZUN)** for *東方永夜抄　～ Imperishable Night.*
