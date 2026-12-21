@@ -152,7 +152,7 @@ assets extracted from the local archive (`th08.dat` SHA-256
 - **Verification:** `Cargo.toml` uses `oxisound-core = "0.2.1"` and `oxisound-pulse = "0.2.1"`.
   `src/audio/audio.rs::open_stream` uses
   `oxisound_pulse::PulseDevice::open_default(PulseDeviceRole::Sink, WINDOW_TITLE)?.open_output_concrete(config)` so
-  PipeWire/PulseAudio volume menus show `東方永夜抄 ～ Imperishable Night.` instead of the backend's default
+  PipeWire/PulseAudio volume menus show `東方永夜抄　～ Imperishable Night.` instead of the backend's default
   `oxisound` client name, with 44.1 kHz stereo, 512-frame chunks (`11.6 ms`), an 0.08 s client ring and 4 ms retry sleeps on
   `OxiSoundError::Overrun`; a successful `write` paces the producer without dropping frames. The audio thread renders
   under the mixer lock and writes without blocking; BGM and SE both linearly interpolate at the device rate (exact
@@ -225,8 +225,8 @@ assets extracted from the local archive (`th08.dat` SHA-256
 | :--- | :--- | :--- | :--- |
 | `cargo check --offline --all-targets` | All targets (no optional features) | **Pass (exit 0)** | 0 warnings |
 | `cargo clippy --offline --all-targets -- -D warnings` | All targets | **Pass (exit 0)** | 0 warnings |
-| `cargo test --offline --lib` | Full library unit tests (no `TH08_DIR`) | **464 passed, 0 failed, 1 ignored** | data-dependent tests return early and report skips |
-| `TH08_DIR=/tmp/opencode/th08data cargo test --offline --lib` | Same suite with official v1.00d assets | **464 passed, 0 failed, 1 ignored** | data-dependent formats/core/audio/GPU tests exercised; 158.4 s |
+| `cargo test --offline --lib` | Full library unit tests (no `TH08_DIR`) | **465 passed, 0 failed, 1 ignored** | data-dependent tests return early and report skips |
+| `TH08_DIR=/tmp/opencode/th08data cargo test --offline --lib` | Same suite with official v1.00d assets | **465 passed, 0 failed, 1 ignored** | data-dependent formats/core/audio/GPU tests exercised; 158.4 s |
 | `cargo test --offline --bin th08` | CLI entry point unit tests | **0 tests** | CLI behavior covered by `tools/cli.rs` |
 | `cargo test --offline --test cli -- --test-threads=1` | End-to-end CLI/installer/help sandbox tests | **13 passed, 0 failed** | Runs with `env_clear()` in temp dirs |
 | `cargo run --offline --example verify_gameplay -- /tmp/opencode/th08data` | Live Wayland/Vulkan scripted screenshot checks | **Passed** | title 86.5% non-black / 4096 colors; difficulty non-black 68.1% / 1476 colors, diff 92.7%; menu→stage non-black 89.8% / 2097 colors, diff 97.7%; direct stage non-black 89.8% / 2305 colors; pause non-black 83.3% / 1501 colors; music room diff 88.4% |

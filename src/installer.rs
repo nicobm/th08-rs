@@ -623,9 +623,10 @@ fn exec_quote(value: &str) -> String {
 }
 
 pub fn desktop_entry(paths: &InstallPaths) -> String {
+    let title = crate::app::WINDOW_TITLE;
     let exec = exec_quote(&paths.bin_path.to_string_lossy());
     format!(
-        "[Desktop Entry]\nType=Application\nName=東方永夜抄 ～ Imperishable Night.\nComment=Pure-Rust Wayland/Vulkan port of 東方永夜抄 ～ Imperishable Night.\nExec={exec}\nPath={}\nIcon=th08-rs\nStartupWMClass=th08\nTerminal=false\nCategories=Game;ArcadeGame;\n",
+        "[Desktop Entry]\nType=Application\nName={title}\nComment=Pure-Rust Wayland/Vulkan port of {title}\nExec={exec}\nPath={}\nIcon=th08-rs\nStartupWMClass=th08\nTerminal=false\nCategories=Game;ArcadeGame;\n",
         desktop_escape(&paths.data_dir.to_string_lossy())
     )
 }
@@ -779,13 +780,16 @@ pub fn install_from_source_at(
 
 pub fn print_cli_help() {
     println!(
-        "th08-rs — Pure-Rust Wayland/Vulkan port of 東方永夜抄 ～ Imperishable Night. (v1.00d)\n\
+        "th08-rs — Pure-Rust Wayland/Vulkan port of {}\n\
+         \n\
+         Requires the original Japanese v1.00d game files.\n\
          \n\
          USAGE:\n\
            th08 [--assets <DIR>]              Launch the game\n\
            th08 install <DIR_OR_ZIP>          Verify & install assets + .desktop to ~/.local\n\
            th08 verify <DIR_OR_ZIP>           Verify assets without writing anything\n\
-           th08 --help                        Show this help message"
+           th08 --help                        Show this help message",
+        crate::app::WINDOW_TITLE
     );
 }
 
@@ -806,10 +810,10 @@ pub fn print_missing_assets_help() {
     )
     .map_or_else(|_| "~/.local/share/th08-rs".to_owned(), |p| p.data_dir.display().to_string());
     eprintln!(
-        "東方永夜抄 ～ Imperishable Night. (v1.00d) assets were not found.\n\
+        "{} assets were not found.\n\
          \n\
          This repository contains NO game data. Provide your own legal Japanese copy\n\
-         (a folder containing th08.dat, plus optional thbgm.dat).\n\
+         of the original v1.00d edition (a folder containing th08.dat, plus optional thbgm.dat).\n\
          \n\
          How to install or run:\n\
          1. Install assets + desktop shortcut to ~/.local (no sudo required):\n\
@@ -821,7 +825,8 @@ pub fn print_missing_assets_help() {
          \n\
          3. Or run directly from an extracted folder without installing:\n\
               th08 --assets /path/to/touhou8_folder\n\
-              TH08_ASSETS_DIR=/path/to/touhou8_folder th08"
+              TH08_ASSETS_DIR=/path/to/touhou8_folder th08",
+        crate::app::WINDOW_TITLE
     );
 }
 
@@ -1042,7 +1047,11 @@ mod tests {
         );
         let desktop = desktop_entry(&paths);
         assert!(desktop.contains("Type=Application\n"));
-        assert!(desktop.contains("Name=東方永夜抄 ～ Imperishable Night.\n"));
+        assert!(desktop.contains(&format!("Name={}\n", crate::app::WINDOW_TITLE)));
+        assert!(desktop.contains(&format!(
+            "Comment=Pure-Rust Wayland/Vulkan port of {}\n",
+            crate::app::WINDOW_TITLE
+        )));
         assert!(desktop.contains(&format!(
             "Exec={}\n",
             exec_quote(paths.bin_path.to_str().unwrap())
