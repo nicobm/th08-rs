@@ -1159,7 +1159,7 @@ impl EnemyManager {
                 (touched, std::mem::take(&mut p.drop_attracted))
             });
             if drop_attracted {
-                crate::bm!(sys).items.drop_attracted();
+                crate::bm!(sys).items.recycle_collected_items();
             }
             if touched && !boss && !flags.contains(EnemyFlags::CANCEL_BONUS) {
                 self.enemies[idx].life -= 10;
@@ -1836,7 +1836,7 @@ impl EnemyManager {
     pub fn msg_side_effects(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
         self.clear_all(anm, 1, sys);
         self.kill_all(anm, sys);
-        crate::bm!(sys).items.attract_all();
+        crate::bm!(sys).items.collect_all();
     }
 
     // Spell_End 0x4161B0; the payout is queued and made 130 frames later in `step`.
@@ -2134,7 +2134,7 @@ impl EnemyManager {
         let p = crate::pl!(sys);
         crate::bm!(sys)
             .items
-            .spawn(anm, sys.rng, p, pos, kind, mode);
+            .spawn_item(anm, sys.rng, p, pos, kind, mode);
     }
 
     pub fn add_score(&mut self, p: &mut Player, v: i32) {
@@ -2168,7 +2168,7 @@ impl EnemyManager {
         }
         if sparks > 0 {
             let spark = self.enemies[idx].death_bytes[1].wrapping_add(4);
-            sys.fx.spawn(anm, sys.rng, spark, p, sparks, 0xFFFF_FFFF);
+            sys.fx.spawn_effect(anm, sys.rng, spark, p, sparks, 0xFFFF_FFFF);
         }
         let e = &mut self.enemies[idx];
         let power_kind = i32::from(crate::pl!(sys).stats.power >= 128.0);
@@ -2448,7 +2448,7 @@ impl EnemyManager {
                 let db = e.death_bytes[0];
                 let pos = e.final_pos;
                 if db < 0x80 {
-                    sys.fx.spawn(anm, sys.rng, db, pos, 3, 0xFFFF_FFFF);
+                    sys.fx.spawn_effect(anm, sys.rng, db, pos, 3, 0xFFFF_FFFF);
                 }
                 self.end_aura(idx, sys);
                 self.protect_player(crate::pl!(sys), 90);
@@ -2481,9 +2481,9 @@ impl EnemyManager {
             );
             // Both spawns only when the signed byte e+0x3310 ≥ 0.
             if db[0] < 0x80 {
-                sys.fx.spawn(anm, sys.rng, db[0], pos, 1, 0xFFFF_FFFF);
+                sys.fx.spawn_effect(anm, sys.rng, db[0], pos, 1, 0xFFFF_FFFF);
                 sys.fx
-                    .spawn(anm, sys.rng, db[1].wrapping_add(4), pos, 4, 0xFFFF_FFFF);
+                    .spawn_effect(anm, sys.rng, db[1].wrapping_add(4), pos, 4, 0xFFFF_FFFF);
             }
             let max = {
                 let p = crate::pl!(sys);
@@ -2530,7 +2530,7 @@ impl EnemyManager {
         let p = e.final_pos;
         if !e.has(EnemyFlags::YOUKAI) {
             if youkai {
-                sys.fx.spawn(anm, sys.rng, 0x1F, p, 1, 0x8030_3080);
+                sys.fx.spawn_effect(anm, sys.rng, 0x1F, p, 1, 0x8030_3080);
                 sys.fx.get(e.fx_aura, |x| x.vm.pending_interrupt = 2);
                 sys.sound.play_at(crate::sound::OPHIDE, p[0]);
                 e.layer = 0;
@@ -2538,10 +2538,10 @@ impl EnemyManager {
             // Effect 38 (10 RNG draws) when the timer "changed and even", also on the switching frame.
             let t = e.boss_timer;
             if e.has_b(EnemyFlagsB::SPARKLE) && t.cur != t.prev && t.cur % 2 == 0 {
-                sys.fx.spawn(anm, sys.rng, 38, p, 1, 0xFFFF_FFFF);
+                sys.fx.spawn_effect(anm, sys.rng, 38, p, 1, 0xFFFF_FFFF);
             }
         } else if !youkai {
-            sys.fx.spawn(anm, sys.rng, 0x1E, p, 1, 0x8080_3030);
+            sys.fx.spawn_effect(anm, sys.rng, 0x1E, p, 1, 0x8080_3030);
             sys.fx.get(e.fx_aura, |x| x.vm.pending_interrupt = 1);
             sys.sound.play_at(crate::sound::OPSHOW, p[0]);
             e.layer = 2;
@@ -3228,7 +3228,7 @@ mod tests {
         let mut anm = AnmManager::default();
         let mut m = empty_manager();
         sys.fx.clear();
-        let i = sys.fx.spawn(&mut anm, sys.rng, 4, [0.0; 3], 1, 0);
+        let i = sys.fx.spawn_effect(&mut anm, sys.rng, 4, [0.0; 3], 1, 0);
         let e = &mut m.enemies[0];
         **e = Enemy::default();
         (e.flags, e.flags_b, e.life) = (A_ALIVE, B_PAUSED, 10);
@@ -3246,7 +3246,7 @@ mod tests {
         let mut anm = AnmManager::default();
         let mut m = empty_manager();
         sys.fx.clear();
-        let i = sys.fx.spawn(&mut anm, sys.rng, 4, [0.0; 3], 1, 0);
+        let i = sys.fx.spawn_effect(&mut anm, sys.rng, 4, [0.0; 3], 1, 0);
         let e = &mut m.enemies[0];
         **e = Enemy::default();
         (e.flags, e.fx_aura) = (A_ALIVE, i);
@@ -3720,7 +3720,7 @@ mod tests {
                     sys.with_player(|p, sys| {
                         p.on_update(&mut anm, &inp, Some(&mut b.items), sys);
                         if std::mem::take(&mut p.bomb.attract) {
-                            b.items.attract_all();
+                            b.items.collect_all();
                         }
                     });
                 });

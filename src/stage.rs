@@ -583,7 +583,7 @@ impl Stage {
         let Some(i) = self.ring_6b else {
             let i = sys
                 .fx
-                .spawn_fixed(anm, sys.rng, 0x40, [0.0; 3], 12, 0xFFFF_FFFF);
+                .spawn_reserved_effect(anm, sys.rng, 0x40, [0.0; 3], 12, 0xFFFF_FFFF);
             anm.file_set_script(sys.rng, &mut sys.fx.fx[i].vm, ANM_SLOT, 11);
             self.ring_6b = Some(i);
             return;
@@ -794,7 +794,7 @@ impl Stage {
         if self.sparkle_due(*sys.flags) {
             let pts = self.sparkles.1;
             for p in &pts[..12] {
-                let i = sys.fx.spawn(anm, sys.rng, 0x3E, *p, 1, 0x20FF_FFFF);
+                let i = sys.fx.spawn_effect(anm, sys.rng, 0x3E, *p, 1, 0x20FF_FFFF);
                 sys.fx.get(i, |e| e.layer = 4);
             }
         }

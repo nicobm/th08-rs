@@ -36,7 +36,7 @@ impl Player {
                 param: [BOUNDARY_ANGLES[k], 1.0, 4.0],
                 ..FxEnv::new(kind, at_pos, WHITE)
             };
-            let i = sys.fx.spawn_fixed_param(anm, sys.rng, f, 4 + k);
+            let i = sys.fx.spawn_reserved_with_velocity(anm, sys.rng, f, 4 + k);
             // Quirk kept: the init re-spawns the slot as type 0x23, so slot 4 runs script 88 even for 0x25.
             let script = if k == 0 {
                 88

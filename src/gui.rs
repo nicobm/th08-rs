@@ -1232,7 +1232,7 @@ impl Hud {
         }
         // All items auto-collect while a dialogue runs and the player is not dying (10 §5).
         if collect {
-            crate::bm!(ctx.w).items.attract_all();
+            crate::bm!(ctx.w).items.collect_all();
         }
         Self::flush_texts(ctx);
         self.handle_events(ctx, events);

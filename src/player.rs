@@ -423,7 +423,7 @@ pub struct Player {
     pub sht_youkai: Sht,
     // +0xE2A90 cancel item type, reset to 6 by every test.
     pub cancel_item: i32,
-    // Port-only: `Player::Die` ended with `ItemMgr_DropAttracted` (09 §6.1); the caller that owns the item
+    // Port-only: `Player::Die` ended with `ItemManager::RecycleCollectedItems` (09 §6.1); the caller that owns the item
     // manager runs it right after the hit test returns.
     pub drop_attracted: bool,
     // +0x3BC..+0x3D0 item box min x, min y, max x, max y = pos ∓ collect/2, stored by `HandleInput`.
@@ -743,7 +743,7 @@ impl Player {
     }
 
     // Player::Die 0x44AB40; `debug_invuln` returns at its start like the noclip probe.
-    // Both paths end with ItemMgr_DropAttracted, requested through `drop_attracted`.
+    // Both paths end with ItemManager::RecycleCollectedItems, requested through `drop_attracted`.
     fn die(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
         if self.debug_invuln {
             return;
@@ -752,7 +752,7 @@ impl Player {
         *sys.timer_pause = 0;
         Stats::checksum(sys.rng);
         sys.sound.play_at(crate::sound::PLDEAD, self.pos[0]);
-        sys.fx.spawn(anm, sys.rng, 6, self.pos, 16, 0xFFFF_FFFF);
+        sys.fx.spawn_effect(anm, sys.rng, 6, self.pos, 16, 0xFFFF_FFFF);
         self.state = 2;
         self.state_timer.set(0);
         if self.special(*sys.flags) {
@@ -827,7 +827,7 @@ impl Player {
     ) -> u8 {
         self.grazes += 1;
         sys.sound.play_at(crate::sound::GRAZE, p[0]);
-        sys.fx.spawn(
+        sys.fx.spawn_effect(
             anm,
             sys.rng,
             8,
@@ -1024,7 +1024,7 @@ impl Player {
                     } else {
                         (28, 0x8080_80FF)
                     };
-                    sys.fx.spawn(anm, sys.rng, kind, self.pos, 1, colour);
+                    sys.fx.spawn_effect(anm, sys.rng, kind, self.pos, 1, colour);
                 }
                 // The team sprite reset also sets +0xE2A9C := 0, so moving on the switch frame replays the
                 // start-move script; solos keep it.
@@ -1032,7 +1032,7 @@ impl Player {
             }
             // Hitbox marker: effect 22 in fixed slot 2 on every switch to focused, all shot types (14 §5).
             if f == 1 {
-                sys.fx.spawn_fixed(
+                sys.fx.spawn_reserved_effect(
                     anm,
                     sys.rng,
                     22,
@@ -1217,8 +1217,8 @@ impl Player {
         sys.sound.play_at(crate::sound::TAN00_LOUD, self.pos[0]);
         sys.fx
             .free(crate::effect::FIXED_BASE + crate::effect::FIX_DEATH);
-        sys.fx.spawn(anm, sys.rng, 6, self.pos, 16, 0xFFFF_FFFF);
-        sys.fx.spawn_fixed(
+        sys.fx.spawn_effect(anm, sys.rng, 6, self.pos, 16, 0xFFFF_FFFF);
+        sys.fx.spawn_reserved_effect(
             anm,
             sys.rng,
             12,
@@ -1259,10 +1259,10 @@ impl Player {
         }
         if let Some(it) = items.as_deref_mut() {
             for k in drops {
-                it.spawn(anm, sys.rng, self, self.pos, k, 2);
+                it.spawn_item(anm, sys.rng, self, self.pos, k, 2);
             }
-            // "Attracted items fall": ItemMgr_DropAttracted after the death drops.
-            it.drop_attracted();
+            // "Attracted items fall": ItemManager::RecycleCollectedItems after the death drops.
+            it.recycle_collected_items();
         }
         self.stats.rank(sys.rank, -1600);
     }
@@ -1406,7 +1406,7 @@ impl Player {
         if moved && at_max != self.gauge_aura {
             self.gauge_aura = at_max;
             if at_max {
-                sys.fx.spawn_fixed(
+                sys.fx.spawn_reserved_effect(
                     anm,
                     sys.rng,
                     25,
@@ -1495,7 +1495,7 @@ impl Task<Ctx> for PlayerTask {
         if std::mem::take(&mut p.bomb.attract)
             && let Some(b) = b
         {
-            b.items.attract_all();
+            b.items.collect_all();
         }
         ctx.w.effects.player = p.pos;
         p.store_game_over(&mut ctx.w.game);
@@ -1920,7 +1920,7 @@ mod tests {
         sys.fx.clear();
         let (mut p, mut anm) = ready();
         let aura = crate::effect::FIXED_BASE + crate::effect::FIX_GAUGE;
-        sys.fx.spawn_fixed(
+        sys.fx.spawn_reserved_effect(
             &mut anm,
             sys.rng,
             25,

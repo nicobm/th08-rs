@@ -463,7 +463,7 @@ pub(crate) fn flash(dur: i32, repeats: i32, colour: D3dColor, sys: &mut Sys) {
         .screen(3, dur, repeats, colour.0.cast_signed(), 0, SCREEN_PRIO);
 }
 
-// Effect_Spawn (13 §2.2) of `n` effects; None = the dummy.
+// EffectManager::SpawnEffect (13 §2.2) of `n` effects; None = the dummy.
 pub(crate) fn spawn(
     anm: &mut AnmManager,
     sys: &mut Sys,
@@ -1136,7 +1136,7 @@ impl Player {
         spawn(anm, sys, 12, p, 1, START_FX);
         let i = sys
             .fx
-            .spawn_fixed_param(anm, sys.rng, FxEnv::new(0x32, p, START_FX), 4);
+            .spawn_reserved_with_velocity(anm, sys.rng, FxEnv::new(0x32, p, START_FX), 4);
         sys.fx.get(i.idx(), |e| {
             // Ring fields, not the VM scale: the type-50 update copies VM scale.x into the width.
             e.ring.segments = 64;

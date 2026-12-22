@@ -89,7 +89,7 @@ impl Run {
 
     // One game frame in chain order, each part as its `*Task::calc` with its `Sys` lent out: GameMgr (prio 2),
     // screen effects (3, a type 7 + type 1 shake every 100 frames), replay hook (7), Stage (8), Player (9), EnemyMgr
-    // (11, a spark burst every 40 frames), Gui (12), EffectMgr (13), BulletMgr (14), Hud (15), replay record (17).
+    // (11, a spark burst every 40 frames), Gui (12), EffectManager (13), BulletMgr (14), Hud (15), replay record (17).
     fn frame(&mut self, f: u32) {
         let mut bits = unsorted::SHOT;
         bits |= if (f / 45).is_multiple_of(2) {
@@ -146,7 +146,7 @@ impl Run {
             sys.with_player(|p, sys| {
                 p.on_update(anm, inp, Some(&mut b.items), sys);
                 if std::mem::take(&mut p.bomb.attract) {
-                    b.items.attract_all();
+                    b.items.collect_all();
                 }
             });
         });
@@ -158,10 +158,10 @@ impl Run {
         gui.read_bonus(enemies);
         if f.is_multiple_of(40) {
             sys.fx
-                .spawn(anm, sys.rng, 4, [192.0, 100.0, 0.0], 6, 0xFFFF_FFFF);
+                .spawn_effect(anm, sys.rng, 4, [192.0, 100.0, 0.0], 6, 0xFFFF_FFFF);
         }
         let flags = *sys.flags;
-        sys.fx.calc(anm, sys.rng, flags, sys.areas);
+        sys.fx.on_update(anm, sys.rng, flags, sys.areas);
         sys.with_bullets(|b, sys| b.on_update(anm, sys));
         let orbs = std::mem::take(&mut crate::pl!(sys).stats.spell_bonus_orbs);
         for _ in 0..orbs {
@@ -191,7 +191,7 @@ impl Run {
             enemies.msg_side_effects(anm, sys);
         }
         if collect {
-            crate::bm!(sys).items.attract_all();
+            crate::bm!(sys).items.collect_all();
         }
         // Stage_DrawLow / DrawHigh / DrawHigh tail steps (draw prio 6 / 7): sparkle reset and flag clear.
         let st = w.stage.as_deref_mut().unwrap();

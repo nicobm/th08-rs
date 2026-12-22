@@ -1049,11 +1049,11 @@ impl BulletManager {
     ) {
         match p.cancel_item {
             9 => {
-                items.spawn(anm, rng, p, pos, 7, 1);
-                items.spawn(anm, rng, p, pos, 7, 1);
+                items.spawn_item(anm, rng, p, pos, 7, 1);
+                items.spawn_item(anm, rng, p, pos, 7, 1);
             }
             k if k >= 0 => {
-                items.spawn(anm, rng, p, pos, k, 1);
+                items.spawn_item(anm, rng, p, pos, k, 1);
             }
             _ => {}
         }
@@ -1119,7 +1119,7 @@ impl BulletManager {
                         self.bullets[i].grazed = true;
                         // Graze time orbs, item type 10 (08 §8.3).
                         for _ in 0..orbs {
-                            self.items.spawn(anm, sys.rng, p, pos, 10, 0);
+                            self.items.spawn_item(anm, sys.rng, p, pos, 10, 0);
                         }
                     }
                     2 => {
@@ -1137,7 +1137,7 @@ impl BulletManager {
                     1 => {
                         self.bullets[i].state = 5;
                         if std::mem::take(&mut p.drop_attracted) {
-                            self.items.drop_attracted();
+                            self.items.recycle_collected_items();
                         }
                     }
                     2 if self.bullets[i].cancellable() => {
@@ -1380,10 +1380,10 @@ impl BulletManager {
         }
         // A hit's Player::Die ends with DropAttracted; nothing touches the items between it and here.
         if std::mem::take(&mut p.drop_attracted) {
-            self.items.drop_attracted();
+            self.items.recycle_collected_items();
         }
         for _ in 0..orbs {
-            self.items.spawn(anm, sys.rng, p, p.pos, 10, 0);
+            self.items.spawn_item(anm, sys.rng, p, p.pos, 10, 0);
         }
     }
 
@@ -1412,11 +1412,11 @@ impl BulletManager {
                     let (o, a, tail, head) = (l.origin, l.angle, l.tail, l.head);
                     let (s, c) = sin_cos_f(a);
                     if bonus {
-                        self.items.spawn(anm, rng, p, o, CANCEL_ITEM, 1);
+                        self.items.spawn_item(anm, rng, p, o, CANCEL_ITEM, 1);
                     }
                     let mut d = tail;
                     while d < head {
-                        self.items.spawn(
+                        self.items.spawn_item(
                             anm,
                             rng,
                             p,
@@ -1457,7 +1457,7 @@ impl BulletManager {
             } else {
                 // Item mode is the low byte of the cancel mode (1 or 2 here).
                 self.items
-                    .spawn(anm, rng, p, pos, CANCEL_ITEM, crate::core::types::lo8(mode));
+                    .spawn_item(anm, rng, p, pos, CANCEL_ITEM, crate::core::types::lo8(mode));
                 self.zero_slot(i);
             }
         }
@@ -1474,7 +1474,7 @@ impl BulletManager {
         pos: [f32; 3],
     ) {
         // A raw −1 (area item "none") is spawned as type 0xFF (08 §8.3).
-        items.spawn(anm, rng, p, pos, p.cancel_item, 1);
+        items.spawn_item(anm, rng, p, pos, p.cancel_item, 1);
     }
 
     // "Slot zeroed": CancelAll / CancelRadius memset the whole 0x10B8-byte bullet, off-screen counter
@@ -1504,7 +1504,7 @@ impl BulletManager {
             if p.check_hit_areas(pos) {
                 Self::cancel_drop(&mut self.items, anm, sys.rng, p, pos);
             } else {
-                self.items.spawn(anm, sys.rng, p, pos, CANCEL_ITEM, 1);
+                self.items.spawn_item(anm, sys.rng, p, pos, CANCEL_ITEM, 1);
             }
             sys.ov.popup(
                 pos,
@@ -1540,7 +1540,7 @@ impl BulletManager {
             let (dx, dy) = (b.pos[0] - c[0], b.pos[1] - c[1]);
             if dx * dx + dy * dy <= r * r {
                 let pos = b.pos;
-                self.items.spawn(anm, rng, p, pos, CANCEL_ITEM, 1);
+                self.items.spawn_item(anm, rng, p, pos, CANCEL_ITEM, 1);
                 self.zero_slot(i);
             }
         }
@@ -1667,7 +1667,7 @@ impl BulletManager {
         let p = sys.player.take().expect("player");
         let mut items = std::mem::take(&mut self.items);
         let spell = self.env.spell;
-        items.calc(
+        items.update_items(
             anm,
             p,
             spell,
@@ -1751,7 +1751,7 @@ impl BulletManager {
         if frozen {
             (anm.tint, anm.tint_on) = (FROZEN_TINT, true);
         }
-        self.items.draw_step(anm);
+        self.items.draw_items(anm);
         self.lasers_draw_step(anm);
         for c in 0..6 {
             for k in (0..self.lists[c].len()).rev() {
@@ -1799,7 +1799,7 @@ impl Task<Ctx> for BulletTask {
             &mut ctx.w.anm,
             &mut crate::sys!(ctx.w; ctx.w.player.as_deref_mut(); None),
         );
-        // Item_CollectTimeOrb: Spell_AddBonus(8000) per orb inside this calc, so this frame's Spell_Draw shows it (08 §8.5).
+        // Item::CollectTimeOrb: Spell_AddBonus(8000) per orb inside this calc, so this frame's Spell_Draw shows it (08 §8.5).
         let orbs = std::mem::take(&mut crate::pl!(ctx.w).stats.spell_bonus_orbs);
         // The spell state g_Gui is held by the enemy manager (`ctx.w.enemies`).
         if let Some(e) = ctx.w.enemies.as_deref_mut() {
@@ -2462,7 +2462,7 @@ mod tests {
         crate::pl!(sys).stats.power = 128.0;
         let k = b
             .items
-            .spawn(
+            .spawn_item(
                 &mut anm,
                 sys.rng,
                 crate::pl!(sys),
@@ -2475,7 +2475,7 @@ mod tests {
         assert_eq!(b.items.items[k].kind, item::CONVERTED);
         let k = b
             .items
-            .spawn(
+            .spawn_item(
                 &mut anm,
                 sys.rng,
                 crate::pl!(sys),
@@ -2491,7 +2491,7 @@ mod tests {
         );
         assert!(
             b.items
-                .spawn(
+                .spawn_item(
                     &mut anm,
                     sys.rng,
                     crate::pl!(sys),
@@ -2506,7 +2506,7 @@ mod tests {
         sys.player = Some(&mut pl);
         crate::pl!(sys).pos = [100.0, 300.0, 0.0];
         crate::pl!(sys).update_boxes();
-        b.items.spawn(
+        b.items.spawn_item(
             &mut anm,
             sys.rng,
             crate::pl!(sys),

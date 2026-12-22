@@ -476,7 +476,7 @@ impl Player {
         let pos = o.pos;
         self.aimed = aimed;
         if let Some(c) = sparkle {
-            sys.fx.spawn(anm, sys.rng, 0x2F, pos, 1, c);
+            sys.fx.spawn_effect(anm, sys.rng, 0x2F, pos, 1, c);
         }
     }
 
@@ -919,7 +919,7 @@ impl Player {
                     b.vel = [b.vel[0] * 0.88, b.vel[1] * 0.88];
                 }
                 if self.bullets[i].timer.cur % 6 == 0 {
-                    sys.fx.spawn(anm, sys.rng, 5, enemy, 1, 0xFFFF_FFFF);
+                    sys.fx.spawn_effect(anm, sys.rng, 5, enemy, 1, 0xFFFF_FFFF);
                 }
                 false
             }
@@ -931,7 +931,7 @@ impl Player {
                 self.spark_counter = self.spark_counter.wrapping_add(1);
                 if self.spark_counter & 7 == 0 {
                     sys.fx
-                        .spawn(anm, sys.rng, 5, [x, enemy[1], enemy[2]], 1, 0xFFFF_FFFF);
+                        .spawn_effect(anm, sys.rng, 5, [x, enemy[1], enemy[2]], 1, 0xFFFF_FFFF);
                 }
                 false
             }
@@ -989,7 +989,7 @@ impl Player {
                     && let Some(items) = items.as_deref_mut()
                 {
                     let p = self.bullets[i].pos;
-                    items.spawn(anm, sys.rng, self, p, i32::from(crate::item::TIME_ORB), 0);
+                    items.spawn_item(anm, sys.rng, self, p, i32::from(crate::item::TIME_ORB), 0);
                 }
             }
             let b = &mut self.bullets[i];
@@ -1000,7 +1000,7 @@ impl Player {
                 anm.file_set_script(sys.rng, &mut b.vm, ANM_SLOT, uidx((b.script + 11).max(0)));
                 b.vm.rotation[2] = rot;
                 let pos = b.pos;
-                sys.fx.spawn(anm, sys.rng, 5, pos, 1, 0xFFFF_FFFF);
+                sys.fx.spawn_effect(anm, sys.rng, 5, pos, 1, 0xFFFF_FFFF);
                 let b = &mut self.bullets[i];
                 b.pos[2] = 0.1;
                 b.state = 2;
@@ -1031,7 +1031,7 @@ impl Player {
             if !a.no_spark {
                 self.spark_counter = self.spark_counter.wrapping_add(1);
                 if self.spark_counter & 3 == 0 {
-                    sys.fx.spawn(anm, sys.rng, 3, pos, 1, 0xFFFF_FFFF);
+                    sys.fx.spawn_effect(anm, sys.rng, 3, pos, 1, 0xFFFF_FFFF);
                 }
             }
         }

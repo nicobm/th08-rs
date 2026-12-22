@@ -212,7 +212,7 @@ impl Exec<'_> {
         let i = self
             .sys
             .fx
-            .spawn(self.anm, self.sys.rng, 13, self.e.pos, 1, 0xFF60_60D0);
+            .spawn_effect(self.anm, self.sys.rng, 13, self.e.pos, 1, 0xFF60_60D0);
         if i != crate::effect::NONE {
             self.sys.fx.get(i, |x| x.dir = axis);
             self.e.fx_attached.push(i);
@@ -225,7 +225,7 @@ impl Exec<'_> {
         match op {
             EnemyOp::Effect { id, n, colour } => {
                 let (id, n, c) = (self.ai(t, id), self.ai(t, n), self.ai(t, colour));
-                self.sys.fx.spawn(
+                self.sys.fx.spawn_effect(
                     self.anm,
                     self.sys.rng,
                     lo8(id),
@@ -242,7 +242,7 @@ impl Exec<'_> {
             } => {
                 let (id, n, c) = (self.ai(t, id), self.ai(t, n), self.ai(t, colour));
                 let param = param.map(|a| self.af(t, a));
-                self.sys.fx.spawn_param(
+                self.sys.fx.spawn_effect_with_velocity(
                     self.anm,
                     self.sys.rng,
                     lo8(id),
@@ -255,7 +255,7 @@ impl Exec<'_> {
             EnemyOp::Aura(n) => {
                 let n = self.ai(t, n);
                 self.sys.fx.free(self.e.fx_aura);
-                self.e.fx_aura = self.sys.fx.spawn_high(
+                self.e.fx_aura = self.sys.fx.spawn_effect2(
                     self.anm,
                     self.sys.rng,
                     lo8(0x20 + n),
@@ -408,7 +408,7 @@ impl Exec<'_> {
             let fx = self
                 .sys
                 .fx
-                .spawn_high(self.anm, self.sys.rng, 0x20, at, 0xFFFF_FFFF);
+                .spawn_effect2(self.anm, self.sys.rng, 0x20, at, 0xFFFF_FFFF);
             self.sys.fx.get(fx, |x| {
                 x.vm.pending_interrupt = if youkai { 2 } else { 1 };
                 // VM bit 17 := flags A bit 2 (just cleared); odd slot negates VM +0x14 (z angular velocity).
@@ -438,7 +438,7 @@ impl Exec<'_> {
         let p = crate::pl!(self.sys);
         crate::bm!(self.sys)
             .items
-            .spawn(self.anm, self.sys.rng, p, pos, kind, 0);
+            .spawn_item(self.anm, self.sys.rng, p, pos, kind, 0);
     }
 
     // Ops 142 / 168: offsets Rng·128 − 64 on x then y; 142 below full power: first type 2, rest 0.

@@ -866,7 +866,7 @@ impl GameManager {
             crate::stg!(ctx.w).fast_forward = 0;
             crate::em!(ctx.w).fast_forward = 0;
         }
-        let effects = crate::effect::EffectTask::register(ctx)?;
+        let effects = crate::effect::EffectTask::register_chain(ctx)?;
         let hud = Hud::register(ctx, hud_fresh)?;
         let gui = crate::spellcard::Gui::register(ctx)?;
         spell_background_base(ctx);

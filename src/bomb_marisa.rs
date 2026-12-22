@@ -67,7 +67,7 @@ impl Player {
         let slot = 4 + table_index(s.n.rem_euclid(4));
         let i = sys
             .fx
-            .spawn_fixed_param(anm, sys.rng, FxEnv::new(0x35, p, WHITE), slot);
+            .spawn_reserved_with_velocity(anm, sys.rng, FxEnv::new(0x35, p, WHITE), slot);
         {
             let x = &mut sys.fx[i];
             if s.alt {

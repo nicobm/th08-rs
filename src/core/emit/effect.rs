@@ -10,7 +10,7 @@ use crate::app::View;
 use crate::core::types::{D3dColor, EffectIdx};
 use std::f32::consts::PI;
 
-// EffectMgr_Draw writes nothing: emit only.
+// EffectManager::OnDraw writes nothing: emit only.
 pub fn node(ctx: &View, rec: &mut Recorder, _: u8) {
     main(&ctx.w.effects, &ctx.w.anm, rec);
 }
@@ -39,7 +39,7 @@ fn one(fx: &Effects, anm: &AnmManager, rec: &mut Recorder, i: EffectIdx, z: f32)
     crate::core::emit::anm::emit_mode_z(anm, rec, &vm, 2, z);
 }
 
-// EffectMgr_Draw (prio 12): list A, then C, then E; A/E at z 0.07.
+// EffectManager::OnDraw (prio 12): list A, then C, then E; A/E at z 0.07.
 pub fn main(fx: &Effects, anm: &AnmManager, rec: &mut Recorder) {
     rec.set_viewport(PLAYFIELD);
     for list in [0, 2, 4] {

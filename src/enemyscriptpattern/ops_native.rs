@@ -142,11 +142,11 @@ impl Exec<'_> {
         let pos = self.e.final_pos;
         self.sys
             .fx
-            .spawn_fixed(self.anm, self.sys.rng, kind, pos, 9, 0xFFFF_FFFF);
+            .spawn_reserved_effect(self.anm, self.sys.rng, kind, pos, 9, 0xFFFF_FFFF);
         let i = self
             .sys
             .fx
-            .spawn_fixed(self.anm, self.sys.rng, kind, pos, 10, 0xFFFF_FFFF);
+            .spawn_reserved_effect(self.anm, self.sys.rng, kind, pos, 10, 0xFFFF_FFFF);
         let anm = &mut *self.anm;
         self.sys.fx.get(i, |e| {
             anm.set_script(self.sys.rng, &mut e.vm, crate::effect::SCRIPT_SLOT, extra);
@@ -245,11 +245,11 @@ impl Exec<'_> {
         let b = crate::bm!(self.sys);
         let pl = crate::pl!(self.sys);
         if std::mem::take(&mut pl.drop_attracted) {
-            b.items.drop_attracted();
+            b.items.recycle_collected_items();
         }
         // Player::Graze drops its time orbs (item type 10) at the point it was given: the player pos.
         for _ in 0..orbs {
-            b.items.spawn(self.anm, self.sys.rng, pl, pl.pos, 10, 0);
+            b.items.spawn_item(self.anm, self.sys.rng, pl, pl.pos, 10, 0);
         }
     }
 

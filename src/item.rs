@@ -143,8 +143,8 @@ impl ItemManager {
         self.live().filter(|i| i.kind == kind).map(|_| 1).sum()
     }
 
-    // ItemMgr_DropAttracted 0x441530 (09 §6.1): every state-1 item falls again, state 0, vel (0, −0.9, 0).
-    pub fn drop_attracted(&mut self) {
+    // ItemManager::RecycleCollectedItems 0x441530 (09 §6.1): every state-1 item falls again, state 0, vel (0, −0.9, 0).
+    pub fn recycle_collected_items(&mut self) {
         for it in self.items.iter_mut().filter(|i| i.alive && i.state == 1) {
             it.state = 0;
             it.vel = [0.0, -0.9, 0.0];
@@ -152,16 +152,16 @@ impl ItemManager {
     }
 
     // Bomb start (09 §7): every item flies to the player (state 1, velocity (0, −0.5)).
-    pub fn attract_all(&mut self) {
+    pub fn collect_all(&mut self) {
         for it in self.items.iter_mut().filter(|i| i.alive && i.state != 1) {
             it.state = 1;
             it.vel = [0.0, -0.5, 0.0];
         }
     }
 
-    // ItemMgr_Spawn 0x4400A0. RNG: mode 2 x then y; mode 3/5 vel.y (Float) then vel.x (Signed).
+    // ItemManager::SpawnItem 0x4400A0. RNG: mode 2 x then y; mode 3/5 vel.y (Float) then vel.x (Signed).
     // No type check: type −1 is stored as byte 0xFF, script 0x3C, collected with no effect.
-    pub fn spawn(
+    pub fn spawn_item(
         &mut self,
         anm: &mut AnmManager,
         rng: &mut crate::rng::Rng,
@@ -254,7 +254,7 @@ impl ItemManager {
                 it.vel = [0.0, -0.5, 0.0];
             }
             let p = it.pos;
-            fx.spawn(anm, rng, 0, p, 1, 0xFFFF_FFFF);
+            fx.spawn_effect(anm, rng, 0, p, 1, 0xFFFF_FFFF);
             let mut vm = std::mem::take(&mut it.vm);
             anm.set_script(rng, &mut vm, ANM_SLOT, 0x45);
             vm.flags |= spriteengine::F_ZWRITE_OFF;
@@ -281,7 +281,7 @@ impl ItemManager {
         match kind {
             POWER | BIG_POWER => {
                 if st.power < 128.0 {
-                    // Item_CollectPowerSmall 0x440CF0 (type 0 only): 0x164D0B0 := 0 before GameMgr_AddPower (11 §2).
+                    // Item::CollectPower 0x440CF0 (type 0 only): 0x164D0B0 := 0 before GameMgr_AddPower (11 §2).
                     if kind == POWER {
                         st.d0b0 = 0;
                     }
@@ -329,7 +329,7 @@ impl ItemManager {
                     st.next_extend = next_extend(st.difficulty, st.extends);
                 }
                 st.point_counter += 1;
-                // Item_CollectPoint 0x440E40 updates the checksum (11 §1.5).
+                // Item::CollectPoint 0x440E40 updates the checksum (11 §1.5).
                 Stats::checksum(sys.rng);
             }
             CONVERTED => {
@@ -404,9 +404,9 @@ impl ItemManager {
         self.collected += 1;
     }
 
-    // ItemMgr_Calc 0x440500, in list order. `cancel` runs a mode-1 cancel of all bullets in the
+    // ItemManager::UpdateItems 0x440500, in list order. `cancel` runs a mode-1 cancel of all bullets in the
     // middle of the loop, as the original does from inside the collection handler.
-    pub fn calc(
+    pub fn update_items(
         &mut self,
         anm: &mut AnmManager,
         p: &mut Player,
@@ -554,7 +554,7 @@ impl ItemManager {
     }
 
     // Item draw, draw-phase step: sprite / colour / pos and the `shown` latch, in list order.
-    pub fn draw_step(&mut self, anm: &AnmManager) {
+    pub fn draw_items(&mut self, anm: &AnmManager) {
         for k in 0..self.order.len() {
             let it = &mut self.items[self.order[k].idx()];
             if !it.alive {
@@ -640,17 +640,17 @@ mod tests {
         let mut m = ItemManager::default();
         let pos = p.pos;
         assert_eq!(
-            m.spawn(&mut anm, sys.rng, &p, pos, i32::from(FULL_POWER), 0),
+            m.spawn_item(&mut anm, sys.rng, &p, pos, i32::from(FULL_POWER), 0),
             Some(ItemIdx(0))
         );
         let mut got = None;
-        m.calc(
+        m.update_items(
             &mut anm,
             &mut p,
             false,
             |m, anm, rng, p| {
                 m.cursor = 0;
-                got = m.spawn(anm, rng, p, [100.0, 100.0, 0.0], i32::from(STAR), 1);
+                got = m.spawn_item(anm, rng, p, [100.0, 100.0, 0.0], i32::from(STAR), 1);
             },
             sys,
         );
@@ -668,10 +668,10 @@ mod tests {
         p.update_boxes();
         let mut m = ItemManager::default();
         let pos = p.pos;
-        assert_eq!(m.spawn(&mut anm, sys.rng, &p, pos, -1, 1), Some(ItemIdx(0)));
+        assert_eq!(m.spawn_item(&mut anm, sys.rng, &p, pos, -1, 1), Some(ItemIdx(0)));
         assert_eq!((m.items[0].kind, m.cursor), (0xFF, 1));
         let st = p.stats.clone();
-        m.calc(&mut anm, &mut p, false, |_, _, _, _| {}, sys);
+        m.update_items(&mut anm, &mut p, false, |_, _, _, _| {}, sys);
         assert!(!m.items[0].alive);
         assert_eq!((p.stats.score10, p.stats.power), (st.score10, st.power));
     }
@@ -685,7 +685,7 @@ mod tests {
             it.state = st;
             it.vel = [5.0, -1.0, 0.0];
         }
-        m.drop_attracted();
+        m.recycle_collected_items();
         assert_eq!((m.items[0].state, m.items[0].vel), (0, [0.0, -0.9, 0.0]));
         assert_eq!((m.items[1].state, m.items[1].vel), (0, [5.0, -1.0, 0.0]));
         assert_eq!(m.items[2].state, 3);

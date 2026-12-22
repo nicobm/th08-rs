@@ -22,7 +22,7 @@ use anyhow::Result;
 use std::f32::consts::PI;
 use std::ops::{Index, IndexMut};
 
-// EffectMgr_Calc prio 13, EffectMgr_Draw 0x427F00 prio 12.
+// EffectManager::OnUpdate prio 13, EffectManager::OnDraw 0x427F00 prio 12.
 pub const CALC_PRIO: u16 = 13;
 pub const DRAW_PRIO: u16 = 12;
 // ANM slot 6 etama.anm (all effect scripts), slot 9 effNN.anm (spell backgrounds, 13 §5).
@@ -155,7 +155,7 @@ pub struct Effects {
     pub(crate) screen: Vec<ScreenEffect>,
     // Release request of the loading darken overlay (0x45C160), consumed by its calc.
     pub(crate) loading_release: bool,
-    // Effect level byte (cfg, 0x17CE894) copied by EffectMgr_Register; list B reads the stage's copy.
+    // Effect level byte (cfg, 0x17CE894) copied by EffectManager::RegisterChain; list B reads the stage's copy.
     pub level: u8,
     // Live screen effects ("ScreenInf"), one per `ScreenTask` slot; independent of the manager's reset.
     pub screen_fx: Vec<Option<ScreenEffect>>,
@@ -251,7 +251,7 @@ impl Effects {
         s
     }
 
-    // Manager reset at EffectMgr register / remove; the port's player-position mirror and the screen effects (own
+    // Manager reset at EffectManager register / remove; the port's player-position mirror and the screen effects (own
     // chain nodes) survive.
     pub fn clear(&mut self) {
         *self = Effects {
@@ -291,8 +291,8 @@ pub(crate) fn ftol_u8(f: f32) -> u8 {
     f as u8
 }
 
-// Effect_Spawn* arguments after the manager: type, position, parameter, colour, and `zoff` = VM flag 0x2000
-// (set by every spawn except Effect_SpawnWithParam).
+// EffectManager::SpawnEffect* arguments after the manager: type, position, parameter, colour, and `zoff` = VM flag 0x2000
+// (set by every spawn except EffectManager::SpawnEffectWithVelocity).
 #[derive(Clone, Copy, Debug)]
 pub struct FxEnv {
     pub kind: u8,
@@ -303,7 +303,7 @@ pub struct FxEnv {
 }
 
 impl FxEnv {
-    // Effect_Spawn / Effect_SpawnFixed form: parameter 0, flag 0x2000 set.
+    // EffectManager::SpawnEffect / EffectManager::SpawnReservedEffect form: parameter 0, flag 0x2000 set.
     pub const fn new(kind: u8, pos: [f32; 3], colour: D3dColor) -> Self {
         Self {
             kind,
@@ -343,7 +343,7 @@ impl Effect {
 }
 
 impl Effects {
-    // Effect_Spawn / Effect_SpawnWithParam loop: one 512-slot search budget for the whole call, every examined slot
+    // EffectManager::SpawnEffect / EffectManager::SpawnEffectWithVelocity loop: one 512-slot search budget for the whole call, every examined slot
     // advances the cursor; count is decremented per spawn and the loop ends at exactly 0, so count ≤ 0 fills free slots
     // until the budget ends. Returns the last slot taken (even if its init freed it), or NONE once the budget runs out.
     fn spawn_ring(
@@ -369,7 +369,7 @@ impl Effects {
         None
     }
 
-    // Effect_SpawnHigh 0x425B70: first inactive among 512–639, no cursor.
+    // EffectManager::SpawnEffect2 0x425B70: first inactive among 512–639, no cursor.
     fn slot_high(&self) -> Option<EffectIdx> {
         (RING_POOL..RING_POOL + HIGH_POOL)
             .map(slot)
@@ -588,7 +588,7 @@ impl Effects {
         ok
     }
 
-    // Effect_Spawn 0x425430 / Effect_SpawnWithParam 0x425650 (`zoff` false: no VM flag 0x2000); None = the dummy.
+    // EffectManager::SpawnEffect 0x425430 / EffectManager::SpawnEffectWithVelocity 0x425650 (`zoff` false: no VM flag 0x2000); None = the dummy.
     pub fn spawn_at(
         &mut self,
         anm: &mut AnmManager,
@@ -599,8 +599,8 @@ impl Effects {
         self.spawn_ring(count, |s, i| s.init_start(anm, rng, i, f))
     }
 
-    // Effect_SpawnHigh 0x425B70: layer 0.
-    pub fn spawn_high(
+    // EffectManager::SpawnEffect2 0x425B70: layer 0.
+    pub fn spawn_effect2(
         &mut self,
         anm: &mut AnmManager,
         rng: &mut crate::rng::Rng,
@@ -616,8 +616,8 @@ impl Effects {
         i.idx()
     }
 
-    // Effect_SpawnFixed 0x425870 / Effect_SpawnFixedParam 0x4259E0: always slot 640 + k (overwrites).
-    pub fn spawn_fixed_param(
+    // EffectManager::SpawnReservedEffect 0x425870 / EffectManager::SpawnReservedWithVelocity 0x4259E0: always slot 640 + k (overwrites).
+    pub fn spawn_reserved_with_velocity(
         &mut self,
         anm: &mut AnmManager,
         rng: &mut crate::rng::Rng,
@@ -780,9 +780,9 @@ impl Effects {
         true
     }
 
-    // EffectMgr_Calc: frozen effects (bit 10, +0x357 = 0) skip update/VM/age but are still drawn;
+    // EffectManager::OnUpdate: frozen effects (bit 10, +0x357 = 0) skip update/VM/age but are still drawn;
     // survivors are linked in slot order (not spawn order); type 0x40 is never linked.
-    pub fn calc(
+    pub fn on_update(
         &mut self,
         anm: &mut AnmManager,
         rng: &mut crate::rng::Rng,
@@ -1040,7 +1040,7 @@ fn boundary_sides(
 }
 
 impl Effects {
-    pub fn spawn(
+    pub fn spawn_effect(
         &mut self,
         anm: &mut AnmManager,
         rng: &mut crate::rng::Rng,
@@ -1054,9 +1054,9 @@ impl Effects {
 
     #[expect(
         clippy::too_many_arguments,
-        reason = "raw Effect_SpawnWithParam form for eclvm/ops_enemy.rs (11e); FxEnv is `spawn_at`"
+        reason = "raw EffectManager::SpawnEffectWithVelocity form for eclvm/ops_enemy.rs (11e); FxEnv is `spawn_at`"
     )]
-    pub fn spawn_param(
+    pub fn spawn_effect_with_velocity(
         &mut self,
         anm: &mut AnmManager,
         rng: &mut crate::rng::Rng,
@@ -1074,7 +1074,7 @@ impl Effects {
         raw(self.spawn_at(anm, rng, f, count))
     }
 
-    pub fn spawn_fixed(
+    pub fn spawn_reserved_effect(
         &mut self,
         anm: &mut AnmManager,
         rng: &mut crate::rng::Rng,
@@ -1083,7 +1083,7 @@ impl Effects {
         k: usize,
         colour: u32,
     ) -> usize {
-        self.spawn_fixed_param(anm, rng, FxEnv::new(kind, pos, D3dColor(colour)), k)
+        self.spawn_reserved_with_velocity(anm, rng, FxEnv::new(kind, pos, D3dColor(colour)), k)
             .idx()
     }
 
@@ -1097,7 +1097,7 @@ impl Effects {
         special: bool,
     ) {
         let kind = if special { 52 } else { 39 };
-        let i = self.spawn_fixed_param(anm, rng, FxEnv::new(kind, pos, WHITE), FIX_SPELL);
+        let i = self.spawn_reserved_with_velocity(anm, rng, FxEnv::new(kind, pos, WHITE), FIX_SPELL);
         self.get(i.idx(), |e| {
             e.vm.interp_pos_from(100, 6, [8.0, 64.0, 0.0], [256.0, 0.0, 0.0]);
             // 07 §11.1: Spell_Start writes only pos.y; pos.x stays 0, so the first update copies radius 0.
@@ -1145,8 +1145,8 @@ pub fn bg_file(stage: usize, practice_card: Option<i16>) -> &'static str {
 pub struct EffectTask;
 
 impl EffectTask {
-    // EffectMgr_Register: calc prio 13 + draw prio 12, the effect level copied from the config.
-    pub fn register(ctx: &mut Ctx) -> Result<crate::chain::Node> {
+    // EffectManager::RegisterChain: calc prio 13 + draw prio 12, the effect level copied from the config.
+    pub fn register_chain(ctx: &mut Ctx) -> Result<crate::chain::Node> {
         let t = crate::chain::Node::Effects;
         task::add(ctx, Chain::Calc, CALC_PRIO, 0, t)?;
         task::add(ctx, Chain::Draw, DRAW_PRIO, 0, t)?;
@@ -1178,7 +1178,7 @@ impl Task<Ctx> for EffectTask {
         let paused = ctx.w.game.paused != 0 || ctx.w.game.game_over != 0;
         let e = &mut ctx.w.effects;
         e.paused = paused;
-        e.calc(
+        e.on_update(
             &mut ctx.w.anm,
             &mut ctx.w.rng,
             ctx.w.game.flags,
@@ -1197,7 +1197,7 @@ pub fn death_ring(
     pos: [f32; 3],
     frames: i32,
 ) {
-    let i = e.spawn_fixed_param(anm, rng, FxEnv::new(59, pos, DEATH_RING), FIX_DEATH);
+    let i = e.spawn_reserved_with_velocity(anm, rng, FxEnv::new(59, pos, DEATH_RING), FIX_DEATH);
     let x = &mut e[i];
     // Radius VM pos.x 128 → 8 over the deathbomb window, ease 4 (13 §3 player hit).
     x.vm.pos = [128.0, 32.0, 0.0];
@@ -1216,7 +1216,7 @@ pub fn invuln_ring(
     pos: [f32; 3],
     frames: i32,
 ) {
-    let i = fx.spawn_fixed_param(anm, rng, FxEnv::new(23, pos, INVULN_RING), FIX_INVULN);
+    let i = fx.spawn_reserved_with_velocity(anm, rng, FxEnv::new(23, pos, INVULN_RING), FIX_INVULN);
     fx.get(i.idx(), |e| {
         e.vm.ivars[0] = frames;
         // Row 23: the spawn already ran script time 0, so the rotation goes +v, 0, −v, … (0x4B438C).
