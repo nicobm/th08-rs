@@ -64,14 +64,14 @@ fn billboard_c(fx: &Effects, anm: &AnmManager, rec: &mut Recorder, i: EffectIdx)
     crate::core::emit::anm::emit_mode_z(anm, rec, &vm, 4, 0.0);
 }
 
-// List D, drawn at the end of BulletMgr_Draw (prio 13), z 0.04.
+// List D, drawn at the end of BulletManager::OnDraw (prio 13), z 0.04.
 pub fn over_bullets(fx: &Effects, anm: &AnmManager, rec: &mut Recorder) {
     for &i in &fx.lists[3] {
         one(fx, anm, rec, i, 0.04);
     }
 }
 
-// List D under BulletMgr_Draw's frozen tint (06 §10.2), already off at emit time: `tint` maps each sprite VM
+// List D under BulletManager::OnDraw's frozen tint (06 §10.2), already off at emit time: `tint` maps each sprite VM
 // copy; rings ignore the global tint anyway.
 pub fn over_bullets_with(
     fx: &Effects,

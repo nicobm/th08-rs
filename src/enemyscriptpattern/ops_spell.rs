@@ -257,7 +257,7 @@ impl Exec<'_> {
         self.sys
             .fx
             .spell_ring(self.anm, self.sys.rng, self.e.pos, special);
-        self.cancel_all(1);
+        self.clear_all(1);
         self.e.reset_rank_ranges();
     }
 }

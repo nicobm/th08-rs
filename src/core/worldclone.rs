@@ -57,7 +57,7 @@ impl Run {
         p.state_timer.set(0);
         let mut w = World::new(crate::sound::Bgm::default());
         w.player = Some(Box::new(p));
-        w.bullets = Some(Box::new(BulletManager::new(&mut w.anm, &mut w.rng)));
+        w.bullets = Some(Box::new(BulletManager::added_callback(&mut w.anm, &mut w.rng)));
         w.stage = Some(Box::new(Stage::new(0, stage_std())));
         let mut d = Box::new(Dialogue::default());
         d.file = Some(std::sync::Arc::new(msg_file()));
@@ -162,7 +162,7 @@ impl Run {
         }
         let flags = *sys.flags;
         sys.fx.calc(anm, sys.rng, flags, sys.areas);
-        sys.with_bullets(|b, sys| b.step(anm, sys));
+        sys.with_bullets(|b, sys| b.on_update(anm, sys));
         let orbs = std::mem::take(&mut crate::pl!(sys).stats.spell_bonus_orbs);
         for _ in 0..orbs {
             enemies.spell_add_bonus(8000);

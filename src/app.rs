@@ -235,7 +235,7 @@ impl TestSys {
         let mut p = crate::player::Player::default();
         p.stats.difficulty = difficulty;
         // An empty bullet manager (no etama.anm), built with its own RNG so the test's RNG is untouched.
-        let b = crate::bullet::BulletManager::new(
+        let b = crate::bullet::BulletManager::added_callback(
             &mut crate::spritedraw::AnmManager::default(),
             &mut crate::rng::Rng::default(),
         );

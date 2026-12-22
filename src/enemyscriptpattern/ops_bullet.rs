@@ -61,8 +61,8 @@ impl Exec<'_> {
                     *s = cmd;
                 }
             }
-            BulletOp::CancelBullets => self.cancel_all(1),
-            BulletOp::CancelAll => self.cancel_all(4),
+            BulletOp::CancelBullets => self.clear_all(1),
+            BulletOp::CancelAll => self.clear_all(4),
             // id < 0: descriptor flag 0x200 off; desc+0x204 = x either way.
             BulletOp::BulletSfx { id, x } => {
                 let (id, x) = (self.ai(t, id), self.ai(t, x));
@@ -83,7 +83,7 @@ impl Exec<'_> {
             BulletOp::CancelRadius(r) => {
                 let r = self.af(t, r);
                 let p = crate::pl!(self.sys);
-                crate::bm!(self.sys).cancel_radius(self.anm, self.sys.rng, p, self.e.final_pos, r);
+                crate::bm!(self.sys).convert_bullets_to_items(self.anm, self.sys.rng, p, self.e.final_pos, r);
             }
         }
     }
@@ -164,16 +164,16 @@ impl Exec<'_> {
         self.spawn_desc();
     }
 
-    // BulletMgr_SpawnPattern on the enemy's descriptor e+0x2E24.
+    // BulletManager::FirePattern on the enemy's descriptor e+0x2E24.
     fn spawn_desc(&mut self) {
         let p = self.m.g.player;
         let (anm, desc) = (&mut *self.anm, &self.e.desc);
         self.sys
-            .with_bullets(|b, sys| b.spawn_pattern(anm, desc, p, sys));
+            .with_bullets(|b, sys| b.fire_pattern(anm, desc, p, sys));
     }
 
-    pub(crate) fn cancel_all(&mut self, mode: i32) {
-        self.m.cancel_all(self.anm, mode, &mut self.sys);
+    pub(crate) fn clear_all(&mut self, mode: i32) {
+        self.m.clear_all(self.anm, mode, &mut self.sys);
     }
 
     // Enemy_AutoFireAndDirAnim 0x423150.

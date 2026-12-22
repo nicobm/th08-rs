@@ -1583,7 +1583,7 @@ impl EnemyManager {
     // CancelBonus(8000, lasers) + KillAll(8000): score and Hud_ShowBonus (08 §7).
     fn cancel_and_kill_bonus(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
         let sum = sys.with_player(|p, sys| {
-            sys.with_bullets(|b, sys| b.cancel_bonus(anm, p, 8000, true, sys))
+            sys.with_bullets(|b, sys| b.clear_all_with_bonus(anm, p, 8000, true, sys))
         });
         let kills = self.kill_all(anm, sys);
         let p = crate::pl!(sys);
@@ -1834,7 +1834,7 @@ impl EnemyManager {
 
     // Msg_Start side effects (10 §4 step 6): cancel bullets, KillAll, attract items.
     pub fn msg_side_effects(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
-        self.cancel_all(anm, 1, sys);
+        self.clear_all(anm, 1, sys);
         self.kill_all(anm, sys);
         crate::bm!(sys).items.attract_all();
     }
@@ -2141,9 +2141,9 @@ impl EnemyManager {
         p.stats.add_score(v);
     }
 
-    pub fn cancel_all(&mut self, anm: &mut AnmManager, mode: i32, sys: &mut Sys) {
+    pub fn clear_all(&mut self, anm: &mut AnmManager, mode: i32, sys: &mut Sys) {
         let p = crate::pl!(sys);
-        crate::bm!(sys).cancel_all(anm, sys.rng, p, mode);
+        crate::bm!(sys).clear_all(anm, sys.rng, p, mode);
     }
 
     // Enemy_DropItems 0x42BEA0: mode 1 (auto-collected) when hitByBomb; extras always mode 0.
@@ -2314,7 +2314,7 @@ impl EnemyManager {
                 sp.capture = false;
                 sp.bonus = 0;
             }
-            self.cancel_all(anm, 4, sys);
+            self.clear_all(anm, 4, sys);
         }
         self.cleanup_after_jump(anm, idx, false, sys);
         true
@@ -2980,7 +2980,7 @@ impl Task<Ctx> for EnemyTask {
         for _ in 0..std::mem::take(&mut m.fast_forward) {
             m.step(&mut ctx.w.anm, &mut crate::sys!(ctx.w));
             let b = ctx.w.bullets.as_deref_mut().expect("bullet manager");
-            b.step(
+            b.on_update(
                 &mut ctx.w.anm,
                 &mut crate::sys!(ctx.w; ctx.w.player.as_deref_mut(); None),
             );
@@ -3010,7 +3010,7 @@ mod tests {
         let mut ts = crate::app::TestSys::with_player(0);
         let sys = &mut ts.sys();
         let mut anm = AnmManager::default();
-        *crate::bm!(sys) = crate::bullet::BulletManager::new(&mut anm, sys.rng);
+        *crate::bm!(sys) = crate::bullet::BulletManager::added_callback(&mut anm, sys.rng);
         let ecl = ecl::Ecl {
             data: Vec::new(),
             subs: Vec::new(),
@@ -3625,7 +3625,7 @@ mod tests {
         let mut ts = crate::app::TestSys::with_player(0);
         let sys = &mut ts.sys();
         let mut anm = AnmManager::default();
-        *crate::bm!(sys) = crate::bullet::BulletManager::new(&mut anm, sys.rng);
+        *crate::bm!(sys) = crate::bullet::BulletManager::added_callback(&mut anm, sys.rng);
         let ecl = ecl::Ecl {
             data: Vec::new(),
             subs: Vec::new(),
@@ -3690,7 +3690,7 @@ mod tests {
                 player.added_callback(&mut anm, &mut ts.rng, human, youkai, shot, 0);
                 player.stats.power = 128.0;
             }
-            ts.bullets = Some(Box::new(crate::bullet::BulletManager::new(
+            ts.bullets = Some(Box::new(crate::bullet::BulletManager::added_callback(
                 &mut anm,
                 &mut ts.rng,
             )));
@@ -3728,7 +3728,7 @@ mod tests {
                 m.step(&mut anm, sys);
                 let after: i32 = m.enemies.iter().filter(|e| e.alive()).map(|e| e.life).sum();
                 dmg_frames += i32::from(after < before);
-                sys.with_bullets(|b, sys| b.step(&mut anm, sys));
+                sys.with_bullets(|b, sys| b.on_update(&mut anm, sys));
                 let p = crate::pl!(sys);
                 shots += p.bullets.iter().filter(|b| b.state != 0).count();
                 assert!(
@@ -3790,7 +3790,7 @@ mod tests {
                     crate::spritedraw::parse(&ar.read("etama.anm").unwrap()).unwrap(),
                     |_| crate::out::drawlist::TexId(0),
                 );
-                ts.bullets = Some(Box::new(crate::bullet::BulletManager::new(
+                ts.bullets = Some(Box::new(crate::bullet::BulletManager::added_callback(
                     &mut anm,
                     &mut ts.rng,
                 )));
@@ -3805,7 +3805,7 @@ mod tests {
                 for _ in 0..6000 {
                     sys.with_player(|p, sys| p.step(&mut anm, &inp, sys));
                     m.step(&mut anm, sys);
-                    sys.with_bullets(|b, sys| b.step(&mut anm, sys));
+                    sys.with_bullets(|b, sys| b.on_update(&mut anm, sys));
                     let b = crate::bm!(sys);
                     max_live = max_live.max(b.live);
                     lasers += b.lasers.iter().filter(|l| l.alive).count();
@@ -3907,7 +3907,7 @@ mod laser_tests {
                     |_| crate::out::drawlist::TexId(0),
                 );
             }
-            ts.bullets = Some(Box::new(crate::bullet::BulletManager::new(
+            ts.bullets = Some(Box::new(crate::bullet::BulletManager::added_callback(
                 &mut anm,
                 &mut ts.rng,
             )));
@@ -3924,7 +3924,7 @@ mod laser_tests {
                 let inp = crate::unsorted::Input::default();
                 sys.with_player(|p, sys| p.step(&mut anm, &inp, sys));
                 m.step(&mut anm, sys);
-                sys.with_bullets(|b, sys| b.step(&mut anm, sys));
+                sys.with_bullets(|b, sys| b.on_update(&mut anm, sys));
                 let b = crate::bm!(sys);
                 for l in b.lasers.iter().filter(|l| l.alive) {
                     lasers += 1;

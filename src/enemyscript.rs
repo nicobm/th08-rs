@@ -2525,7 +2525,7 @@ mod tests {
     // Native 7: Q's outer x0 is −31.1, so pos −31.0 / prev −31.5 is a zone change (1 vs 2).
     #[test]
     fn native7_prev_bound_quirk() {
-        let mut bm = crate::bullet::BulletManager::new(
+        let mut bm = crate::bullet::BulletManager::added_callback(
             &mut AnmManager::default(),
             &mut crate::rng::Rng::default(),
         );

@@ -486,7 +486,7 @@ impl Laser {
     }
 }
 
-// Bullet manager 0xF54E90. Templates are written once by BulletManager_Load and shared by clones.
+// Bullet manager 0xF54E90. Templates are written once by BulletManager::AddedCallback and shared by clones.
 #[derive(Clone)]
 pub struct BulletManager {
     pub templates: Arc<[Template]>,
@@ -513,8 +513,8 @@ pub struct BulletManager {
 }
 
 impl BulletManager {
-    // BulletManager_Load 0x433070: one template per type with its 5 VMs (etama.anm in ANM_SLOT).
-    pub fn new(anm: &mut AnmManager, rng: &mut crate::rng::Rng) -> Self {
+    // BulletManager::AddedCallback 0x433070: one template per type with its 5 VMs (etama.anm in ANM_SLOT).
+    pub fn added_callback(anm: &mut AnmManager, rng: &mut crate::rng::Rng) -> Self {
         let templates = (0..TYPES)
             .map(|t| {
                 let s = MAIN_SCRIPTS[t];
@@ -559,12 +559,12 @@ impl BulletManager {
         }
     }
 
-    // BulletManager_Register: the manager becomes `ctx.w.bullets` (replacing the last stage's) plus its two nodes.
-    pub fn register(ctx: &mut Ctx) -> Result<crate::chain::Node> {
+    // BulletManager::RegisterChain: the manager becomes `ctx.w.bullets` (replacing the last stage's) plus its two nodes.
+    pub fn register_chain(ctx: &mut Ctx) -> Result<crate::chain::Node> {
         ctx.w
             .anm
             .load(&mut ctx.rec, &ctx.archive, ANM_SLOT, "etama.anm")?;
-        ctx.w.bullets = Some(Box::new(BulletManager::new(&mut ctx.w.anm, &mut ctx.w.rng)));
+        ctx.w.bullets = Some(Box::new(BulletManager::added_callback(&mut ctx.w.anm, &mut ctx.w.rng)));
         let t = crate::chain::Node::Bullets;
         task::add(ctx, Chain::Calc, CALC_PRIO, 0, t)?;
         task::add(ctx, Chain::Draw, DRAW_PRIO, 0, t)?;
@@ -575,8 +575,8 @@ impl BulletManager {
         self.bullets[..MAX_BULLETS].iter().filter(|b| !b.free())
     }
 
-    // BulletMgr_SpawnPattern 0x430E10: stops at the first failed placement.
-    pub fn spawn_pattern(
+    // BulletManager::FirePattern 0x430E10: stops at the first failed placement.
+    pub fn fire_pattern(
         &mut self,
         anm: &mut AnmManager,
         d: &BulletDesc,
@@ -594,7 +594,7 @@ impl BulletManager {
         };
         for j in 0..i32::from(d.count2.max(0)) {
             for i in 0..i32::from(d.count1.max(0)) {
-                if !self.place(anm, &env, i, j, sys) {
+                if !self.spawn_bullet(anm, &env, i, j, sys) {
                     return;
                 }
             }
@@ -663,7 +663,7 @@ impl BulletManager {
         vm.set_sprite(anm, i32::from(base.sprite_index) + k);
     }
 
-    // Slot search of BulletMgr_PlaceBullet: from the cursor over 1536 slots; the sentinel wraps to 0.
+    // Slot search of BulletManager::SpawnBullet: from the cursor over 1536 slots; the sentinel wraps to 0.
     fn free_slot(&self) -> Option<BulletIdx> {
         let mut idx = self.cursor;
         for _ in 0..MAX_BULLETS {
@@ -678,8 +678,8 @@ impl BulletManager {
         None
     }
 
-    // BulletMgr_PlaceBullet 0x42F5F0.
-    fn place(
+    // BulletManager::SpawnBullet 0x42F5F0.
+    fn spawn_bullet(
         &mut self,
         anm: &mut AnmManager,
         env: &PatternEnv,
@@ -746,7 +746,7 @@ impl BulletManager {
         b.ex_index = d.ex_start;
         b.st = ExState::default();
         // Ex commands run once at placement, before the cancel-guard test.
-        self.apply_ex(anm, idx, env.ppos, sys);
+        self.run_bullet_commands(anm, idx, env.ppos, sys);
         let b = &mut self.bullets[idx.idx()];
         if self.cancel_guard > 0 && b.cancellable() {
             b.state = 5;
@@ -759,8 +759,8 @@ impl BulletManager {
         true
     }
 
-    // Bullet_ApplyExCmds 0x42FFC0: the slot loop; `cont` true = "→ continue" commands of the table.
-    fn apply_ex(&mut self, anm: &mut AnmManager, idx: BulletIdx, ppos: [f32; 3], sys: &mut Sys) {
+    // RunBulletCommands 0x42FFC0: the slot loop; `cont` true = "→ continue" commands of the table.
+    fn run_bullet_commands(&mut self, anm: &mut AnmManager, idx: BulletIdx, ppos: [f32; 3], sys: &mut Sys) {
         let gs = anm.speed;
         loop {
             let b = &mut self.bullets[idx.idx()];
@@ -917,7 +917,7 @@ impl BulletManager {
         b.ex_index += 1;
         // A.c bit 31: this bullet → state 5.
         let kill = s.c < 0;
-        self.spawn_pattern(anm, &d, ppos, sys);
+        self.fire_pattern(anm, &d, ppos, sys);
         if kill {
             self.bullets[idx.idx()].state = 5;
         }
@@ -1075,7 +1075,7 @@ impl BulletManager {
     ) -> bool {
         let gs = anm.speed;
         let i = idx.idx();
-        self.apply_ex(anm, idx, p.pos, sys);
+        self.run_bullet_commands(anm, idx, p.pos, sys);
         // Freeze byte 0x160F534 (native 26) stops step 4 only.
         let freeze = *sys.timer_pause != 0;
         let b = &mut self.bullets[i];
@@ -1432,9 +1432,9 @@ impl BulletManager {
         }
     }
 
-    // BulletMgr_CancelAll 0x430830: mode 4 → state 5 without items; else item type 6 with item mode
+    // BulletManager::ClearAll 0x430830: mode 4 → state 5 without items; else item type 6 with item mode
     // `mode`; bomb-area bullets drop the raw bomb item. Sets the 10-frame cancel guard.
-    pub fn cancel_all(
+    pub fn clear_all(
         &mut self,
         anm: &mut AnmManager,
         rng: &mut crate::rng::Rng,
@@ -1478,14 +1478,14 @@ impl BulletManager {
     }
 
     // "Slot zeroed": CancelAll / CancelRadius memset the whole 0x10B8-byte bullet, off-screen counter
-    // +0xDBA included; a normal Bullet_Free 0x432170 resets only state and two timers.
+    // +0xDBA included; a normal Bullet::FreeBullet 0x432170 resets only state and two timers.
     fn zero_slot(&mut self, i: usize) {
         self.bullets[i] = Bullet::default();
     }
 
-    // BulletMgr_CancelBonus 0x430AA0: popups from 2000, +20 per bullet, capped at `max_value`;
+    // BulletManager::ClearAllWithBonus 0x430AA0: popups from 2000, +20 per bullet, capped at `max_value`;
     // returns their sum. Every alive laser is cancelled (no flag-bit-2 test); sets the cancel guard.
-    pub fn cancel_bonus(
+    pub fn clear_all_with_bonus(
         &mut self,
         anm: &mut AnmManager,
         p: &mut Player,
@@ -1523,8 +1523,8 @@ impl BulletManager {
         sum
     }
 
-    // BulletMgr_CancelRadius 0x430D30: |pos − c|² ≤ r².
-    pub fn cancel_radius(
+    // BulletManager::ConvertBulletsToItems 0x430D30: |pos − c|² ≤ r².
+    pub fn convert_bullets_to_items(
         &mut self,
         anm: &mut AnmManager,
         rng: &mut crate::rng::Rng,
@@ -1656,8 +1656,8 @@ impl BulletManager {
         }
     }
 
-    // BulletMgr_Calc 0x431240.
-    pub fn step(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
+    // BulletManager::OnUpdate 0x431240.
+    pub fn on_update(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
         // Port plumbing: bomb areas registered by other tasks this frame become visible here.
         crate::pl!(sys).take_queued_areas(sys.areas);
         if self.frozen || crate::pl!(sys).freeze_bullets(*sys.flags) {
@@ -1673,7 +1673,7 @@ impl BulletManager {
             spell,
             |it, anm, rng, p| {
                 std::mem::swap(&mut self.items, it);
-                self.cancel_all(anm, rng, p, 1);
+                self.clear_all(anm, rng, p, 1);
                 std::mem::swap(&mut self.items, it);
             },
             sys,
@@ -1733,7 +1733,7 @@ impl BulletManager {
         }
     }
 
-    // Bullet_Draw: the VM drawn for each state, None = not drawn.
+    // DrawBullet: the VM drawn for each state, None = not drawn.
     pub(crate) fn draw_vm(b: &Bullet) -> Option<usize> {
         match b.state {
             1 => Some(0),
@@ -1743,9 +1743,9 @@ impl BulletManager {
         }
     }
 
-    // BulletMgr_Draw 0x432B50, draw-phase step: tint, then items, lasers and bullets by size class (each
+    // BulletManager::OnDraw 0x432B50, draw-phase step: tint, then items, lasers and bullets by size class (each
     // list in reverse visiting order), then tint off; the emit draws the same order plus effect list D.
-    pub fn draw_step(&mut self, anm: &mut AnmManager, p: &Player, flags: u32) {
+    pub fn on_draw(&mut self, anm: &mut AnmManager, p: &Player, flags: u32) {
         // Tint 0xFFF01010 only while bullets are frozen (06 §10.2).
         let frozen = p.freeze_bullets(flags);
         if frozen {
@@ -1760,7 +1760,7 @@ impl BulletManager {
                     continue;
                 };
                 let vm = &mut b.vms[v];
-                // Bullet_Draw: z 0.05, RGB white keeping alpha, rotation only for tagged VMs.
+                // DrawBullet: z 0.05, RGB white keeping alpha, rotation only for tagged VMs.
                 vm.pos = [b.pos[0] + 32.0, b.pos[1] + 16.0, 0.05];
                 if vm.tag != 0 {
                     let r = spriteengine::wrap_add(b.angle, PI / 2.0);
@@ -1780,7 +1780,7 @@ impl BulletManager {
     }
 }
 
-// BulletMgr_Draw / enemy draw prio 11 global tint while bullets are frozen (06 §10.2, 07 §10.6).
+// BulletManager::OnDraw / enemy draw prio 11 global tint while bullets are frozen (06 §10.2, 07 §10.6).
 pub const FROZEN_TINT: u32 = 0xFFF0_1010;
 
 // The bullet manager's chain nodes; they reach the manager through its owner (`ctx.w.bullets`).
@@ -1795,7 +1795,7 @@ impl Task<Ctx> for BulletTask {
 
     fn calc(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
         let b = ctx.w.bullets.as_deref_mut().expect("bullet manager");
-        b.step(
+        b.on_update(
             &mut ctx.w.anm,
             &mut crate::sys!(ctx.w; ctx.w.player.as_deref_mut(); None),
         );
@@ -1810,11 +1810,11 @@ impl Task<Ctx> for BulletTask {
         Ret::Next
     }
 
-    // BulletMgr_Draw prio 13: VM writes and the frozen tint in the step, the draws in the emit.
+    // BulletManager::OnDraw prio 13: VM writes and the frozen tint in the step, the draws in the emit.
     fn draw_step(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
         let p = ctx.w.player.as_deref().expect("player");
         let b = ctx.w.bullets.as_deref_mut().expect("bullet manager");
-        b.draw_step(&mut ctx.w.anm, p, ctx.w.game.flags);
+        b.on_draw(&mut ctx.w.anm, p, ctx.w.game.flags);
         Ret::Next
     }
 }
@@ -1847,7 +1847,7 @@ mod tests {
             ..Player::default()
         };
         p.update_boxes();
-        let b = BulletManager::new(&mut anm, &mut rng);
+        let b = BulletManager::added_callback(&mut anm, &mut rng);
         (anm, b, p)
     }
 
@@ -1879,7 +1879,7 @@ mod tests {
 
     fn spawn(anm: &mut AnmManager, b: &mut BulletManager, d: &BulletDesc, sys: &mut Sys) -> usize {
         let before: Vec<bool> = b.bullets.iter().map(Bullet::free).collect();
-        b.spawn_pattern(anm, d, [-1000.0, -1000.0, 0.0], sys);
+        b.fire_pattern(anm, d, [-1000.0, -1000.0, 0.0], sys);
         (0..MAX_BULLETS)
             .find(|&i| before[i] && !b.bullets[i].free())
             .expect("bullet placed")
@@ -1944,7 +1944,7 @@ mod tests {
             origin: [100.0, 100.0, 0.0],
             ..BulletDesc::default()
         };
-        b.spawn_pattern(&mut anm, &d, [0.0; 3], sys);
+        b.fire_pattern(&mut anm, &d, [0.0; 3], sys);
         let a: Vec<f32> = b.live_bullets().map(|x| x.angle).collect();
         assert_eq!(a.len(), 4);
         for (got, want) in a.iter().zip([0.0, PI / 2.0, PI, -PI / 2.0]) {
@@ -1957,7 +1957,7 @@ mod tests {
             b.live_bullets()
                 .all(|x| (speed(x) - 2.0).abs() < 1e-5 && x.pos[2] == 0.1)
         );
-        b.step(&mut anm, sys);
+        b.on_update(&mut anm, sys);
         assert_eq!(b.live, 4);
         assert_eq!(b.lists[5].len(), 4);
     }
@@ -1991,14 +1991,14 @@ mod tests {
             sys,
         );
         assert_eq!(b.bullets[i].active.bits(), 1);
-        b.step(&mut anm, sys);
+        b.on_update(&mut anm, sys);
         assert!((speed(&b.bullets[i]) - 6.0).abs() < 1e-5);
         for _ in 0..8 {
-            b.step(&mut anm, sys);
+            b.on_update(&mut anm, sys);
         }
         assert!((speed(&b.bullets[i]) - (5.0 - 5.0 * 8.0 / 16.0 + 1.0)).abs() < 1e-5);
         for _ in 0..9 {
-            b.step(&mut anm, sys);
+            b.on_update(&mut anm, sys);
         }
         assert_eq!(b.bullets[i].active.bits(), 0);
         assert!((speed(&b.bullets[i]) - 1.0).abs() < 1e-5);
@@ -2017,7 +2017,7 @@ mod tests {
             sys,
         );
         for _ in 0..12 {
-            b.step(&mut anm, sys);
+            b.on_update(&mut anm, sys);
         }
         let x = &b.bullets[i];
         assert_eq!(x.active.bits(), 0);
@@ -2050,7 +2050,7 @@ mod tests {
             sys,
         );
         for _ in 0..6 {
-            b.step(&mut anm, sys);
+            b.on_update(&mut anm, sys);
         }
         let x = &b.bullets[i];
         assert!((x.angle - 0.4).abs() < 1e-5 && (x.speed - 3.0).abs() < 1e-5);
@@ -2069,12 +2069,12 @@ mod tests {
             &desc(0.0, 2.0, 0x100, &[cmd(0x100, 1.0, 3.0, 4, 1)]),
             sys,
         );
-        b.step(&mut anm, sys);
+        b.on_update(&mut anm, sys);
         assert!((speed(&b.bullets[i]) - 2.0).abs() < 1e-5);
-        b.step(&mut anm, sys);
+        b.on_update(&mut anm, sys);
         assert!((speed(&b.bullets[i]) - 1.5).abs() < 1e-5);
         for _ in 0..3 {
-            b.step(&mut anm, sys);
+            b.on_update(&mut anm, sys);
         }
         let x = &b.bullets[i];
         assert_eq!(x.active.bits(), 0);
@@ -2085,8 +2085,8 @@ mod tests {
             &desc(0.5, 2.0, 0x40, &[cmd(0x40, 1.0, -1000.0, 0, 2)]),
             sys,
         );
-        b.step(&mut anm, sys);
-        b.step(&mut anm, sys);
+        b.on_update(&mut anm, sys);
+        b.on_update(&mut anm, sys);
         assert!((b.bullets[j].angle - 2.5).abs() < 1e-5 && b.bullets[j].speed == 2.0);
         assert_eq!(b.bullets[j].active.bits(), 0);
     }
@@ -2100,9 +2100,9 @@ mod tests {
         let mut d = desc(PI, 4.0, 0x400, &[cmd(0x400, 1.5, 0.0, 1, 0)]);
         d.origin = [2.0, 200.0, 0.0];
         let i = spawn(&mut anm, &mut b, &d, sys);
-        b.step(&mut anm, sys);
+        b.on_update(&mut anm, sys);
         assert!(b.bullets[i].pos[0] < 0.0);
-        b.step(&mut anm, sys);
+        b.on_update(&mut anm, sys);
         let x = &b.bullets[i];
         assert!(
             x.angle.abs() < 1e-5 && x.speed == 1.5 && x.active.is_empty(),
@@ -2118,8 +2118,8 @@ mod tests {
         );
         d.origin = [2.0, 200.0, 0.0];
         let j = spawn(&mut anm, &mut b, &d, sys);
-        b.step(&mut anm, sys);
-        b.step(&mut anm, sys);
+        b.on_update(&mut anm, sys);
+        b.on_update(&mut anm, sys);
         assert!(
             (b.bullets[j].pos[0] - (2.0 - 8.0 + 384.0)).abs() < 1e-4,
             "{}",
@@ -2144,12 +2144,12 @@ mod tests {
             (0x20000, 2)
         );
         for _ in 0..4 {
-            b.step(&mut anm, sys);
+            b.on_update(&mut anm, sys);
             assert_eq!(b.bullets[i].active.bits() & 0x100, 0);
         }
-        b.step(&mut anm, sys);
+        b.on_update(&mut anm, sys);
         assert_eq!(b.bullets[i].ex_index, 3);
-        b.step(&mut anm, sys);
+        b.on_update(&mut anm, sys);
         assert_eq!(b.bullets[i].angle, 2.0);
         let ex = [cmd(0x2000, 0.0, 0.0, 7, 0), cmd(0x40000, 0.0, 0.0, 0, 0)];
         let j = spawn(
@@ -2199,17 +2199,17 @@ mod tests {
         let mut d = desc(PI, 5.0, 0, &[]);
         d.origin = [1.0, 200.0, 0.0];
         let i = spawn(&mut anm, &mut b, &d, sys);
-        b.step(&mut anm, sys);
+        b.on_update(&mut anm, sys);
         assert!(b.bullets[i].free());
         let mut d = desc(PI, 5.0, 0x100, &[cmd(0x100, 0.0, 0.0, 1000, 1)]);
         d.origin = [1.0, 200.0, 0.0];
         let j = spawn(&mut anm, &mut b, &d, sys);
         for _ in 0..127 {
-            b.step(&mut anm, sys);
+            b.on_update(&mut anm, sys);
         }
         assert!(!b.bullets[j].free());
         assert_eq!(b.bullets[j].off_count, 127);
-        b.step(&mut anm, sys);
+        b.on_update(&mut anm, sys);
         assert!(b.bullets[j].free());
     }
 
@@ -2227,8 +2227,8 @@ mod tests {
             origin: [100.0, 100.0, 0.0],
             ..BulletDesc::default()
         };
-        b.spawn_pattern(&mut anm, &d, [0.0; 3], sys);
-        b.cancel_all(&mut anm, sys.rng, crate::pl!(sys), 1);
+        b.fire_pattern(&mut anm, &d, [0.0; 3], sys);
+        b.clear_all(&mut anm, sys.rng, crate::pl!(sys), 1);
         assert_eq!(b.live_bullets().count(), 0);
         let items: Vec<_> = b.items.live().map(|i| (i.kind, i.state)).collect();
         assert_eq!(items, vec![(6, 1); 5]);
@@ -2237,13 +2237,13 @@ mod tests {
         assert_eq!(b.bullets[i].state, 5);
         let j = spawn(&mut anm, &mut b, &desc(0.0, 1.0, F_NO_CANCEL, &[]), sys);
         assert_eq!(b.bullets[j].state, 1);
-        b.cancel_all(&mut anm, sys.rng, crate::pl!(sys), 4);
+        b.clear_all(&mut anm, sys.rng, crate::pl!(sys), 4);
         assert_eq!(b.bullets[j].state, 5);
         assert_eq!(b.items.live().count(), 5);
 
         let (mut anm, mut b, mut pl) = mgr();
         sys.player = Some(&mut pl);
-        b.spawn_pattern(
+        b.fire_pattern(
             &mut anm,
             &BulletDesc {
                 count1: 3,
@@ -2252,7 +2252,7 @@ mod tests {
             [0.0; 3],
             sys,
         );
-        let sum = sys.with_player(|p, sys| b.cancel_bonus(&mut anm, p, 2030, false, sys));
+        let sum = sys.with_player(|p, sys| b.clear_all_with_bonus(&mut anm, p, 2030, false, sys));
         assert_eq!(sum, 2000 + 2020 + 2030);
         assert!(b.live_bullets().all(|x| x.state == 5));
 
@@ -2273,7 +2273,7 @@ mod tests {
             .spawn_laser(&mut anm, sys.rng, &l, [0.0; 3])
             .unwrap()
             .idx();
-        b.cancel_all(&mut anm, sys.rng, crate::pl!(sys), 1);
+        b.clear_all(&mut anm, sys.rng, crate::pl!(sys), 1);
         assert_eq!(b.lasers[k].state, 2);
         let xs: Vec<f32> = b.items.live().map(|i| i.pos[0]).collect();
         assert_eq!(xs, vec![50.0, 82.0, 114.0, 146.0]);
@@ -2296,7 +2296,7 @@ mod tests {
         b.bullets[i].off_count = 5;
         b.bullets[j].off_count = 7;
         let a = crate::pl!(sys).cancel_rect([192.0, 224.0], [40.0, 40.0], 9, 10);
-        b.cancel_all(&mut anm, sys.rng, crate::pl!(sys), 1);
+        b.clear_all(&mut anm, sys.rng, crate::pl!(sys), 1);
         let kinds: Vec<u8> = b.items.live().map(|it| it.kind).collect();
         assert_eq!(kinds, vec![9, CANCEL_ITEM as u8]);
         assert_eq!(crate::pl!(sys).cancel_areas[a].total, 2);
@@ -2357,7 +2357,7 @@ mod tests {
             .unwrap()
             .idx();
         let st = b.lasers[k].state;
-        b.cancel_all(&mut anm, &mut rng, &mut pl, 1);
+        b.clear_all(&mut anm, &mut rng, &mut pl, 1);
         assert!(st < 2 && b.lasers[k].state == st);
 
         let (mut anm, mut b, mut pl) = mgr();
@@ -2366,7 +2366,7 @@ mod tests {
             .unwrap()
             .idx();
         let mut ts = crate::app::TestSys::default();
-        b.cancel_bonus(&mut anm, &mut pl, 2030, true, &mut ts.sys());
+        b.clear_all_with_bonus(&mut anm, &mut pl, 2030, true, &mut ts.sys());
         assert_eq!(b.lasers[k].state, 2);
         let xs: Vec<f32> = b.items.live().map(|i| i.pos[0]).collect();
         assert_eq!(xs, vec![50.0, 50.0, 82.0]);
@@ -2436,19 +2436,19 @@ mod tests {
             .idx();
         assert_eq!(b.lasers[k].state, 0);
         for _ in 0..10 {
-            b.step(&mut anm, sys);
+            b.on_update(&mut anm, sys);
         }
         assert_eq!(b.lasers[k].state, 0);
-        b.step(&mut anm, sys);
+        b.on_update(&mut anm, sys);
         assert_eq!(b.lasers[k].state, 1);
         assert_eq!((b.lasers[k].tail, b.lasers[k].head), (0.0, 44.0));
         for _ in 0..20 {
-            b.step(&mut anm, sys);
+            b.on_update(&mut anm, sys);
         }
         assert_eq!(b.lasers[k].state, 2);
         assert_eq!(b.lasers[k].tail, b.lasers[k].head - 64.0);
         for _ in 0..5 {
-            b.step(&mut anm, sys);
+            b.on_update(&mut anm, sys);
         }
         assert!(!b.lasers[k].alive);
     }
@@ -2515,7 +2515,7 @@ mod tests {
             1,
         );
         for _ in 0..40 {
-            b.step(&mut anm, sys);
+            b.on_update(&mut anm, sys);
         }
         let p = crate::pl!(sys);
         assert_eq!(b.items.collected, 1);
