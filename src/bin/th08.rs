@@ -123,7 +123,7 @@ fn main() -> ExitCode {
     };
     let _ = std::fs::create_dir_all(dir.join("replay"));
 
-    if let Some(path) = th08::platform::csd_font::configure(th08::app::WINDOW_TITLE) {
+    if let Some(path) = th08::platform::csd_font::configure(th08::platform::app::WINDOW_TITLE) {
         reexec_with_fontconfig(path, &args);
     }
 
@@ -145,6 +145,6 @@ fn main() -> ExitCode {
         }
     };
     let s = th08::settings::Settings::for_game(dir.clone());
-    th08::app::run(th08::sources::native(dir), s);
+    th08::platform::app::run(th08::sources::native(dir), s);
     ExitCode::SUCCESS
 }

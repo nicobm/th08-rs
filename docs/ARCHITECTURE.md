@@ -6,15 +6,17 @@ described only by the specs in [`specs/`](specs/).
 ## Package and modules
 
 The repository is one Cargo package (`th08`): a library crate in `src/lib.rs`, the game entry point in `src/bin/`,
-and the tool binaries in `tools/bin/` with their support libraries and integration tests in `tools/`. Modules in
-the library mirror the former workspace crates:
+and the tool binaries in `tools/bin/` with their support libraries and integration tests in `tools/`. The game
+implementation is being migrated to the crate-root `src/*.rs` units in the exact order of the
+[Cirno-Labs/th08](https://github.com/Cirno-Labs/th08) `src/*.cpp` reference ([CIRNO_MODULES.md](CIRNO_MODULES.md));
+legacy module paths remain re-exports while each unit is migrated. The port layers keep the former workspace split:
 
 ```
 formats ─► out ─┬──────────────► render ─┬──────────────┐
 (parsers) (output)             (wgpu)    │              ▼
-                 └─► core ─┬──────────────► th08 (app)
+                 └─► core ─┬──────────────► platform::app
                     (logic) ├─► audio ────► (root modules and bins)
-                            └─► replay (headless runner, core only)
+                            └─► replay_runner (headless runner, core only)
 ```
 
 `tools` holds trace and draw-log helpers; `testkit` is the shared test support module. There are no separate test-support or packaging crates.
@@ -26,9 +28,9 @@ formats ─► out ─┬──────────────► render �
 | `src/core` | all game logic: `World`, the frame driver `Ctx`, every ported subsystem, the emits that turn state into draw commands, `fmath` | window, GPU, sound device, file system, clocks, threads |
 | `src/render` | `Gfx`: executes the `DrawCmd` / `ResCmd` lists on wgpu; text rasterising | game state |
 | `src/audio` | `Audio`: executes the core's `SoundCmd`s on pure-Rust `oxisound-core` + `oxisound-pulse`; WAV BGM from `thbgm.dat`, MIDI sequencer and synth | game state |
-| `src/replay` | sessions and demos played on `core` alone (`ReplayHost`, no render / audio), per-row trace hashes | — |
+| `src/replay_runner` | sessions and demos played on `core` alone (`ReplayHost`, no render / audio), per-row trace hashes | — |
 | `tools/lib` | trace, draw-log and comparison helpers behind the tool binaries | — |
-| app modules in `src/` | winit window and event loop, direct startup & rootless installer, settings, `Host` implementation, data sources, pacer and input | logic |
+| app modules in `src/` | winit window and event loop (`src/platform/app.rs`), direct startup & rootless installer, settings, `Host` implementation, data sources, pacer and input | logic |
 | `src/bin/`, `tools/bin/` | `th08` plus the 9 replay, viewer and comparison tools (see [`tools/README.md`](../tools/README.md)) | — |
 | `tools/testkit.rs` | test support: tests that need game data or a GPU print `skipped: <test>: <why>`, or fail under `TH08_REQUIRE_DATA=1` | everything else |
 
@@ -60,7 +62,7 @@ original.
   directory. Player configuration is the original `th08.cfg` from the in-game Options; the CLI exposes only
   `--assets`, `install`, `verify` and `--help`. The core gets only `CoreConfig`.
 - **Renderer**: the core owns the renderer as `Ctx.renderer: Box<dyn Renderer>` (handed in through `Io`); the app
-  gets its `Gfx` back by a downcast (`gfx(&mut ctx)` in `src/app.rs`) for resize, surface-loss recovery and captures.
+  gets its `Gfx` back by a downcast (`gfx(&mut ctx)` in `src/platform/app.rs`) for resize, surface-loss recovery and captures.
 - **Saves**: `score.dat`, `th08.cfg` and `replay/` go through `Host` and live in the resolved game data directory
   (`~/.local/share/th08-rs/` for an installed game), matching th06-rs/th07-rs; saves are never written into an
   unrelated folder.

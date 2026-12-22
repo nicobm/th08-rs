@@ -211,7 +211,7 @@ mod tests {
 
     #[test]
     fn csd_font_supports_th08_window_title() {
-        let title = crate::app::WINDOW_TITLE;
+        let title = crate::platform::app::WINDOW_TITLE;
         let Some(font_path) = find_cjk_latin_font(title) else {
             return;
         };
@@ -224,7 +224,7 @@ mod tests {
 
     #[test]
     fn csd_fontconfig_override_writes_valid_conf() {
-        let title = crate::app::WINDOW_TITLE;
+        let title = crate::platform::app::WINDOW_TITLE;
         let Some(font_path) = find_cjk_latin_font(title) else {
             return;
         };

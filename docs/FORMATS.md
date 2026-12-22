@@ -57,10 +57,10 @@ that implements it. The numbered specs stay the source of truth.
 
 ## WAV (SE) — source: docs/specs/13_sfx_effects.md §1 (src/audio/audio.rs)
 - `se_*.wav` in th08.dat: RIFF/WAVE, `fmt ` PCM (format 1), 8-bit unsigned or 16-bit signed, mono or stereo; `data` chunk; other chunks skipped.
-- SE table (src/core/sound.rs): 46 ids → 36 waves, volume in 1/100 dB (DirectSound attenuation, gain = 10^(dB/2000)); pan −1000..1000 = (x − 192)·1000/192.
+- SE table (src/sound.rs): 46 ids → 36 waves, volume in 1/100 dB (DirectSound attenuation, gain = 10^(dB/2000)); pan −1000..1000 = (x − 192)·1000/192.
 - Config volume curve: k = 1 − (1 − v/100)³, vol = trunc((table + 5000)·k) − 5000, v = 0 → −10000.
 
-## title01.anm (menu) — source: docs/specs/12_menus_hud.md §1–2 (src/core/menu.rs)
+## title01.anm (menu) — source: docs/specs/12_menus_hud.md §1–2 (src/mainmenu.rs)
 - 142 scripts, VM i runs script i; a selected item shows its base sprite, an unselected one base + 1.
 - Option screen: labels VM 10–19; values lives 20–26, graphic 27/28, BGM 29–31, volume digits 32–35 (BGM) / 36–39 (SE), mode 40/41, slow 42/43.
 
@@ -68,7 +68,7 @@ that implements it. The numbered specs stay the source of truth.
 - Sprites 0–9 small 8×8 digits, 10 = "PowerUp" (48×8), 11–20 / 21–30 the fade variants of the digits.
 
 ## etama.anm effect scripts — source: docs/specs/13_sfx_effects.md §2.6
-- Effect type → global etama script table (66 entries, src/core/effect.rs `SCRIPTS`); ring sprites 221–225 are 16×768 strips in the 128×128 etama3.png (v wraps 6×).
+- Effect type → global etama script table (66 entries, src/effect.rs `SCRIPTS`); ring sprites 221–225 are 16×768 strips in the 128×128 etama3.png (v wraps 6×).
 
 ## score.dat — source: docs/specs/15_files_replay_score.md §2 (src/formats/scoredat.rs)
 - Whole file: archive block cipher (key 0x59, step 0x79, block 0x100, limit 0xC00); then from byte 1 a rolling XOR (`acc = rotl8(acc + plain[i], 3); b[i+1] ^= acc`).
@@ -82,7 +82,7 @@ that implements it. The numbered specs stay the source of truth.
 - Load also rejects info +0xD9 ≠ 0 and an ExeCheck fail of info +0x12C tag / +0x124 size / +0x128 sum (15 §3.7).
 - USER: "USER", u32 length incl. the 12-byte head, u8 type 0, 3 bytes; Shift-JIS `key\tvalue\r\n` lines (name, time, character, score, difficulty, last stage / card, misses, bombs, slowdown, human rate, version), NUL, padded to even. Info +0x11C clear status (route byte), +0x7E card name, +0x114/+0x118 slowdown + 1.12 / slowdown.
 
-## .end (ending / staff scripts) — source: docs/specs/16_endings_result.md §1.3 (src/core/ending.rs)
+## .end (ending / staff scripts) — source: docs/specs/16_endings_result.md §1.3 (src/ending.rs)
 - Shift-JIS text. `@` lines are commands: one command byte, then NUL-separated arguments (`@w120\0120\0\n`); ints by `atol`, strings up to the NUL; the reader then skips to the end of the line and over CR/LF. Other lines are text, copied 2 bytes at a time (≤ 0x44-byte buffer).
 - File names carry `data/` or `data/end/` prefixes; the port strips directories for the archive lookup. 14 files: `end0N{a,b,c}.end` (bad / 6A / 6B, N = team), `staff00.end` (6B), `staff00b.end` (6A). Pictures are 640×480 (`end*.jpg`) or 640×720 (`staff*.jpg`, scrolled by `@v` / `@V`).
 - `@F` falls through into `@R`, so the loaded file's first line is skipped; both staff files start with a dummy `@R`.

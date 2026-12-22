@@ -4,6 +4,8 @@ pub mod csd_font;
 pub mod keymap;
 pub mod padmap;
 
+pub mod app;
+
 use crate::core::host::{Host, LocalTime, MAX_PLAYERS, RawInput, Words};
 #[cfg(test)]
 use crate::core::input::*;

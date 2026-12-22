@@ -13,6 +13,7 @@ Reference documents for the port. Behaviour itself is described only in the numb
 | [FORMATS.md](FORMATS.md) | short reference of the file formats the port reads and writes |
 | [parity/](parity/README.md) | draw parity result and the accepted difference classes |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | the architecture as built: crates, frame flow, host interface, how determinism is checked |
+| [CIRNO_MODULES.md](CIRNO_MODULES.md) | Cirno-Labs `src/*.cpp` unit map, order and migration status |
 
 Elsewhere in the repository:
 

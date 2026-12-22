@@ -39,17 +39,17 @@ fn main() -> anyhow::Result<()> {
         Some(p) => Box::new(std::fs::File::create(p)?),
         None => Box::new(std::io::stdout().lock()),
     };
-    let mut s = th08::replay::run::Stream::new(std::io::BufWriter::new(out));
+    let mut s = th08::replay_runner::run::Stream::new(std::io::BufWriter::new(out));
     if let Some(p) = &trace {
         s.text = Some(Box::new(std::io::BufWriter::new(std::fs::File::create(p)?)));
     }
-    let mut ctx = th08::replay::run::load(game)?;
+    let mut ctx = th08::replay_runner::run::load(game)?;
     match (&session, demo) {
         (Some(dir), _) => {
-            let rec = th08::replay::session::Recording::load(dir)?;
-            th08::replay::run::session(&mut ctx, &rec, |r| s.row(r))?;
+            let rec = th08::replay_runner::session::Recording::load(dir)?;
+            th08::replay_runner::run::session(&mut ctx, &rec, |r| s.row(r))?;
         }
-        (None, Some(n)) => th08::replay::run::demo(&mut ctx, n, |r| s.row(r))?,
+        (None, Some(n)) => th08::replay_runner::run::demo(&mut ctx, n, |r| s.row(r))?,
         (None, None) => unreachable!(),
     }
     let (digest, rows) = s.finish()?;

@@ -4,7 +4,7 @@ PBGZ header and length validation	archive	test:src/formats/archive.rs::header_ch
 score.dat chunks and checksum	score	test:src/formats/scoredat.rs::round_trip	Score record fields, chunk codec and checksum round-trip
 score.dat ranking insertion	score	test:src/formats/scoredat.rs::rebuild_flips_ties	High-score ordering, tie behavior and record insertion
 replay .rpy codec	replay	test:src/formats/replay.rs::encode_round_trip	Replay header, info block, stage records and encode/decode round-trip
-replay runtime persistence	replay	test:src/core/replay.rs::save_parses_back	Replay runtime save/parse state and playback data restoration
+replay runtime persistence	replay	test:src/replay.rs::save_parses_back	Replay runtime save/parse state and playback data restoration
 thbgm.fmt track table	audio	test:src/formats/thbgm.rs::fmt_records	BGM track metadata and loop offsets
 WAV PCM ring buffering	audio	test:src/audio/bgm.rs::pcm_writer_blocks_cut_and_pad	PCM writer block, cut and padding semantics
 SE mixer pan/volume	audio	test:src/audio/audio.rs::se_mix_pan_and_volume	Sound-effect mixing pan, volume and buffer behavior
@@ -16,7 +16,7 @@ ANM VM script execution	anm	test:src/core/anmvm.rs::timing_interp_and_interrupts
 ECL opcode table decode	ecl	test:src/formats/ecl.rs::decode_every_table_op	ECL opcode/chunk table decoding
 ECL files parse and ops known	ecl	test:src/formats/ecl.rs::all_ecl_parse_and_ops_known	Parses shipped ECL files and validates every opcode when TH08_DIR is set
 ECL VM operations	ecl	test:src/core/eclvm.rs::hermite_eval_order	ECL interpolation and VM arithmetic behavior
-STD stage script layout	stage	test:src/core/stage.rs::stage_args	STD instruction args and stage script state
+STD stage script layout	stage	test:src/stage.rs::stage_args	STD instruction args and stage script state
 STD files parse	stage	test:src/formats/stdfile.rs::all_std_parse	Parses shipped STD scripts when TH08_DIR is set
 MSG header/string parser	msg	test:src/formats/msg.rs::header_and_string	Message file header and SJIS string parsing
 MSG opcode decode	msg	test:src/formats/msg.rs::all_msg_ops_decode	Decodes shipped message scripts when TH08_DIR is set

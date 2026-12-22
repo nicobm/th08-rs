@@ -1,7 +1,7 @@
 //! Session replay: recorded input, boot seed and loader timing of the original, the port's trace and its comparison.
 
 use crate::core::trace::Row;
-pub use crate::replay::session::{
+pub use crate::replay_runner::session::{
     COLUMNS, Recording, format_row, menu_rows, parse_events, parse_local_time, parse_polls,
     parse_trace, trace_header,
 };

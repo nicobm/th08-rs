@@ -663,7 +663,7 @@ fn open_stream(mixer: Arc<Mutex<Mixer>>, lost: Arc<AtomicBool>) -> Result<Box<dy
         .build();
     // PulseAudio/PipeWire show this client name in per-application volume menus; the default
     // `PulseDevice::default_output()` uses the backend's "oxisound" name.
-    let device = PulseDevice::open_default(PulseDeviceRole::Sink, crate::app::WINDOW_TITLE)
+    let device = PulseDevice::open_default(PulseDeviceRole::Sink, crate::platform::app::WINDOW_TITLE)
         .map_err(|e| anyhow::anyhow!("oxisound-pulse open: {e}"))?;
     let mut stream = device
         .open_output_concrete(config)

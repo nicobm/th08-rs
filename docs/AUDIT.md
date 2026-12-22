@@ -63,7 +63,7 @@ assets extracted from the local archive (`th08.dat` SHA-256
   The port-only repacked game-data formats (`th08.pak` / `thbgm.pak`, Ogg Vorbis BGM, `repack` tool, `ruzstd`,
   `lewton`, `zstd`) were removed as well; only the original `th08.dat` / `thbgm.dat` are read.
   Remaining non-Linux/web leftovers were removed too: the mobile `ApplicationHandler::suspended`/surface-generation
-  path in `src/app.rs`, `AudioState`/pause-resume audio lifecycle, `Pacer::suspend`/`resume`, `Gfx::detach`/`attach`,
+  path in `src/platform/app.rs`, `AudioState`/pause-resume audio lifecycle, `Pacer::suspend`/`resume`, `Gfx::detach`/`attach`,
   `Limits::downlevel_webgl2_defaults()`, `InstanceDescriptor::with_env()`/`WGPU_*` overrides, the
   `.playwright-mcp`/`__pycache__` ignore entries and the historical `docs/research/` note. The renderer uses
   `Limits::downlevel_defaults()` and an explicit Vulkan backend.
@@ -72,7 +72,7 @@ assets extracted from the local archive (`th08.dat` SHA-256
   `src/render/gfx.rs` (the window blit is the plain linear upscale again); the render-scale override (`render_scale`,
   `SHADER_HI`, resampled targets/text and the `hirescmp` tool) in `src/render/gfx.rs`, `src/render/text.rs` and
   `tools/bin/hirescmp.rs`; the below-60 Hz logic catch-up, rAF
-  tolerances, `TH08_PRESENT_HZ` simulation and display-refresh polling in `src/pacer.rs`/`src/app.rs` (the pacer is
+  tolerances, `TH08_PRESENT_HZ` simulation and display-refresh polling in `src/pacer.rs`/`src/platform/app.rs` (the pacer is
   the original drop-late 60 Hz `Frame_Run` again); and the `TH08_DEVICE_LOSS` Present hook. `src/core/content.rs`
   keeps only the real `th08.dat` archive path.
   There is no `port.cfg`, no settings/cheat/remap CLI, and no port-specific key-remap configuration file; keyboard
