@@ -2,11 +2,34 @@
 
 Clean-room reimplementation of 東方永夜抄　～ Imperishable Night.
 
-Direct Wayland, Linux-only, pure safe Rust implementation of **東方永夜抄　～ Imperishable Night.** (v1.00d), based on [GensokyoClub/th08](https://github.com/GensokyoClub/th08) and forked from [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs). No `unsafe` in the crate, no C/C++ game code, no launcher UI, no game data. The repository is `th08-rs`; the Cargo package and binary are `th08`.
+Direct Wayland, Linux-only, pure safe Rust implementation of **東方永夜抄　～ Imperishable Night.** (v1.00d), based on the [GensokyoClub/th08](https://github.com/GensokyoClub/th08) decompilation and using the complete authored C++ reconstruction of [N0zoM1z0/th08](https://github.com/N0zoM1z0/th08) as the translation reference; forked from [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs). No `unsafe` in the crate, no C/C++ game code, no launcher UI, no game data. The repository is `th08-rs`; the Cargo package and binary are `th08`.
+
+## Table of Contents
+
+- [Background](#background)
+- [Install](#install)
+  - [Dependencies](#dependencies)
+- [Usage](#usage)
+  - [CLI](#cli)
+- [Required Game Files](#required-game-files)
+- [Technologies](#technologies)
+- [Translation Ledger](#translation-ledger)
+- [Maintainers](#maintainers)
+- [Thanks](#thanks)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Background
+
+[N0zoM1z0/th08](https://github.com/N0zoM1z0/th08) is the complete C++ source reconstruction of **東方永夜抄　～ Imperishable Night.** v1.00d and is the behavioral reference used by this port and its translation ledger. [GensokyoClub/th08](https://github.com/GensokyoClub/th08) is the upstream v1.00d decompilation project. `th08-rs` is a native 64-bit Linux (Wayland-only) Rust implementation built on [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs) and its behavioral specifications in [`docs/specs/`](docs/specs/), not a static recompilation of `th08.exe`.
+
+It preserves deterministic core logic with pinned floating-point math, the original on-disk formats, a pure-Rust format layer, and a decoupled core with no window, GPU, audio-device, or filesystem dependency. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/STATUS.md`](docs/STATUS.md), and [`docs/AUDIT.md`](docs/AUDIT.md) for the current architecture, status, and verification audit.
 
 ## Install
 
-Dependencies: Rust + `gcc`/`cc`, a Wayland session, Vulkan, PipeWire/PulseAudio, and for keyboard input `libxkbcommon`; no C audio/input development libraries are required.
+### Dependencies
+
+Rust + `gcc`/`cc`, a Wayland session, Vulkan, PipeWire/PulseAudio, and for keyboard input `libxkbcommon`; no C audio/input development libraries are required.
 
 ```bash
 cargo build --release
@@ -17,6 +40,8 @@ th08
 `--release` is recommended for playable performance.
 
 ## Usage
+
+### CLI
 
 ```bash
 th08
@@ -61,9 +86,14 @@ function snapshot and the Rust module ledger.
 | Excluded (debug-only C++ code) | 2 / 1106 (0.18%) | 10 / 459,396 (0.00%) |
 <!-- PORT-LEDGER:END -->
 
+## Maintainers
+
+- [nicobm](https://github.com/nicobm)
+
 ## Thanks
 
-- [GensokyoClub/th08](https://github.com/GensokyoClub/th08) for the v1.00d decompilation.
+- [N0zoM1z0/th08](https://github.com/N0zoM1z0/th08) for the complete authored C++ reconstruction used as the translation and ledger reference.
+- [GensokyoClub/th08](https://github.com/GensokyoClub/th08) for the upstream v1.00d decompilation.
 - [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs) for the upstream Rust implementation and behavioral specs.
 - [nicobm/th06-rs](https://github.com/nicobm/th06-rs) and [nicobm/th07-rs](https://github.com/nicobm/th07-rs) for the architecture and organization.
 - Team Shanghai Alice (ZUN) for *東方永夜抄　～ Imperishable Night.*
