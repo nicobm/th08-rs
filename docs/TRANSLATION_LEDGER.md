@@ -92,11 +92,11 @@ reference checkout (`config/reccmp-functions.csv`, `config/matches.csv` and
 | Measure | Functions | Authored C++ bytes |
 | :--- | ---: | ---: |
 | C++ reference authored functions exact | 1106 / 1106 (100.00%) | 459,396 / 459,396 (100.00%) |
-| Rust implementation present (verified + ported + partial) | 1104 / 1106 (99.82%) | 459,386 / 459,396 (100.00%) |
-| Rust verified by module tests | 991 / 1106 (89.60%) | 438,155 / 459,396 (95.38%) |
+| Rust implementation present (verified + ported + partial) | 1106 / 1106 (100.00%) | 459,396 / 459,396 (100.00%) |
+| Rust verified by module tests | 993 / 1106 (89.78%) | 438,165 / 459,396 (95.38%) |
 | Rust ported (not unit-verified per module) | 36 / 1106 (3.25%) | 9,185 / 459,396 (2.00%) |
 | Rust partial / approximate | 77 / 1106 (6.96%) | 12,046 / 459,396 (2.62%) |
-| Excluded (debug-only C++ code) | 2 / 1106 (0.18%) | 10 / 459,396 (0.00%) |
+| Excluded (debug-only C++ code) | 0 / 1106 (0.00%) | 0 / 459,396 (0.00%) |
 
 ### Per-module ledger
 
@@ -187,6 +187,6 @@ reference checkout (`config/reccmp-functions.csv`, `config/matches.csv` and
 | `AsciiManagerString` | `src/core/ascii.rs` | verified | 1 | 25 | ASCII string queue entry initialization |
 | `EnemyEclInterpolationSlot` | `src/core/enemy.rs`<br>`src/core/eclvm.rs` | verified | 1 | 25 | Enemy interpolation slot initialization |
 | `VertexDiffuseXyzrhw` | `src/out/drawlist.rs`<br>`src/render/gfx.rs` | verified | 1 | 22 | Vertex struct mapped to draw-list vertices |
-| `utils` | — | excluded | 2 | 10 | Debug-only printf helpers compiled out of release builds; logging uses the log crate |
+| `utils` | `src/core/utils.rs` | verified | 2 | 10 | Debug printf helpers compiled out of release C++ builds; routed to Rust debug logging |
 
 <!-- TRANSLATION-LEDGER:END -->

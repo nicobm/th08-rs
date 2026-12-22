@@ -84,4 +84,4 @@ TrackDescriptor	src/audio/midi.rs	verified	MIDI track descriptor initialization
 AsciiManagerString	src/core/ascii.rs	verified	ASCII string queue entry initialization
 EnemyEclInterpolationSlot	src/core/enemy.rs;src/core/eclvm.rs	verified	Enemy interpolation slot initialization
 VertexDiffuseXyzrhw	src/out/drawlist.rs;src/render/gfx.rs	verified	Vertex struct mapped to draw-list vertices
-utils	-	excluded	Debug-only printf helpers compiled out of release builds; logging uses the log crate
+utils	src/core/utils.rs	verified	Debug printf helpers compiled out of release C++ builds; routed to Rust debug logging
