@@ -4,7 +4,7 @@ use crate::core::anmvm;
 use crate::core::drawlist::{PLAYFIELD, Recorder, Vertex};
 use crate::core::game::View;
 use crate::core::stage::{Item, Stage};
-use crate::formats::stdfile::Vec3;
+use crate::stage::Vec3;
 
 pub fn node(ctx: &View, rec: &mut Recorder, tag: u8) {
     if let Some(st) = ctx.w.stage.as_deref() {

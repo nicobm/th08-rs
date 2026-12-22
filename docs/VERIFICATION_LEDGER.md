@@ -142,33 +142,33 @@ Guardrails passing: 3 / 3 (100.00%).
 | :--- | :--- | :--- | :--- | :--- |
 | PBGZ archive + LZSS + cipher | archive | `test:src/archive.rs::lzss_and_cipher_round_trip` | covered | Archive decompression, LZSS round-trip and table cipher behavior |
 | PBGZ header and length validation | archive | `test:src/archive.rs::header_checks` | covered | Archive magic/header checks and malformed length rejection |
-| score.dat chunks and checksum | score | `test:src/formats/scoredat.rs::round_trip` | covered | Score record fields, chunk codec and checksum round-trip |
-| score.dat ranking insertion | score | `test:src/formats/scoredat.rs::rebuild_flips_ties` | covered | High-score ordering, tie behavior and record insertion |
-| replay .rpy codec | replay | `test:src/formats/replay.rs::encode_round_trip` | covered | Replay header, info block, stage records and encode/decode round-trip |
+| score.dat chunks and checksum | score | `test:src/scoredat.rs::round_trip` | covered | Score record fields, chunk codec and checksum round-trip |
+| score.dat ranking insertion | score | `test:src/scoredat.rs::rebuild_flips_ties` | covered | High-score ordering, tie behavior and record insertion |
+| replay .rpy codec | replay | `test:src/replay.rs::encode_round_trip` | covered | Replay header, info block, stage records and encode/decode round-trip |
 | replay runtime persistence | replay | `test:src/replay.rs::save_parses_back` | covered | Replay runtime save/parse state and playback data restoration |
-| thbgm.fmt track table | audio | `test:src/formats/thbgm.rs::fmt_records` | covered | BGM track metadata and loop offsets |
+| thbgm.fmt track table | audio | `test:src/sound.rs::fmt_records` | covered | BGM track metadata and loop offsets |
 | WAV PCM ring buffering | audio | `test:src/audio/bgm.rs::pcm_writer_blocks_cut_and_pad` | covered | PCM writer block, cut and padding semantics |
 | SE mixer pan/volume | audio | `test:src/dsutil.rs::se_mix_pan_and_volume` | covered | Sound-effect mixing pan, volume and buffer behavior |
 | MIDI SMF parser/sequencer | audio | `test:src/midi.rs::timing_tempo_and_loop` | covered | SMF parse, tempo timing, looping and channel messages |
-| TextHelper rasterizer pipeline | ui | `test:src/render/text.rs::gradient_rows` | covered | Glyph/text raster triangle and gradient pipeline |
-| ANM script signature table | anm | `test:src/formats/anm.rs::decode_covers_signature_table` | covered | ANM instruction signature and decode coverage |
-| ANM vanilla script decode | anm | `test:src/formats/anm.rs::decode_vanilla_scripts` | covered | Decodes shipped ANM scripts when TH08_DIR is set |
+| TextHelper rasterizer pipeline | ui | `test:src/textsurface.rs::gradient_rows` | covered | Glyph/text raster triangle and gradient pipeline |
+| ANM script signature table | anm | `test:src/spritedraw.rs::decode_covers_signature_table` | covered | ANM instruction signature and decode coverage |
+| ANM vanilla script decode | anm | `test:src/spritedraw.rs::decode_vanilla_scripts` | covered | Decodes shipped ANM scripts when TH08_DIR is set |
 | ANM VM script execution | anm | `test:src/spriteengine.rs::timing_interp_and_interrupts` | covered | ANM interpolation, timers, interrupts and opcode execution |
-| ECL opcode table decode | ecl | `test:src/formats/ecl.rs::decode_every_table_op` | covered | ECL opcode/chunk table decoding |
-| ECL files parse and ops known | ecl | `test:src/formats/ecl.rs::all_ecl_parse_and_ops_known` | covered | Parses shipped ECL files and validates every opcode when TH08_DIR is set |
+| ECL opcode table decode | ecl | `test:src/enemyscript.rs::decode_every_table_op` | covered | ECL opcode/chunk table decoding |
+| ECL files parse and ops known | ecl | `test:src/enemyscript.rs::all_ecl_parse_and_ops_known` | covered | Parses shipped ECL files and validates every opcode when TH08_DIR is set |
 | ECL VM operations | ecl | `test:src/enemyscript.rs::hermite_eval_order` | covered | ECL interpolation and VM arithmetic behavior |
 | STD stage script layout | stage | `test:src/stage.rs::stage_args` | covered | STD instruction args and stage script state |
-| STD files parse | stage | `test:src/formats/stdfile.rs::all_std_parse` | covered | Parses shipped STD scripts when TH08_DIR is set |
-| MSG header/string parser | msg | `test:src/formats/msg.rs::header_and_string` | covered | Message file header and SJIS string parsing |
-| MSG opcode decode | msg | `test:src/formats/msg.rs::all_msg_ops_decode` | covered | Decodes shipped message scripts when TH08_DIR is set |
-| SJIS text decoding | text | `test:src/formats/sjis.rs::decode_round` | covered | Shift-JIS decode/encode round-trip |
-| musiccmt.txt parser | ui | `test:src/formats/musiccmt.rs::musiccmt_parse` | covered | Music room comment list parsing |
-| th08.cfg round-trip | config | `test:src/formats/cfg.rs::round_trip` | covered | Configuration layout defaults and parse/serialize round-trip |
-| end script parser | ending | `test:src/formats/end.rs::args_and_lines` | covered | Ending script args and text line parsing |
-| PNG image header | image | `test:src/formats/img.rs::png_header` | covered | PNG container header recognition |
-| JPEG image header | image | `test:src/formats/img.rs::jpeg_header` | covered | JPEG container header recognition |
-| Image asset decoding | image | `test:src/formats/img.rs::vanilla_images_match_decoder` | covered | Decodes shipped image assets and compares against expected pixels when TH08_DIR is set |
-| SHT sprite file parse | anm | `test:src/formats/sht.rs::all_sht_files` | covered | Parses shipped SHT sprite files when TH08_DIR is set |
+| STD files parse | stage | `test:src/stage.rs::all_std_parse` | covered | Parses shipped STD scripts when TH08_DIR is set |
+| MSG header/string parser | msg | `test:src/gui/msg.rs::header_and_string` | covered | Message file header and SJIS string parsing |
+| MSG opcode decode | msg | `test:src/gui/msg.rs::all_msg_ops_decode` | covered | Decodes shipped message scripts when TH08_DIR is set |
+| SJIS text decoding | text | `test:src/textsurface.rs::decode_round` | covered | Shift-JIS decode/encode round-trip |
+| musiccmt.txt parser | ui | `test:src/musicscreen.rs::musiccmt_parse` | covered | Music room comment list parsing |
+| th08.cfg round-trip | config | `test:src/core/config.rs::round_trip` | covered | Configuration layout defaults and parse/serialize round-trip |
+| end script parser | ending | `test:src/ending.rs::args_and_lines` | covered | Ending script args and text line parsing |
+| PNG image header | image | `test:src/spritedraw.rs::png_header` | covered | PNG container header recognition |
+| JPEG image header | image | `test:src/spritedraw.rs::jpeg_header` | covered | JPEG container header recognition |
+| Image asset decoding | image | `test:src/spritedraw.rs::vanilla_images_match_decoder` | covered | Decodes shipped image assets and compares against expected pixels when TH08_DIR is set |
+| SHT sprite file parse | anm | `test:src/playershot.rs::all_sht_files` | covered | Parses shipped SHT sprite files when TH08_DIR is set |
 | CLI version identity | cli | `test:tools/cli.rs::version_reports_package_and_commit_without_assets` | covered | --version/-V report package version and embedded git commit without assets |
 
 ### Required scenario coverage
@@ -177,11 +177,11 @@ Guardrails passing: 3 / 3 (100.00%).
 | :--- | :--- | :--- | :--- | :--- |
 | config_load_and_validation | headless | `test:src/core/config.rs::load_rules` | covered | Config defaults, validation and persisted BGM/volume curves |
 | single_instance_guard | headless | `test:src/single_instance.rs::second_instance_is_rejected_and_released_on_drop` | covered | XDG runtime lock rejects a second launch and releases on drop |
-| snapshot_bmp_encoding | headless | `test:src/platform/app.rs::snapshot_bmp_encoding_and_names` | covered | In-game BMP snapshot encoding and file naming |
+| snapshot_bmp_encoding | headless | `test:src/unsorted4418c0.rs::snapshot_bmp_encoding_and_names` | covered | In-game BMP snapshot encoding and file naming |
 | headless_fast_frame_pacing | headless | `test:src/pacer.rs::fast_frames_never_wait` | covered | TH08_FAST_FRAMES advances logical frames without wall-clock waits |
 | headless_offscreen_capture | headless | `test:src/render/gfx.rs::fast_frames_skip_present_and_keep_capture` | covered | Fast-frame Present skips swapchain rendering while captures still render offscreen |
 | pbg_archive_and_lzss | headless | `test:src/archive.rs::lzss_and_cipher_round_trip` | covered | Archive/LZSS/cipher round-trip without game assets |
-| score_dat_ranking_and_attempts | headless | `test:src/formats/scoredat.rs::stamp_and_attempt` | covered | Score attempt/capture records and ranking updates |
+| score_dat_ranking_and_attempts | headless | `test:src/scoredat.rs::stamp_and_attempt` | covered | Score attempt/capture records and ranking updates |
 | replay_runtime_save_load | headless | `test:src/replay.rs::save_parses_back` | covered | Replay serialization/parse and runtime state restoration |
 | anm_vm_execution | headless | `test:src/spriteengine.rs::timing_interp_and_interrupts` | covered | ANM timers, interpolation, interrupts and VM execution |
 | ecl_vm_execution | headless | `test:src/enemyscript.rs::hermite_eval_order` | covered | ECL interpolation/animation VM arithmetic |
@@ -190,7 +190,7 @@ Guardrails passing: 3 / 3 (100.00%).
 | player_deathbomb_and_respawn | headless | `test:src/player.rs::deathbomb_window_and_death` | covered | Deathbomb window, death and respawn transitions |
 | item_spawn_and_collection | headless | `test:src/item.rs::collected_item_occupied_during_cancel` | covered | Item collection and pickup occupancy rules |
 | rng_determinism | headless | `test:src/rng.rs::sequence` | covered | Deterministic TH08 RNG sequence and ranges |
-| dialogue_vm_lifecycle | headless | `test:src/core/msg.rs::op10_halt_stalls_forever` | covered | Dialogue interpreter opcode lifecycle and halt behavior |
+| dialogue_vm_lifecycle | headless | `test:src/gui/msg.rs::op10_halt_stalls_forever` | covered | Dialogue interpreter opcode lifecycle and halt behavior |
 | music_room_parser_and_cursor | headless | `test:src/musicscreen.rs::cursor_window` | covered | Music-room parser/cursor window and selection behavior |
 | result_ranking_and_name_entry | headless | `test:src/resultscreen.rs::ranking_stage_map` | covered | Result ranking screen mapping and state transitions |
 | ending_fades | headless | `test:src/ending.rs::fades` | covered | Ending fade timing and ramp behavior |
@@ -199,7 +199,7 @@ Guardrails passing: 3 / 3 (100.00%).
 | game_flow_routing | headless | `test:src/gamemanager.rs::routing` | covered | Game-manager scene routing and stage flow setup |
 | audio_wav_mixing | headless | `test:src/dsutil.rs::wav_pause_and_fade` | covered | WAV/BGM pause, fade and pure-Rust mixer behavior |
 | midi_sequencer_timing | headless | `test:src/midi.rs::timing_tempo_and_loop` | covered | SMF timing, looping and sequencer fade behavior |
-| text_rasterization | headless | `test:src/render/text.rs::gradient_rows` | covered | Glyph/text rasterization triangle and gradient path |
+| text_rasterization | headless | `test:src/textsurface.rs::gradient_rows` | covered | Glyph/text rasterization triangle and gradient path |
 | title_screen | live-assets | `example:tools/verify_gameplay.rs::title` | covered | Title frame renders on Wayland/Vulkan with real assets |
 | difficulty_select | live-assets | `example:tools/verify_gameplay.rs::difficulty` | covered | Enter from title to difficulty select with scripted input |
 | stage1_from_menu | live-assets | `example:tools/verify_gameplay.rs::stage1_menu` | covered | Full menu path into stage 1 gameplay |

@@ -8,7 +8,7 @@ use crate::core::enemy::{
 use crate::core::game::Sys;
 use crate::core::gamemgr::{F_13, F_LAST_CAPTURED, F_LAST_SPELL, F_SPELL_PRACTICE};
 use crate::core::types::EnemyIdx;
-use crate::formats::ecl::{Arg, BossOp, Ins, SpellBlock};
+use crate::enemyscript::{Arg, BossOp, Ins, SpellBlock};
 
 // Card bonus cap g_Gui +0x2638 for flag A bit 27 / op 155 (op 155).
 pub(super) const FIXED_BONUS_CAP: i32 = 99_999_990;

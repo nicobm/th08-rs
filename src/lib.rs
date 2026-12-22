@@ -59,7 +59,6 @@ pub mod utils;
 pub mod audio;
 pub mod core;
 pub mod crashlog;
-pub mod formats;
 pub mod icon;
 pub mod installer;
 pub mod joystick;

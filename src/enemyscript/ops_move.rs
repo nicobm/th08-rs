@@ -5,7 +5,7 @@ use crate::core::anmvm::wrap_add;
 use crate::core::enemy::{A_CLAMP, A_MIRROR, Thread};
 use crate::core::types::angle_from;
 use std::f32::consts::PI;
-use crate::formats::ecl::MoveOp;
+use crate::enemyscript::MoveOp;
 
 impl Exec<'_> {
     pub(super) fn op_move(&mut self, t: &Thread, op: MoveOp) {

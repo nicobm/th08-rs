@@ -665,7 +665,7 @@ fn open_stream(mixer: Arc<Mutex<Mixer>>, lost: Arc<AtomicBool>) -> Result<Box<dy
         .build();
     // PulseAudio/PipeWire show this client name in per-application volume menus; the default
     // `PulseDevice::default_output()` uses the backend's "oxisound" name.
-    let device = PulseDevice::open_default(PulseDeviceRole::Sink, crate::platform::app::WINDOW_TITLE)
+    let device = PulseDevice::open_default(PulseDeviceRole::Sink, crate::unsorted4418c0::WINDOW_TITLE)
         .map_err(|e| anyhow::anyhow!("oxisound-pulse open: {e}"))?;
     let mut stream = device
         .open_output_concrete(config)
@@ -715,7 +715,7 @@ fn open_stream(mixer: Arc<Mutex<Mixer>>, lost: Arc<AtomicBool>) -> Result<Box<dy
 
 // th08.dat from TH08_DIR for the audio / MIDI tests (core's testdata.rs is test-only in core).
 #[cfg(test)]
-pub(crate) fn test_archive() -> Option<crate::formats::archive::Archive> {
+pub(crate) fn test_archive() -> Option<crate::archive::Archive> {
     let dir = crate::testkit::game_dir()?;
     let path = std::fs::read_dir(&dir)
         .into_iter()
@@ -724,7 +724,7 @@ pub(crate) fn test_archive() -> Option<crate::formats::archive::Archive> {
         .find(|e| e.file_name().eq_ignore_ascii_case("th08.dat"))
         .map_or(dir.join("th08.dat"), |e| e.path());
     let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    Some(crate::formats::archive::Archive::from_bytes(bytes).expect("th08.dat"))
+    Some(crate::archive::Archive::from_bytes(bytes).expect("th08.dat"))
 }
 
 // A MIDI slot index (0..=31) as the open-slot field +0x10 holds it.

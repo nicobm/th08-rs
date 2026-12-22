@@ -1,38 +1,38 @@
 cxx_module	rust_targets	status	notes
-(none)	src/bomb.rs;src/player.rs;src/playershot.rs;src/bullet.rs;src/enemy.rs;src/effect.rs;src/enemyscript.rs;src/core/msg.rs;src/stage.rs;src/resultscreen.rs;src/core/fmath.rs;src/core/d3dx.rs;src/core/types.rs;src/gamemanager.rs;src/mainmenu.rs;src/core/menulist.rs;src/formats/msg.rs;src/formats/anm.rs	verified	Unassigned C++ free functions: bombs, player options/shots, bullets/effects, ECL natives, math and presentation helpers
+(none)	src/bomb.rs;src/player.rs;src/playershot.rs;src/bullet.rs;src/enemy.rs;src/effect.rs;src/enemyscript.rs;src/gui/msg.rs;src/stage.rs;src/resultscreen.rs;src/core/fmath.rs;src/core/d3dx.rs;src/core/types.rs;src/gamemanager.rs;src/mainmenu.rs;src/core/menulist.rs;src/spritedraw.rs	verified	Unassigned C++ free functions: bombs, player options/shots, bullets/effects, ECL natives, math and presentation helpers
 TitleScreen	src/mainmenu.rs;src/core/menulist.rs;src/core/emit/menu.rs;src/core/emit/menulist.rs	verified	Title, main menu, difficulty/character select, options, key config, practice/spell/replay menus
-AnmManager	src/spritedraw.rs;src/spriteengine.rs;src/formats/anm.rs;src/render/gfx.rs	verified	ANM file slots, script execution, sprites, draw modes, texture/surface handling and draw pipeline
-EclManager	src/enemyscript.rs;src/formats/ecl.rs;src/enemy.rs	verified	ECL script loading, contexts, dispatcher, timeline and enemy host integration
+AnmManager	src/spritedraw.rs;src/spriteengine.rs;src/render/gfx.rs	verified	ANM file slots, script execution, sprites, draw modes, texture/surface handling and draw pipeline
+EclManager	src/enemyscript.rs;src/enemy.rs	verified	ECL script loading, contexts, dispatcher, timeline and enemy host integration
 ResultScreen	src/resultscreen.rs;src/core/emit/result.rs;src/core/menulist.rs	verified	Result, ranking, name entry, score/replay save prompts and result viewer
 Player	src/player.rs;src/playershot.rs;src/bomb.rs	verified	Player movement/options, collision, shots, bomb state, damage, death and respawn
-Background	src/stage.rs;src/core/camera.rs;src/formats/stdfile.rs;src/core/emit/stage.rs	verified	Stage background objects, camera interpolation, spell backgrounds and stage drawing
+Background	src/stage.rs;src/core/camera.rs;src/core/emit/stage.rs	verified	Stage background objects, camera interpolation, spell backgrounds and stage drawing
 Gui	src/gui.rs;src/core/emit/hud.rs;src/stage.rs	verified	HUD, boss UI, stage elements, dialogue host and stage-clear presentation
 Spellcard	src/spellcard.rs;src/core/emit/gui.rs;src/enemyscript/ops_spell.rs	verified	Spell-card lifecycle, timers, bonus counters, cut-ins and spell presentation
-Supervisor	src/unsorted445453.rs;src/platform/app.rs;src/startup.rs;src/settings.rs;src/core/config.rs	verified	Scene switching, boot/loading flow, config load, timing, FPS and platform wiring
-GameManager	src/gamemanager.rs;src/core/game.rs;src/core/scoredat.rs	verified	Game flow, stage setup, clock, score/rank state, unlocks and save coordination
+Supervisor	src/unsorted445453.rs;src/unsorted4418c0.rs;src/startup.rs;src/settings.rs;src/core/config.rs	verified	Scene switching, boot/loading flow, config load, timing, FPS and platform wiring
+GameManager	src/gamemanager.rs;src/app.rs;src/scoredat.rs	verified	Game flow, stage setup, clock, score/rank state, unlocks and save coordination
 EnemyManager	src/enemy.rs;src/core/emit/enemy.rs	verified	Enemy timeline spawning, update and draw passes, chain lifecycle and spell host
 BulletManager	src/bullet.rs;src/core/emit/bullet.rs	verified	Bullet and laser pools, spawn patterns, transforms, cancels and bullet drawing
 AsciiManager	src/ascii.rs;src/core/emit/ascii.rs	verified	ASCII strings, popups, gauges, markers, pause/continue menus and conversion helpers
 Enemy	src/enemy.rs;src/core/emit/enemy.rs	verified	Enemy motion, ECL callbacks, damage, drops, child chains, trails and effects
 SoundPlayer	src/sound.rs;src/dsutil.rs	verified	Sound queues, BGM/SE commands, fades and pure-Rust audio playback
-GuiImpl	src/core/msg.rs;src/formats/msg.rs;src/core/emit/hud.rs	verified	Dialogue interpreter, message files, portraits, text sequencing and drawing
-ReplayManager	src/replay.rs;src/formats/replay.rs	verified	Replay recording/playback, frame state capture, input stream and .rpy serialization
-GameWindow	src/platform/app.rs;src/platform.rs;src/render/gfx.rs	verified	Win32/Direct3D window and device setup replaced by the tested Wayland/winit and wgpu platform layer
+GuiImpl	src/gui/msg.rs;src/core/emit/hud.rs	verified	Dialogue interpreter, message files, portraits, text sequencing and drawing
+ReplayManager	src/replay.rs	verified	Replay recording/playback, frame state capture, input stream and .rpy serialization
+GameWindow	src/unsorted4418c0.rs;src/platform.rs;src/render/gfx.rs	verified	Win32/Direct3D window and device setup replaced by the tested Wayland/winit and wgpu platform layer
 EclRunLow	src/enemyscript.rs;src/enemyscript/ops_move.rs;src/enemyscript/ops_flow.rs;src/enemyscript/ops_var.rs	verified	Low ECL opcode range: movement, interpolation, contexts, comparisons, calls and ANM setup
-Ending	src/ending.rs;src/formats/end.rs	verified	Ending script interpreter, fades and ending draw flow
-MidiOutput	src/midi.rs;src/formats/midi.rs	verified	Original SMF parser/sequencer, track playback, fade and timing logic
+Ending	src/ending.rs	verified	Ending script interpreter, fades and ending draw flow
+MidiOutput	src/midi.rs	verified	Original SMF parser/sequencer, track playback, fade and timing logic
 EffectManager	src/effect.rs;src/core/emit/effect.rs	verified	Effect pools, spawning, update/draw and background/bullet-layer effects
 Bullet	src/bullet.rs;src/core/emit/bullet.rs	verified	Bullet state, transform programs, collision motion, bounce/wrap and draw
-MusicRoom	src/musicscreen.rs;src/core/emit/musicroom.rs;src/formats/musiccmt.rs	verified	Music-room list, comments, unlocked/heard flags, selection and draw
+MusicRoom	src/musicscreen.rs;src/core/emit/musicroom.rs	verified	Music-room list, comments, unlocked/heard flags, selection and draw
 ScreenEffect	src/effect.rs;src/core/emit/effect.rs	verified	Fade, dim, pulse, shake and screen-effect timers and drawing
 Controller	src/unsorted.rs;src/joystick.rs;src/platform/padmap.rs;src/platform/keymap.rs	verified	Keyboard/gamepad mapping, repeat timing, input state and scripted input
 PauseMenu	src/ascii.rs	verified	Pause-menu state machine and presentation
 ItemManager	src/item.rs;src/core/emit/stage.rs	verified	Item spawn, update, gravity/attraction, pickup, conversion and draw
-TextHelper	src/render/text.rs;src/out/text.rs	verified	ab_glyph system-font rasterizer tested for text format/rasterization; GDI MS Gothic glyph pixels remain a documented platform gap
-EclOperands	src/enemyscript/vars.rs;src/enemyscript.rs;src/formats/ecl.rs	verified	ECL integer/float operand resolution and variables
+TextHelper	src/textsurface.rs	verified	ab_glyph system-font rasterizer tested for text format/rasterization; GDI MS Gothic glyph pixels remain a documented platform gap
+EclOperands	src/enemyscript/vars.rs;src/enemyscript.rs	verified	ECL integer/float operand resolution and variables
 Lzss	src/archive.rs	verified	LZSS compression/decompression and match-tree encoder
 RetryMenu	src/ascii.rs	verified	Continue/retry menu update and draw
-ScoreDat	src/formats/scoredat.rs;src/core/scoredat.rs	verified	score.dat chunks, checksum/encryption, records and score-list helpers
+ScoreDat	src/scoredat.rs	verified	score.dat chunks, checksum/encryption, records and score-list helpers
 CStreamingSound	src/dsutil.rs;src/audio/bgm.rs	verified	Pure-Rust mixer and thbgm ring streamer replace DirectSound streaming buffers; covered by audio/bgm tests
 PbgArchive	src/archive.rs	verified	PBGZ archive header, entry table, lookup and decompression
 CSound	src/dsutil.rs	verified	Pure-Rust mixer voices replace DirectSound sound buffers; covered by audio tests
@@ -41,8 +41,8 @@ Chain	src/core/task.rs;src/chain.rs	verified	Priority calc/draw chains, callback
 FileSystem	src/archive.rs;src/sources.rs;src/platform.rs	verified	Archive cipher helpers, source lookup and host file storage
 Item	src/item.rs	verified	Item collection behavior and stat conversion
 AnmVm	src/spriteengine.rs;src/spritedraw.rs	verified	ANM VM state, variables, interpolation and helper methods
-CPbgFile	src/formats/reader.rs;src/archive.rs;src/platform.rs	verified	PBG file I/O folded into tested reader/archive/Host wrappers
-AnmLoaded	src/formats/anm.rs;src/spritedraw.rs	verified	Loaded ANM entry sprite/script lookup and execution
+CPbgFile	src/file.rs;src/archive.rs;src/platform.rs	verified	PBG file I/O folded into tested reader/archive/Host wrappers
+AnmLoaded	src/spritedraw.rs	verified	Loaded ANM entry sprite/script lookup and execution
 EclTimeline	src/enemy.rs;src/enemyscript.rs	verified	Enemy timeline execution and scheduling
 CWaveFile	src/dsutil.rs;src/audio/bgm.rs	verified	WAV header parsing and PCM streaming
 EclRunHigh	src/enemyscript.rs;src/enemyscript/ops_bullet.rs;src/enemyscript/ops_spell.rs	verified	High ECL opcodes, typed packet spawn and shot dispatch
@@ -60,25 +60,25 @@ ZunMemory	src/core/world.rs	verified	Rust-owned World state replaces the custom 
 Effect	src/effect.rs	verified	Effect object initialization and fixed-slot storage
 PbgArchiveEntry	src/archive.rs	verified	Archive entry ownership and layout
 PlayerBombWorkItem	src/bomb.rs	verified	Bomb work-item state initialization
-GuiMsgVm	src/core/msg.rs	verified	Dialogue VM state initialization
-BulletTypeSprites	src/formats/sht.rs;src/bullet.rs	verified	Bullet sprite selection table initialization
-IPbgFile	src/archive.rs;src/formats/reader.rs	verified	PBG file interface folded into tested archive/reader abstractions
+GuiMsgVm	src/gui/msg.rs	verified	Dialogue VM state initialization
+BulletTypeSprites	src/playershot.rs;src/bullet.rs	verified	Bullet sprite selection table initialization
+IPbgFile	src/archive.rs;src/file.rs	verified	PBG file interface folded into tested archive/reader abstractions
 PlayerShot	src/playershot.rs	verified	Player shot state initialization
 PlayerOptionState	src/player.rs;src/playershot.rs	verified	Player option state initialization
 BackgroundCamera	src/core/camera.rs;src/stage.rs	verified	Stage/background camera state initialization
 PlayerBombState	src/bomb.rs	verified	Player bomb state initialization
 Laser	src/bullet.rs	verified	Laser state initialization
 EnemyEclContext	src/enemyscript.rs;src/enemy.rs	verified	Enemy ECL context initialization
-Catk	src/formats/scoredat.rs	verified	Spell-card attempt record and WasAttemptedWithShot behavior
+Catk	src/scoredat.rs	verified	Spell-card attempt record and WasAttemptedWithShot behavior
 PlayerCollisionRegion	src/player.rs	verified	Player collision-region reset/deactivation
-BulletSpawnDescriptor	src/bullet.rs;src/formats/ecl.rs	verified	Bullet spawn descriptor initialization
+BulletSpawnDescriptor	src/bullet.rs;src/enemyscript.rs	verified	Bullet spawn descriptor initialization
 DummyMidiTimer	src/midi.rs;src/dsutil.rs	verified	Output-clock sequencer covers the fallback timer path; covered by midi/audio tests
-PlstPlayCounts	src/formats/scoredat.rs	verified	Play-count increment helper
+PlstPlayCounts	src/scoredat.rs	verified	Play-count increment helper
 EclTimelineState	src/enemy.rs;src/enemyscript.rs	verified	Enemy timeline state initialization
 AsciiManagerPopup	src/ascii.rs	verified	ASCII popup state initialization
 BulletExState	src/bullet.rs	verified	Bullet extra-state initialization
 EnemyTrailSample	src/enemy.rs	verified	Enemy trail sample initialization
-ScoreListNode	src/resultscreen.rs;src/formats/scoredat.rs	verified	Score-list node initialization and result linking
+ScoreListNode	src/resultscreen.rs;src/scoredat.rs	verified	Score-list node initialization and result linking
 GuiFormattedText	src/gui.rs	verified	Formatted HUD text/popup state
 TrackDescriptor	src/midi.rs	verified	MIDI track descriptor initialization
 AsciiManagerString	src/ascii.rs	verified	ASCII string queue entry initialization

@@ -588,7 +588,7 @@ fn check_name_entry(outputs: &Outputs, title_rgb: &[u8]) -> Result<(), String> {
     check_screen("name_entry_live_flow", &full_rgb, title_rgb, 15.0, 100, 0.0)?;
     let bytes = std::fs::read(sandbox.join("score.dat"))
         .map_err(|e| format!("name_entry_live_flow: read score.dat: {e}"))?;
-    let scores = th08::formats::scoredat::ScoreDat::parse(&bytes, None)
+    let scores = th08::scoredat::ScoreDat::parse(&bytes, None)
         .map_err(|e| format!("name_entry_live_flow: parse score.dat: {e}"))?;
     let Some(entry) = scores.hscr.iter().find(|h| h.name() == "ABCDEFGH") else {
         return Err("name_entry_live_flow: named high-score entry missing from score.dat".to_owned());
@@ -638,7 +638,7 @@ fn check_replay_flow(outputs: &Outputs, title_rgb: &[u8]) -> Result<(), String> 
     let path = sandbox.join("replay/th8_01.rpy");
     let bytes = std::fs::read(&path)
         .map_err(|e| format!("replay_record_and_save: read {}: {e}", path.display()))?;
-    let replay = th08::formats::replay::Replay::parse(&bytes, None)
+    let replay = th08::replay::Replay::parse(&bytes, None)
         .map_err(|e| format!("replay_record_and_save: parse replay: {e}"))?;
     let Some(record) = replay.stages[0].as_ref() else {
         return Err("replay_record_and_save: stage 1 record missing".to_owned());

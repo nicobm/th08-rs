@@ -1692,8 +1692,8 @@ mod tests {
     fn description_x() {
         // 12 §2.2: trunc(256 − len·15/4) over Shift-JIS bytes.
         assert_eq!(centred_x(b"abcd"), 241.0);
-        assert_eq!(centred_x(&crate::formats::sjis::encode("あいう")), 233.0);
-        assert_eq!(centred_x(&crate::formats::sjis::encode("ｱ")), 252.0);
+        assert_eq!(centred_x(&crate::textsurface::encode("あいう")), 233.0);
+        assert_eq!(centred_x(&crate::textsurface::encode("ｱ")), 252.0);
         assert_eq!(centred_x(b""), 256.0);
     }
 

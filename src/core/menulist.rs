@@ -13,7 +13,7 @@ use crate::core::sound;
 use crate::core::text::{FmtArg, Text as Txt};
 use crate::core::types::{D3dColor, lo8};
 use crate::core::world::World;
-use crate::formats::sjis::SjisString;
+use crate::textsurface::SjisString;
 
 // resulttext.anm ANM slot (00 §3.2 loader thread); text.anm slot 0 (info strips).
 pub const RT_SLOT: usize = 22;
@@ -1365,7 +1365,7 @@ mod tests {
 
     // Text commands carry Shift-JIS; every port literal must round-trip so the raster sees the same characters.
     fn round_trips(s: &str) {
-        assert_eq!(crate::formats::sjis::encode(s).decode(), s);
+        assert_eq!(crate::textsurface::encode(s).decode(), s);
     }
 
     #[test]
@@ -1377,7 +1377,7 @@ mod tests {
             FmtArg::Text(Txt::new_str(&fullwidth_digits(12))),
             FmtArg::Text(name.clone()),
         ]);
-        let mut want = crate::formats::sjis::encode("Ｎｏ．０１２　　");
+        let mut want = crate::textsurface::encode("Ｎｏ．０１２　　");
         want.push_bytes(&name.raw);
         assert_eq!(t.raw, want);
         let t = Builtin::SpOwnerLine.fmt(&[
@@ -1385,7 +1385,7 @@ mod tests {
             FmtArg::Text(Builtin::SpDiff(5).txt()),
             FmtArg::Text(Builtin::SpLast.txt()),
         ]);
-        let mut want = crate::formats::sjis::encode("使用者  ");
+        let mut want = crate::textsurface::encode("使用者  ");
         want.push_bytes(&name.raw);
         want.push_str("　　極意（ラストワード） Last");
         assert_eq!(t.raw, want);

@@ -14,7 +14,8 @@ use crate::core::player::Player;
 use crate::core::task::{self, Chain, Ret, Task};
 use crate::core::types::{EnemyIdx, lo8};
 use anyhow::Result;
-use crate::formats::ecl::{self, Ecl};
+use crate::enemyscript as ecl;
+use crate::enemyscript::Ecl;
 
 pub const CALC_PRIO: u16 = 11;
 // Draw prio 8 → layers 0–1, prio 11 → layers 2–3.
@@ -3660,32 +3661,32 @@ mod tests {
             anm.insert(
                 ANM_ENEMY,
                 "enemy.anm",
-                crate::formats::anm::parse(&ar.read("enemy.anm").unwrap()).unwrap(),
+                crate::spritedraw::parse(&ar.read("enemy.anm").unwrap()).unwrap(),
                 |_| crate::core::drawlist::TexId(0),
             );
             anm.insert(
                 ANM_STAGE,
                 &enm,
-                crate::formats::anm::parse(&ar.read(&enm).unwrap()).unwrap(),
+                crate::spritedraw::parse(&ar.read(&enm).unwrap()).unwrap(),
                 |_| crate::core::drawlist::TexId(0),
             );
             anm.insert(
                 crate::core::bullet::ANM_SLOT,
                 "etama.anm",
-                crate::formats::anm::parse(&ar.read("etama.anm").unwrap()).unwrap(),
+                crate::spritedraw::parse(&ar.read("etama.anm").unwrap()).unwrap(),
                 |_| crate::core::drawlist::TexId(0),
             );
-            let (pa, a, sa) = crate::formats::sht::files(shot);
+            let (pa, a, sa) = crate::playershot::files(shot);
             anm.insert(
                 crate::core::player::ANM_SLOT,
                 &pa,
-                crate::formats::anm::parse(&ar.read(&pa).unwrap()).unwrap(),
+                crate::spritedraw::parse(&ar.read(&pa).unwrap()).unwrap(),
                 |_| crate::core::drawlist::TexId(0),
             );
             let mut player = crate::core::player::Player::default();
             {
-                let human = crate::formats::sht::parse(&ar.read(&a).unwrap()).unwrap();
-                let youkai = crate::formats::sht::parse(&ar.read(&sa).unwrap()).unwrap();
+                let human = crate::playershot::parse(&ar.read(&a).unwrap()).unwrap();
+                let youkai = crate::playershot::parse(&ar.read(&sa).unwrap()).unwrap();
                 player.load(&mut anm, &mut ts.rng, human, youkai, shot, 0);
                 player.stats.power = 128.0;
             }
@@ -3774,19 +3775,19 @@ mod tests {
                 anm.insert(
                     ANM_ENEMY,
                     "enemy.anm",
-                    crate::formats::anm::parse(&ar.read("enemy.anm").unwrap()).unwrap(),
+                    crate::spritedraw::parse(&ar.read("enemy.anm").unwrap()).unwrap(),
                     |_| crate::core::drawlist::TexId(0),
                 );
                 anm.insert(
                     ANM_STAGE,
                     &enm,
-                    crate::formats::anm::parse(&ar.read(&enm).unwrap()).unwrap(),
+                    crate::spritedraw::parse(&ar.read(&enm).unwrap()).unwrap(),
                     |_| crate::core::drawlist::TexId(0),
                 );
                 anm.insert(
                     crate::core::bullet::ANM_SLOT,
                     "etama.anm",
-                    crate::formats::anm::parse(&ar.read("etama.anm").unwrap()).unwrap(),
+                    crate::spritedraw::parse(&ar.read("etama.anm").unwrap()).unwrap(),
                     |_| crate::core::drawlist::TexId(0),
                 );
                 ts.bullets = Some(Box::new(crate::core::bullet::BulletManager::new(
@@ -3902,7 +3903,7 @@ mod laser_tests {
                 anm.insert(
                     slot,
                     name,
-                    crate::formats::anm::parse(&ar.read(name).unwrap()).unwrap(),
+                    crate::spritedraw::parse(&ar.read(name).unwrap()).unwrap(),
                     |_| crate::core::drawlist::TexId(0),
                 );
             }

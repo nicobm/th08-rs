@@ -30,7 +30,7 @@ formats ─► out ─┬──────────────► render �
 | `src/audio` | `Audio`: executes the core's `SoundCmd`s on pure-Rust `oxisound-core` + `oxisound-pulse`; WAV BGM from `thbgm.dat`, MIDI sequencer and synth | game state |
 | `src/replay_runner` | sessions and demos played on `core` alone (`ReplayHost`, no render / audio), per-row trace hashes | — |
 | `tools/lib` | trace, draw-log and comparison helpers behind the tool binaries | — |
-| app modules in `src/` | winit window and event loop (`src/platform/app.rs`), direct startup & rootless installer, settings, `Host` implementation, data sources, pacer and input | logic |
+| app modules in `src/` | winit window and event loop (`src/unsorted4418c0.rs`), direct startup & rootless installer, settings, `Host` implementation, data sources, pacer and input | logic |
 | `src/bin/`, `tools/bin/` | `th08` plus the 9 replay, viewer and comparison tools (see [`tools/README.md`](../tools/README.md)) | — |
 | `tools/testkit.rs` | test support: tests that need game data or a GPU print `skipped: <test>: <why>`, or fail under `TH08_REQUIRE_DATA=1` | everything else |
 
@@ -62,7 +62,7 @@ original.
   directory. Player configuration is the original `th08.cfg` from the in-game Options; the CLI exposes only
   `--assets`, `install`, `verify` and `--help`. The core gets only `CoreConfig`.
 - **Renderer**: the core owns the renderer as `Ctx.renderer: Box<dyn Renderer>` (handed in through `Io`); the app
-  gets its `Gfx` back by a downcast (`gfx(&mut ctx)` in `src/platform/app.rs`) for resize, surface-loss recovery and captures.
+  gets its `Gfx` back by a downcast (`gfx(&mut ctx)` in `src/unsorted4418c0.rs`) for resize, surface-loss recovery and captures.
 - **Saves**: `score.dat`, `th08.cfg` and `replay/` go through `Host` and live in the resolved game data directory
   (`~/.local/share/th08-rs/` for an installed game), matching th06-rs/th07-rs; saves are never written into an
   unrelated folder.

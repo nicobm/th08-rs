@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::formats::sjis::SjisString;
+use crate::textsurface::SjisString;
 
 // The original renders at 640×480 (05 §12.4); the window is a scaled copy.
 pub const SCREEN_W: f32 = 640.0;
@@ -668,7 +668,7 @@ impl Recorder {
     // Standalone .jpg / .png images (03 §1): size from the header, pixels decoded by the renderer; `name` is the
     // draw-log label.
     pub fn load_image(&mut self, name: &str, bytes: &[u8]) -> anyhow::Result<TexId> {
-        let (w, h) = crate::formats::img::dims(bytes)?;
+        let (w, h) = crate::spritedraw::dims(bytes)?;
         let id = self.table.alloc(TexEntry {
             width: w,
             height: h,

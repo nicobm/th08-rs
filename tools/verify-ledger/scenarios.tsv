@@ -1,11 +1,11 @@
 scenario	kind	evidence	notes
 config_load_and_validation	headless	test:src/core/config.rs::load_rules	Config defaults, validation and persisted BGM/volume curves
 single_instance_guard	headless	test:src/single_instance.rs::second_instance_is_rejected_and_released_on_drop	XDG runtime lock rejects a second launch and releases on drop
-snapshot_bmp_encoding	headless	test:src/platform/app.rs::snapshot_bmp_encoding_and_names	In-game BMP snapshot encoding and file naming
+snapshot_bmp_encoding	headless	test:src/unsorted4418c0.rs::snapshot_bmp_encoding_and_names	In-game BMP snapshot encoding and file naming
 headless_fast_frame_pacing	headless	test:src/pacer.rs::fast_frames_never_wait	TH08_FAST_FRAMES advances logical frames without wall-clock waits
 headless_offscreen_capture	headless	test:src/render/gfx.rs::fast_frames_skip_present_and_keep_capture	Fast-frame Present skips swapchain rendering while captures still render offscreen
 pbg_archive_and_lzss	headless	test:src/archive.rs::lzss_and_cipher_round_trip	Archive/LZSS/cipher round-trip without game assets
-score_dat_ranking_and_attempts	headless	test:src/formats/scoredat.rs::stamp_and_attempt	Score attempt/capture records and ranking updates
+score_dat_ranking_and_attempts	headless	test:src/scoredat.rs::stamp_and_attempt	Score attempt/capture records and ranking updates
 replay_runtime_save_load	headless	test:src/replay.rs::save_parses_back	Replay serialization/parse and runtime state restoration
 anm_vm_execution	headless	test:src/spriteengine.rs::timing_interp_and_interrupts	ANM timers, interpolation, interrupts and VM execution
 ecl_vm_execution	headless	test:src/enemyscript.rs::hermite_eval_order	ECL interpolation/animation VM arithmetic
@@ -14,7 +14,7 @@ player_collision_and_damage	headless	test:src/player.rs::collisions	Player hitbo
 player_deathbomb_and_respawn	headless	test:src/player.rs::deathbomb_window_and_death	Deathbomb window, death and respawn transitions
 item_spawn_and_collection	headless	test:src/item.rs::collected_item_occupied_during_cancel	Item collection and pickup occupancy rules
 rng_determinism	headless	test:src/rng.rs::sequence	Deterministic TH08 RNG sequence and ranges
-dialogue_vm_lifecycle	headless	test:src/core/msg.rs::op10_halt_stalls_forever	Dialogue interpreter opcode lifecycle and halt behavior
+dialogue_vm_lifecycle	headless	test:src/gui/msg.rs::op10_halt_stalls_forever	Dialogue interpreter opcode lifecycle and halt behavior
 music_room_parser_and_cursor	headless	test:src/musicscreen.rs::cursor_window	Music-room parser/cursor window and selection behavior
 result_ranking_and_name_entry	headless	test:src/resultscreen.rs::ranking_stage_map	Result ranking screen mapping and state transitions
 ending_fades	headless	test:src/ending.rs::fades	Ending fade timing and ramp behavior
@@ -23,7 +23,7 @@ spellcard_practice_guard	headless	test:src/enemyscript.rs::spell_practice_guard	
 game_flow_routing	headless	test:src/gamemanager.rs::routing	Game-manager scene routing and stage flow setup
 audio_wav_mixing	headless	test:src/dsutil.rs::wav_pause_and_fade	WAV/BGM pause, fade and pure-Rust mixer behavior
 midi_sequencer_timing	headless	test:src/midi.rs::timing_tempo_and_loop	SMF timing, looping and sequencer fade behavior
-text_rasterization	headless	test:src/render/text.rs::gradient_rows	Glyph/text rasterization triangle and gradient path
+text_rasterization	headless	test:src/textsurface.rs::gradient_rows	Glyph/text rasterization triangle and gradient path
 title_screen	live-assets	example:tools/verify_gameplay.rs::title	Title frame renders on Wayland/Vulkan with real assets
 difficulty_select	live-assets	example:tools/verify_gameplay.rs::difficulty	Enter from title to difficulty select with scripted input
 stage1_from_menu	live-assets	example:tools/verify_gameplay.rs::stage1_menu	Full menu path into stage 1 gameplay

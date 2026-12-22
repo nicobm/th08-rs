@@ -11,7 +11,7 @@ use crate::core::player::Player;
 use crate::core::replay::ReplayState;
 use crate::core::stage::Stage;
 use crate::core::world::World;
-use crate::formats::stdfile::{Record, Std};
+use crate::stage::{Record, Std};
 
 // A `World` run without a `Ctx` (no chain: `frame` calls the subsystems in chain order) plus the test's counters.
 #[derive(Clone)]
@@ -388,7 +388,7 @@ fn ins(time: i32, op: i16, args: &[i32]) -> Vec<u8> {
 // A stage ECL with one timeline of five `spawn_randx` (op 2, an RNG draw each) and one enemy sub: a random
 // move (op 67, RNG), a write into the file itself (op 6 to a raw destination: the clone copies the shared file),
 // an aimed two-row ring (op 98), a stage section request (op 147), then a jump back to time 0 (op 4).
-fn ecl() -> crate::formats::ecl::Ecl {
+fn ecl() -> crate::enemyscript::Ecl {
     let f = |x: f32| x.to_bits().cast_signed();
     let mut data = vec![0u8; 0x48];
     let sub = data.len();
@@ -423,7 +423,7 @@ fn ecl() -> crate::formats::ecl::Ecl {
     }
     data.extend((-1i32).to_le_bytes());
     data.extend([0u8; 4]);
-    crate::formats::ecl::Ecl {
+    crate::enemyscript::Ecl {
         data,
         subs: vec![sub],
         timelines: vec![tl],

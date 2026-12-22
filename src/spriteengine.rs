@@ -8,7 +8,7 @@
 
 use crate::core::anmmgr::AnmManager;
 use crate::core::types::D3dColor;
-use crate::formats::anm::{
+use crate::spritedraw::{
     AnmOff, Arg, Arith, Cmp, FlowOp, Ins, InterpOp, MathFn, Op, SpriteOp, VarOp, signature,
 };
 
@@ -1269,18 +1269,18 @@ mod tests {
     fn vm_with(script: Vec<u8>) -> (AnmManager, AnmVm) {
         let mut rng = crate::core::rng::Rng::default();
         let mut anm = AnmManager::default();
-        let chunk = crate::formats::anm::Chunk {
+        let chunk = crate::spritedraw::Chunk {
             name: "t".into(),
             width: 256,
             height: 256,
-            sprites: vec![crate::formats::anm::Sprite {
+            sprites: vec![crate::spritedraw::Sprite {
                 id: 0,
                 x: 0.0,
                 y: 0.0,
                 w: 32.0,
                 h: 16.0,
             }],
-            scripts: vec![crate::formats::anm::Script {
+            scripts: vec![crate::spritedraw::Script {
                 id: 0,
                 data: script,
             }],
@@ -1384,7 +1384,7 @@ mod tests {
         let mut seen = std::collections::BTreeSet::new();
         let mut scripts = 0;
         for n in ar.names().iter().filter(|n| n.ends_with(".anm")) {
-            let chunks = crate::formats::anm::parse(&ar.read(n).unwrap()).unwrap();
+            let chunks = crate::spritedraw::parse(&ar.read(n).unwrap()).unwrap();
             for c in &chunks {
                 for s in &c.scripts {
                     scripts += 1;

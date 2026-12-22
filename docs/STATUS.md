@@ -20,7 +20,7 @@
 ## Known differences from the original
 
 - Dialogue and spell-card text uses a system Japanese font: the original's GDI MS Gothic pixels cannot be
-  reproduced (a `SPEC-GAP` in `src/render/text.rs`; the other two, `src/enemyscript.rs` native 27 and
+  reproduced (a `SPEC-GAP` in `src/textsurface.rs`; the other two, `src/enemyscript.rs` native 27 and
   `src/enemy.rs`, are spec wording questions; every session and replay matches).
 - Draw-log-only differences that are invisible on screen and accepted ([PARITY_POLICY.md](PARITY_POLICY.md)):
   sub-pixel float rounding of orbit stars, particles and glyph snapping; the frame on which a loader finishes; the

@@ -1848,7 +1848,7 @@ mod tests {
 
     // Text commands carry Shift-JIS; every port literal must round-trip so the raster sees the same characters.
     fn round_trips(s: &str) {
-        assert_eq!(crate::formats::sjis::encode(s).decode(), s);
+        assert_eq!(crate::textsurface::encode(s).decode(), s);
     }
 
     #[test]

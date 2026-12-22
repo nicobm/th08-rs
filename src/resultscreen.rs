@@ -22,7 +22,7 @@ use crate::core::task::{Chain, Ret};
 use crate::core::text::{FmtArg, Text as Txt};
 use crate::core::types::{D3dColor, SceneId, lo8};
 use crate::core::world::World;
-use crate::formats::sjis::SjisString;
+use crate::textsurface::SjisString;
 
 // Result_Calc 0x4584B0 at prio 16, Result_Draw 0x4586B4 at prio 18.
 pub const CALC_PRIO: u16 = 16;
@@ -1842,7 +1842,7 @@ mod tests {
 
     // Text commands carry Shift-JIS; every port literal must round-trip so the raster sees the same characters.
     fn round_trips(s: &str) {
-        assert_eq!(crate::formats::sjis::encode(s).decode(), s);
+        assert_eq!(crate::textsurface::encode(s).decode(), s);
     }
 
     #[test]

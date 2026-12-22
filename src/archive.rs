@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use crate::formats::reader::{Reader, Truncated, u32_at};
+use crate::file::{Reader, Truncated, u32_at};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ArchiveError {
@@ -519,7 +519,7 @@ mod tests {
     // Reading and rebuilding real th08.dat entries (one per edz type in use): stored bytes and payloads survive.
     #[test]
     fn rebuild_real_files() {
-        let Some(ar) = crate::formats::testdata::archive() else {
+        let Some(ar) = crate::core::testdata::archive() else {
             return;
         };
         let names = [

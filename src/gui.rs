@@ -13,11 +13,14 @@ use crate::core::drawlist::{Recorder, TexId, TextCmd};
 use crate::core::enemy::EnemyManager;
 use crate::core::game::Ctx;
 use crate::core::gamemgr::{self, Game};
-use crate::core::msg::{self, Dialogue, Event};
 use crate::core::player::{Player, Popup, Stats};
 use crate::core::task::{self, Chain, Ret, Task};
 use crate::core::types::lo8;
 use crate::core::world::World;
+
+pub mod msg;
+
+use self::msg::{Dialogue, Event};
 use anyhow::Result;
 
 // Hud_Calc 0x4338CA prio 15, Hud_Draw 0x433927 prio 17; ANM slots front 10, loadingNN 12, stgNtxt 13, times 14 (12 §5.1).
@@ -423,7 +426,7 @@ impl Hud {
                 }]
             ),
         )?;
-        let team = crate::formats::sht::team(shot);
+        let team = crate::playershot::team(shot);
         let variant = match shot {
             0..=3 => "",
             s if s % 2 == 0 => "h",
@@ -1523,7 +1526,7 @@ fn replay_route(g: &crate::core::gamemgr::Game) -> Option<u8> {
     if g.replay() {
         g.rpy
             .as_ref()
-            .map(crate::formats::replay::Replay::clear_status)
+            .map(crate::replay::Replay::clear_status)
     } else {
         None
     }

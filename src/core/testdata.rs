@@ -16,7 +16,7 @@ mod imp {
     use crate::core::assets::{BoxFuture, DataSource, Source};
     use crate::core::game::{AudioOut, Ctx, Io};
     use std::path::PathBuf;
-    use crate::formats::archive::Archive;
+    use crate::archive::Archive;
 
     pub use crate::testkit::game_dir;
 
@@ -38,6 +38,24 @@ mod imp {
         let path = find(&game_dir()?, "th08.dat");
         let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         Some(Archive::from_bytes(bytes).expect("th08.dat"))
+    }
+
+    // Case-insensitive file lookup in the game directory.
+    pub fn game_file(name: &str) -> Option<Vec<u8>> {
+        let dir = game_dir()?;
+        let path = find(&dir, name);
+        std::fs::read(path).ok()
+    }
+
+    // Counting byte source standing in for the game RNG.
+    pub struct Counter(pub u8, pub usize);
+
+    impl crate::file::ByteSource for Counter {
+        fn next_byte(&mut self) -> u8 {
+            self.1 += 1;
+            self.0 = self.0.wrapping_mul(17).wrapping_add(5);
+            self.0
+        }
     }
 
     // Loose files of the game directory.

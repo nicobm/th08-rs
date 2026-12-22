@@ -59,20 +59,20 @@ assets extracted from the local archive (`th08.dat` SHA-256
   `src/render/scene_draw.rs`, `src/render/scene_gpu.rs`, `tools/bin/portmenushot.rs`, `tools/bin/pack-check.rs`,
   `tools/lib/packcheck.rs` are deleted). The translation-key scaffolding is also gone: there is no
   `TextRef`/`TextSite`/`Align` metadata, `thcrap` string-loc IDs, language setting or translation table; display
-  text is only the original Shift-JIS payload plus printf formatting in `src/out/text.rs` and `src/out/builtin.rs`.
+  text is only the original Shift-JIS payload plus printf formatting in `src/textsurface.rs` and `src/out/builtin.rs`.
   The port-only repacked game-data formats (`th08.pak` / `thbgm.pak`, Ogg Vorbis BGM, `repack` tool, `ruzstd`,
   `lewton`, `zstd`) were removed as well; only the original `th08.dat` / `thbgm.dat` are read.
   Remaining non-Linux/web leftovers were removed too: the mobile `ApplicationHandler::suspended`/surface-generation
-  path in `src/platform/app.rs`, `AudioState`/pause-resume audio lifecycle, `Pacer::suspend`/`resume`, `Gfx::detach`/`attach`,
+  path in `src/unsorted4418c0.rs`, `AudioState`/pause-resume audio lifecycle, `Pacer::suspend`/`resume`, `Gfx::detach`/`attach`,
   `Limits::downlevel_webgl2_defaults()`, `InstanceDescriptor::with_env()`/`WGPU_*` overrides, the
   `.playwright-mcp`/`__pycache__` ignore entries and the historical `docs/research/` note. The renderer uses
   `Limits::downlevel_defaults()` and an explicit Vulkan backend.
   Port-only display and pacing extras were removed as well: the window-blit colour matrices (protan/deutan/tritan,
   high contrast), gamma, sharp-bilinear filter, integer-scaling option and auto render-scale mode in
   `src/render/gfx.rs` (the window blit is the plain linear upscale again); the render-scale override (`render_scale`,
-  `SHADER_HI`, resampled targets/text and the `hirescmp` tool) in `src/render/gfx.rs`, `src/render/text.rs` and
+  `SHADER_HI`, resampled targets/text and the `hirescmp` tool) in `src/render/gfx.rs`, `src/textsurface.rs` and
   `tools/bin/hirescmp.rs`; the below-60 Hz logic catch-up, rAF
-  tolerances, `TH08_PRESENT_HZ` simulation and display-refresh polling in `src/pacer.rs`/`src/platform/app.rs` (the pacer is
+  tolerances, `TH08_PRESENT_HZ` simulation and display-refresh polling in `src/pacer.rs`/`src/unsorted4418c0.rs` (the pacer is
   the original drop-late 60 Hz `Frame_Run` again); and the `TH08_DEVICE_LOSS` Present hook. `src/core/content.rs`
   keeps only the real `th08.dat` archive path.
   There is no `port.cfg`, no settings/cheat/remap CLI, and no port-specific key-remap configuration file; keyboard
@@ -173,8 +173,8 @@ assets extracted from the local archive (`th08.dat` SHA-256
 - **Verdict:** **Compiles, offline tests pass, runtime stream initializes and streams BGM; acoustic quality not verified** (Section 5).
 
 ### Claim 3.3: `Settings.font` propagation and `TH08_FONT` preservation
-- **Verification:** `src/core/game.rs` calls `Renderer::set_font(ctx.core.font)`; `Gfx::set_font` stores the font
-  override and resets the text raster cache; `src/render/text.rs::Raster::new` resolves it via
+- **Verification:** `src/app.rs` calls `Renderer::set_font(ctx.core.font)`; `Gfx::set_font` stores the font
+  override and resets the text raster cache; `src/textsurface.rs::Raster::new` resolves it via
   `system_font` before the system path list, and `TH08_FONT` remains supported by `system_font` itself. Verified by
   `render::text::tests::triangle_impulse` / `gradient_rows` and `render::text::font_tests::system_font_read_once`
   (the latter confirms the system font lookup; `Renderer::set_font` propagation is covered by code inspection and the

@@ -623,7 +623,7 @@ fn exec_quote(value: &str) -> String {
 }
 
 pub fn desktop_entry(paths: &InstallPaths) -> String {
-    let title = crate::platform::app::WINDOW_TITLE;
+    let title = crate::unsorted4418c0::WINDOW_TITLE;
     let exec = exec_quote(&paths.bin_path.to_string_lossy());
     format!(
         "[Desktop Entry]\nType=Application\nName={title}\nComment=Pure-Rust Wayland/Vulkan port of {title}\nExec={exec}\nPath={}\nIcon=th08-rs\nStartupWMClass=th08\nTerminal=false\nCategories=Game;ArcadeGame;\n",
@@ -801,7 +801,7 @@ pub fn print_cli_help() {
            th08 verify <DIR_OR_ZIP>           Verify assets without writing anything\n\
            th08 --version                     Show version and build commit\n\
            th08 --help                        Show this help message",
-        crate::platform::app::WINDOW_TITLE
+        crate::unsorted4418c0::WINDOW_TITLE
     );
 }
 
@@ -838,7 +838,7 @@ pub fn print_missing_assets_help() {
          3. Or run directly from an extracted folder without installing:\n\
               th08 --assets /path/to/touhou8_folder\n\
               TH08_ASSETS_DIR=/path/to/touhou8_folder th08",
-        crate::platform::app::WINDOW_TITLE
+        crate::unsorted4418c0::WINDOW_TITLE
     );
 }
 
@@ -1059,10 +1059,10 @@ mod tests {
         );
         let desktop = desktop_entry(&paths);
         assert!(desktop.contains("Type=Application\n"));
-        assert!(desktop.contains(&format!("Name={}\n", crate::platform::app::WINDOW_TITLE)));
+        assert!(desktop.contains(&format!("Name={}\n", crate::unsorted4418c0::WINDOW_TITLE)));
         assert!(desktop.contains(&format!(
             "Comment=Pure-Rust Wayland/Vulkan port of {}\n",
-            crate::platform::app::WINDOW_TITLE
+            crate::unsorted4418c0::WINDOW_TITLE
         )));
         assert!(desktop.contains(&format!(
             "Exec={}\n",

@@ -7,7 +7,7 @@ use crate::core::enemy::{
     A_MODE_REACT, A_NO_PUSH, A_SHOT_HIT, A_YOUKAI, B_CANNOT_DIE, B_STAGE_ANM, MAX_ENEMIES, Thread,
 };
 use crate::core::types::EnemyIdx;
-use crate::formats::ecl::{Arg, EnemyOp, SpawnKind};
+use crate::enemyscript::{Arg, EnemyOp, SpawnKind};
 
 // Effect VM colour2 flag (bit 17) := `on` (ops 80/81, aura).
 fn set_color2(vm: &mut AnmVm, on: bool) {

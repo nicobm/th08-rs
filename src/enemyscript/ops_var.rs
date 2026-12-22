@@ -5,7 +5,7 @@ use crate::core::anmvm::{self, wrap_add};
 use crate::core::enemy::{Interp, Thread};
 use crate::core::fmath;
 use std::f32::consts::PI;
-use crate::formats::ecl::{Arg, Arith, Dst, Ins, VarOp};
+use crate::enemyscript::{Arg, Arith, Dst, Ins, VarOp};
 
 // Op 86 getter cases that never touch the enemy (07 §7 op 86, getter 0x41F420).
 fn is_global_id(id: i32) -> bool {

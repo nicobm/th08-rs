@@ -3,7 +3,7 @@
 use super::{Exec, Flow, at, at_mut};
 use crate::core::enemy::{A_NO_PUSH, Thread, V_ARGI};
 use std::cmp::Ordering::{Equal, Greater, Less};
-use crate::formats::ecl::{Arg, Cmp, FlowOp, Ins};
+use crate::enemyscript::{Arg, Cmp, FlowOp, Ins};
 
 impl Exec<'_> {
     pub(super) fn op_flow(&mut self, t: &mut Thread, ins: &Ins, op: FlowOp) -> Flow {

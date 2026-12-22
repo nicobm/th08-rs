@@ -199,7 +199,7 @@ pub enum ShotType {
 }
 
 impl ShotType {
-    // Team 0–3 of a shot type, as `crate::formats::sht::team`.
+    // Team 0–3 of a shot type, as `crate::playershot::team`.
     pub const fn team(self) -> u8 {
         let s = self as u8;
         if s < 4 { s } else { (s - 4) / 2 }
@@ -275,7 +275,7 @@ mod tests {
         for v in 0..12u8 {
             let s = ShotType::try_from(v).unwrap();
             assert_eq!(s as u8, v);
-            assert_eq!(s.team(), crate::formats::sht::team(v));
+            assert_eq!(s.team(), crate::playershot::team(v));
             assert_eq!(s.is_solo_human(), v >= 4 && v.is_multiple_of(2));
             assert_eq!(s.is_solo_youkai(), v >= 4 && v % 2 == 1);
         }

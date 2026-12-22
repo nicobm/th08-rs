@@ -26,7 +26,7 @@ pub(crate) mod emit;
 pub use crate::ending;
 pub use crate::enemy;
 pub mod fmath;
-pub mod game;
+pub use crate::app as game;
 pub use crate::gamemanager as gamemgr;
 pub use crate::spellcard as gui;
 pub mod host;
@@ -35,7 +35,7 @@ pub use crate::unsorted as input;
 pub use crate::item;
 pub use crate::mainmenu as menu;
 pub mod menulist;
-pub mod msg;
+pub use crate::gui::msg;
 pub use crate::musicscreen as musicroom;
 pub use crate::player;
 pub use crate::playershot as pshot;
@@ -43,7 +43,7 @@ pub use crate::replay;
 pub use crate::resultscreen as result;
 // Migrated to the Cirno-Labs `src/rng.cpp` unit in `src/rng.rs`; keep the legacy path as a re-export.
 pub use crate::rng;
-pub mod scoredat;
+pub use crate::scoredat;
 pub use crate::sound;
 pub use crate::stage;
 pub use crate::unsorted445453 as supervisor;
@@ -54,6 +54,7 @@ pub mod types;
 pub mod utils;
 pub mod world;
 
-pub use crate::out::{builtin, drawfmt, drawlist, text};
+pub use crate::out::{builtin, drawfmt, drawlist};
+pub use crate::textsurface as text;
 #[cfg(test)]
 pub(crate) mod worldclone;

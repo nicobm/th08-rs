@@ -82,7 +82,7 @@ impl Rng {
 }
 
 // The savers' random bytes are Rng::GetRandomU16InRange(256) draws (15 §2.1, §3.6).
-impl crate::formats::ByteSource for Rng {
+impl crate::file::ByteSource for Rng {
     fn next_byte(&mut self) -> u8 {
         self.get_random_u16_in_range(256) as u8
     }

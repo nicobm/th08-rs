@@ -362,11 +362,11 @@ mod tests {
     #[test]
     fn saved_tint_equals_global_tint() {
         let mut anm = AnmManager::default();
-        let chunk = crate::formats::anm::Chunk {
+        let chunk = crate::spritedraw::Chunk {
             name: "t".into(),
             width: 256,
             height: 256,
-            sprites: vec![crate::formats::anm::Sprite {
+            sprites: vec![crate::spritedraw::Sprite {
                 id: 0,
                 x: 0.0,
                 y: 0.0,

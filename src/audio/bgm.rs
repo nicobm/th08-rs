@@ -4,7 +4,7 @@ use anyhow::Result;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 use crate::core::assets::Source;
-use crate::formats::thbgm::Track;
+use crate::sound::Track;
 
 // One stereo frame of thbgm.dat: s16 LE left, right (WAVEFORMATEX).
 pub type Frame = [i16; 2];

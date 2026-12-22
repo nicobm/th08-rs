@@ -3,7 +3,7 @@
 use super::{Exec, add3, at_mut};
 use crate::core::bullet::{BulletDesc, ExCmd};
 use crate::core::enemy::{A_MIRROR, A_STORE_FIRE, A_YOUKAI, Thread};
-use crate::formats::ecl::{BulletBlock, BulletOp, Ins};
+use crate::enemyscript::{BulletBlock, BulletOp, Ins};
 
 // Bullet block flag mode filters: fired only by a youkai- / human-mode enemy (flag A bit 11).
 const BLK_YOUKAI_ONLY: u32 = 0x8000;

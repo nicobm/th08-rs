@@ -4,4 +4,3 @@
 pub mod builtin;
 pub mod drawfmt;
 pub mod drawlist;
-pub mod text;

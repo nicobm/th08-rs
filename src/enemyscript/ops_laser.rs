@@ -5,7 +5,7 @@ use crate::core::anmvm::{self, wrap_add};
 use crate::core::bullet::{Laser, LaserDesc};
 use crate::core::enemy::{Thread, V_INT1};
 use crate::core::types::{LaserIdx, angle_from};
-use crate::formats::ecl::{Arg, Ins, LaserBlock, LaserOp};
+use crate::enemyscript::{Arg, Ins, LaserBlock, LaserOp};
 
 impl Exec<'_> {
     pub(super) fn op_laser(&mut self, t: &mut Thread, ins: &Ins, op: LaserOp) {

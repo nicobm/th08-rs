@@ -1,7 +1,7 @@
 //! Core content views: logic reads game data only through `LogicView`, presentation-only data through `PresentView`.
 
 use crate::core::assets::Source;
-use crate::formats::archive::{Archive, Result};
+use crate::archive::{Archive, Result};
 
 // The loaded th08.dat archive.
 pub struct Content {

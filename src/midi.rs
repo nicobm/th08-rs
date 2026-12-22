@@ -14,7 +14,7 @@ pub trait Out {
     fn sysex(&mut self, data: &[u8]);
 }
 
-pub use crate::formats::midi::{MidiError, Song, parse};
+
 
 // Track record (0x20 bytes at +0x138): +0 active, +4 next event time, +0xC running status, +0x14 read pointer (at
 // the next event's status byte, its delta already added to `next`), +0x18/+0x1C CC 2 copies of +0x14/+4.
@@ -454,6 +454,51 @@ pub fn load_soundfont(path: &std::path::Path) -> Result<Arc<rustysynth::SoundFon
     Ok(Arc::new(sf))
 }
 
+// Standard MIDI file container as `Midi_Open` 0x4442E0 reads it (02 §5); the sequencer is the game's (th08 midi.rs).
+
+#[derive(Debug, thiserror::Error)]
+pub enum MidiError {
+    #[error("not a MIDI file")]
+    NotMidi(#[source] midly::Error),
+    #[error("SMPTE timing is not used by th08")]
+    Smpte,
+    #[error(transparent)]
+    Track(midly::Error),
+    #[error("division 0")]
+    Division0,
+}
+
+// Midi_Open 0x4442E0: header fields and every `MTrk` body copied into its own buffer.
+#[derive(Clone, Debug)]
+pub struct Song {
+    pub format: u16,
+    pub division: u16,
+    pub tracks: Vec<Arc<[u8]>>,
+}
+
+pub fn parse(file: &[u8]) -> Result<Song, MidiError> {
+    let (header, tracks) = midly::parse(file).map_err(MidiError::NotMidi)?;
+    let midly::Timing::Metrical(division) = header.timing else {
+        return Err(MidiError::Smpte);
+    };
+    let format = match header.format {
+        midly::Format::SingleTrack => 0,
+        midly::Format::Parallel => 1,
+        midly::Format::Sequential => 2,
+    };
+    let tracks = tracks
+        .map(|t| t.map(|e| Arc::<[u8]>::from(e.unread())))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(MidiError::Track)?;
+    if division.as_int() == 0 {
+        return Err(MidiError::Division0);
+    }
+    Ok(Song {
+        format,
+        division: division.as_int(),
+        tracks,
+    })
+}
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
