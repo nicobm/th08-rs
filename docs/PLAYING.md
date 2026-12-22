@@ -9,10 +9,12 @@ Build the Linux x86-64 binary from source with Cargo (see [How to build](../READ
 rootless user installer:
 
 ```bash
-./target/release/th08 --version
 ./target/release/th08 verify "/path/to/TH08_folder_or_archive.zip"
 ./target/release/th08 install "/path/to/TH08_folder_or_archive.zip"
 ```
+
+Check the installed build with `th08 --version`; it prints the package version and embedded short git commit
+(with `-dirty` for locally modified sources).
 
 This installs the binary to `~/.local/bin/th08` (or `$XDG_BIN_HOME/th08`), the game archives and saves to
 `~/.local/share/th08-rs/` (or `$XDG_DATA_HOME/th08-rs/`), and the icon and `.desktop` entry under

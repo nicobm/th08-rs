@@ -42,7 +42,7 @@ fn main() -> ExitCode {
                 return ExitCode::SUCCESS;
             }
             "-V" | "--version" => {
-                println!("th08 {}", th08::startup::version_line());
+                println!("{}", th08::version::label());
                 return ExitCode::SUCCESS;
             }
             "verify" => {

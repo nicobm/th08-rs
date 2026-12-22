@@ -118,13 +118,13 @@ diagnostic; do not copy its output by hand into these tables.
 
 | Metric | Covered | Required | Coverage |
 | :--- | ---: | ---: | ---: |
-| Golden format / pipeline checks | 29 | 29 | 100.00% |
+| Golden format / pipeline checks | 30 | 30 | 100.00% |
 | Headless scenarios | 27 | 27 | 100.00% |
 | Live-asset scenarios | 28 | 28 | 100.00% |
 | All required scenarios | 55 | 55 | 100.00% |
 | Engineering guardrails | 3 | 3 | 100.00% |
 
-Detected Rust `#[test]` functions: 499.
+Detected Rust `#[test]` functions: 501.
 
 ### Engineering guardrails
 
@@ -169,6 +169,7 @@ Guardrails passing: 3 / 3 (100.00%).
 | JPEG image header | image | `test:src/formats/img.rs::jpeg_header` | covered | JPEG container header recognition |
 | Image asset decoding | image | `test:src/formats/img.rs::vanilla_images_match_decoder` | covered | Decodes shipped image assets and compares against expected pixels when TH08_DIR is set |
 | SHT sprite file parse | anm | `test:src/formats/sht.rs::all_sht_files` | covered | Parses shipped SHT sprite files when TH08_DIR is set |
+| CLI version identity | cli | `test:tools/cli.rs::version_reports_package_and_commit_without_assets` | covered | --version/-V report package version and embedded git commit without assets |
 
 ### Required scenario coverage
 

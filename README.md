@@ -39,13 +39,20 @@ th08
 
 `--release` is recommended for playable performance.
 
+Check the build identity:
+
+```bash
+th08 --version    # th08 0.2.1 (commit <short-hash>)
+```
+
+The release version is tracked in [`VERSION`](VERSION) and must match the `Cargo.toml` package version.
+
 ## Usage
 
 ### CLI
 
 ```bash
 th08
-th08 --version
 th08 --assets "/path/to/TH08_folder"
 ```
 
@@ -101,7 +108,7 @@ required runtime scenario rows and repository guardrails.
 <!-- VERIFY-LEDGER:START -->
 | Metric | Covered | Required | Coverage |
 | :--- | ---: | ---: | ---: |
-| Golden format / pipeline checks | 29 | 29 | 100.00% |
+| Golden format / pipeline checks | 30 | 30 | 100.00% |
 | Headless scenarios | 27 | 27 | 100.00% |
 | Live-asset scenarios | 28 | 28 | 100.00% |
 | All required scenarios | 55 | 55 | 100.00% |

@@ -28,3 +28,4 @@ PNG image header	image	test:src/formats/img.rs::png_header	PNG container header 
 JPEG image header	image	test:src/formats/img.rs::jpeg_header	JPEG container header recognition
 Image asset decoding	image	test:src/formats/img.rs::vanilla_images_match_decoder	Decodes shipped image assets and compares against expected pixels when TH08_DIR is set
 SHT sprite file parse	anm	test:src/formats/sht.rs::all_sht_files	Parses shipped SHT sprite files when TH08_DIR is set
+CLI version identity	cli	test:tools/cli.rs::version_reports_package_and_commit_without_assets	--version/-V report package version and embedded git commit without assets

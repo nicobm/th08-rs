@@ -181,7 +181,7 @@ fn help_runs_without_home_or_display() {
 }
 
 #[test]
-fn version_runs_without_home_display_or_assets() {
+fn version_reports_package_and_commit_without_assets() {
     let sandbox = Sandbox::new();
     for args in [&["--version"][..], &["-V"][..]] {
         let output = Command::new(env!("CARGO_BIN_EXE_th08"))
@@ -195,10 +195,10 @@ fn version_runs_without_home_display_or_assets() {
             "version {args:?} failed: {}",
             stderr(&output)
         );
-        assert_eq!(
-            stdout(&output).trim_end(),
-            format!("th08 {}", env!("CARGO_PKG_VERSION"))
-        );
+        let text = stdout(&output);
+        assert_eq!(text.trim_end(), th08::version::label());
+        assert!(text.contains(th08::version::VERSION));
+        assert!(text.contains(th08::version::GIT_COMMIT));
         assert!(
             stderr(&output).is_empty(),
             "unexpected stderr: {}",
