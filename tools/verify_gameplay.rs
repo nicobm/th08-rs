@@ -1,8 +1,9 @@
 //! End-to-end live Wayland/Vulkan verification for `th08` with real 東方永夜抄　～ Imperishable Night. assets.
 //!
-//! Runs the compiled game binary headlessly with scripted input and screenshots, checks title/menu screens,
-//! stage starts, pause, music room, options/key config, practice, replay, endings and live audio, and exits
-//! non-zero on any failure.
+//! Runs the compiled game binary with a hidden Wayland window (`TH08_HEADLESS=1`), fast logical frames
+//! (`TH08_FAST_FRAMES=1`), scripted input and offscreen frame captures, checks title/menu screens, stage starts,
+//! pause, music room, options/key config, practice, replay, endings and live audio, and exits non-zero on any
+//! failure.
 //!
 //! Usage:
 //!     cargo build --bin th08
@@ -96,9 +97,10 @@ impl Outputs {
                 cmd.env_remove(k);
             }
         }
-        cmd.env("TH08_SHOT", case.shot_frame.to_string())
+        cmd.env("TH08_HEADLESS", "1")
+            .env("TH08_FAST_FRAMES", "1")
+            .env("TH08_SHOT", case.shot_frame.to_string())
             .env("TH08_SHOT_SIZE", "640x480")
-            .env("TH08_TURBO", "4")
             .env("TH08_INPUT", case.script)
             .env("TH08_NO_GAMEPAD", "1");
         if case.audio {
@@ -398,7 +400,7 @@ fn check_menus(outputs: &Outputs, title_rgb: &[u8]) -> Result<(), String> {
         name: "staff_roll",
         script: "3000:0",
         shot_frame: 3000,
-        extra_env: &[("TH08_ENDING", "staff00b.end"), ("TH08_TURBO", "8")],
+        extra_env: &[("TH08_ENDING", "staff00b.end")],
         audio: false,
     })?;
     let (_, _, staff_rgb) = decode_rgb(&staff)?;

@@ -119,12 +119,12 @@ diagnostic; do not copy its output by hand into these tables.
 | Metric | Covered | Required | Coverage |
 | :--- | ---: | ---: | ---: |
 | Golden format / pipeline checks | 29 | 29 | 100.00% |
-| Headless scenarios | 25 | 25 | 100.00% |
+| Headless scenarios | 27 | 27 | 100.00% |
 | Live-asset scenarios | 24 | 28 | 85.71% |
-| All required scenarios | 49 | 53 | 92.45% |
+| All required scenarios | 51 | 55 | 92.73% |
 | Engineering guardrails | 3 | 3 | 100.00% |
 
-Detected Rust `#[test]` functions: 492.
+Detected Rust `#[test]` functions: 495.
 
 ### Engineering guardrails
 
@@ -177,6 +177,8 @@ Guardrails passing: 3 / 3 (100.00%).
 | config_load_and_validation | headless | `test:src/core/config.rs::load_rules` | covered | Config defaults, validation and persisted BGM/volume curves |
 | single_instance_guard | headless | `test:src/single_instance.rs::second_instance_is_rejected_and_released_on_drop` | covered | XDG runtime lock rejects a second launch and releases on drop |
 | snapshot_bmp_encoding | headless | `test:src/app.rs::snapshot_bmp_encoding_and_names` | covered | In-game BMP snapshot encoding and file naming |
+| headless_fast_frame_pacing | headless | `test:src/pacer.rs::fast_frames_never_wait` | covered | TH08_FAST_FRAMES advances logical frames without wall-clock waits |
+| headless_offscreen_capture | headless | `test:src/render/gfx.rs::fast_frames_skip_present_and_keep_capture` | covered | Fast-frame Present skips swapchain rendering while captures still render offscreen |
 | pbg_archive_and_lzss | headless | `test:src/formats/archive.rs::lzss_and_cipher_round_trip` | covered | Archive/LZSS/cipher round-trip without game assets |
 | score_dat_ranking_and_attempts | headless | `test:src/formats/scoredat.rs::stamp_and_attempt` | covered | Score attempt/capture records and ranking updates |
 | replay_runtime_save_load | headless | `test:src/core/replay.rs::save_parses_back` | covered | Replay serialization/parse and runtime state restoration |

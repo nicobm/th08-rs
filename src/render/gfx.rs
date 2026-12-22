@@ -177,6 +177,9 @@ pub struct Gfx {
     // `ResCmd::Text` rasteriser (10 §6), made with `font` at the first text command.
     text: Option<crate::render::text::Raster>,
     font: Option<String>,
+    // Verification harness (`TH08_FAST_FRAMES`): execute draw/resource commands but skip swapchain acquire/present
+    // and GPU rendering on non-captured frames; captures still render offscreen.
+    fast_frames: bool,
 }
 
 // Texture × diffuse (05 §12.4 stage 0 MODULATE), alpha test ALPHAREF 4 / GREATEREQUAL, then 06 §10.1 step 3 fog mix.
@@ -680,6 +683,7 @@ impl Gfx {
             persistent: false,
             text: None,
             font: None,
+            fast_frames: false,
         };
         // A fresh recorder's white texture (slot 0), so a Gfx without a core recorder (loading, tools) has it too.
         g.submit(&mut Recorder::new());
@@ -834,6 +838,12 @@ impl Gfx {
                 s.configure(&self.device, &self.config);
             }
         }
+    }
+
+    // Verification harness fast-frame mode: Present resets per-frame state without acquiring or presenting the
+    // swapchain, and `capture` still renders the requested frame offscreen. Normal launches leave this off.
+    pub fn set_fast_frames(&mut self, on: bool) {
+        self.fast_frames = on;
     }
 
     // Post-present capture (12 §1, 0x44886F): copies the last presented 640x480 frame into a new surface texture.
@@ -1446,6 +1456,10 @@ impl Gfx {
     }
 
     fn present_frame(&mut self) {
+        if self.fast_frames {
+            self.clear_batches();
+            return;
+        }
         let Some(frame) = self.acquire() else {
             if self.offscreen && self.surface.is_none() {
                 let mut enc = encoder(&self.device);
@@ -1916,6 +1930,37 @@ mod tests {
         let after = frame(&mut gfx, &mut rec, tex);
         assert_eq!(gfx.generation(), 1);
         assert!(before == after, "rebuilt frame differs");
+    }
+
+    #[test]
+    fn fast_frames_skip_present_and_keep_capture() {
+        let _gpu = gpu_lock();
+        let Some(mut gfx) = crate::testkit::need(
+            pollster::block_on(Gfx::headless()).ok(),
+            crate::testkit::NO_GPU,
+        ) else {
+            return;
+        };
+        let mut rec = Recorder::new();
+        rec.rect(0.0, 0.0, 640.0, 480.0, [255, 0, 0, 255]);
+        let red = gfx.capture(&mut rec, None);
+        assert_eq!(red.get_pixel(10, 10).0, [255, 0, 0, 255]);
+        gfx.set_fast_frames(true);
+        rec.rect(0.0, 0.0, 640.0, 480.0, [0, 0, 255, 255]);
+        rec.present();
+        gfx.submit(&mut rec);
+        assert_eq!(
+            gfx.read_frame().get_pixel(10, 10).0,
+            [255, 0, 0, 255],
+            "fast-frame Present must not render or present"
+        );
+        let mut shot = Recorder::new();
+        shot.rect(0.0, 0.0, 640.0, 480.0, [0, 255, 0, 255]);
+        assert_eq!(
+            gfx.capture(&mut shot, Some((640, 480))).get_pixel(10, 10).0,
+            [0, 255, 0, 255],
+            "captures still render offscreen in fast-frame mode"
+        );
     }
 
     #[test]

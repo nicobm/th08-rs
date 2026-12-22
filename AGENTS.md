@@ -32,6 +32,25 @@
   `cargo run --release --bin port-ledger -- --reference <th08-cxx-dir> --check`
 - Commit in English with a summary and technical description. Do not push.
 
+## Headless verification mode policy
+
+- **Visible window for human work:** when working on translation, gameplay, visual bugs,
+  playtests or interactive debugging, the human must be able to see and control the game.
+  Always run the normal visible Wayland/fullscreen game without `TH08_HEADLESS` or
+  `TH08_FAST_FRAMES`.
+- **Headless + fast frames only for automated Verification Ledger tests:** `TH08_HEADLESS=1`
+  creates the winit/Wayland window hidden (`.with_visible(false)`, no fullscreen) and
+  `TH08_FAST_FRAMES=1` advances logical frames without waiting on the 60 Hz wall clock and
+  skips swapchain acquire/present except for the offscreen `TH08_SHOT` capture frame. These
+  are set only by the automatic `tools/verify_gameplay.rs` cases, which still use real assets,
+  the real wgpu renderer and produce/check real PNG screenshots.
+- The normal launch path without those variables must remain unchanged: visible Wayland
+  window/fullscreen and normal input.
+- Existing `TH08_*` harness conventions (`TH08_SHOT`, `TH08_SHOT_SIZE`, `TH08_INPUT`,
+  `TH08_NO_AUDIO`, `TH08_NO_GAMEPAD`) stay in use; `TH08_HEADLESS`/`TH08_FAST_FRAMES` are the
+  th08 equivalents of th06-rs's headless/fast-frame hooks. Never add human-facing menus or
+  CLI flags for these developer/test switches.
+
 ## Translation ledger
 
 Ledger files:

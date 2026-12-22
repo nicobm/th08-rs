@@ -34,13 +34,17 @@ formats ─► out ─┬──────────────► render �
 
 ## One frame
 
-1. The app's pacer (`src/pacer.rs`) decides when a logic frame is due (60 Hz, or turbo).
+1. The app's pacer (`src/pacer.rs`) decides when a logic frame is due (60 Hz, or turbo). For automated Verification
+   Ledger runs only, `TH08_FAST_FRAMES=1` drops the wall-clock wait (and the hidden `TH08_HEADLESS` window stays
+   invisible without fullscreen); normal launches keep the visible Wayland/fullscreen window and 60 Hz pacing.
 2. `Ctx::calc` runs the calc chain over `World`: input comes only through `Host::poll_input`, then Sound_Update
    queues `SoundCmd`s, which `AudioOut` (`src/audio`) executes in order. Nothing is read back from audio.
 3. `Ctx::draw` runs the draw chain: each draw node's draw-phase step updates logic state that the original changes
    while drawing, then its emit (`src/core/emit/`) reads a read-only `View` of the `World` and records
    `DrawCmd`s / `ResCmd`s into the `Recorder`.
-4. At Present the `Renderer` (`Gfx`) executes the recorded list and blits the 640×480 frame to the window.
+4. At Present the `Renderer` (`Gfx`) executes the recorded list and blits the 640×480 frame to the window. In
+   `TH08_FAST_FRAMES` mode non-capture frames skip swapchain acquire/present (and GPU rendering); the `TH08_SHOT`
+   frame instead renders offscreen and writes the PNG checked by `verify_gameplay`.
 
 `World` holds all deterministic state and is `Clone`; `worldclone.rs` tests that a clone continues like the
 original.
@@ -67,10 +71,11 @@ original.
   `clippy.toml` lists the banned std float methods and interior-mutability types/macros; the package `[lints]` table
   and the `#![deny(...)]` attributes in `src/core/mod.rs` / `src/formats/mod.rs` enforce them under Clippy, so an
   emit holding `&World` cannot change logic state. `cargo clippy --all-targets -- -D warnings` is clean.
-- Live smoke test: `cargo run --example verify_gameplay -- <game folder>` runs `target/debug/th08` on
-  Wayland/Vulkan with scripted input and screenshot checks (title, menus, options/key config, stage practice,
-  spell-practice menu, result viewer, replay playback, stages 1–6A/B and Extra, ending/staff-roll scripts, music
-  room, pause and live audio logs).
+- Live smoke test: `cargo run --example verify_gameplay -- <game folder>` runs `target/debug/th08` with a hidden
+  Wayland window and fast logical frames (`TH08_HEADLESS=1`, `TH08_FAST_FRAMES=1`), scripted input and offscreen
+  PNG captures (title, menus, options/key config, stage practice, spell-practice menu, result viewer, replay
+  playback, stages 1–6A/B and Extra, ending/staff-roll scripts, music room, pause and live audio logs). Human
+  playtests/debugging must not set those variables and use the normal visible window.
 - `cargo test` runs the unit tests, including the formatting and core determinism tests; data-dependent tests
   report their skips unless `TH08_DIR` is set (or fail under `TH08_REQUIRE_DATA=1`).
 - Pixels: renderer tests cover texture rebuilds, self-copies and the 640×480 frame path; live captures are checked by

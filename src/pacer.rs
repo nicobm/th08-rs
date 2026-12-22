@@ -20,20 +20,27 @@ pub struct Pacer {
     deadline: f64,
     // Debug `TH08_TURBO=<n>`: n logic frames per drawn frame, no pacing; 0 = off.
     turbo: u32,
+    // Verification harness `TH08_FAST_FRAMES`: never wait for the wall clock; every poll runs immediately.
+    fast: bool,
     // Debug pace log: window start (s), logic frames and presents in it.
     stats: (f64, u64, u64),
 }
 
 impl Pacer {
-    pub fn new(turbo: u32) -> Self {
-        Self::with_epoch(Instant::now(), turbo)
+    pub fn new(turbo: u32, fast: bool) -> Self {
+        Self::with_epoch_mode(Instant::now(), turbo, fast)
     }
 
     pub fn with_epoch(epoch: Instant, turbo: u32) -> Self {
+        Self::with_epoch_mode(epoch, turbo, false)
+    }
+
+    fn with_epoch_mode(epoch: Instant, turbo: u32, fast: bool) -> Self {
         Self {
             epoch,
             deadline: 0.0,
             turbo,
+            fast,
             stats: (0.0, 0, 0),
         }
     }
@@ -54,7 +61,7 @@ impl Pacer {
     // runs backwards, so Frame_Run's timer-wrap reset is not needed.
     pub fn poll(&mut self, now: Instant) -> Tick {
         let now = self.secs(now);
-        if self.turbo == 0 && now <= self.deadline {
+        if !self.fast && self.turbo == 0 && now <= self.deadline {
             return Tick::Wait(self.deadline - now);
         }
         while self.deadline < now {
@@ -139,5 +146,14 @@ mod tests {
         assert_eq!(p.poll(at(&p, 0.001)), eight);
         assert_eq!(p.poll(at(&p, 0.001)), eight);
         assert!(p.next_deadline() <= at(&p, 0.001 + FRAME));
+    }
+
+    // Verification fast frames never wait on the wall clock, even without turbo.
+    #[test]
+    fn fast_frames_never_wait() {
+        let mut p = Pacer::with_epoch_mode(Instant::now(), 0, true);
+        assert_eq!(p.poll(at(&p, 0.001)), ONE);
+        assert_eq!(p.poll(at(&p, 0.001)), ONE);
+        assert_eq!(p.poll(at(&p, 0.0001)), ONE);
     }
 }

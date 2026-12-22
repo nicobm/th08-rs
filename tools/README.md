@@ -9,7 +9,7 @@ example in
 **Who:** *all* = any contributor; *data* = needs your own game files (`TH08_DIR` or a game folder); *GPU* = needs
 a working wgpu adapter. The player `th08` CLI only has `--assets`, `install`, `verify` and `--help`; tool and test
 switches are environment-only (`TH08_SHOT`, `TH08_INPUT`, `TH08_DRAWLOG`, `TH08_STAGE`, `TH08_REPLAY`,
-`TH08_SHOT_SIZE`, `TH08_TURBO`, ...) and are not player-facing options.
+`TH08_SHOT_SIZE`, `TH08_TURBO`, `TH08_HEADLESS`, `TH08_FAST_FRAMES`, ...) and are not player-facing options.
 
 This directory holds `bin/`, `lib/`, [`verify_gameplay.rs`](verify_gameplay.rs), [`testkit.rs`](testkit.rs), the
 end-to-end CLI test [`cli.rs`](cli.rs), and this README. Test support that needs game data or a GPU lives in
@@ -42,10 +42,24 @@ cargo build --offline --bin th08
 cargo run --offline --example verify_gameplay -- "/path/to/TH08_folder"
 ```
 
-It launches `target/debug/th08` on Wayland/Vulkan with scripted input and screenshots, checks screenshot statistics
+It launches `target/debug/th08` on Wayland/Vulkan with a hidden window, fast logical frames, scripted input and
+offscreen screenshots, checks screenshot statistics
 and frame differences for the title, difficulty select, stage 1 from the menu, direct stage 1 gameplay, the pause
 menu, music room, option menu, key config, stage practice, spell-practice menu, result viewer, replay playback,
 stages 2–6A/B, Extra, the ending and staff-roll scripts and live BGM/SE logs, and exits non-zero on a missing
-screenshot, panic or blank/wrong frame. It sets `TH08_NO_GAMEPAD` and the developer screenshot/input environment switches; the audio
-case keeps the audio device enabled and `TH08_SE_LOG=1` to assert BGM/SE logs. The assets folder is used in place
-and saves stay untouched (tool runs suppress save writes).
+screenshot, panic or blank/wrong frame. It sets `TH08_NO_GAMEPAD` and the developer screenshot/input environment
+switches; the audio case keeps the audio device enabled and `TH08_SE_LOG=1` to assert BGM/SE logs. The assets
+folder is used in place and saves stay untouched (tool runs suppress save writes).
+
+Each automated case sets `TH08_HEADLESS=1` and `TH08_FAST_FRAMES=1` (the th08 equivalents of th06-rs's
+`TH06_HEADLESS` / `TH06_FAST_FRAMES`): the winit/Wayland window is created hidden (`.with_visible(false)`, no
+fullscreen), logical frames advance without waiting on the 60 Hz wall clock, and the normal swapchain
+acquire/present is skipped until the `TH08_SHOT` capture frame, which renders offscreen through the same wgpu
+pipeline and produces the PNG checked by the verifier. Existing harness conventions remain in use: `TH08_SHOT` /
+`TH08_SHOT_SIZE` for the dump frame and size, and `TH08_INPUT` for the scripted key/button ranges. th08 has no
+separate boot timer, so `TH08_FAST_FRAMES` also accelerates the boot/loading frames; there is no `TH08_FAST_BOOT`
+switch.
+
+These hooks are **only for automated Verification Ledger runs**. Normal play, manual debugging, playtests and any
+interactive session must run without `TH08_HEADLESS` / `TH08_FAST_FRAMES`, keeping the visible Wayland/fullscreen
+window so the person can see the game and play.

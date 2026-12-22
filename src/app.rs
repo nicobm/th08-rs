@@ -105,7 +105,7 @@ async fn load(source: Source, gfx: Gfx, s: Settings) -> anyhow::Result<Box<Runni
     }
     Ok(Box::new(Running {
         ctx,
-        pacer: Pacer::new(s.turbo),
+        pacer: Pacer::new(s.turbo, s.fast_frames),
         settings: s,
         wake: None,
     }))
@@ -125,7 +125,7 @@ impl ApplicationHandler<UserEvent> for App {
             return;
         }
         let window = Arc::new(
-            el.create_window(window_attrs(self.display.fullscreen))
+            el.create_window(window_attrs(self.display.fullscreen, self.setup.headless))
                 .expect("window"),
         );
         self.window = Some(window.clone());
@@ -138,6 +138,7 @@ impl ApplicationHandler<UserEvent> for App {
                 Ok(g) => g,
                 Err(e) => return failed(e).await,
             };
+            g.set_fast_frames(s.fast_frames);
             crate::out::drawlist::Renderer::set_font(&mut g, s.font.as_deref());
             match load(source, g, s).await {
                 Ok(r) => UserEvent::Ready(r),
@@ -211,13 +212,14 @@ impl ApplicationHandler<UserEvent> for App {
 
 impl App {
     fn new(source: Source, s: Settings) -> Self {
+        let headless = s.headless;
         App {
             shell: Shell::Loading,
             window: None,
             step: None,
             display: Display {
                 alt: false,
-                fullscreen: true,
+                fullscreen: !headless,
                 focused: true,
             },
             setup: s,
@@ -231,6 +233,9 @@ impl App {
 
     // GameWindow::WindowProc WM_SETCURSOR: hide the pointer only in an active fullscreen window.
     fn sync_cursor(&self) {
+        if self.setup.headless {
+            return;
+        }
         if let Some(w) = &self.window {
             w.set_cursor_visible(!(self.display.fullscreen && self.display.focused));
         }
@@ -266,6 +271,9 @@ impl App {
 
     // The one fullscreen owner: F11 / Alt+Enter and the game's restart land here.
     fn set_fullscreen(&mut self, on: bool) {
+        if self.setup.headless {
+            return;
+        }
         self.display.fullscreen = on;
         self.window()
             .set_fullscreen(on.then_some(Fullscreen::Borderless(None)));
@@ -398,7 +406,8 @@ fn frame(r: &mut Running, window: &Window) -> Frame {
     }
     gfx(&mut r.ctx).resize(size.width, size.height);
     r.ctx.draw();
-    // Debug `TH08_SHOT` frame (`TH08_SHOT_SIZE=WxH`: through the window's scaling blit).
+    // Debug `TH08_SHOT`: exact-frame capture (fast-frame harness renders it offscreen without touching the swapchain;
+    // `TH08_SHOT_SIZE=WxH` goes through the frame scaling blit).
     if shot.is_some_and(|f| r.ctx.w.frame >= f) {
         let size = r.settings.shot_size;
         let (g, rec) = gfx_rec(&mut r.ctx);
@@ -541,13 +550,19 @@ pub const WINDOW_TITLE: &str = "東方永夜抄　～ Imperishable Night.";
 const WINDOWED_W: u32 = 1024;
 const WINDOWED_H: u32 = 768;
 
-fn window_attrs(fullscreen: bool) -> winit::window::WindowAttributes {
+fn window_attrs(fullscreen: bool, headless: bool) -> winit::window::WindowAttributes {
     let attrs = Window::default_attributes().with_title(WINDOW_TITLE);
     let attrs = crate::icon::attrs(attrs);
-    attrs
+    let attrs = attrs
         .with_inner_size(winit::dpi::PhysicalSize::new(WINDOWED_W, WINDOWED_H))
-        .with_resizable(false)
-        .with_fullscreen(fullscreen.then_some(Fullscreen::Borderless(None)))
+        .with_resizable(false);
+    if headless {
+        // Verification harness only: keep the winit/Wayland window unmapped so it cannot cover the desktop; wgpu
+        // still creates its surface from the hidden window.
+        attrs.with_visible(false)
+    } else {
+        attrs.with_fullscreen(fullscreen.then_some(Fullscreen::Borderless(None)))
+    }
 }
 
 // Game window that loads at once with these final settings (owned by the game, not installed globally).
@@ -628,7 +643,7 @@ mod tests {
         let ctx = load(&s);
         Some(Running {
             ctx,
-            pacer: Pacer::new(0),
+            pacer: Pacer::new(0, false),
             settings: s,
             wake: None,
         })
@@ -648,7 +663,7 @@ mod tests {
         let ctx = pollster::block_on(Ctx::load_with(src.clone(), io, s.core(), true)).unwrap();
         let r = Running {
             ctx,
-            pacer: Pacer::new(0),
+            pacer: Pacer::new(0, false),
             settings: s,
             wake: None,
         };

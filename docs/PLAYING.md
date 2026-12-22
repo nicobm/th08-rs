@@ -50,9 +50,14 @@ game that is `~/.local/share/th08-rs/` or `$XDG_DATA_HOME/th08-rs/`):
 
 There is no `port.cfg`, no custom port settings menu and no port-specific key-remap configuration file. Developer
 switches are environment-only (`TH08_NO_AUDIO`, `TH08_NO_GAMEPAD`, `TH08_FONT`, `TH08_SOUNDFONT` for runtime;
-`TH08_SHOT`, `TH08_INPUT`, `TH08_STAGE`, etc. for headless testing) and do not add player-facing menus. Cheat
+`TH08_SHOT`, `TH08_INPUT`, `TH08_STAGE`, etc. for automated headless testing) and do not add player-facing menus.
+`TH08_HEADLESS=1` (hidden Wayland window, no fullscreen) and `TH08_FAST_FRAMES=1` (no 60 Hz pacing, no swapchain
+present except the offscreen `TH08_SHOT` capture) are **only** for the automatic `verify_gameplay` tests that back
+the Verification Ledger. For normal play, manual debugging, playtests or any interactive session, do not set
+them: launch with the normal visible Wayland/fullscreen window. Cheat
 switches (`TH08_INVULN`, `TH08_UNLOCK`, `TH08_ENEMY_DMG`, `TH08_BOMB`, `TH08_CLRD`, `TH08_SCREEN_FX`) and tool
-runs (`TH08_SHOT`, `TH08_INPUT`, `TH08_DRAWLOG`) suppress writing `score.dat` and replays.
+runs (`TH08_SHOT`, `TH08_INPUT`, `TH08_DRAWLOG`, `TH08_HEADLESS`, `TH08_FAST_FRAMES`) suppress writing `score.dat`
+and replays.
 
 ## Updates
 

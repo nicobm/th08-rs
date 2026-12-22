@@ -50,6 +50,8 @@ th08 --assets "/path/to/TH08_folder"
 
 Useful flags: `TH08_NO_AUDIO=1`, `TH08_NO_GAMEPAD=1`, `TH08_FONT=/path/to/font.ttf`, `TH08_SOUNDFONT=/path/to/font.sf2`. Controls: `WASD` move, `J` shoot/confirm, `K` bomb/cancel, `L` focus, `I` skip dialogue, `F11`/`Alt+Enter` fullscreen, `Esc` pause; classic arrows/`Z`/`X`/`Shift` also work. Gamepads use the Xbox layout.
 
+Automated Verification Ledger tests use `TH08_HEADLESS=1` and `TH08_FAST_FRAMES=1` through `verify_gameplay` (hidden Wayland window, fast logical frames, offscreen `TH08_SHOT` PNG captures). Do not set those variables for normal play, manual debugging or interactive playtests: the game then keeps its visible Wayland/fullscreen window and normal input.
+
 ## Required Game Files
 
 No game data is included. Supply your own Japanese v1.00d copy:
@@ -98,9 +100,9 @@ required runtime scenario rows and repository guardrails.
 | Metric | Covered | Required | Coverage |
 | :--- | ---: | ---: | ---: |
 | Golden format / pipeline checks | 29 | 29 | 100.00% |
-| Headless scenarios | 25 | 25 | 100.00% |
+| Headless scenarios | 27 | 27 | 100.00% |
 | Live-asset scenarios | 24 | 28 | 85.71% |
-| All required scenarios | 49 | 53 | 92.45% |
+| All required scenarios | 51 | 55 | 92.73% |
 | Engineering guardrails | 3 | 3 | 100.00% |
 <!-- VERIFY-LEDGER:END -->
 

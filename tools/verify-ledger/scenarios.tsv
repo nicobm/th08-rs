@@ -2,6 +2,8 @@ scenario	kind	evidence	notes
 config_load_and_validation	headless	test:src/core/config.rs::load_rules	Config defaults, validation and persisted BGM/volume curves
 single_instance_guard	headless	test:src/single_instance.rs::second_instance_is_rejected_and_released_on_drop	XDG runtime lock rejects a second launch and releases on drop
 snapshot_bmp_encoding	headless	test:src/app.rs::snapshot_bmp_encoding_and_names	In-game BMP snapshot encoding and file naming
+headless_fast_frame_pacing	headless	test:src/pacer.rs::fast_frames_never_wait	TH08_FAST_FRAMES advances logical frames without wall-clock waits
+headless_offscreen_capture	headless	test:src/render/gfx.rs::fast_frames_skip_present_and_keep_capture	Fast-frame Present skips swapchain rendering while captures still render offscreen
 pbg_archive_and_lzss	headless	test:src/formats/archive.rs::lzss_and_cipher_round_trip	Archive/LZSS/cipher round-trip without game assets
 score_dat_ranking_and_attempts	headless	test:src/formats/scoredat.rs::stamp_and_attempt	Score attempt/capture records and ranking updates
 replay_runtime_save_load	headless	test:src/core/replay.rs::save_parses_back	Replay serialization/parse and runtime state restoration

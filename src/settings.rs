@@ -42,6 +42,10 @@ pub struct Settings {
     pub shot: Option<u64>,
     pub shot_size: Option<(u32, u32)>,
     pub turbo: u32,
+    // Automated verification hooks: create the window hidden (no fullscreen) and skip wall-clock pacing / swapchain
+    // presents until a `TH08_SHOT` capture. Never set for normal play or human debugging.
+    pub headless: bool,
+    pub fast_frames: bool,
     pub se_log: bool,
     pub drawlog: Option<String>,
     pub result_shots: Vec<u32>,
@@ -168,6 +172,8 @@ impl Settings {
             }
         }
         s.turbo = env_parse("TH08_TURBO").unwrap_or(0);
+        s.headless = env_bool("TH08_HEADLESS");
+        s.fast_frames = env_bool("TH08_FAST_FRAMES");
         s.se_log = env_bool("TH08_SE_LOG");
         s.drawlog = env("TH08_DRAWLOG");
         if let Some(v) = env("TH08_RESULT_SHOTS") {
@@ -273,9 +279,13 @@ impl Settings {
         Box::new(crate::platform::ToolHost::new(self.storage()))
     }
 
-    // Scripted / headless runs of the th08 binary (screenshot, draw log, input script).
+    // Scripted / headless runs of the th08 binary (screenshot, draw log, input script, verification harness).
     pub fn is_tool_run(&self) -> bool {
-        self.shot.is_some() || self.drawlog.is_some() || self.input.is_some()
+        self.shot.is_some()
+            || self.drawlog.is_some()
+            || self.input.is_some()
+            || self.headless
+            || self.fast_frames
     }
 
     // Whether the game loads and writes `score.dat`, `th08.cfg` and replays.
@@ -343,5 +353,20 @@ mod tests {
         assert!(s.save_dir.is_none() && !s.uses_saves() && !s.is_tool_run());
         assert!(s.active_cheats().is_empty());
         assert_eq!(s.storage_dir(), None);
+    }
+
+    #[test]
+    fn verification_switches_are_tool_runs() {
+        let headless = Settings {
+            headless: true,
+            ..Default::default()
+        };
+        assert!(headless.is_tool_run());
+        let fast = Settings {
+            fast_frames: true,
+            save_dir: Some(PathBuf::from("/tmp/th08-fast-frames-test")),
+            ..Default::default()
+        };
+        assert!(fast.is_tool_run() && !fast.uses_saves());
     }
 }
