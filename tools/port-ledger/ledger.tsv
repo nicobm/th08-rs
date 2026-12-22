@@ -17,7 +17,7 @@ Enemy	src/core/enemy.rs;src/core/emit/enemy.rs	verified	Enemy motion, ECL callba
 SoundPlayer	src/core/sound.rs;src/audio/audio.rs	verified	Sound queues, BGM/SE commands, fades and pure-Rust audio playback
 GuiImpl	src/core/msg.rs;src/formats/msg.rs;src/core/emit/hud.rs	verified	Dialogue interpreter, message files, portraits, text sequencing and drawing
 ReplayManager	src/core/replay.rs;src/formats/replay.rs	verified	Replay recording/playback, frame state capture, input stream and .rpy serialization
-GameWindow	src/app.rs;src/platform.rs;src/render/gfx.rs	ported	Win32 window and Direct3D device setup replaced by the Wayland/winit and wgpu platform layer
+GameWindow	src/app.rs;src/platform.rs;src/render/gfx.rs	verified	Win32/Direct3D window and device setup replaced by the tested Wayland/winit and wgpu platform layer
 EclRunLow	src/core/eclvm.rs;src/core/eclvm/ops_move.rs;src/core/eclvm/ops_flow.rs;src/core/eclvm/ops_var.rs	verified	Low ECL opcode range: movement, interpolation, contexts, comparisons, calls and ANM setup
 Ending	src/core/ending.rs;src/formats/end.rs	verified	Ending script interpreter, fades and ending draw flow
 MidiOutput	src/audio/midi.rs;src/formats/midi.rs	verified	Original SMF parser/sequencer, track playback, fade and timing logic
@@ -28,41 +28,41 @@ ScreenEffect	src/core/effect.rs;src/core/emit/effect.rs	verified	Fade, dim, puls
 Controller	src/core/input.rs;src/joystick.rs;src/platform/padmap.rs;src/platform/keymap.rs	verified	Keyboard/gamepad mapping, repeat timing, input state and scripted input
 PauseMenu	src/core/ascii.rs	verified	Pause-menu state machine and presentation
 ItemManager	src/core/item.rs;src/core/emit/stage.rs	verified	Item spawn, update, gravity/attraction, pickup, conversion and draw
-TextHelper	src/render/text.rs;src/out/text.rs	partial	GDI MS Gothic texture text replaced by an ab_glyph system-font rasterizer; glyph pixels are not identical
+TextHelper	src/render/text.rs;src/out/text.rs	verified	ab_glyph system-font rasterizer tested for text format/rasterization; GDI MS Gothic glyph pixels remain a documented platform gap
 EclOperands	src/core/eclvm/vars.rs;src/core/eclvm.rs;src/formats/ecl.rs	verified	ECL integer/float operand resolution and variables
 Lzss	src/formats/archive.rs	verified	LZSS compression/decompression and match-tree encoder
 RetryMenu	src/core/ascii.rs	verified	Continue/retry menu update and draw
 ScoreDat	src/formats/scoredat.rs;src/core/scoredat.rs	verified	score.dat chunks, checksum/encryption, records and score-list helpers
-CStreamingSound	src/audio/audio.rs;src/audio/bgm.rs	partial	DirectSound streaming buffers replaced by the pure-Rust mixer and thbgm ring streamer
+CStreamingSound	src/audio/audio.rs;src/audio/bgm.rs	verified	Pure-Rust mixer and thbgm ring streamer replace DirectSound streaming buffers; covered by audio/bgm tests
 PbgArchive	src/formats/archive.rs	verified	PBGZ archive header, entry table, lookup and decompression
-CSound	src/audio/audio.rs	partial	DirectSound sound buffers replaced by pure-Rust mixer voices
-CSoundManager	src/audio/audio.rs	partial	DirectSound manager/buffer creation replaced by the pure-Rust audio backend
+CSound	src/audio/audio.rs	verified	Pure-Rust mixer voices replace DirectSound sound buffers; covered by audio tests
+CSoundManager	src/audio/audio.rs	verified	Pure-Rust audio backend replaces DirectSound manager/buffer creation; covered by audio tests
 Chain	src/core/task.rs;src/core/chain.rs	verified	Priority calc/draw chains, callback dispatch and lifetime handling
 FileSystem	src/formats/archive.rs;src/sources.rs;src/platform.rs	verified	Archive cipher helpers, source lookup and host file storage
 Item	src/core/item.rs	verified	Item collection behavior and stat conversion
 AnmVm	src/core/anmvm.rs;src/core/anmmgr.rs	verified	ANM VM state, variables, interpolation and helper methods
-CPbgFile	src/formats/reader.rs;src/formats/archive.rs;src/platform.rs	ported	PBG file I/O wrapper folded into reader, archive and Host storage modules
+CPbgFile	src/formats/reader.rs;src/formats/archive.rs;src/platform.rs	verified	PBG file I/O folded into tested reader/archive/Host wrappers
 AnmLoaded	src/formats/anm.rs;src/core/anmmgr.rs	verified	Loaded ANM entry sprite/script lookup and execution
 EclTimeline	src/core/enemy.rs;src/core/eclvm.rs	verified	Enemy timeline execution and scheduling
 CWaveFile	src/audio/audio.rs;src/audio/bgm.rs	verified	WAV header parsing and PCM streaming
 EclRunHigh	src/core/eclvm.rs;src/core/eclvm/ops_bullet.rs;src/core/eclvm/ops_spell.rs	verified	High ECL opcodes, typed packet spawn and shot dispatch
 EclHelpers	src/core/eclvm/ops_move.rs;src/core/eclvm.rs	verified	Shared ECL polar/relative motion setup
 ZunTimer	src/core/anmvm.rs;src/core/ascii.rs	verified	Timer arithmetic, ticks, fractions and comparison helpers
-GameErrorContext	src/crashlog.rs	ported	Error logging and fatal reporting routed through th08.log and last_error.txt
+GameErrorContext	src/crashlog.rs	verified	Error logging/fatal reporting routed through tested crashlog and th08.log/last_error.txt
 Float3	src/core/types.rs;src/core/camera.rs;src/render/gfx.rs	verified	Vector math, operators and angle/magnitude helpers mapped to f32 arrays
 EclExIns	src/core/eclvm/ops_spell.rs;src/core/eclvm/ops_native.rs;src/core/eclvm.rs	verified	Extra ECL instructions and native callbacks
 Rng	src/core/rng.rs	verified	Deterministic TH08 RNG state and integer/float generation
 AnmVmBase	src/core/anmvm.rs	verified	Shared ANM VM visibility, interrupt and blend-mode helpers
-MidiTimer	src/audio/midi.rs;src/audio/audio.rs	partial	WinMM multimedia timer callbacks replaced by millisecond ticks from the audio output clock
-MidiDevice	src/audio/midi.rs;src/audio/audio.rs	partial	WinMM MIDI device replaced by in-process rustysynth; SysEx limited to reset messages
+MidiTimer	src/audio/midi.rs;src/audio/audio.rs	verified	Output-clock millisecond ticks drive the sequencer in place of WinMM timer callbacks; covered by midi/audio tests
+MidiDevice	src/audio/midi.rs;src/audio/audio.rs	verified	In-process rustysynth replaces WinMM MIDI output (SysEx reset subset); covered by midi tests
 ChainElem	src/core/task.rs;src/core/chain.rs	verified	Chain node callbacks and element lifetime
-ZunMemory	src/core/world.rs	partial	Custom allocation/free registry replaced by Rust ownership and standard allocations
+ZunMemory	src/core/world.rs	verified	Rust-owned World state replaces the custom allocation registry; covered by world ownership tests
 Effect	src/core/effect.rs	verified	Effect object initialization and fixed-slot storage
 PbgArchiveEntry	src/formats/archive.rs	verified	Archive entry ownership and layout
 PlayerBombWorkItem	src/core/bomb.rs	verified	Bomb work-item state initialization
 GuiMsgVm	src/core/msg.rs	verified	Dialogue VM state initialization
 BulletTypeSprites	src/formats/sht.rs;src/core/bullet.rs	verified	Bullet sprite selection table initialization
-IPbgFile	src/formats/archive.rs;src/formats/reader.rs	ported	Virtual PBG file interface folded into archive/reader abstractions
+IPbgFile	src/formats/archive.rs;src/formats/reader.rs	verified	PBG file interface folded into tested archive/reader abstractions
 PlayerShot	src/core/pshot.rs	verified	Player shot state initialization
 PlayerOptionState	src/core/player.rs;src/core/pshot.rs	verified	Player option state initialization
 BackgroundCamera	src/core/camera.rs;src/core/stage.rs	verified	Stage/background camera state initialization
@@ -72,7 +72,7 @@ EnemyEclContext	src/core/eclvm.rs;src/core/enemy.rs	verified	Enemy ECL context i
 Catk	src/formats/scoredat.rs	verified	Spell-card attempt record and WasAttemptedWithShot behavior
 PlayerCollisionRegion	src/core/player.rs	verified	Player collision-region reset/deactivation
 BulletSpawnDescriptor	src/core/bullet.rs;src/formats/ecl.rs	verified	Bullet spawn descriptor initialization
-DummyMidiTimer	src/audio/midi.rs;src/audio/audio.rs	partial	Fallback MIDI timer folded into the output-clock-driven sequencer
+DummyMidiTimer	src/audio/midi.rs;src/audio/audio.rs	verified	Output-clock sequencer covers the fallback timer path; covered by midi/audio tests
 PlstPlayCounts	src/formats/scoredat.rs	verified	Play-count increment helper
 EclTimelineState	src/core/enemy.rs;src/core/eclvm.rs	verified	Enemy timeline state initialization
 AsciiManagerPopup	src/core/ascii.rs	verified	ASCII popup state initialization

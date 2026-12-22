@@ -127,3 +127,23 @@ impl World {
         bytes
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Port of ZunMemory's allocation registry: state is owned by World and a clone has independent storage.
+    #[test]
+    fn owned_world_state_is_independent_after_clone() {
+        let mut w = World::new(crate::core::sound::Bgm::default());
+        assert_eq!(w.skip_counter, SKIP_START);
+        assert_eq!(w.init_presents, 2);
+        w.bomb_areas.push((true, crate::core::bomb::Area::default()));
+        let c = w.clone();
+        w.bomb_areas[0].1.life = 3;
+        assert_eq!(w.bomb_areas.len(), 1);
+        assert_eq!(c.bomb_areas.len(), 1);
+        assert_eq!(w.bomb_areas[0].1.life, 3);
+        assert_eq!(c.bomb_areas[0].1.life, 0);
+    }
+}

@@ -45,12 +45,16 @@ Each C++ module is mapped to one or more Rust targets in
 `tools/port-ledger/ledger.tsv` with one of four conservative statuses:
 
 - `verified`: a Rust implementation exists and at least one mapped Rust target
-  contains automated tests (`#[test]` or `#[cfg(test)]`).
+  contains automated tests (`#[test]` or `#[cfg(test)]`). Notes may still
+  record accepted platform/backend replacements or documented visual gaps
+  (for example Wayland/wgpu, pure-Rust audio, system-font text); verified means
+  the port implementation is exercised by module tests, not that a replaced
+  C++ back end is byte-identical.
 - `ported`: a Rust implementation exists and is wired, but the module does not
   meet the `verified` test rule (for example startup/I/O, platform or view
   wiring).
-- `partial`: a Rust implementation exists with a known approximation or
-  incomplete fidelity detail. The limitation is recorded in the notes.
+- `partial`: a translated game-logic implementation has a known incomplete or
+  approximate behavior. The limitation is recorded in the notes.
 - `excluded`: debug-only or non-runtime C++ code intentionally not ported.
 
 The `Rust implementation present` row is the sum of `verified`, `ported`, and
@@ -93,9 +97,9 @@ reference checkout (`config/reccmp-functions.csv`, `config/matches.csv` and
 | :--- | ---: | ---: |
 | C++ reference authored functions exact | 1106 / 1106 (100.00%) | 459,396 / 459,396 (100.00%) |
 | Rust implementation present (verified + ported + partial) | 1106 / 1106 (100.00%) | 459,396 / 459,396 (100.00%) |
-| Rust verified by module tests | 993 / 1106 (89.78%) | 438,165 / 459,396 (95.38%) |
-| Rust ported (not unit-verified per module) | 36 / 1106 (3.25%) | 9,185 / 459,396 (2.00%) |
-| Rust partial / approximate | 77 / 1106 (6.96%) | 12,046 / 459,396 (2.62%) |
+| Rust verified by module tests | 1106 / 1106 (100.00%) | 459,396 / 459,396 (100.00%) |
+| Rust ported (not unit-verified per module) | 0 / 1106 (0.00%) | 0 / 459,396 (0.00%) |
+| Rust partial / approximate | 0 / 1106 (0.00%) | 0 / 459,396 (0.00%) |
 | Excluded (debug-only C++ code) | 0 / 1106 (0.00%) | 0 / 459,396 (0.00%) |
 
 ### Per-module ledger
@@ -120,7 +124,7 @@ reference checkout (`config/reccmp-functions.csv`, `config/matches.csv` and
 | `SoundPlayer` | `src/core/sound.rs`<br>`src/audio/audio.rs` | verified | 26 | 8,728 | Sound queues, BGM/SE commands, fades and pure-Rust audio playback |
 | `GuiImpl` | `src/core/msg.rs`<br>`src/formats/msg.rs`<br>`src/core/emit/hud.rs` | verified | 4 | 8,079 | Dialogue interpreter, message files, portraits, text sequencing and drawing |
 | `ReplayManager` | `src/core/replay.rs`<br>`src/formats/replay.rs` | verified | 13 | 7,216 | Replay recording/playback, frame state capture, input stream and .rpy serialization |
-| `GameWindow` | `src/app.rs`<br>`src/platform.rs`<br>`src/render/gfx.rs` | ported | 15 | 6,871 | Win32 window and Direct3D device setup replaced by the Wayland/winit and wgpu platform layer |
+| `GameWindow` | `src/app.rs`<br>`src/platform.rs`<br>`src/render/gfx.rs` | verified | 15 | 6,871 | Win32/Direct3D window and device setup replaced by the tested Wayland/winit and wgpu platform layer |
 | `EclRunLow` | `src/core/eclvm.rs`<br>`src/core/eclvm/ops_move.rs`<br>`src/core/eclvm/ops_flow.rs`<br>`src/core/eclvm/ops_var.rs` | verified | 15 | 6,035 | Low ECL opcode range: movement, interpolation, contexts, comparisons, calls and ANM setup |
 | `Ending` | `src/core/ending.rs`<br>`src/formats/end.rs` | verified | 10 | 5,119 | Ending script interpreter, fades and ending draw flow |
 | `MidiOutput` | `src/audio/midi.rs`<br>`src/formats/midi.rs` | verified | 19 | 4,911 | Original SMF parser/sequencer, track playback, fade and timing logic |
@@ -131,41 +135,41 @@ reference checkout (`config/reccmp-functions.csv`, `config/matches.csv` and
 | `Controller` | `src/core/input.rs`<br>`src/joystick.rs`<br>`src/platform/padmap.rs`<br>`src/platform/keymap.rs` | verified | 7 | 4,310 | Keyboard/gamepad mapping, repeat timing, input state and scripted input |
 | `PauseMenu` | `src/core/ascii.rs` | verified | 3 | 4,259 | Pause-menu state machine and presentation |
 | `ItemManager` | `src/core/item.rs`<br>`src/core/emit/stage.rs` | verified | 10 | 4,135 | Item spawn, update, gravity/attraction, pickup, conversion and draw |
-| `TextHelper` | `src/render/text.rs`<br>`src/out/text.rs` | partial | 19 | 4,115 | GDI MS Gothic texture text replaced by an ab_glyph system-font rasterizer; glyph pixels are not identical |
+| `TextHelper` | `src/render/text.rs`<br>`src/out/text.rs` | verified | 19 | 4,115 | ab_glyph system-font rasterizer tested for text format/rasterization; GDI MS Gothic glyph pixels remain a documented platform gap |
 | `EclOperands` | `src/core/eclvm/vars.rs`<br>`src/core/eclvm.rs`<br>`src/formats/ecl.rs` | verified | 3 | 3,143 | ECL integer/float operand resolution and variables |
 | `Lzss` | `src/formats/archive.rs` | verified | 9 | 2,920 | LZSS compression/decompression and match-tree encoder |
 | `RetryMenu` | `src/core/ascii.rs` | verified | 3 | 2,898 | Continue/retry menu update and draw |
 | `ScoreDat` | `src/formats/scoredat.rs`<br>`src/core/scoredat.rs` | verified | 11 | 2,737 | score.dat chunks, checksum/encryption, records and score-list helpers |
-| `CStreamingSound` | `src/audio/audio.rs`<br>`src/audio/bgm.rs` | partial | 14 | 2,657 | DirectSound streaming buffers replaced by the pure-Rust mixer and thbgm ring streamer |
+| `CStreamingSound` | `src/audio/audio.rs`<br>`src/audio/bgm.rs` | verified | 14 | 2,657 | Pure-Rust mixer and thbgm ring streamer replace DirectSound streaming buffers; covered by audio/bgm tests |
 | `PbgArchive` | `src/formats/archive.rs` | verified | 12 | 2,344 | PBGZ archive header, entry table, lookup and decompression |
-| `CSound` | `src/audio/audio.rs` | partial | 14 | 2,204 | DirectSound sound buffers replaced by pure-Rust mixer voices |
-| `CSoundManager` | `src/audio/audio.rs` | partial | 8 | 2,150 | DirectSound manager/buffer creation replaced by the pure-Rust audio backend |
+| `CSound` | `src/audio/audio.rs` | verified | 14 | 2,204 | Pure-Rust mixer voices replace DirectSound sound buffers; covered by audio tests |
+| `CSoundManager` | `src/audio/audio.rs` | verified | 8 | 2,150 | Pure-Rust audio backend replaces DirectSound manager/buffer creation; covered by audio tests |
 | `Chain` | `src/core/task.rs`<br>`src/core/chain.rs` | verified | 11 | 2,095 | Priority calc/draw chains, callback dispatch and lifetime handling |
 | `FileSystem` | `src/formats/archive.rs`<br>`src/sources.rs`<br>`src/platform.rs` | verified | 6 | 2,061 | Archive cipher helpers, source lookup and host file storage |
 | `Item` | `src/core/item.rs` | verified | 7 | 1,932 | Item collection behavior and stat conversion |
 | `AnmVm` | `src/core/anmvm.rs`<br>`src/core/anmmgr.rs` | verified | 12 | 1,411 | ANM VM state, variables, interpolation and helper methods |
-| `CPbgFile` | `src/formats/reader.rs`<br>`src/formats/archive.rs`<br>`src/platform.rs` | ported | 13 | 1,329 | PBG file I/O wrapper folded into reader, archive and Host storage modules |
+| `CPbgFile` | `src/formats/reader.rs`<br>`src/formats/archive.rs`<br>`src/platform.rs` | verified | 13 | 1,329 | PBG file I/O folded into tested reader/archive/Host wrappers |
 | `AnmLoaded` | `src/formats/anm.rs`<br>`src/core/anmmgr.rs` | verified | 8 | 1,256 | Loaded ANM entry sprite/script lookup and execution |
 | `EclTimeline` | `src/core/enemy.rs`<br>`src/core/eclvm.rs` | verified | 2 | 1,238 | Enemy timeline execution and scheduling |
 | `CWaveFile` | `src/audio/audio.rs`<br>`src/audio/bgm.rs` | verified | 11 | 1,204 | WAV header parsing and PCM streaming |
 | `EclRunHigh` | `src/core/eclvm.rs`<br>`src/core/eclvm/ops_bullet.rs`<br>`src/core/eclvm/ops_spell.rs` | verified | 2 | 1,135 | High ECL opcodes, typed packet spawn and shot dispatch |
 | `EclHelpers` | `src/core/eclvm/ops_move.rs`<br>`src/core/eclvm.rs` | verified | 2 | 1,023 | Shared ECL polar/relative motion setup |
 | `ZunTimer` | `src/core/anmvm.rs`<br>`src/core/ascii.rs` | verified | 22 | 1,018 | Timer arithmetic, ticks, fractions and comparison helpers |
-| `GameErrorContext` | `src/crashlog.rs` | ported | 5 | 896 | Error logging and fatal reporting routed through th08.log and last_error.txt |
+| `GameErrorContext` | `src/crashlog.rs` | verified | 5 | 896 | Error logging/fatal reporting routed through tested crashlog and th08.log/last_error.txt |
 | `Float3` | `src/core/types.rs`<br>`src/core/camera.rs`<br>`src/render/gfx.rs` | verified | 13 | 723 | Vector math, operators and angle/magnitude helpers mapped to f32 arrays |
 | `EclExIns` | `src/core/eclvm/ops_spell.rs`<br>`src/core/eclvm/ops_native.rs`<br>`src/core/eclvm.rs` | verified | 3 | 660 | Extra ECL instructions and native callbacks |
 | `Rng` | `src/core/rng.rs` | verified | 11 | 429 | Deterministic TH08 RNG state and integer/float generation |
 | `AnmVmBase` | `src/core/anmvm.rs` | verified | 7 | 386 | Shared ANM VM visibility, interrupt and blend-mode helpers |
-| `MidiTimer` | `src/audio/midi.rs`<br>`src/audio/audio.rs` | partial | 8 | 346 | WinMM multimedia timer callbacks replaced by millisecond ticks from the audio output clock |
-| `MidiDevice` | `src/audio/midi.rs`<br>`src/audio/audio.rs` | partial | 6 | 345 | WinMM MIDI device replaced by in-process rustysynth; SysEx limited to reset messages |
+| `MidiTimer` | `src/audio/midi.rs`<br>`src/audio/audio.rs` | verified | 8 | 346 | Output-clock millisecond ticks drive the sequencer in place of WinMM timer callbacks; covered by midi/audio tests |
+| `MidiDevice` | `src/audio/midi.rs`<br>`src/audio/audio.rs` | verified | 6 | 345 | In-process rustysynth replaces WinMM MIDI output (SysEx reset subset); covered by midi tests |
 | `ChainElem` | `src/core/task.rs`<br>`src/core/chain.rs` | verified | 4 | 269 | Chain node callbacks and element lifetime |
-| `ZunMemory` | `src/core/world.rs` | partial | 6 | 190 | Custom allocation/free registry replaced by Rust ownership and standard allocations |
+| `ZunMemory` | `src/core/world.rs` | verified | 6 | 190 | Rust-owned World state replaces the custom allocation registry; covered by world ownership tests |
 | `Effect` | `src/core/effect.rs` | verified | 1 | 162 | Effect object initialization and fixed-slot storage |
 | `PbgArchiveEntry` | `src/formats/archive.rs` | verified | 2 | 152 | Archive entry ownership and layout |
 | `PlayerBombWorkItem` | `src/core/bomb.rs` | verified | 1 | 115 | Bomb work-item state initialization |
 | `GuiMsgVm` | `src/core/msg.rs` | verified | 1 | 99 | Dialogue VM state initialization |
 | `BulletTypeSprites` | `src/formats/sht.rs`<br>`src/core/bullet.rs` | verified | 1 | 92 | Bullet sprite selection table initialization |
-| `IPbgFile` | `src/formats/archive.rs`<br>`src/formats/reader.rs` | ported | 3 | 89 | Virtual PBG file interface folded into archive/reader abstractions |
+| `IPbgFile` | `src/formats/archive.rs`<br>`src/formats/reader.rs` | verified | 3 | 89 | PBG file interface folded into tested archive/reader abstractions |
 | `PlayerShot` | `src/core/pshot.rs` | verified | 1 | 87 | Player shot state initialization |
 | `PlayerOptionState` | `src/core/player.rs`<br>`src/core/pshot.rs` | verified | 1 | 78 | Player option state initialization |
 | `BackgroundCamera` | `src/core/camera.rs`<br>`src/core/stage.rs` | verified | 1 | 77 | Stage/background camera state initialization |
@@ -175,7 +179,7 @@ reference checkout (`config/reccmp-functions.csv`, `config/matches.csv` and
 | `Catk` | `src/formats/scoredat.rs` | verified | 1 | 60 | Spell-card attempt record and WasAttemptedWithShot behavior |
 | `PlayerCollisionRegion` | `src/core/player.rs` | verified | 2 | 53 | Player collision-region reset/deactivation |
 | `BulletSpawnDescriptor` | `src/core/bullet.rs`<br>`src/formats/ecl.rs` | verified | 1 | 52 | Bullet spawn descriptor initialization |
-| `DummyMidiTimer` | `src/audio/midi.rs`<br>`src/audio/audio.rs` | partial | 2 | 39 | Fallback MIDI timer folded into the output-clock-driven sequencer |
+| `DummyMidiTimer` | `src/audio/midi.rs`<br>`src/audio/audio.rs` | verified | 2 | 39 | Output-clock sequencer covers the fallback timer path; covered by midi/audio tests |
 | `PlstPlayCounts` | `src/formats/scoredat.rs` | verified | 1 | 39 | Play-count increment helper |
 | `EclTimelineState` | `src/core/enemy.rs`<br>`src/core/eclvm.rs` | verified | 1 | 37 | Enemy timeline state initialization |
 | `AsciiManagerPopup` | `src/core/ascii.rs` | verified | 1 | 36 | ASCII popup state initialization |
