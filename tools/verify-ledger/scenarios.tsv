@@ -28,14 +28,25 @@ stage1_from_menu	live-assets	example:tools/verify_gameplay.rs::stage1_menu	Full 
 stage1_direct_gameplay	live-assets	example:tools/verify_gameplay.rs::stage1_direct	Direct stage 1 start with scripted shooting/focus/bomb
 pause_menu	live-assets	example:tools/verify_gameplay.rs::paused	Pause menu opens over live stage gameplay
 music_room	live-assets	example:tools/verify_gameplay.rs::music_room	Music room opens from the title menu
+options_menu	live-assets	example:tools/verify_gameplay.rs::options_menu	Option menu opens from the title menu and renders
+key_config	live-assets	example:tools/verify_gameplay.rs::key_config	Key-config screen opens from the option menu
+stage_practice	live-assets	example:tools/verify_gameplay.rs::stage_practice	Practice menu path enters a practice stage
+spell_practice_menu	live-assets	example:tools/verify_gameplay.rs::spell_practice_menu	Spell-practice stage/card list screens open with menu unlock
+result_viewer	live-assets	example:tools/verify_gameplay.rs::result_viewer	Result viewer opens from the title menu
+replay_playback	live-assets	example:tools/verify_gameplay.rs::replay_playback	Attract replay playback starts from the archive replay
+stage_2	live-assets	example:tools/verify_gameplay.rs::stage_2	Direct stage 2 start renders gameplay
+stage_3	live-assets	example:tools/verify_gameplay.rs::stage_3	Direct stage 3 start renders gameplay
+stage_4a	live-assets	example:tools/verify_gameplay.rs::stage_4a	Direct stage 4A start renders gameplay
+stage_4b	live-assets	example:tools/verify_gameplay.rs::stage_4b	Direct stage 4B start renders gameplay
+stage_5	live-assets	example:tools/verify_gameplay.rs::stage_5	Direct stage 5 start renders gameplay
+stage_6a	live-assets	example:tools/verify_gameplay.rs::stage_6a	Direct stage 6A start renders gameplay
+stage_6b	live-assets	example:tools/verify_gameplay.rs::stage_6b	Direct stage 6B start renders gameplay
+extra_stage	live-assets	example:tools/verify_gameplay.rs::extra_stage	Direct Extra stage start renders gameplay
+ending_playback	live-assets	example:tools/verify_gameplay.rs::ending_playback	Good ending script (0b) renders via live ending path
+live_audio_bgm_and_sfx	live-assets	example:tools/verify_gameplay.rs::live_audio_bgm_and_sfx	Live PulseAudio/PipeWire output logs BGM playback and SE activity
 stage1_boss_and_spellcard	live-assets	-	Full stage 1 boss fight and spell-card capture flow not scripted yet
-stages_2_to_6	live-assets	-	Stages 2-6 progression not scripted yet
-extra_stage	live-assets	-	Extra stage unlock and gameplay not scripted yet
-ending_and_staff_roll	live-assets	-	Ending playback and staff roll from shipped data not scripted yet
-result_screen_and_name_entry	live-assets	-	Result screen and name-entry flow not scripted yet
-replay_record_and_playback	live-assets	-	In-game replay recording, save and playback not scripted yet
-options_and_key_config	live-assets	-	Options menu, key config and persisted cfg flow not scripted yet
+staff_roll	live-assets	-	Staff roll after the ending script not scripted yet
+name_entry_flow	live-assets	-	High-score name entry and persistence flow not scripted yet
+replay_record_and_save	live-assets	-	In-game replay recording, save and replay-menu selection not scripted yet
+last_word_flow	live-assets	-	Spell-practice card start and Last Word unlock flow not scripted yet
 all_shot_types_and_difficulties	live-assets	-	All 12 shot types and difficulty combinations not scripted yet
-spell_practice_and_last_word	live-assets	-	Spell practice and Last Word flows not scripted yet
-stage_practice	live-assets	-	Stage practice selection and play not scripted yet
-live_audio_bgm_and_sfx	live-assets	-	Live WAV BGM, MIDI and SE output not asserted (harness uses TH08_NO_AUDIO=1)

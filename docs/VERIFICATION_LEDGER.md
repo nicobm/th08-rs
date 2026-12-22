@@ -120,8 +120,8 @@ diagnostic; do not copy its output by hand into these tables.
 | :--- | ---: | ---: | ---: |
 | Golden format / pipeline checks | 29 | 29 | 100.00% |
 | Headless scenarios | 23 | 23 | 100.00% |
-| Live-asset scenarios | 6 | 17 | 35.29% |
-| All required scenarios | 29 | 40 | 72.50% |
+| Live-asset scenarios | 22 | 28 | 78.57% |
+| All required scenarios | 45 | 51 | 88.24% |
 | Engineering guardrails | 3 | 3 | 100.00% |
 
 Detected Rust `#[test]` functions: 490.
@@ -203,15 +203,26 @@ Guardrails passing: 3 / 3 (100.00%).
 | stage1_direct_gameplay | live-assets | `example:tools/verify_gameplay.rs::stage1_direct` | covered | Direct stage 1 start with scripted shooting/focus/bomb |
 | pause_menu | live-assets | `example:tools/verify_gameplay.rs::paused` | covered | Pause menu opens over live stage gameplay |
 | music_room | live-assets | `example:tools/verify_gameplay.rs::music_room` | covered | Music room opens from the title menu |
+| options_menu | live-assets | `example:tools/verify_gameplay.rs::options_menu` | covered | Option menu opens from the title menu and renders |
+| key_config | live-assets | `example:tools/verify_gameplay.rs::key_config` | covered | Key-config screen opens from the option menu |
+| stage_practice | live-assets | `example:tools/verify_gameplay.rs::stage_practice` | covered | Practice menu path enters a practice stage |
+| spell_practice_menu | live-assets | `example:tools/verify_gameplay.rs::spell_practice_menu` | covered | Spell-practice stage/card list screens open with menu unlock |
+| result_viewer | live-assets | `example:tools/verify_gameplay.rs::result_viewer` | covered | Result viewer opens from the title menu |
+| replay_playback | live-assets | `example:tools/verify_gameplay.rs::replay_playback` | covered | Attract replay playback starts from the archive replay |
+| stage_2 | live-assets | `example:tools/verify_gameplay.rs::stage_2` | covered | Direct stage 2 start renders gameplay |
+| stage_3 | live-assets | `example:tools/verify_gameplay.rs::stage_3` | covered | Direct stage 3 start renders gameplay |
+| stage_4a | live-assets | `example:tools/verify_gameplay.rs::stage_4a` | covered | Direct stage 4A start renders gameplay |
+| stage_4b | live-assets | `example:tools/verify_gameplay.rs::stage_4b` | covered | Direct stage 4B start renders gameplay |
+| stage_5 | live-assets | `example:tools/verify_gameplay.rs::stage_5` | covered | Direct stage 5 start renders gameplay |
+| stage_6a | live-assets | `example:tools/verify_gameplay.rs::stage_6a` | covered | Direct stage 6A start renders gameplay |
+| stage_6b | live-assets | `example:tools/verify_gameplay.rs::stage_6b` | covered | Direct stage 6B start renders gameplay |
+| extra_stage | live-assets | `example:tools/verify_gameplay.rs::extra_stage` | covered | Direct Extra stage start renders gameplay |
+| ending_playback | live-assets | `example:tools/verify_gameplay.rs::ending_playback` | covered | Good ending script (0b) renders via live ending path |
+| live_audio_bgm_and_sfx | live-assets | `example:tools/verify_gameplay.rs::live_audio_bgm_and_sfx` | covered | Live PulseAudio/PipeWire output logs BGM playback and SE activity |
 | stage1_boss_and_spellcard | live-assets | — | uncovered | Full stage 1 boss fight and spell-card capture flow not scripted yet |
-| stages_2_to_6 | live-assets | — | uncovered | Stages 2-6 progression not scripted yet |
-| extra_stage | live-assets | — | uncovered | Extra stage unlock and gameplay not scripted yet |
-| ending_and_staff_roll | live-assets | — | uncovered | Ending playback and staff roll from shipped data not scripted yet |
-| result_screen_and_name_entry | live-assets | — | uncovered | Result screen and name-entry flow not scripted yet |
-| replay_record_and_playback | live-assets | — | uncovered | In-game replay recording, save and playback not scripted yet |
-| options_and_key_config | live-assets | — | uncovered | Options menu, key config and persisted cfg flow not scripted yet |
+| staff_roll | live-assets | — | uncovered | Staff roll after the ending script not scripted yet |
+| name_entry_flow | live-assets | — | uncovered | High-score name entry and persistence flow not scripted yet |
+| replay_record_and_save | live-assets | — | uncovered | In-game replay recording, save and replay-menu selection not scripted yet |
+| last_word_flow | live-assets | — | uncovered | Spell-practice card start and Last Word unlock flow not scripted yet |
 | all_shot_types_and_difficulties | live-assets | — | uncovered | All 12 shot types and difficulty combinations not scripted yet |
-| spell_practice_and_last_word | live-assets | — | uncovered | Spell practice and Last Word flows not scripted yet |
-| stage_practice | live-assets | — | uncovered | Stage practice selection and play not scripted yet |
-| live_audio_bgm_and_sfx | live-assets | — | uncovered | Live WAV BGM, MIDI and SE output not asserted (harness uses TH08_NO_AUDIO=1) |
 <!-- VERIFICATION-LEDGER:END -->

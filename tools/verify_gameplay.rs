@@ -1,7 +1,8 @@
 //! End-to-end live Wayland/Vulkan verification for `th08` with real 東方永夜抄　～ Imperishable Night. assets.
 //!
-//! Runs the compiled game binary headlessly with scripted input and screenshots, checks that the title,
-//! difficulty select, stage gameplay, pause menu and music room render, and exits non-zero on any failure.
+//! Runs the compiled game binary headlessly with scripted input and screenshots, checks title/menu screens,
+//! stage starts, pause, music room, options/key config, practice, replay, endings and live audio, and exits
+//! non-zero on any failure.
 //!
 //! Usage:
 //!     cargo build --bin th08
@@ -72,6 +73,8 @@ struct Case<'a> {
     script: &'a str,
     shot_frame: u32,
     extra_env: &'a [(&'a str, &'a str)],
+    // Keep the audio device enabled so live BGM/SE checks can inspect audio logs.
+    audio: bool,
 }
 
 struct Outputs {
@@ -81,7 +84,7 @@ struct Outputs {
 }
 
 impl Outputs {
-    fn run(&self, case: &Case<'_>) -> Result<PathBuf, String> {
+    fn run_with_log(&self, case: &Case<'_>) -> Result<(PathBuf, String), String> {
         let shot = Path::new("/tmp/th08_shot.png");
         let _ = std::fs::remove_file(shot);
         let mut cmd = Command::new(&self.binary);
@@ -97,8 +100,12 @@ impl Outputs {
             .env("TH08_SHOT_SIZE", "640x480")
             .env("TH08_TURBO", "4")
             .env("TH08_INPUT", case.script)
-            .env("TH08_NO_AUDIO", "1")
             .env("TH08_NO_GAMEPAD", "1");
+        if case.audio {
+            cmd.env_remove("TH08_NO_AUDIO");
+        } else {
+            cmd.env("TH08_NO_AUDIO", "1");
+        }
         for (k, v) in case.extra_env {
             cmd.env(k, v);
         }
@@ -128,8 +135,29 @@ impl Outputs {
         let out = self.root.join(format!("{}.png", case.name));
         std::fs::copy(shot, &out).map_err(|e| format!("{}: copy screenshot: {e}", case.name))?;
         let _ = std::fs::remove_file(shot);
-        Ok(out)
+        Ok((out, combined))
     }
+
+    fn run(&self, case: &Case<'_>) -> Result<PathBuf, String> {
+        self.run_with_log(case).map(|(path, _)| path)
+    }
+}
+
+fn check_screen(
+    name: &str,
+    rgb: &[u8],
+    ref_rgb: &[u8],
+    min_nonblack: f64,
+    min_colors: usize,
+    min_diff: f64,
+) -> Result<(), String> {
+    let (nonblack, colors) = image_stats(rgb);
+    let diff = diff_pct(ref_rgb, rgb);
+    println!("[{name}] non_black={nonblack:.1}% colors={colors} diff_vs_ref={diff:.1}%");
+    if nonblack < min_nonblack || colors < min_colors || diff < min_diff {
+        return Err(format!("{name}: screen check failed"));
+    }
+    Ok(())
 }
 
 fn main() -> ExitCode {
@@ -172,12 +200,12 @@ fn run() -> Result<(), String> {
     let outputs = Outputs { root, binary: bin, assets };
     println!("assets: {}", outputs.assets.display());
 
-    // Title screen, then Enter to the difficulty select.
     let title = outputs.run(&Case {
         name: "title",
         script: "120:0",
         shot_frame: 120,
         extra_env: &[],
+        audio: false,
     })?;
     let (w, h, title_rgb) = decode_rgb(&title)?;
     if (w, h) != (640, 480) {
@@ -196,6 +224,7 @@ fn run() -> Result<(), String> {
         script: "130:0,1:0x1000,29:0",
         shot_frame: 160,
         extra_env: &[],
+        audio: false,
     })?;
     let (_, _, difficulty_rgb) = decode_rgb(&difficulty)?;
     let (diff_nonblack, diff_colors) = image_stats(&difficulty_rgb);
@@ -213,6 +242,7 @@ fn run() -> Result<(), String> {
         script: "130:0,1:0x1000,29:0,1:0x1000,49:0,1:0x1000,300:0,390:1",
         shot_frame: 900,
         extra_env: &[],
+        audio: false,
     })?;
     let (_, _, stage_rgb) = decode_rgb(&stage)?;
     let (stage_nonblack, stage_colors) = image_stats(&stage_rgb);
@@ -230,6 +260,7 @@ fn run() -> Result<(), String> {
         script: "500:1,40:5,1:2,159:1",
         shot_frame: 700,
         extra_env: &[("TH08_STAGE", "1"), ("TH08_INVULN", "1")],
+        audio: false,
     })?;
     let (_, _, battle_rgb) = decode_rgb(&battle)?;
     let (battle_nonblack, battle_colors) = image_stats(&battle_rgb);
@@ -247,6 +278,7 @@ fn run() -> Result<(), String> {
         script: "500:1,40:5,1:2,109:1,1:8,49:0",
         shot_frame: 700,
         extra_env: &[("TH08_STAGE", "1"), ("TH08_INVULN", "1")],
+        audio: false,
     })?;
     let (_, _, paused_rgb) = decode_rgb(&paused)?;
     let (paused_nonblack, paused_colors) = image_stats(&paused_rgb);
@@ -264,6 +296,7 @@ fn run() -> Result<(), String> {
         script: "130:0,2:0x20,18:0,2:0x20,18:0,2:0x20,18:0,2:0x20,18:0,2:1,18:0,300:0",
         shot_frame: 600,
         extra_env: &[],
+        audio: false,
     })?;
     let (_, _, music_rgb) = decode_rgb(&music)?;
     let (music_nonblack, music_colors) = image_stats(&music_rgb);
@@ -275,6 +308,140 @@ fn run() -> Result<(), String> {
         return Err("music room did not render".to_owned());
     }
 
+    check_menus(&outputs, &title_rgb)?;
+    check_stages(&outputs, &title_rgb)?;
+    check_audio(&outputs, &title_rgb)?;
+
     println!("screenshots: {}", outputs.root.display());
+    Ok(())
+}
+
+fn check_menus(outputs: &Outputs, title_rgb: &[u8]) -> Result<(), String> {
+    // Option menu and key config via the title menu (Up wraps to Quit then Option).
+    let options = outputs.run(&Case {
+        name: "options_menu",
+        script: "130:0,3:0x10,20:0,3:0x10,20:0,3:0x1,60:0",
+        shot_frame: 300,
+        extra_env: &[],
+        audio: false,
+    })?;
+    let (_, _, options_rgb) = decode_rgb(&options)?;
+    check_screen("options_menu", &options_rgb, title_rgb, 15.0, 100, 2.0)?;
+
+    let key_config = outputs.run(&Case {
+        name: "key_config",
+        script: "130:0,3:0x10,20:0,3:0x10,20:0,3:0x1,80:0,3:0x20,12:0,3:0x20,12:0,3:0x20,12:0,3:0x20,12:0,3:0x20,12:0,3:0x20,12:0,3:0x20,12:0,3:0x20,12:0,3:0x1,80:0",
+        shot_frame: 500,
+        extra_env: &[],
+        audio: false,
+    })?;
+    let (_, _, key_config_rgb) = decode_rgb(&key_config)?;
+    check_screen("key_config", &key_config_rgb, &options_rgb, 15.0, 100, 1.0)?;
+
+    // Practice Start with TH08_UNLOCK for deterministic menu entries; fourth Shot enters the practice stage.
+    let practice = outputs.run(&Case {
+        name: "stage_practice",
+        script: "130:0,3:0x20,12:0,3:0x20,12:0,3:0x20,12:0,3:0x1,60:0,3:0x1,60:0,3:0x1,60:0,3:0x1,120:0",
+        shot_frame: 700,
+        extra_env: &[("TH08_UNLOCK", "1")],
+        audio: false,
+    })?;
+    let (_, _, practice_rgb) = decode_rgb(&practice)?;
+    check_screen("stage_practice", &practice_rgb, title_rgb, 20.0, 100, 15.0)?;
+
+    // Spell Practice menu: stage select then card list (TH08_UNLOCK unlocks menu entries).
+    let spell_menu = outputs.run(&Case {
+        name: "spell_practice_menu",
+        script: "130:0,3:0x20,12:0,3:0x20,12:0,3:0x1,80:0,3:0x1,80:0",
+        shot_frame: 380,
+        extra_env: &[("TH08_UNLOCK", "1")],
+        audio: false,
+    })?;
+    let (_, _, spell_rgb) = decode_rgb(&spell_menu)?;
+    check_screen("spell_practice_menu", &spell_rgb, title_rgb, 15.0, 100, 5.0)?;
+
+    // Result viewer: Down x3 from Start skips locked Extra/Spell Practice and reaches Result.
+    let result_viewer = outputs.run(&Case {
+        name: "result_viewer",
+        script: "130:0,3:0x20,12:0,3:0x20,12:0,3:0x20,12:0,3:0x1,80:0",
+        shot_frame: 320,
+        extra_env: &[],
+        audio: false,
+    })?;
+    let (_, _, result_rgb) = decode_rgb(&result_viewer)?;
+    check_screen("result_viewer", &result_rgb, title_rgb, 15.0, 100, 5.0)?;
+
+    // Replay playback from the archive's own attract replay.
+    let replay = outputs.run(&Case {
+        name: "replay_playback",
+        script: "400:0",
+        shot_frame: 400,
+        extra_env: &[("TH08_REPLAY", "demo0")],
+        audio: false,
+    })?;
+    let (_, _, replay_rgb) = decode_rgb(&replay)?;
+    check_screen("replay_playback", &replay_rgb, title_rgb, 20.0, 100, 10.0)?;
+
+    // Good ending script (0b) via debug ending start.
+    let ending = outputs.run(&Case {
+        name: "ending_playback",
+        script: "300:0",
+        shot_frame: 300,
+        extra_env: &[("TH08_ENDING", "0b")],
+        audio: false,
+    })?;
+    let (_, _, ending_rgb) = decode_rgb(&ending)?;
+    check_screen("ending_playback", &ending_rgb, title_rgb, 15.0, 100, 10.0)?;
+    Ok(())
+}
+
+fn check_stages(outputs: &Outputs, title_rgb: &[u8]) -> Result<(), String> {
+    for (name, stage) in [
+        ("stage_2", "2"),
+        ("stage_3", "3"),
+        ("stage_4a", "4a"),
+        ("stage_4b", "4b"),
+        ("stage_5", "5"),
+        ("stage_6a", "6a"),
+        ("stage_6b", "6b"),
+        ("extra_stage", "8"),
+    ] {
+        let env = [("TH08_STAGE", stage), ("TH08_INVULN", "1")];
+        let shot = outputs.run(&Case {
+            name,
+            script: "500:0",
+            shot_frame: 500,
+            extra_env: &env,
+            audio: false,
+        })?;
+        let (_, _, rgb) = decode_rgb(&shot)?;
+        check_screen(name, &rgb, title_rgb, 20.0, 100, 15.0)?;
+    }
+    Ok(())
+}
+
+fn check_audio(outputs: &Outputs, title_rgb: &[u8]) -> Result<(), String> {
+    // Live audio: keep the PulseAudio/PipeWire backend enabled and assert BGM + SE logs.
+    let (audio_shot, audio_log) = outputs.run_with_log(&Case {
+        name: "live_audio_bgm_and_sfx",
+        script: "500:1",
+        shot_frame: 700,
+        extra_env: &[
+            ("TH08_STAGE", "1"),
+            ("TH08_INVULN", "1"),
+            ("TH08_SE_LOG", "1"),
+            ("RUST_LOG", "info"),
+        ],
+        audio: true,
+    })?;
+    let (_, _, audio_rgb) = decode_rgb(&audio_shot)?;
+    check_screen("live_audio_bgm_and_sfx", &audio_rgb, title_rgb, 20.0, 100, 15.0)?;
+    let has_output = audio_log.contains("audio: oxisound-pulse");
+    let has_bgm = audio_log.contains("bgm th08_") && audio_log.contains("playing");
+    let has_se = audio_log.contains(" se [(");
+    println!("[live_audio_bgm_and_sfx] output={has_output} bgm={has_bgm} se={has_se}");
+    if !has_output || !has_bgm || !has_se {
+        return Err("live audio did not report output, BGM playback and SE activity".to_owned());
+    }
     Ok(())
 }

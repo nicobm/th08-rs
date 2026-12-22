@@ -44,6 +44,8 @@ cargo run --offline --example verify_gameplay -- "/path/to/TH08_folder"
 
 It launches `target/debug/th08` on Wayland/Vulkan with scripted input and screenshots, checks screenshot statistics
 and frame differences for the title, difficulty select, stage 1 from the menu, direct stage 1 gameplay, the pause
-menu and the music room, and exits non-zero on a missing screenshot, panic or blank/wrong frame. It sets
-`TH08_NO_AUDIO` / `TH08_NO_GAMEPAD` and the developer screenshot/input environment switches; the assets folder is
-used in place and saves stay untouched (tool runs suppress save writes).
+menu, music room, option menu, key config, stage practice, spell-practice menu, result viewer, replay playback,
+stages 2–6A/B, Extra, the ending script and live BGM/SE logs, and exits non-zero on a missing screenshot, panic or
+blank/wrong frame. It sets `TH08_NO_GAMEPAD` and the developer screenshot/input environment switches; the audio
+case keeps the audio device enabled and `TH08_SE_LOG=1` to assert BGM/SE logs. The assets folder is used in place
+and saves stay untouched (tool runs suppress save writes).
