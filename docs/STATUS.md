@@ -12,7 +12,8 @@
 - Platform: native 64-bit Linux (Wayland only, with Vulkan through `wgpu`), built locally from source with
   `cargo build --release`, with a headless `verify` / rootless `~/.local` `install` CLI and direct game launch;
   player guide in [PLAYING.md](PLAYING.md).
-- Input: fixed WASD+JKLI/classic keyboard mapping and pure-Rust Linux gamepads (`/dev/input/js*`, Xbox layout).
+- Input: fixed WASD+JKLI/classic keyboard mapping and pure-Rust Linux gamepads (`/dev/input/js*`, Xbox layout);
+  pointer/tablet devices that expose a legacy `js` node are ignored.
 - The idiomatic rewrite is done up to and including the module pass: one cloneable `World`, drawing as a command
   list, a core module with no window, audio or file system access ([ARCHITECTURE.md](ARCHITECTURE.md)).
 

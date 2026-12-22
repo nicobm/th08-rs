@@ -68,7 +68,8 @@ No game data is included. Supply your own Japanese v1.00d copy:
 - Rust 2024, `#![forbid(unsafe_code)]`; deterministic core with pinned floating-point math.
 - 100% Rust code and tooling: the game, format parsers, tools and the translation-ledger generator/validator are all Rust; no Python, shell, C/C++ or other-language scripts are added to the repository.
 - `winit` (Wayland-only, CJK CSD titles) and `wgpu` (Vulkan only).
-- Pure-Rust `oxisound-pulse` audio and `/dev/input/js*` gamepad reader (no `libudev`).
+- Pure-Rust `oxisound-pulse` audio and `/dev/input/js*` gamepad reader (no `libudev`; only devices with gamepad
+  buttons are opened, so pointer/tablet `js` devices cannot steer the menu cursor).
 - Pure-Rust format parsers, `image`, `zip`, `hound`; no SDL, X11, or C/C++ build deps.
 
 ## Translation Ledger

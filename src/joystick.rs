@@ -43,6 +43,15 @@ const BTN_DPAD_LEFT: u16 = 0x222;
 const BTN_DPAD_RIGHT: u16 = 0x223;
 const KEY_MAX: u16 = 0x2ff;
 
+// True when the device exposes buttons in the Linux gamepad range (BTN_JOYSTICK 0x120 .. BTN_THUMBR 0x13e).
+// Mice and tablets only expose BTN_LEFT..BTN_EXTRA (0x110–0x114), BTN_TOUCH and similar pointer codes; they can
+// appear as /dev/input/jsN through joydev, but are not gamepads and must not drive the game input/menu cursor.
+fn has_gamepad_buttons(codes: &[u16]) -> bool {
+    codes
+        .iter()
+        .any(|&code| (BTN_JOYSTICK..=BTN_THUMBR).contains(&code))
+}
+
 /// Parses a Linux sysfs hex bitmask (e.g. `/sys/class/input/js0/device/capabilities/key`)
 /// into an ascending list of set bit indices.
 fn parse_linux_bitmask(text: &str) -> Vec<u16> {
@@ -134,6 +143,10 @@ impl LinuxJsDevice {
                 ))
                 .map(|s| joydev_button_map_from_key_bits(&parse_linux_bitmask(&s)))
                 .unwrap_or_default();
+                if !has_gamepad_buttons(&button_map) {
+                    log::info!("ignoring non-gamepad js device: {name} ({path})");
+                    continue;
+                }
                 let semantic_gamepad = button_map.contains(&BTN_A);
                 log::info!("gamepad connected: {name} ({path})");
                 return Some(Self {
@@ -296,6 +309,21 @@ mod tests {
     #[test]
     fn select_button_index_matches_xbox_layout() {
         assert_eq!(SELECT_BUTTON, 8);
+    }
+
+    // Pointer/tablet js devices (spice vdagent tablet: BTN_LEFT..BTN_EXTRA only) are not gamepads; real pads
+    // expose the BTN_JOYSTICK/BTN_GAMEPAD range.
+    #[test]
+    fn non_gamepad_pointer_devices_are_rejected() {
+        const BTN_LEFT: u16 = 0x110;
+        const BTN_EXTRA: u16 = 0x114;
+        const BTN_TOUCH: u16 = 0x14a;
+        let pointer_codes: Vec<u16> = (BTN_LEFT..=BTN_EXTRA).chain([BTN_TOUCH]).collect();
+        assert!(!has_gamepad_buttons(&pointer_codes));
+        assert!(!has_gamepad_buttons(&[]));
+        assert!(has_gamepad_buttons(&[BTN_LEFT, BTN_A]));
+        assert!(has_gamepad_buttons(&[BTN_JOYSTICK]));
+        assert!(has_gamepad_buttons(&[BTN_THUMBR]));
     }
 
     #[test]
