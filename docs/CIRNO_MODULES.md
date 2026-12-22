@@ -22,14 +22,14 @@ Migration rules:
 | 1 | `app.cpp` | `src/app.rs` (`Ctx` frame driver); `crashlog` | **migrated** |
 | 2 | `archive.cpp` | `src/archive.rs` | **migrated** |
 | 3 | `ascii.cpp` | `src/ascii.rs`, `core::emit::ascii` | **migrated** |
-| 4 | `bomb.cpp` | `src/bomb.rs`; per-character split pending | **migrated** |
-| 5 | `bomb_alice.cpp` | inside `src/bomb.rs` | pending split |
-| 6 | `bomb_marisa.cpp` | inside `src/bomb.rs` | pending split |
-| 7 | `bomb_remilia.cpp` | inside `src/bomb.rs` | pending split |
-| 8 | `bomb_sakuya.cpp` | inside `src/bomb.rs` | pending split |
-| 9 | `bomb_youmu.cpp` | inside `src/bomb.rs` | pending split |
-| 10 | `bomb_yukari.cpp` | inside `src/bomb.rs` | pending split |
-| 11 | `bomb_yuyuko.cpp` | inside `src/bomb.rs` | pending split |
+| 4 | `bomb.cpp` | `src/bomb.rs` | **migrated** |
+| 5 | `bomb_alice.cpp` | `src/bomb_alice.rs` | **migrated** |
+| 6 | `bomb_marisa.cpp` | `src/bomb_marisa.rs` | **migrated** |
+| 7 | `bomb_remilia.cpp` | `src/bomb_remilia.rs` | **migrated** |
+| 8 | `bomb_sakuya.cpp` | `src/bomb_sakuya.rs` | **migrated** |
+| 9 | `bomb_youmu.cpp` | `src/bomb_youmu.rs` | **migrated** |
+| 10 | `bomb_yukari.cpp` | `src/bomb_yukari.rs` | **migrated** |
+| 11 | `bomb_yuyuko.cpp` | `src/bomb_yuyuko.rs` | **migrated** |
 | 12 | `bullet.cpp` | `src/bullet.rs`, `core::emit::bullet` | **migrated** |
 | 13 | `chain.cpp` | `src/chain.rs`, `src/chain/task.rs` | **migrated** |
 | 14 | `dsutil.cpp` | `src/dsutil.rs` (mixer + BGM streamer) | **migrated** |
