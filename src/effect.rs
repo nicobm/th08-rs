@@ -1207,7 +1207,7 @@ pub fn death_ring(
     x.ring.waves = 6.0;
 }
 
-// Invulnerability ring at bomb start (Player_SpawnInvulnRing 0x40BF00, type 23, slot 0): I0 := invulnerability
+// Invulnerability ring at bomb start (SpawnBombAura 0x40BF00, type 23, slot 0): I0 := invulnerability
 // frames (14 §1.2). `frames` is the player timer +0xE2AF4 just set by Bomb_Start.
 pub fn invuln_ring(
     fx: &mut Effects,

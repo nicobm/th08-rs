@@ -4,7 +4,7 @@
     clippy::disallowed_macros
 )]
 
-//! Bombs: Player_UpdateBomb, Bomb_Start, the 16 bombs + dissolve spell, tint, draw step (09 §7, 14 §1–§2; areas 09 §8).
+//! Bombs: UpdateBombState, Bomb_Start, the 16 bombs + dissolve spell, tint, draw step (09 §7, 14 §1–§2; areas 09 §8).
 pub(crate) use crate::spritedraw::AnmManager;
 pub(crate) use crate::spriteengine::{self, AnmVm, Timer, table_index};
 pub(crate) use crate::out::builtin::Builtin;
@@ -57,7 +57,7 @@ pub struct Area {
 }
 
 impl Area {
-    // Damage-area overlap in Player_DamageAgainst (09 §4.5): enemy centre `p`, hitbox size `s` (full w, h).
+    // Damage-area overlap in Player::CalcDamage (09 §4.5): enemy centre `p`, hitbox size `s` (full w, h).
     // Circle: point test on the centre only, `≤ r²` (the box is ignored); rectangle: inclusive box overlap,
     // the box unrotated in the area's frame.
     pub fn hits_enemy(&self, p: [f32; 2], s: [f32; 2]) -> bool {
@@ -84,7 +84,7 @@ impl Area {
             && d[1] - s[1] / 2.0 <= h2
     }
 
-    // Cancel-area test (Player_InBombArea): circle distance² < r²; rectangle inside the rotated bounds.
+    // Cancel-area test (Player::CheckHitAreas): circle distance² < r²; rectangle inside the rotated bounds.
     pub fn contains(&self, p: [f32; 2]) -> bool {
         let (dx, dy) = (p[0] - self.pos[0], p[1] - self.pos[1]);
         if self.r > 0.0 {
@@ -96,7 +96,7 @@ impl Area {
     }
 }
 
-// Port-only queue: areas created by effect updates (Yukari's boundaries, 14 §2.13); added at the next Player_Calc.
+// Port-only queue: areas created by effect updates (Yukari's boundaries, 14 §2.13); added at the next Player::OnUpdate.
 // (damage, area) pairs; held in `Ctx::bomb_areas` / `Sys::areas`.
 pub type AreaQueue = Vec<(bool, Area)>;
 
@@ -632,7 +632,7 @@ impl Player {
         }
     }
 
-    // Area update, start of Player_Calc: an area created with life 0 exists for exactly one pass.
+    // Area update, start of Player::OnUpdate: an area created with life 0 exists for exactly one pass.
     pub fn update_areas(&mut self) {
         for a in self
             .damage_areas
@@ -652,8 +652,8 @@ impl Player {
         }
     }
 
-    // Player_UpdateBomb 0x44C650.
-    pub fn update_bomb(
+    // UpdateBombState 0x44C650.
+    pub fn update_bomb_state(
         &mut self,
         anm: &mut AnmManager,
         inp: &unsorted::Input,
@@ -1480,7 +1480,7 @@ mod tests {
         assert!(!p.bomb_active);
     }
 
-    // 09 §1.1: +0xE2A6C drops atop Player_UpdateBomb (so 1 → 0 allows a start in the same call), except on a
+    // 09 §1.1: +0xE2A6C drops atop UpdateBombState (so 1 → 0 allows a start in the same call), except on a
     // forced-start call.
     #[test]
     fn bomb_cooldown_decrement() {
@@ -1503,30 +1503,30 @@ mod tests {
         assert_eq!(p.bomb_cooldown, 4);
     }
 
-    // 09 §1.1: the cooldown blocks a normal start, is decremented atop Player_UpdateBomb, but not on a forced start.
+    // 09 §1.1: the cooldown blocks a normal start, is decremented atop UpdateBombState, but not on a forced start.
     #[test]
     fn bomb_cooldown() {
         let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, mut anm) = ready(4);
         p.bomb_cooldown = 2;
-        p.update_bomb(&mut anm, &press(unsorted::BOMB), &mut None, sys);
+        p.update_bomb_state(&mut anm, &press(unsorted::BOMB), &mut None, sys);
         assert!(!p.bombing && p.bomb_cooldown == 1);
-        p.update_bomb(&mut anm, &press(0), &mut None, sys);
+        p.update_bomb_state(&mut anm, &press(0), &mut None, sys);
         assert_eq!(p.bomb_cooldown, 0);
-        p.update_bomb(&mut anm, &press(unsorted::BOMB), &mut None, sys);
+        p.update_bomb_state(&mut anm, &press(unsorted::BOMB), &mut None, sys);
         assert!(p.bombing);
         let (mut p, mut anm) = ready(4);
         p.bomb_cooldown = 16;
         p.forced_bomb = 1;
         p.deathbomb = 1;
-        p.update_bomb(&mut anm, &press(0), &mut None, sys);
+        p.update_bomb_state(&mut anm, &press(0), &mut None, sys);
         assert!(p.bombing && p.bomb_cooldown == 16);
         // Forced start also bypasses the bombing branch: the running bomb restarts at timer 0.
-        p.update_bomb(&mut anm, &press(0), &mut None, sys);
+        p.update_bomb_state(&mut anm, &press(0), &mut None, sys);
         assert!(p.bomb.timer.cur > 0 && p.bomb_cooldown == 15);
         (p.forced_bomb, p.deathbomb) = (1, 1);
-        p.update_bomb(&mut anm, &press(0), &mut None, sys);
+        p.update_bomb_state(&mut anm, &press(0), &mut None, sys);
         assert!(p.bombing && p.forced_bomb == 0 && p.bomb_cooldown == 15);
         assert_eq!(p.bomb.timer.cur, 1);
     }
@@ -1540,7 +1540,7 @@ mod tests {
         let mut held = press(unsorted::BOMB);
         held.tick();
         assert!(!held.pressed(unsorted::BOMB));
-        p.update_bomb(&mut anm, &held, &mut None, sys);
+        p.update_bomb_state(&mut anm, &held, &mut None, sys);
         assert!(p.bombing && p.stats.bombs == 2.0);
         assert_eq!((p.stats.rec.bombs, p.stats.bombs_used), (1, 1));
     }

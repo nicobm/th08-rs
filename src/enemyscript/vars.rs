@@ -3,7 +3,7 @@
 use crate::enemy::{
     Context, Enemy, EnemyManager, MAX_ENEMIES, V_ARGF, V_ARGI, V_FLT0, V_FLT1, V_INT0, V_INT1,
 };
-use crate::core::types::angle_from;
+use crate::core::types::angle_to_player;
 use std::f32::consts::PI;
 
 // Offset of `id` in a variable range starting at `base` (callers match the range first, so it is ≥ 0).
@@ -113,7 +113,7 @@ pub(crate) fn var_f(
         10033 => rng.get_random_f32_zero_to_one(),
         10034 => rng.get_random_u32().cast_signed() as f32,
         10035 => rng.get_random_f32_minus_one_to_one(),
-        10048 => angle_from(e.final_pos, m.g.player),
+        10048 => angle_to_player(e.final_pos, m.g.player),
         10050 => dist(e.final_pos, m.g.player),
         10052 => m.g.player_char as f32,
         10082 => rng.get_random_f32_zero_to_one() * 2.0 * PI - PI,

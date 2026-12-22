@@ -42,7 +42,7 @@ pub(crate) fn hash_dbg<T: std::fmt::Debug>(x: &T) -> u64 {
 
 impl Run {
     fn new() -> Self {
-        // As Player_Load leaves it for shot type 2 (09 §2, §6.4), without the sht / anm files.
+        // As Player::AddedCallback leaves it for shot type 2 (09 §2, §6.4), without the sht / anm files.
         let mut p = Player {
             state: 0,
             focus: 0,
@@ -144,7 +144,7 @@ impl Run {
         let sys = &mut crate::sys!(w);
         sys.with_bullets(|b, sys| {
             sys.with_player(|p, sys| {
-                p.frame(anm, inp, Some(&mut b.items), sys);
+                p.on_update(anm, inp, Some(&mut b.items), sys);
                 if std::mem::take(&mut p.bomb.attract) {
                     b.items.attract_all();
                 }

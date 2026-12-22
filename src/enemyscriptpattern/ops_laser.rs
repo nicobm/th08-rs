@@ -4,7 +4,7 @@ use crate::enemyscript::{Exec, add3, at};
 use crate::spriteengine::{self, wrap_add};
 use crate::bullet::{Laser, LaserDesc};
 use crate::enemy::{Thread, V_INT1};
-use crate::core::types::{LaserIdx, angle_from};
+use crate::core::types::{LaserIdx, angle_to_player};
 use crate::enemyscript::{Arg, Ins, LaserBlock, LaserOp};
 
 impl Exec<'_> {
@@ -19,7 +19,7 @@ impl Exec<'_> {
                 self.laser_angle(t, k, a, |l, _, a| wrap_add(l.angle, a));
             }
             LaserOp::LaserAim { k, a } => {
-                self.laser_angle(t, k, a, |l, p, a| angle_from(l.origin, p) + a);
+                self.laser_angle(t, k, a, |l, p, a| angle_to_player(l.origin, p) + a);
             }
             LaserOp::LaserSetAngle { k, a } => self.laser_angle(t, k, a, |_, _, a| a),
             LaserOp::LaserOffset { k, off } => {

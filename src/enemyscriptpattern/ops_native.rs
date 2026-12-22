@@ -220,7 +220,7 @@ impl Exec<'_> {
         crate::bm!(self.sys).warp(w);
     }
 
-    // Natives 9 / 11 / 25 0x424730 / 0x424820 / 0x424910: Player_LaserTest from origin
+    // Natives 9 / 11 / 25 0x424730 / 0x424820 / 0x424910: Player::CheckLaserHit from origin
     // o = p − (float vars 10016, 10017) along main VM rotation z; small box with graze when the e+0x2E14 timer
     // changed to a multiple of 12, then the big box without graze on every call.
     fn laser_box(&mut self, t: &Thread, p: [f32; 3], big: f32, small: f32) {
@@ -236,10 +236,10 @@ impl Exec<'_> {
             let mut orbs = 0;
             if graze {
                 orbs = pl
-                    .laser_test(c, [590.0, small], o, a, true, &env, anm, sys)
+                    .check_laser_hit(c, [590.0, small], o, a, true, &env, anm, sys)
                     .1;
             }
-            pl.laser_test(c, [590.0, big], o, a, false, &env, anm, sys);
+            pl.check_laser_hit(c, [590.0, big], o, a, false, &env, anm, sys);
             orbs
         });
         let b = crate::bm!(self.sys);
@@ -247,7 +247,7 @@ impl Exec<'_> {
         if std::mem::take(&mut pl.drop_attracted) {
             b.items.drop_attracted();
         }
-        // Player_OnGraze drops its time orbs (item type 10) at the point it was given: the player pos.
+        // Player::Graze drops its time orbs (item type 10) at the point it was given: the player pos.
         for _ in 0..orbs {
             b.items.spawn(self.anm, self.sys.rng, pl, pl.pos, 10, 0);
         }

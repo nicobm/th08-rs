@@ -13,7 +13,7 @@ use crate::app::{Ctx, Sys};
 use crate::item::ItemManager;
 use crate::player::{GrazeEnv, Player};
 use crate::chain::task::{self, Chain, Ret, Task};
-use crate::core::types::{BulletIdx, LaserIdx, angle_from};
+use crate::core::types::{BulletIdx, LaserIdx, angle_to_player};
 use anyhow::Result;
 use std::f32::consts::PI;
 use std::sync::Arc;
@@ -117,7 +117,7 @@ fn bidx(i: usize) -> BulletIdx {
 // Inputs shared by every PlaceBullet of one SpawnPattern call (08 §3.1 step 3 → §3.2).
 struct PatternEnv<'a> {
     d: &'a BulletDesc,
-    // Player_AngleFrom(desc.origin), once per pattern.
+    // Player::AngleToPlayer(desc.origin), once per pattern.
     aim: f32,
     ppos: [f32; 3],
 }
@@ -468,7 +468,7 @@ impl Laser {
         (self.tail < 16.0 || self.speed == 0.0) && (self.hide_emitter == 0 || self.state != 0)
     }
 
-    // Collision (08 §6.3 step 2) through `Player_LaserTest` (09 §6.1) with c = (origin.x + tail + L/2, origin.y);
+    // Collision (08 §6.3 step 2) through `Player::CheckLaserHit` (09 §6.1) with c = (origin.x + tail + L/2, origin.y);
     // returns the time orbs of a graze.
     fn test(
         &self,
@@ -482,7 +482,7 @@ impl Laser {
         let len = self.head - self.tail;
         let c = [self.origin[0] + self.tail + len / 2.0, self.origin[1]];
         let o = [self.origin[0], self.origin[1]];
-        p.laser_test(c, size, o, self.angle, graze, env, anm, sys).1
+        p.check_laser_hit(c, size, o, self.angle, graze, env, anm, sys).1
     }
 }
 
@@ -589,7 +589,7 @@ impl BulletManager {
         }
         let env = PatternEnv {
             d,
-            aim: angle_from(d.origin, ppos),
+            aim: angle_to_player(d.origin, ppos),
             ppos,
         };
         for j in 0..i32::from(d.count2.max(0)) {
@@ -983,7 +983,7 @@ impl BulletManager {
                 b.angle = match bit {
                     BulletFlags::REDIRECT_REL => b.angle + st.redir_a,
                     BulletFlags::REDIRECT_ABS => st.redir_a,
-                    _ => spriteengine::wrap_add(angle_from(b.pos, ppos) + st.redir_a, 0.0),
+                    _ => spriteengine::wrap_add(angle_to_player(b.pos, ppos) + st.redir_a, 0.0),
                 };
                 b.speed = st.new_speed;
                 st.redir_timer = Timer::default();
@@ -1110,10 +1110,10 @@ impl BulletManager {
         }
         if !b.intangible {
             let (pos, size) = (b.pos, b.size());
-            let mut hit_test = true;
+            let mut check_hit = true;
             // 08 §4.1 step 6: graze 1 → hit test; 2 (bomb area) → cancel, no hit test; 0 → no hit test.
             if !b.grazed && b.age.cur > 15 {
-                let (g, orbs) = p.graze_test(pos, size, &self.env, anm, sys);
+                let (g, orbs) = p.check_graze(pos, size, &self.env, anm, sys);
                 match g {
                     1 => {
                         self.bullets[i].grazed = true;
@@ -1123,17 +1123,17 @@ impl BulletManager {
                         }
                     }
                     2 => {
-                        hit_test = false;
+                        check_hit = false;
                         if self.bullets[i].cancellable() {
                             self.bullets[i].state = 5;
                             Self::bomb_drop(&mut self.items, anm, sys.rng, p, pos);
                         }
                     }
-                    _ => hit_test = false,
+                    _ => check_hit = false,
                 }
             }
-            if hit_test {
-                match p.hit_test(pos, size, anm, sys) {
+            if check_hit {
+                match p.check_hit(pos, size, anm, sys) {
                     1 => {
                         self.bullets[i].state = 5;
                         if std::mem::take(&mut p.drop_attracted) {
@@ -1180,7 +1180,7 @@ impl BulletManager {
                 for a in 0..3 {
                     b.pos[a] += b.vel[a] * r;
                 }
-                if b.cancellable() && p.in_bomb_area(b.pos) {
+                if b.cancellable() && p.check_hit_areas(b.pos) {
                     b.cancel_after_spawn = true;
                 }
                 let e = b.effect;
@@ -1236,7 +1236,7 @@ impl BulletManager {
             angle: if d.fixed {
                 d.angle
             } else {
-                d.angle + angle_from(d.origin, ppos)
+                d.angle + angle_to_player(d.origin, ppos)
             },
             speed: d.speed,
             tail: d.tail,
@@ -1378,7 +1378,7 @@ impl BulletManager {
                 l.body.run(anm, sys.rng);
             }
         }
-        // A hit's Player_Die ends with DropAttracted; nothing touches the items between it and here.
+        // A hit's Player::Die ends with DropAttracted; nothing touches the items between it and here.
         if std::mem::take(&mut p.drop_attracted) {
             self.items.drop_attracted();
         }
@@ -1447,9 +1447,9 @@ impl BulletManager {
                 continue;
             }
             let pos = b.pos;
-            // The original calls Player_InBombArea twice and drops the first result (hit counter +2).
-            p.in_bomb_area(pos);
-            if p.in_bomb_area(pos) {
+            // The original calls Player::CheckHitAreas twice and drops the first result (hit counter +2).
+            p.check_hit_areas(pos);
+            if p.check_hit_areas(pos) {
                 Self::cancel_drop(&mut self.items, anm, rng, p, pos);
                 self.zero_slot(i);
             } else if mode == 4 {
@@ -1501,7 +1501,7 @@ impl BulletManager {
             }
             b.state = 5;
             let pos = b.pos;
-            if p.in_bomb_area(pos) {
+            if p.check_hit_areas(pos) {
                 Self::cancel_drop(&mut self.items, anm, sys.rng, p, pos);
             } else {
                 self.items.spawn(anm, sys.rng, p, pos, CANCEL_ITEM, 1);
@@ -2527,7 +2527,7 @@ mod tests {
         );
     }
 
-    // 08 §6.3 through Player_LaserTest (09 §6.1): laser box c ± s/2 with f32 edges; touching overlaps.
+    // 08 §6.3 through Player::CheckLaserHit (09 §6.1): laser box c ± s/2 with f32 edges; touching overlaps.
     #[test]
     fn laser_hits_through_player_laser_test() {
         let mut ts = crate::app::TestSys::default();

@@ -12,7 +12,7 @@ use crate::bullet::ANM_SLOT;
 use crate::effect::Effects;
 use crate::app::Sys;
 use crate::player::{Player, Popup, Stats};
-use crate::core::types::{ItemIdx, ShotType, angle_from, lo8};
+use crate::core::types::{ItemIdx, ShotType, angle_to_player, lo8};
 
 // 2096 slots × 0x2E4.
 pub const MAX_ITEMS: usize = 2096;
@@ -486,7 +486,7 @@ impl ItemManager {
                             it.vel[1] = -0.7;
                             it.state = 0;
                         } else {
-                            let a = angle_from(it.pos, p.pos);
+                            let a = angle_to_player(it.pos, p.pos);
                             let s = p.sht.attract_speed;
                             it.vel = crate::core::fmath::polar(a, s);
                             it.state = 1;
@@ -521,7 +521,7 @@ impl ItemManager {
                     continue;
                 }
             }
-            if step == 1 && it.state != 3 && p.collect_test(it.pos, c) {
+            if step == 1 && it.state != 3 && p.touches_graze_box(it.pos, c) {
                 // The handler (and its cancel to items) runs while the item still occupies its slot.
                 self.collect(ix, anm, p, spell, &mut cancel, sys);
                 // One sound per calc after the loop: 0x2C once any max-value item was collected, else 0x15.

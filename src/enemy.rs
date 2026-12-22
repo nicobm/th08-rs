@@ -1152,10 +1152,10 @@ impl EnemyManager {
             let (touched, drop_attracted) = sys.with_player(|p, sys| {
                 if graze {
                     let env = p.env;
-                    p.graze_test(pos, [hb[0] / 0.7, hb[1] / 0.7], &env, anm, sys);
+                    p.check_graze(pos, [hb[0] / 0.7, hb[1] / 0.7], &env, anm, sys);
                 }
                 let touched = !(child && matches!(p.shot_type, 0 | 4))
-                    && p.contact_test(pos, [hb[0] / 1.5, hb[1] / 1.5], anm, sys);
+                    && p.check_hit_ignoring_areas(pos, [hb[0] / 1.5, hb[1] / 1.5], anm, sys);
                 (touched, std::mem::take(&mut p.drop_attracted))
             });
             if drop_attracted {
@@ -1167,7 +1167,7 @@ impl EnemyManager {
         }
         if flags.contains(EnemyFlags::SHOT_HIT) {
             let mut acc = self.enemies[idx].orb_acc;
-            // hitByBomb starts as "player is bombing" but Player_DamageAgainst overwrites it.
+            // hitByBomb starts as "player is bombing" but Player::CalcDamage overwrites it.
             let mut by_bomb = crate::pl!(sys).bombing;
             let d = sys.with_bullets(|b, sys| {
                 sys.with_player(|p, sys| {
@@ -1179,7 +1179,7 @@ impl EnemyManager {
                     let mut d = if skip {
                         0
                     } else {
-                        p.damage_against(
+                        p.calc_damage(
                             anm,
                             Some(&mut b.items),
                             pos,
@@ -1190,7 +1190,7 @@ impl EnemyManager {
                         )
                     };
                     if sb[0] > 0.0 {
-                        let d2 = p.damage_against(
+                        let d2 = p.calc_damage(
                             anm,
                             Some(&mut b.items),
                             pos,
@@ -2851,7 +2851,7 @@ impl EnemyManager {
         last
     }
 
-    // GameFlags bit 13 with boss slot 0 set (07 §7 op 176): Player_DamageAgainst over the whole playfield with the
+    // GameFlags bit 13 with boss slot 0 set (07 §7 op 176): Player::CalcDamage over the whole playfield with the
     // boss's time-orb accumulator; the damage and hitByBomb are discarded, so every shot only counts as a hit.
     fn last_spell_box(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
         let Some(boss) = self.bosses[0] else {
@@ -2866,7 +2866,7 @@ impl EnemyManager {
             sys.with_bullets(|b, sys| {
                 sys.with_player(|p, sys| {
                     p.env.spell = self.g.spell.is_some();
-                    p.damage_against(
+                    p.calc_damage(
                         anm,
                         Some(&mut b.items),
                         [192.0, 224.0, 0.0],
@@ -3687,7 +3687,7 @@ mod tests {
             {
                 let human = crate::playershot::parse(&ar.read(&a).unwrap()).unwrap();
                 let youkai = crate::playershot::parse(&ar.read(&sa).unwrap()).unwrap();
-                player.load(&mut anm, &mut ts.rng, human, youkai, shot, 0);
+                player.added_callback(&mut anm, &mut ts.rng, human, youkai, shot, 0);
                 player.stats.power = 128.0;
             }
             ts.bullets = Some(Box::new(crate::bullet::BulletManager::new(
@@ -3718,7 +3718,7 @@ mod tests {
                 // As the player's calc node: the player is not in its own `Sys`.
                 sys.with_bullets(|b, sys| {
                     sys.with_player(|p, sys| {
-                        p.frame(&mut anm, &inp, Some(&mut b.items), sys);
+                        p.on_update(&mut anm, &inp, Some(&mut b.items), sys);
                         if std::mem::take(&mut p.bomb.attract) {
                             b.items.attract_all();
                         }

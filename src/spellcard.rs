@@ -43,7 +43,7 @@ const TINT_START: u32 = 0x8080_8080;
 const TINT_A_MIN: u32 = 0x20;
 const TINT_A_MAX: u32 = 0x80;
 
-// Calls into g_Gui from Bomb_Start, Player_UpdateBomb, Spell_Start / Spell_End and ECL natives 22/23, queued for Gui_Calc.
+// Calls into g_Gui from Bomb_Start, UpdateBombState, Spell_Start / Spell_End and ECL natives 22/23, queued for Gui_Calc.
 #[derive(Clone, Debug)]
 pub enum Req {
     PlayerShow {
@@ -223,7 +223,7 @@ impl Gui {
                 v[10].pending_interrupt = 1;
                 sound.play(0xE);
             }
-            // Player hide 0x416130 (Player_UpdateBomb, bomb end).
+            // Player hide 0x416130 (UpdateBombState, bomb end).
             Req::PlayerHide => {
                 v[6].pending_interrupt = 1;
                 v[10].pending_interrupt = 2;

@@ -567,7 +567,7 @@ impl Overlays {
         }
     }
 
-    // Player_UpdateGaugeFade 0x44D420 (12 §5.9), player pos in playfield coordinates.
+    // ResetHomingAndText 0x44D420 (12 §5.9), player pos in playfield coordinates.
     // 12 §5.9 interrupts 2/3; the player-side writes to +0xE2AA4 / +0xE2AB0 / +0xE2AC0 are not modelled here.
     pub fn gauge_fade(&mut self, pos: [f32; 3]) {
         let cur = self.gauge.id;
@@ -1485,7 +1485,7 @@ impl AsciiManager {
         } else {
             self.cont.open = false;
             self.pause.state = 0;
-            // Ascii_Calc 0x402200 (calc prio 1) reads GameFlags bit 10 live, not the end-of-Player_Calc mirror (13 §4).
+            // Ascii_Calc 0x402200 (calc prio 1) reads GameFlags bit 10 live, not the end-of-Player::OnUpdate mirror (13 §4).
             if ctx.w.game.flags & crate::gamemanager::F_DEATH == 0 {
                 popups_calc(&mut ctx.w.overlays.popups, ctx.w.anm.speed);
             }

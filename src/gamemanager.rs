@@ -828,10 +828,10 @@ impl GameManager {
         let g = &ctx.w.game;
         let (stage, shot, diff) = (g.stage, g.shot, g.diff());
         let d = diff as usize;
-        let player_t = Player::register(ctx, shot)?;
-        // Player_Load fades out boss markers M_0..M_2 (M_3 is never sent this, 12 §5.10).
+        let player_t = Player::register_chain(ctx, shot)?;
+        // Player::AddedCallback fades out boss markers M_0..M_2 (M_3 is never sent this, 12 §5.10).
         (0..3).for_each(|k| ctx.w.overlays.marker_interrupt(k, 2));
-        // Player_Load shows the gauge readout on a fresh start; StageStart re-runs its setup after Player_Load, so
+        // Player::AddedCallback shows the gauge readout on a fresh start; StageStart re-runs its setup after Player::AddedCallback, so
         // it uses the new game's limits (12 §5.9).
         if fresh {
             ctx.w.overlays.gauge_interrupt(1);
@@ -898,7 +898,7 @@ impl GameManager {
         Ok(())
     }
 
-    // StageStart up to Player_Load: loading state, new game or continuing, rank sub-counter, play counters (15 §2.9);
+    // StageStart up to Player::AddedCallback: loading state, new game or continuing, rank sub-counter, play counters (15 §2.9);
     // returns (fresh, Hud_Load's fresh flag, the stats taken out of `Game`).
     fn begin_stage(ctx: &mut Ctx) -> (bool, bool, Stats) {
         let g = &mut ctx.w.game;
@@ -950,7 +950,7 @@ impl GameManager {
         (fresh, hud_fresh, st)
     }
 
-    // StageStart's stats block after Player_Load: the carried stats into the new player, bombs on a fresh
+    // StageStart's stats block after Player::AddedCallback: the carried stats into the new player, bombs on a fresh
     // start, per-stage counters, time threshold, practice power (checksum), the port's debug power.
     fn player_stats(ctx: &mut Ctx, st: Stats, fresh: bool, stage: usize, diff: Difficulty) {
         let d = diff as usize;

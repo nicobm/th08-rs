@@ -23,8 +23,8 @@ pub fn wrap_add(a: f32, d: f32) -> f32 {
     a
 }
 
-// Player_AngleFrom (08 §3.1): atan2 of p − o; exactly π/2 when both differences are exactly 0.
-pub fn angle_from(o: [f32; 3], p: [f32; 3]) -> f32 {
+// Player::AngleToPlayer (08 §3.1): atan2 of p − o; exactly π/2 when both differences are exactly 0.
+pub fn angle_to_player(o: [f32; 3], p: [f32; 3]) -> f32 {
     let (dx, dy) = (p[0] - o[0], p[1] - o[1]);
     if dx == 0.0 && dy == 0.0 {
         PI / 2.0
@@ -284,9 +284,9 @@ mod tests {
 
     #[test]
     fn angle_from_zero_is_half_pi() {
-        assert_eq!(angle_from([1.0, 2.0, 0.0], [1.0, 2.0, 5.0]), PI / 2.0);
+        assert_eq!(angle_to_player([1.0, 2.0, 0.0], [1.0, 2.0, 5.0]), PI / 2.0);
         assert_eq!(
-            angle_from([0.0; 3], [3.0, -4.0, 0.0]),
+            angle_to_player([0.0; 3], [3.0, -4.0, 0.0]),
             crate::core::fmath::atan2_f(-4.0, 3.0)
         );
     }

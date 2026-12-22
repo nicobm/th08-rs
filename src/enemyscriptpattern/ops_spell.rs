@@ -149,7 +149,7 @@ impl Exec<'_> {
         } else {
             (0x8F..=0x92).contains(&card) || (0xAB..=0xBE).contains(&card)
         };
-        // Bit 13's whole-playfield Player_DamageAgainst runs in EnemyMgr_Calc (`last_spell_box`).
+        // Bit 13's whole-playfield Player::CalcDamage runs in EnemyMgr_Calc (`last_spell_box`).
         if bit13 {
             f |= F_13;
         }

@@ -3,7 +3,7 @@
 use crate::enemyscript::Exec;
 use crate::spriteengine::wrap_add;
 use crate::enemy::{A_CLAMP, A_MIRROR, Thread};
-use crate::core::types::angle_from;
+use crate::core::types::angle_to_player;
 use std::f32::consts::PI;
 use crate::enemyscript::MoveOp;
 
@@ -135,7 +135,7 @@ impl Exec<'_> {
     }
 
     fn player_angle(&self, p: [f32; 3]) -> f32 {
-        angle_from(p, self.m.g.player)
+        angle_to_player(p, self.m.g.player)
     }
 
     // Mode 1 polar: angle wrapped; `dur` 0 = no duration.

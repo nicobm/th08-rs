@@ -480,7 +480,7 @@ impl Player {
         }
     }
 
-    // Generic option loop in Player_Move: calc fn, then VM run and timer tick every frame.
+    // Generic option loop in HandleInput: calc fn, then VM run and timer tick every frame.
     pub fn update_options(&mut self, anm: &mut AnmManager, shot_held: bool, sys: &mut Sys) {
         let gs = anm.speed;
         for k in 0..4 {
@@ -537,7 +537,7 @@ impl Player {
     }
 
     // Shot timer (0x451500): fires on frames where the timer value changed; t > 19 → −1.
-    pub fn update_shot_timer(&mut self, anm: &mut AnmManager, inp: &unsorted::Input, sys: &mut Sys) {
+    pub fn update_firing(&mut self, anm: &mut AnmManager, inp: &unsorted::Input, sys: &mut Sys) {
         let special = self.bombing && self.bomb.index == 4;
         if self.frames >= 20 && self.shot_timer.cur >= 0 && !special {
             let t = self.shot_timer.cur;
@@ -547,7 +547,7 @@ impl Player {
                 ShotType::MarisaAlice | ShotType::Marisa | ShotType::Alice
             );
             if t != self.shot_timer.prev && !(self.bombing && quiet) {
-                self.fire(anm, t, sys);
+                self.fire_shots(anm, t, sys);
             }
             self.shot_timer.tick(anm.speed);
             if self.shot_timer.cur > 19 {
@@ -572,7 +572,7 @@ impl Player {
     }
 
     // Firing (0x450F60): free slots in index order paired with the entries; a used slot advances.
-    pub fn fire(&mut self, anm: &mut AnmManager, t: i32, sys: &mut Sys) {
+    pub fn fire_shots(&mut self, anm: &mut AnmManager, t: i32, sys: &mut Sys) {
         let sht = if self.focus == 1 {
             &self.sht_youkai
         } else {
@@ -734,7 +734,7 @@ impl Player {
                 self.set_dir(slot, self.option_angle.0 + e.angle + FRAC_PI_2, e.speed);
                 true
             }
-            // The random angle is drawn only on a firing frame, after Player_InitShot (09 §2.1 init 7).
+            // The random angle is drawn only on a firing frame, after shot init (09 §2.1 init 7).
             7 => {
                 if !self.default_init(anm, slot, t, e, sys) {
                     return false;
@@ -939,12 +939,12 @@ impl Player {
         }
     }
 
-    // Player_DamageAgainst (0x451670); `acc` is the enemy's time-orb accumulator.
+    // Player::CalcDamage (0x451670); `acc` is the enemy's time-orb accumulator.
     #[expect(
         clippy::too_many_arguments,
         reason = "callers live in enemy.rs (run 11e); the signature is kept until their env struct exists"
     )]
-    pub fn damage_against(
+    pub fn calc_damage(
         &mut self,
         anm: &mut AnmManager,
         mut items: Option<&mut ItemManager>,
@@ -958,7 +958,7 @@ impl Player {
             return 0;
         }
         *by_bomb = false;
-        let (emin, emax) = box_edges(pos, size);
+        let (emin, emax) = get_box(pos, size);
         let mut shot = 0;
         for i in 0..MAX_BULLETS {
             let b = &self.bullets[i];
@@ -966,7 +966,7 @@ impl Player {
                 continue;
             }
             // Inclusive f32 edge tests (y first), not |d| ≤ sum of halves.
-            let (bmin, bmax) = box_edges(b.pos, b.size);
+            let (bmin, bmax) = get_box(b.pos, b.size);
             if !(bmin[1] <= emax[1]
                 && bmin[0] <= emax[0]
                 && emin[1] <= bmax[1]
@@ -1113,7 +1113,7 @@ impl Player {
 }
 
 // Box edges helper 0x451CE0: min = c − s·0.5, max = s·0.5 + c, in f32 (operand order kept).
-fn box_edges(c: [f32; 3], s: [f32; 2]) -> ([f32; 2], [f32; 2]) {
+fn get_box(c: [f32; 3], s: [f32; 2]) -> ([f32; 2], [f32; 2]) {
     (
         [c[0] - s[0] * 0.5, c[1] - s[1] * 0.5],
         [s[0] * 0.5 + c[0], s[1] * 0.5 + c[1]],
@@ -1623,7 +1623,7 @@ mod tests {
             b.vm.pos = [11.0, 22.0, 0.0];
             b.vm.rotation[2] = 1.25;
             let (mut acc, mut by_bomb) = (0, false);
-            let dmg = p.damage_against(
+            let dmg = p.calc_damage(
                 &mut anm,
                 None,
                 [192.0, 400.0, 0.0],
@@ -1667,7 +1667,7 @@ mod tests {
             p.bullets[0].pos = [bx, 100.0, 0.0];
             p.bullets[0].size = [24.0, 8.0];
             let (mut acc, mut by_bomb) = (0, false);
-            let dmg = p.damage_against(
+            let dmg = p.calc_damage(
                 &mut anm,
                 None,
                 [ex, 100.0, 0.0],

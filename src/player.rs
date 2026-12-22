@@ -21,7 +21,7 @@ use crate::bomb::{Area, Bomb};
 use crate::playershot::{Opt, PBullet};
 use crate::playershot::Sht;
 
-// Player_Calc 0x44C390.
+// Player::OnUpdate 0x44C390.
 pub const CALC_PRIO: u16 = 9;
 // Requests for the enemy manager: dissolve spell started / ended.
 pub const DISSOLVE_BEGIN: u8 = 1;
@@ -33,7 +33,7 @@ pub const DRAW_PRIO_HIGH: u16 = 10;
 pub const ANM_SLOT: usize = 5;
 // (192, 448 − 64, 0.2), playfield px (z per 09 §6.4).
 pub const RESPAWN: [f32; 3] = [192.0, 384.0, 0.2];
-// Player_Load: (playfield w / 2, playfield h − 64, 0.49).
+// Player::AddedCallback: (playfield w / 2, playfield h − 64, 0.49).
 pub const START: [f32; 3] = [192.0, 384.0, 0.49];
 // Clamp rect min x, min y, max x, max y (GM +0x3DDE4..).
 pub const CLAMP: [f32; 4] = [8.0, 16.0, 376.0, 432.0];
@@ -414,7 +414,7 @@ pub struct Player {
     pub laser_slots: [crate::playershot::LaserSlot; crate::playershot::LASER_SLOTS],
     // +0xE2A68 deathbomb counter / bomb-allowed counter.
     pub deathbomb: i32,
-    // +0xE2A6C := 16 by Spell_End (07 §11.1); decremented atop Player_UpdateBomb; a normal bomb start needs 0.
+    // +0xE2A6C := 16 by Spell_End (07 §11.1); decremented atop UpdateBombState; a normal bomb start needs 0.
     pub bomb_cooldown: i32,
     // +0xE2A70 respawn clear frames.
     pub respawn_clear: i32,
@@ -423,12 +423,12 @@ pub struct Player {
     pub sht_youkai: Sht,
     // +0xE2A90 cancel item type, reset to 6 by every test.
     pub cancel_item: i32,
-    // Port-only: `Player_Die` ended with `ItemMgr_DropAttracted` (09 §6.1); the caller that owns the item
+    // Port-only: `Player::Die` ended with `ItemMgr_DropAttracted` (09 §6.1); the caller that owns the item
     // manager runs it right after the hit test returns.
     pub drop_attracted: bool,
-    // +0x3BC..+0x3D0 item box min x, min y, max x, max y = pos ∓ collect/2, stored by `Player_Move`.
+    // +0x3BC..+0x3D0 item box min x, min y, max x, max y = pos ∓ collect/2, stored by `HandleInput`.
     pub item_box: [f32; 4],
-    // +0x38C / +0x3A4 hit and graze boxes, same layout, also stored only by `Player_Move`.
+    // +0x38C / +0x3A4 hit and graze boxes, same layout, also stored only by `HandleInput`.
     pub hit_box: [f32; 4],
     pub graze_box: [f32; 4],
     // +0xE2A98 direction code.
@@ -582,7 +582,7 @@ pub fn parse_shot(s: &str) -> Option<u8> {
 }
 
 impl Player {
-    // Shot type of GM +0x3DBA9; Player_Load only runs with 0–11 (the sht / anm files of 12+ do not exist).
+    // Shot type of GM +0x3DBA9; Player::AddedCallback only runs with 0–11 (the sht / anm files of 12+ do not exist).
     pub fn shot(&self) -> ShotType {
         ShotType::try_from(self.shot_type).expect("shot type 0–11 (09 §2)")
     }
@@ -599,9 +599,9 @@ impl Player {
         self.shot().is_solo()
     }
 
-    // Player_Load 0x44D650 (09 §6.4): sht files, gauge limits, initial script 0 / 5, solo options, state 1
+    // Player::AddedCallback 0x44D650 (09 §6.4): sht files, gauge limits, initial script 0 / 5, solo options, state 1
     // with timer 120, or 10 in spell practice (GM +0x3DBAC bit 14).
-    pub fn load(
+    pub fn added_callback(
         &mut self,
         anm: &mut AnmManager,
         rng: &mut crate::rng::Rng,
@@ -631,14 +631,14 @@ impl Player {
         }
     }
 
-    // Player_Load + the player's three nodes; the player itself is `ctx.w.player`, created by GameManager_Register.
-    pub fn register(ctx: &mut Ctx, shot: u8) -> Result<crate::chain::Node> {
+    // Player::AddedCallback + the player's three nodes; the player itself is `ctx.w.player`, created by GameManager_Register.
+    pub fn register_chain(ctx: &mut Ctx, shot: u8) -> Result<crate::chain::Node> {
         let (anm, a, s) = crate::playershot::files(shot);
         let human = crate::playershot::parse(&ctx.archive.read(&a)?)?;
         let youkai = crate::playershot::parse(&ctx.archive.read(&s)?)?;
         ctx.w.anm.load(&mut ctx.rec, &ctx.archive, ANM_SLOT, &anm)?;
         let p = ctx.w.player.as_deref_mut().expect("player");
-        p.load(
+        p.added_callback(
             &mut ctx.w.anm,
             &mut ctx.w.rng,
             human,
@@ -679,9 +679,9 @@ impl Player {
         }
     }
 
-    // Player_InBombArea 0x449FF0 (09 §8): pure point test of the active cancel areas; +0xE2A90 is written only on a
+    // Player::CheckHitAreas 0x449FF0 (09 §8): pure point test of the active cancel areas; +0xE2A90 is written only on a
     // hit, so a miss keeps the item of the last hit (08 §4.1).
-    pub fn in_bomb_area(&mut self, p: [f32; 3]) -> bool {
+    pub fn check_hit_areas(&mut self, p: [f32; 3]) -> bool {
         for a in self.cancel_areas.iter_mut().filter(|a| a.active) {
             if a.contains([p[0], p[1]]) {
                 self.cancel_item = a.item;
@@ -692,9 +692,9 @@ impl Player {
         false
     }
 
-    // Player_GrazeTest 0x44A470 (08 §4.1): 0 none, 1 grazed (handler ran), 2 inside a bomb area; plus time orbs.
+    // Player::CheckGraze 0x44A470 (08 §4.1): 0 none, 1 grazed (handler ran), 2 inside a bomb area; plus time orbs.
     // Bomb-area test first; bullet box enlarged by 20 px per side; no graze in states 1/2.
-    pub fn graze_test(
+    pub fn check_graze(
         &mut self,
         p: [f32; 3],
         size: [f32; 2],
@@ -703,17 +703,17 @@ impl Player {
         sys: &mut Sys,
     ) -> (u8, u8) {
         self.cancel_item = 6;
-        if self.in_bomb_area(p) {
+        if self.check_hit_areas(p) {
             return (2, 0);
         }
         if matches!(self.state, 1 | 2) || !box_overlap(p, size, 20.0, self.graze_box) {
             return (0, 0);
         }
-        (1, self.on_graze(p, false, env, anm, sys))
+        (1, self.graze(p, false, env, anm, sys))
     }
 
-    // Player_HitTest 0x44A230 (09 §6.1 steps 1–6): 0 miss, 1 hit, 2 inside a bomb area.
-    pub fn hit_test(
+    // Player::CheckHit 0x44A230 (09 §6.1 steps 1–6): 0 miss, 1 hit, 2 inside a bomb area.
+    pub fn check_hit(
         &mut self,
         p: [f32; 3],
         size: [f32; 2],
@@ -721,30 +721,30 @@ impl Player {
         sys: &mut Sys,
     ) -> u8 {
         self.cancel_item = 6;
-        if self.in_bomb_area(p) {
+        if self.check_hit_areas(p) {
             return 2;
         }
         if !box_overlap(p, size, 0.0, self.hit_box) {
             return 0;
         }
-        self.die(anm, sys);
+        self.hit(anm, sys);
         1
     }
 
-    // Hit path of bullets/lasers/enemies (09 §6.1 steps 5–6): state check, ScrambleDecoys, then Player_Die.
+    // Hit path of bullets/lasers/enemies (09 §6.1 steps 5–6): state check, ScrambleDecoys, then Player::Die.
     // Quirk kept: the state ≠ 0 return comes before the scramble, so invulnerable hits draw no RNG.
-    pub fn die(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
+    pub fn hit(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
         if self.state != 0 {
             return;
         }
         Stats::scramble(sys.rng);
         self.hits += 1;
-        self.player_die(anm, sys);
+        self.die(anm, sys);
     }
 
-    // Player_Die 0x44AB40; `debug_invuln` returns at its start like the noclip probe.
+    // Player::Die 0x44AB40; `debug_invuln` returns at its start like the noclip probe.
     // Both paths end with ItemMgr_DropAttracted, requested through `drop_attracted`.
-    fn player_die(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
+    fn die(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
         if self.debug_invuln {
             return;
         }
@@ -815,9 +815,9 @@ impl Player {
         flags & (F_LAST_SPELL | F_LAST_CAPTURED) != 0
     }
 
-    // Player_OnGraze 0x44A930; returns how many time orbs (item type 10, mode 5) to drop at `p`.
+    // Player::Graze 0x44A930; returns how many time orbs (item type 10, mode 5) to drop at `p`.
     // The statistics bit is never read; the panel is repainted every frame instead of tracking dirty fields.
-    pub fn on_graze(
+    pub fn graze(
         &mut self,
         p: [f32; 3],
         laser: bool,
@@ -868,7 +868,7 @@ impl Player {
         orbs
     }
 
-    // Hit / graze / item boxes = pos ∓ half size, as `Player_Move` stores them after the clamp.
+    // Hit / graze / item boxes = pos ∓ half size, as `HandleInput` stores them after the clamp.
     pub fn update_boxes(&mut self) {
         let pos = self.pos;
         let b = |h: [f32; 2]| [pos[0] - h[0], pos[1] - h[1], pos[0] + h[0], pos[1] + h[1]];
@@ -877,9 +877,9 @@ impl Player {
         self.item_box = b(self.item_half());
     }
 
-    // Player_ItemCollectTest 0x44A5A0 (08 §8.4): player states 0/3/4; item box (c, c) vs the stored collect box.
+    // Player::TouchesGrazeBox 0x44A5A0 (08 §8.4): player states 0/3/4; item box (c, c) vs the stored collect box.
     // Each edge is rounded to f32 before the inclusive compare, which differs from |d| ≤ sum of halves.
-    pub fn collect_test(&self, p: [f32; 3], c: f32) -> bool {
+    pub fn touches_graze_box(&self, p: [f32; 3], c: f32) -> bool {
         let h = c / 2.0;
         let [x0, y0, x1, y1] = self.item_box;
         matches!(self.state, 0 | 3 | 4)
@@ -900,8 +900,8 @@ impl Player {
         }
     }
 
-    // Player_HitTestNoBomb 0x44A360: no bomb-area test; true on overlap in every state; only state 0 dies.
-    pub fn contact_test(
+    // Player::CheckHitIgnoringAreas 0x44A360: no bomb-area test; true on overlap in every state; only state 0 dies.
+    pub fn check_hit_ignoring_areas(
         &mut self,
         p: [f32; 3],
         size: [f32; 2],
@@ -912,15 +912,15 @@ impl Player {
         if !box_overlap(p, size, 0.0, self.hit_box) {
             return false;
         }
-        self.die(anm, sys);
+        self.hit(anm, sys);
         true
     }
 
-    // Player_LaserTest 0x44A6A0: box centre `c`, size `s` in the frame rotated by `a` about origin `o`.
+    // Player::CheckLaserHit 0x44A6A0: box centre `c`, size `s` in the frame rotated by `a` about origin `o`.
     // Returns (0 miss, 1 hit, 2 graze; time orbs to drop at the player). No bomb-area test, no +0xE2A90 write;
     // f32 box edges, touching counts as overlap.
     #[allow(clippy::too_many_arguments)]
-    pub fn laser_test(
+    pub fn check_laser_hit(
         &mut self,
         c: [f32; 2],
         s: [f32; 2],
@@ -945,12 +945,12 @@ impl Player {
         if hit(0.0) {
             // Step 5: state ≠ 0 returns 0 here, before the scramble.
             let alive = self.state == 0;
-            self.die(anm, sys);
+            self.hit(anm, sys);
             return (u8::from(alive), 0);
         }
         if graze && hit(48.0) && !matches!(self.state, 1 | 2) {
             let p = self.pos;
-            return (2, self.on_graze(p, true, env, anm, sys));
+            return (2, self.graze(p, true, env, anm, sys));
         }
         (0, 0)
     }
@@ -983,8 +983,8 @@ impl Player {
         if youkai { 5 } else { 0 }
     }
 
-    // Player_Move.
-    fn move_player(&mut self, anm: &mut AnmManager, inp: &unsorted::Input, sys: &mut Sys) {
+    // HandleInput.
+    fn handle_input(&mut self, anm: &mut AnmManager, inp: &unsorted::Input, sys: &mut Sys) {
         let gs = anm.speed;
         let bits = inp.held;
         let (u, d, l, r) = (
@@ -1152,8 +1152,8 @@ impl Player {
         }
     }
 
-    // Player_DyingUpdate 0x44CBF0; true when the respawn starts.
-    fn dying_update(
+    // UpdateDyingState 0x44CBF0; true when the respawn starts.
+    fn update_dying_state(
         &mut self,
         anm: &mut AnmManager,
         items: &mut Option<&mut ItemManager>,
@@ -1199,7 +1199,7 @@ impl Player {
         // Game over: the ASCII manager opens the continue menu (12 §4).
         // Lives and bombs are not changed on game over.
         self.game_over = true;
-        // Returns 0 here, so no Player_RespawnUpdate (no respawn clear) on the game-over frame.
+        // Returns 0 here, so no UpdateRespawningState (no respawn clear) on the game-over frame.
         false
     }
 
@@ -1226,11 +1226,11 @@ impl Player {
             crate::effect::FIX_DEATH_BURST,
             0xFF40_40FF,
         );
-        // Unfreeze, then the only tint-off of Player_DyingUpdate (06 §10.2), then the silhouette off.
+        // Unfreeze, then the only tint-off of UpdateDyingState (06 §10.2), then the silhouette off.
         self.set_freeze_bullets(sys.flags, false);
         anm.tint_off();
         self.vm.flags &= !spriteengine::F_COLOR2;
-        // 0x164D0B0 := 0 here, not in Player_Die: a deathbomb leaves it unchanged (11 §2).
+        // 0x164D0B0 := 0 here, not in Player::Die: a deathbomb leaves it unchanged (11 §2).
         self.stats.d0b0 = 0;
         self.last_spell = 0;
         let rng = &mut *sys.rng;
@@ -1267,9 +1267,9 @@ impl Player {
         self.stats.rank(sys.rank, -1600);
     }
 
-    // Player_RespawnUpdate 0x44D180: clear timer := 60 on every call, 30-frame grow from scale 3.
+    // UpdateRespawningState 0x44D180: clear timer := 60 on every call, 30-frame grow from scale 3.
     // Spell practice (GameFlags bit 14): the invulnerability timer is not set and keeps its value 30.
-    fn respawn_update(&mut self, flags: u32) {
+    fn update_respawning_state(&mut self, flags: u32) {
         self.respawn_clear = 60;
         let t = self.state_timer.cur;
         self.speed_mult = [1.0; 2];
@@ -1300,8 +1300,8 @@ impl Player {
             (self.vm.flags & !(3 << spriteengine::F_BLEND_SHIFT)) | (b << spriteengine::F_BLEND_SHIFT);
     }
 
-    // Player_UpdateInvuln 0x44D2C0: colour 0xFFF02020 when t mod 8 < 2; the ring follows the player.
-    fn update_invuln(&mut self, gs: f32, sr: bool, fx: &mut Effects) {
+    // UpdateInvulnerability 0x44D2C0: colour 0xFFF02020 when t mod 8 < 2; the ring follows the player.
+    fn update_invulnerability(&mut self, gs: f32, sr: bool, fx: &mut Effects) {
         // +0xE2A70 counts down here (60 more frames after the respawn), full-screen clear, item −1.
         // The respawn clear runs first, before the state-3 step.
         if self.respawn_clear != 0 {
@@ -1335,8 +1335,8 @@ impl Player {
         }
     }
 
-    // Player_Calc 0x44C390; `items` is the item manager when the bullet manager exists.
-    pub fn frame(
+    // Player::OnUpdate 0x44C390; `items` is the item manager when the bullet manager exists.
+    pub fn on_update(
         &mut self,
         anm: &mut AnmManager,
         inp: &unsorted::Input,
@@ -1362,20 +1362,20 @@ impl Player {
         // Port-only: areas queued by effects (bomb-owned rings) during the last frame.
         self.take_queued_areas(sys.areas);
         self.update_areas();
-        self.update_bomb(anm, inp, &mut items, sys);
+        self.update_bomb_state(anm, inp, &mut items, sys);
         match self.state {
             2 => {
-                if self.dying_update(anm, &mut items, sys) {
-                    self.respawn_update(*sys.flags);
+                if self.update_dying_state(anm, &mut items, sys) {
+                    self.update_respawning_state(*sys.flags);
                 }
             }
-            1 => self.respawn_update(*sys.flags),
+            1 => self.update_respawning_state(*sys.flags),
             _ => {}
         }
-        self.update_invuln(gs, anm.slowdown_restore, sys.fx);
+        self.update_invulnerability(gs, anm.slowdown_restore, sys.fx);
         let moved = !matches!(self.state, 1 | 2);
         if moved {
-            self.move_player(anm, inp, sys);
+            self.handle_input(anm, inp, sys);
         }
         if self.vm.script.is_some() {
             self.vm.run(anm, sys.rng);
@@ -1384,7 +1384,7 @@ impl Player {
         if !self.freeze_bullets(*sys.flags) {
             self.update_bullets(anm, sys);
         }
-        self.update_shot_timer(anm, inp, sys);
+        self.update_firing(anm, inp, sys);
         // Step 9 (0x44D420): HUD panel-side switch, then the target reset.
         sys.ov.gauge_fade(self.pos);
         self.targets = [[-999.0, -999.0, 0.0]; 2];
@@ -1400,7 +1400,7 @@ impl Player {
                 st.add_score(100);
             }
         }
-        // Gauge-max aura: effect 25 in fixed slot 8 follows the player (13 §2.6). Part of Player_Move, so
+        // Gauge-max aura: effect 25 in fixed slot 8 follows the player (13 §2.6). Part of HandleInput, so
         // in states 1 / 2 it is neither moved nor freed: the aura stays at the death spot.
         let at_max = self.stats.youkai_max() || self.stats.human_max();
         if moved && at_max != self.gauge_aura {
@@ -1431,7 +1431,7 @@ impl Player {
 
     // Standalone step without a bullet manager (tests).
     pub fn step(&mut self, anm: &mut AnmManager, inp: &unsorted::Input, sys: &mut Sys) {
-        self.frame(anm, inp, None, sys);
+        self.on_update(anm, inp, None, sys);
     }
 
     // 0x164D0BB := 1 is written in the same calc (prio 9 death, prio 11 timeline op 16), so later tasks of this frame
@@ -1486,7 +1486,7 @@ impl Task<Ctx> for PlayerTask {
         }
         // Items of the bullet manager (08 §8), held for the player's calc.
         let mut b = ctx.w.bullets.as_deref_mut();
-        p.frame(
+        p.on_update(
             &mut ctx.w.anm,
             &inp,
             b.as_mut().map(|b| &mut b.items),
@@ -1590,7 +1590,7 @@ mod tests {
         p.state = 3;
         p.state_timer.set(1);
         p.state_timer.prev = 5;
-        p.update_invuln(0.5, false, &mut Effects::default());
+        p.update_invulnerability(0.5, false, &mut Effects::default());
         assert_eq!(p.state, 0);
         assert_eq!(
             (p.state_timer.cur, p.state_timer.prev, p.state_timer.frac),
@@ -1603,11 +1603,11 @@ mod tests {
         let (mut p, _) = ready();
         p.item_box = [140.0, 0.0, 200.0, 100.0];
         // 127.99999 + 12 rounds to 140.0 in f32 although the exact gap is 12 + 2^-17 (08 §8.4).
-        assert!(p.collect_test([127.99999, 50.0, 0.0], 24.0));
-        assert!(!p.collect_test([127.9999, 50.0, 0.0], 24.0));
-        assert!(p.collect_test([212.0, 112.0, 0.0], 24.0));
+        assert!(p.touches_graze_box([127.99999, 50.0, 0.0], 24.0));
+        assert!(!p.touches_graze_box([127.9999, 50.0, 0.0], 24.0));
+        assert!(p.touches_graze_box([212.0, 112.0, 0.0], 24.0));
         p.state = 1;
-        assert!(!p.collect_test([150.0, 50.0, 0.0], 24.0));
+        assert!(!p.touches_graze_box([150.0, 50.0, 0.0], 24.0));
     }
 
     #[test]
@@ -1621,17 +1621,17 @@ mod tests {
         p.hit_box = [140.0, 0.0, 200.0, 100.0];
         // 12 + 127.99999 rounds to 140.0 in f32: touching edges overlap (08 §4.1 step 6).
         assert_eq!(
-            p.hit_test([127.99999, 50.0, 0.0], [24.0, 24.0], &mut rng, sys),
+            p.check_hit([127.99999, 50.0, 0.0], [24.0, 24.0], &mut rng, sys),
             1
         );
         assert_eq!(
-            p.hit_test([127.9999, 50.0, 0.0], [24.0, 24.0], &mut rng, sys),
+            p.check_hit([127.9999, 50.0, 0.0], [24.0, 24.0], &mut rng, sys),
             0
         );
-        assert!(p.contact_test([212.0, 112.0, 0.0], [24.0, 24.0], &mut rng, sys));
-        // The boxes are only refreshed by Player_Move: a moved position is not seen until then.
+        assert!(p.check_hit_ignoring_areas([212.0, 112.0, 0.0], [24.0, 24.0], &mut rng, sys));
+        // The boxes are only refreshed by HandleInput: a moved position is not seen until then.
         p.pos = [0.0, 0.0, 0.0];
-        assert_eq!(p.hit_test([170.0, 50.0, 0.0], [2.0, 2.0], &mut rng, sys), 1);
+        assert_eq!(p.check_hit([170.0, 50.0, 0.0], [2.0, 2.0], &mut rng, sys), 1);
         p.sht.graze = 10.0;
         p.update_boxes();
         assert_eq!(p.graze_box, [-5.0, -5.0, 5.0, 5.0]);
@@ -1703,35 +1703,35 @@ mod tests {
         let env = GrazeEnv::default();
         let q = p.pos;
         assert_eq!(
-            p.graze_test([q[0] + 25.0, q[1], 0.0], [4.0, 4.0], &env, &mut rng, sys)
+            p.check_graze([q[0] + 25.0, q[1], 0.0], [4.0, 4.0], &env, &mut rng, sys)
                 .0,
             0
         );
         assert_eq!(
-            p.graze_test([q[0] + 20.0, q[1], 0.0], [4.0, 4.0], &env, &mut rng, sys)
+            p.check_graze([q[0] + 20.0, q[1], 0.0], [4.0, 4.0], &env, &mut rng, sys)
                 .0,
             1
         );
         assert_eq!(
-            p.hit_test([q[0] + 2.0, q[1], 0.0], [4.0, 4.0], &mut rng, sys),
+            p.check_hit([q[0] + 2.0, q[1], 0.0], [4.0, 4.0], &mut rng, sys),
             1
         );
         assert_eq!((p.state, p.hits), (2, 1));
         p.cancel_rect([q[0], q[1]], [100.0, 100.0], 9, 10);
         assert_eq!(
-            p.hit_test([q[0] + 2.0, q[1], 0.0], [4.0, 4.0], &mut rng, sys),
+            p.check_hit([q[0] + 2.0, q[1], 0.0], [4.0, 4.0], &mut rng, sys),
             2
         );
         assert_eq!(p.cancel_item, 9);
         // A bomb-area miss keeps the last item; the hit test resets it to 6 first (08 §4.1).
         let far = [q[0] + 200.0, q[1], 0.0];
-        assert!(!p.in_bomb_area(far));
+        assert!(!p.check_hit_areas(far));
         assert_eq!(p.cancel_item, 9);
-        assert_eq!(p.hit_test(far, [4.0, 4.0], &mut rng, sys), 0);
+        assert_eq!(p.check_hit(far, [4.0, 4.0], &mut rng, sys), 0);
         assert_eq!(p.cancel_item, 6);
     }
 
-    // 09 §6.4: Player_Load start (192, 384, 0.49); the respawn point uses z 0.2.
+    // 09 §6.4: Player::AddedCallback start (192, 384, 0.49); the respawn point uses z 0.2.
     #[test]
     fn start_and_respawn_z() {
         let p = Player::default();
@@ -1745,11 +1745,11 @@ mod tests {
         let sys = &mut ts.sys();
         let (mut p, _) = ready();
         let mut rng = AnmManager::default();
-        p.die(&mut rng, sys);
+        p.hit(&mut rng, sys);
         assert!(p.drop_attracted);
         let (mut p, _) = ready();
         *sys.flags = F_LAST_SPELL;
-        p.die(&mut rng, sys);
+        p.hit(&mut rng, sys);
         assert!(p.drop_attracted);
     }
 
@@ -1763,18 +1763,18 @@ mod tests {
         let mut rng = AnmManager::default();
         p.stats.bombs = 1.0;
         p.vm.color = [0x20, 0x40, 0x60, 0x80];
-        p.die(&mut rng, sys);
+        p.hit(&mut rng, sys);
         assert!(p.vm.flags & spriteengine::F_COLOR2 != 0);
         assert_eq!(p.vm.color2, [0xFF, 0xFF, 0xFF, 0x80]);
         anm.tint_on = true;
         p.deathbomb = 2;
-        p.dying_update(&mut anm, &mut None, sys);
+        p.update_dying_state(&mut anm, &mut None, sys);
         assert!(anm.tint_on && p.vm.flags & spriteengine::F_COLOR2 != 0);
-        p.dying_update(&mut anm, &mut None, sys);
+        p.update_dying_state(&mut anm, &mut None, sys);
         assert!(!anm.tint_on && p.vm.flags & spriteengine::F_COLOR2 == 0);
         let (mut p, _) = ready();
         p.stats.bombs = 0.0;
-        p.die(&mut rng, sys);
+        p.hit(&mut rng, sys);
         assert!(p.vm.flags & spriteengine::F_COLOR2 == 0);
     }
 
@@ -1787,16 +1787,16 @@ mod tests {
         let blend = |p: &Player| (p.vm.flags >> spriteengine::F_BLEND_SHIFT) & 3;
         p.deathbomb = 0;
         p.state_timer.set(15);
-        assert!(!p.dying_update(&mut anm, &mut None, sys));
+        assert!(!p.update_dying_state(&mut anm, &mut None, sys));
         assert_eq!(p.vm.scale, [0.5, 2.5]);
         assert_eq!((p.vm.color, blend(&p)), ([0xFF, 0xFF, 0xFF, 127], 1));
         p.state_timer.set(10);
-        p.respawn_update(0);
+        p.update_respawning_state(0);
         let f = (1.0 - 10.0f64 / 30.0) as f32;
         assert_eq!(p.vm.scale, [1.0 - f, (2.0 * f64::from(f) + 1.0) as f32]);
         assert_eq!((p.vm.color, blend(&p)), ([0xFF, 0xFF, 0xFF, 85], 1));
         p.state_timer.set(30);
-        p.respawn_update(0);
+        p.update_respawning_state(0);
         assert_eq!(
             (p.state, p.vm.scale, p.vm.color, blend(&p)),
             (3, [1.0, 1.0], [0xFF; 4], 0)
@@ -1812,13 +1812,13 @@ mod tests {
         p.deathbomb = 0;
         p.state_timer.set(30);
         p.stats.lives = 0.0;
-        assert!(!p.dying_update(&mut anm, &mut None, sys));
+        assert!(!p.update_dying_state(&mut anm, &mut None, sys));
         assert!(p.game_over && p.state == 1 && p.respawn_clear == 0);
         let (mut p, mut anm) = ready();
         p.deathbomb = 0;
         p.state_timer.set(30);
         p.stats.lives = 2.0;
-        assert!(p.dying_update(&mut anm, &mut None, sys));
+        assert!(p.update_dying_state(&mut anm, &mut None, sys));
     }
 
     // 09 §9.2: the third time orb only inside the bullet-and-card branch.
@@ -1835,7 +1835,7 @@ mod tests {
         };
         let mut orbs = |p: &mut Player, laser, spell| {
             p.stats.gauge = 9000;
-            p.on_graze([0.0; 3], laser, &env(spell), &mut rng, sys)
+            p.graze([0.0; 3], laser, &env(spell), &mut rng, sys)
         };
         assert_eq!(orbs(&mut p, false, false), 1);
         assert_eq!(orbs(&mut p, true, true), 1);
@@ -1856,11 +1856,11 @@ mod tests {
         p.stats.time_threshold = 5000;
         p.stats.d0b0 = 7;
         let mut rng = AnmManager::default();
-        p.die(&mut rng, sys);
+        p.hit(&mut rng, sys);
         assert_eq!((p.state, p.deathbomb), (2, 15 * 9 / 5));
         p.shot_type = 2;
         p.state = 0;
-        p.die(&mut rng, sys);
+        p.hit(&mut rng, sys);
         assert_eq!(p.deathbomb, 15);
         for k in 0..15 {
             // 09 §6.2: 0x164D0B0 is kept through the window and reset at the real death.
@@ -1903,11 +1903,11 @@ mod tests {
         p.stats.time_threshold = 5000;
         *sys.flags = 0;
         p.stats.bombs = 0.0;
-        p.die(&mut rng, sys);
+        p.hit(&mut rng, sys);
         assert_eq!((p.deathbomb, *sys.flags), (2, 0));
         p.state = 0;
         p.stats.bombs = 1.0;
-        p.die(&mut rng, sys);
+        p.hit(&mut rng, sys);
         assert_eq!((p.deathbomb, *sys.flags), (12, gamemanager::F_DEATH));
         assert!(p.freeze_bullets(*sys.flags));
         *sys.flags = 0;
@@ -1946,7 +1946,7 @@ mod tests {
         let sys = &mut ts.sys();
         let (mut p, mut anm) = ready();
         *sys.flags = F_SPELL_PRACTICE;
-        p.load(
+        p.added_callback(
             &mut anm,
             sys.rng,
             Sht::default(),
@@ -1957,7 +1957,7 @@ mod tests {
         assert_eq!((p.state, p.state_timer.cur), (1, 10));
         let (mut q, _) = ready();
         *sys.flags = 0;
-        q.load(
+        q.added_callback(
             &mut anm,
             sys.rng,
             Sht::default(),
@@ -1989,7 +1989,7 @@ mod tests {
         let (mut p, mut anm) = ready();
         p.stats.bombs = 1.0;
         let mut rng = AnmManager::default();
-        p.die(&mut rng, sys);
+        p.hit(&mut rng, sys);
         let n = p.deathbomb;
         for _ in 0..n - 1 {
             p.step(&mut anm, &input(0), sys);
@@ -2000,7 +2000,7 @@ mod tests {
         sys.fx.clear();
         let (mut p, _) = ready();
         p.stats.bombs = 0.0;
-        p.die(&mut rng, sys);
+        p.hit(&mut rng, sys);
         assert!(!active(sys.fx));
     }
 
@@ -2013,7 +2013,7 @@ mod tests {
         p.deathbomb = 10;
         p.stats.bombs = 2.0;
         let mut rng = AnmManager::default();
-        p.die(&mut rng, sys);
+        p.hit(&mut rng, sys);
         p.step(&mut anm, &input(0), sys);
         p.step(&mut anm, &input(unsorted::BOMB), sys);
         assert_eq!(
@@ -2032,7 +2032,7 @@ mod tests {
         p.stats.power = 100.0;
         let mut rng = AnmManager::default();
         p.stats.bombs = 0.0;
-        p.die(&mut rng, sys);
+        p.hit(&mut rng, sys);
         assert_eq!(p.deathbomb, 2);
         for _ in 0..40 {
             p.step(&mut anm, &input(0), sys);
@@ -2044,7 +2044,7 @@ mod tests {
         );
         let (mut p, mut anm) = ready();
         p.stats.power = 10.0;
-        p.die(&mut rng, sys);
+        p.hit(&mut rng, sys);
         for _ in 0..40 {
             p.step(&mut anm, &input(0), sys);
         }

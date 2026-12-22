@@ -61,7 +61,7 @@ pub struct World {
     pub ascii_mgr: Option<Box<crate::ascii::AsciiManager>>,
     // Port queue of bomb areas created by effects (14 §2.13).
     pub bomb_areas: crate::bomb::AreaQueue,
-    // Global freeze byte 0x160F534: native 26 sets it, Player_Die clears it, enemy timers and bullets read it live.
+    // Global freeze byte 0x160F534: native 26 sets it, Player::Die clears it, enemy timers and bullets read it live.
     pub timer_pause: i32,
     // Global 0x18B8A2C "frames since load" (13 §3): ECL native 30 (= arg), 2 at the end of StageStart, 1 by
     // GameMgr_OnRemove, 0 by Result / MainMenu register; Supervisor_Calc decrements it once per frame while ≠ 0.
