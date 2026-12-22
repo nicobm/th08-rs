@@ -166,9 +166,10 @@ assets extracted from the local archive (`th08.dat` SHA-256
   back to the original WAV tracks as documented by the port.
   Verified compilation, offline mixer/MIDI/WAV tests, live stream opening and BGM streaming against the session's
   PipeWire/PulseAudio server: `audio: oxisound-pulse 44100 Hz × 2`, `bgm th08_01.wav: first 176400 frames after
-  8.1 ms, playing`, all 3,178,816 frames decoded after 137.7 ms (timings vary with system load). The library logs
-  `pulseaudio::client::reactor Reactor error: Client disconnected` on process exit; no acoustic listening test
-  was performed.
+  8.1 ms, playing`, all 3,178,816 frames decoded after 137.7 ms (timings vary with system load). The audio thread
+  drains the PulseAudio playback stream on shutdown, and the logger filters the library's expected
+  `pulseaudio::client::reactor Reactor error: Client disconnected` close record, so normal exits print no
+  PulseAudio error; no acoustic listening test was performed.
 - **Verdict:** **Compiles, offline tests pass, runtime stream initializes and streams BGM; acoustic quality not verified** (Section 5).
 
 ### Claim 3.3: `Settings.font` propagation and `TH08_FONT` preservation

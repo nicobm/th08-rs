@@ -675,11 +675,11 @@ fn open_stream(mixer: Arc<Mutex<Mixer>>, lost: Arc<AtomicBool>) -> Result<Box<dy
         .name("th08-audio".to_owned())
         .spawn(move || {
             let mut buf = vec![0.0f32; chunk_frames * channels];
-            while !thread_stop.load(Ordering::Acquire) {
+            'play: while !thread_stop.load(Ordering::Acquire) {
                 render_guarded(&mixer, &mut buf, channels);
                 loop {
                     if thread_stop.load(Ordering::Acquire) {
-                        return;
+                        break 'play;
                     }
                     match stream.write(&buf) {
                         Ok(()) => break,
@@ -693,6 +693,12 @@ fn open_stream(mixer: Arc<Mutex<Mixer>>, lost: Arc<AtomicBool>) -> Result<Box<dy
                         }
                     }
                 }
+            }
+            // Graceful shutdown: let the server finish the queued samples while the PulseAudio connection is
+            // still alive (bounded inside oxisound-pulse); an already-lost stream just fails without waiting.
+            // Deletion and socket teardown happen when `stream` drops at the end of this closure.
+            if let Err(e) = stream.drain() {
+                log::debug!("audio: pulse drain on shutdown: {e}");
             }
         })?;
     log::info!(
