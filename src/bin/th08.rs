@@ -41,8 +41,8 @@ fn main() -> ExitCode {
                 th08::installer::print_cli_help();
                 return ExitCode::SUCCESS;
             }
-            "-V" | "--version" => {
-                println!("{}", th08::version::label());
+            "-V" | "--version" | "version" => {
+                th08::installer::print_cli_version();
                 return ExitCode::SUCCESS;
             }
             "verify" => {

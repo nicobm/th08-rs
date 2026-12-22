@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub fn version_line() -> String {
-    env!("CARGO_PKG_VERSION").to_owned()
+    crate::version::label()
 }
 
 // A game folder holds th08.dat (any letter case).

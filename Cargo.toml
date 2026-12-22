@@ -34,7 +34,7 @@ disallowed_macros = "allow"
 
 [package]
 name = "th08"
-version = "0.2.1"
+version = "1.0.0"
 license = "GPL-3.0-or-later"
 edition = "2024"
 rust-version = "1.98"

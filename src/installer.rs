@@ -778,6 +778,17 @@ pub fn install_from_source_at(
     })
 }
 
+/// Returns the one-line version banner printed by `th08 --version`.
+#[must_use]
+pub fn version_line() -> String {
+    crate::version::label()
+}
+
+/// Prints the version banner for `th08 --version` / `-V`.
+pub fn print_cli_version() {
+    println!("{}", version_line());
+}
+
 pub fn print_cli_help() {
     println!(
         "th08-rs — Pure-Rust Wayland/Vulkan port of {}\n\
@@ -1333,4 +1344,11 @@ mod tests {
         assert!(!paths.desktop_path.exists());
     }
 
+    #[test]
+    fn version_line_reports_package_and_commit() {
+        let line = version_line();
+        assert!(line.starts_with("th08 v"));
+        assert!(line.contains(" (commit "));
+        assert_eq!(line, crate::version::label());
+    }
 }

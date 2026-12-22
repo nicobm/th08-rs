@@ -13,8 +13,8 @@ rootless user installer:
 ./target/release/th08 install "/path/to/TH08_folder_or_archive.zip"
 ```
 
-Check the installed build with `th08 --version`; it prints the package version and embedded short git commit
-(with `-dirty` for locally modified sources).
+Check the installed build with `th08 --version`; it prints `th08 v<version> (commit <short-hash>)`, the Cargo
+package version and embedded short git commit (with `-dirty` for locally modified tracked sources).
 
 This installs the binary to `~/.local/bin/th08` (or `$XDG_BIN_HOME/th08`), the game archives and saves to
 `~/.local/share/th08-rs/` (or `$XDG_DATA_HOME/th08-rs/`), and the icon and `.desktop` entry under

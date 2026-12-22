@@ -42,10 +42,8 @@ th08
 Check the build identity:
 
 ```bash
-th08 --version    # th08 0.2.1 (commit <short-hash>)
+th08 --version    # th08 v1.0.0 (commit <short-hash>)
 ```
-
-The release version is tracked in [`VERSION`](VERSION) and must match the `Cargo.toml` package version.
 
 ## Usage
 
