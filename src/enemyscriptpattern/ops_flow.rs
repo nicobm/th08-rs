@@ -1,12 +1,12 @@
 //! ECL control flow: wait, jumps, calls, returns, threads, interrupts, natives (07 §5.2–§5.5, §7).
 
-use super::{Exec, Flow, at, at_mut};
+use crate::enemyscript::{Exec, Flow, at, at_mut};
 use crate::core::enemy::{A_NO_PUSH, Thread, V_ARGI};
 use std::cmp::Ordering::{Equal, Greater, Less};
 use crate::enemyscript::{Arg, Cmp, FlowOp, Ins};
 
 impl Exec<'_> {
-    pub(super) fn op_flow(&mut self, t: &mut Thread, ins: &Ins, op: FlowOp) -> Flow {
+    pub(crate) fn op_flow(&mut self, t: &mut Thread, ins: &Ins, op: FlowOp) -> Flow {
         let next = ins.off.idx() + ins.size;
         match op {
             FlowOp::Nop => {}

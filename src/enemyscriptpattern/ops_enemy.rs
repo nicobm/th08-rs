@@ -1,6 +1,6 @@
 //! ECL enemy-state ops: ANM scripts, flags, child spawns, items, effects, HUD requests (07 §7, §9.3, §10.5).
 
-use super::{Exec, add3, lo8, lo16};
+use crate::enemyscript::{Exec, add3, lo8, lo16};
 use crate::core::anmvm::{self, AnmVm};
 use crate::core::enemy::{
     A_CANCEL_BONUS, A_CHAIN_KILLED, A_CONTACT, A_FOLLOW, A_HIDDEN, A_KEEP_OFFSCREEN, A_LOSES_LIFE,
@@ -15,7 +15,7 @@ fn set_color2(vm: &mut AnmVm, on: bool) {
 }
 
 impl Exec<'_> {
-    pub(super) fn op_enemy(&mut self, t: &mut Thread, op: EnemyOp) {
+    pub(crate) fn op_enemy(&mut self, t: &mut Thread, op: EnemyOp) {
         match op {
             EnemyOp::Anm { script, stg } => {
                 self.e.set_flag_b(B_STAGE_ANM, stg);
@@ -279,7 +279,7 @@ impl Exec<'_> {
     // --- ANM ---
     // Main VM script from enemy.anm or stgNenm.anm by flags B bit 2 (ops 54/58/62);
     // started the AnmFile_SetScript way, so VM pos and pos offset are kept.
-    pub(super) fn start_main(&mut self, script: i32) {
+    pub(crate) fn start_main(&mut self, script: i32) {
         let slot = self.e.anm_slot();
         let Ok(script) = usize::try_from(script) else {
             self.e.vm = AnmVm::default();
@@ -434,7 +434,7 @@ impl Exec<'_> {
     }
 
     // --- items ---
-    pub(super) fn item(&mut self, pos: [f32; 3], kind: i32) {
+    pub(crate) fn item(&mut self, pos: [f32; 3], kind: i32) {
         let p = crate::pl!(self.sys);
         crate::bm!(self.sys)
             .items

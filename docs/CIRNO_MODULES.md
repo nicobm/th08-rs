@@ -36,8 +36,8 @@ Migration rules:
 | 15 | `effect.cpp` | `src/effect.rs`, `core::emit::effect` | **migrated** |
 | 16 | `ending.cpp` | `src/ending.rs`, `core::emit::ending` | **migrated** |
 | 17 | `enemy.cpp` | `src/enemy.rs`, `core::emit::enemy` | **migrated** |
-| 18 | `enemyscript.cpp` | `src/enemyscript.rs` + `src/enemyscript/` | **migrated** (split pending) |
-| 19 | `enemyscriptpattern.cpp` | inside `src/enemyscript/` | pending split |
+| 18 | `enemyscript.cpp` | `src/enemyscript.rs` + `src/enemyscript/` | **migrated** |
+| 19 | `enemyscriptpattern.cpp` | `src/enemyscriptpattern.rs` + `src/enemyscriptpattern/` | **migrated** |
 | 20 | `file.cpp` | `src/file.rs` (parser cursor + Host replacement) | **migrated** |
 | 21 | `filemodes.cpp` | data-only original unit | no runtime code |
 | 22 | `gamemanager.cpp` | `src/gamemanager.rs`, `core::game` | **migrated** |

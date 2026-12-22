@@ -1,6 +1,6 @@
 //! ECL laser ops: laser blocks and edits of the enemy's laser slots (07 §7 ops 114–121, 154, 167, 170–172; §9.4).
 
-use super::{Exec, add3, at};
+use crate::enemyscript::{Exec, add3, at};
 use crate::core::anmvm::{self, wrap_add};
 use crate::core::bullet::{Laser, LaserDesc};
 use crate::core::enemy::{Thread, V_INT1};
@@ -8,7 +8,7 @@ use crate::core::types::{LaserIdx, angle_from};
 use crate::enemyscript::{Arg, Ins, LaserBlock, LaserOp};
 
 impl Exec<'_> {
-    pub(super) fn op_laser(&mut self, t: &mut Thread, ins: &Ins, op: LaserOp) {
+    pub(crate) fn op_laser(&mut self, t: &mut Thread, ins: &Ins, op: LaserOp) {
         match op {
             LaserOp::Laser { fixed } => self.laser_op(t, ins, fixed),
             LaserOp::LaserSlot(k) => {
@@ -107,7 +107,7 @@ impl Exec<'_> {
         self.e.lasers[cur] = id.map(usize::from);
     }
 
-    pub(super) fn with_laser(&mut self, k: i32, f: impl FnOnce(&mut Laser, [f32; 3])) {
+    pub(crate) fn with_laser(&mut self, k: i32, f: impl FnOnce(&mut Laser, [f32; 3])) {
         let Some(&Some(id)) = at(&self.e.lasers, k) else {
             return;
         };

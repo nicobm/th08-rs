@@ -6,14 +6,6 @@
 
 //! ECL interpreter `Ecl_Run` 0x4184B0: contexts, variables, opcodes, natives (07 §5–§9, §11, §12).
 
-mod ops_bullet;
-mod ops_enemy;
-mod ops_flow;
-mod ops_laser;
-mod ops_move;
-mod ops_native;
-mod ops_spell;
-mod ops_var;
 mod vars;
 
 use crate::core::anmmgr::AnmManager;
@@ -25,7 +17,7 @@ use vars::{FltVar, IntVar, read_f, read_i};
 pub(crate) use vars::{var_f, var_i};
 
 // What an opcode does to the §5.2 EXEC loop.
-enum Flow {
+pub(crate) enum Flow {
     Next,
     Jumped,
     Post,
@@ -36,7 +28,7 @@ enum Flow {
 
 // How a context's run ended: POST reached, op 1 delete, or a thread returned from its first sub.
 #[derive(PartialEq)]
-enum End {
+pub(crate) enum End {
     Post,
     Delete,
     Finished,
@@ -115,42 +107,42 @@ fn run_enemy(
     0
 }
 
-fn add3(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+pub(crate) fn add3(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 }
 
 // Script-indexed table entry: a negative index is out of range, as the original's unsigned compare / pointer add.
-fn at<T>(s: &[T], k: i32) -> Option<&T> {
+pub(crate) fn at<T>(s: &[T], k: i32) -> Option<&T> {
     usize::try_from(k).ok().and_then(|k| s.get(k))
 }
 
-fn at_mut<T>(s: &mut [T], k: i32) -> Option<&mut T> {
+pub(crate) fn at_mut<T>(s: &mut [T], k: i32) -> Option<&mut T> {
     usize::try_from(k).ok().and_then(|k| s.get_mut(k))
 }
 
 // Low byte / low word of a script int, stored into a u8 / u16 field (two's complement truncation).
-fn lo8(v: i32) -> u8 {
+pub(crate) fn lo8(v: i32) -> u8 {
     v.cast_unsigned() as u8
 }
 
-fn lo16(v: i32) -> u16 {
+pub(crate) fn lo16(v: i32) -> u16 {
     v.cast_unsigned() as u16
 }
 
 pub(crate) struct Exec<'a> {
-    m: &'a mut EnemyManager,
-    anm: &'a mut AnmManager,
-    e: &'a mut Enemy,
-    idx: usize,
-    sys: Sys<'a>,
+    pub(crate) m: &'a mut EnemyManager,
+    pub(crate) anm: &'a mut AnmManager,
+    pub(crate) e: &'a mut Enemy,
+    pub(crate) idx: usize,
+    pub(crate) sys: Sys<'a>,
     // ctx.ip as stored while the context runs: the ip Ecl_Run last loaded into its local copy (07 §5.4 op 88).
-    loaded_ip: usize,
+    pub(crate) loaded_ip: usize,
 }
 
 impl Exec<'_> {
     // One context of Ecl_Run: LOOP / EXEC / POST.
     // Game speed is read live at each Decrement/Tick: a native 18 earlier in this run already applies.
-    fn run_thread(&mut self, t: &mut Thread) -> End {
+    pub(crate) fn run_thread(&mut self, t: &mut Thread) -> End {
         self.loaded_ip = t.ctx.ip;
         'outer: loop {
             // The pending-interrupt test sits at the LOOP of every context, threads included (07 §5.5).
@@ -204,7 +196,7 @@ impl Exec<'_> {
 
     // Interrupt handler 0x41C88A: the current context's pending (not yet executed) instruction is
     // skipped; the main context is pushed onto the current stack at the working depth and enters table[k].
-    fn interrupt(&mut self, t: &mut Thread) {
+    pub(crate) fn interrupt(&mut self, t: &mut Thread) {
         let k = self.e.pending_interrupt;
         self.e.pending_interrupt = -1;
         // k ≥ 32 would read the pending word / later enemy fields; unreachable, the data sends k = 1 only.
@@ -232,7 +224,7 @@ impl Exec<'_> {
 
     // Ecl_CallSub 0x421BD0: push unless flag A bit 26, then copy the global args 10061–68 into
     // the callee's 10053–60.
-    fn call(&mut self, t: &mut Thread, next_ip: usize, sub: i32) {
+    pub(crate) fn call(&mut self, t: &mut Thread, next_ip: usize, sub: i32) {
         t.ctx.ip = next_ip;
         if self.e.flags & A_NO_PUSH == 0 {
             t.push();
@@ -244,16 +236,16 @@ impl Exec<'_> {
     }
 
     // Argument as int / float: a variable id when its var-mask bit is set (07 §2.1).
-    fn ai(&mut self, t: &Thread, a: Arg) -> i32 {
+    pub(crate) fn ai(&mut self, t: &Thread, a: Arg) -> i32 {
         self.vi(t, a.raw.cast_signed(), a.var)
     }
 
-    fn af(&mut self, t: &Thread, a: Arg) -> f32 {
+    pub(crate) fn af(&mut self, t: &Thread, a: Arg) -> f32 {
         self.vf(t, f32::from_bits(a.raw), a.var)
     }
 
     // Same with an explicit mask bit (bullet / laser blocks).
-    fn vi(&mut self, t: &Thread, id: i32, var: bool) -> i32 {
+    pub(crate) fn vi(&mut self, t: &Thread, id: i32, var: bool) -> i32 {
         if var {
             var_i(
                 self.m,
@@ -270,7 +262,7 @@ impl Exec<'_> {
         }
     }
 
-    fn vf(&mut self, t: &Thread, v: f32, var: bool) -> f32 {
+    pub(crate) fn vf(&mut self, t: &Thread, v: f32, var: bool) -> f32 {
         if var {
             var_f(self.m, self.sys.rng, self.e, &t.ctx, v, self.sys.rank.rank)
         } else {
@@ -278,7 +270,7 @@ impl Exec<'_> {
         }
     }
 
-    fn write_i(&mut self, t: &mut Thread, r: IntVar, v: i32) {
+    pub(crate) fn write_i(&mut self, t: &mut Thread, r: IntVar, v: i32) {
         match r {
             IntVar::Ctx(k) => t.ctx.set_int(k, v),
             IntVar::EInt(k) => self.e.ivars[k] = v,
@@ -292,7 +284,7 @@ impl Exec<'_> {
         }
     }
 
-    fn write_f(&mut self, t: &mut Thread, r: FltVar, v: f32) {
+    pub(crate) fn write_f(&mut self, t: &mut Thread, r: FltVar, v: f32) {
         let e = &mut *self.e;
         match r {
             FltVar::Ctx(k) => t.ctx.set_flt(k, v),
@@ -314,7 +306,7 @@ impl Exec<'_> {
 
     // Destination read of an in-place int op (`Ecl_IntVarRef` 0x41FE10): through the reference, never the
     // getter; anything but a writable int variable reads the instruction's own argument slot (e.g. 10042–10044).
-    fn ai_dst(&self, t: &Thread, d: Dst) -> i32 {
+    pub(crate) fn ai_dst(&self, t: &Thread, d: Dst) -> i32 {
         let raw = d.arg.raw.cast_signed();
         match IntVar::from_id(raw).filter(|_| d.arg.var) {
             Some(r) => read_i(self.m, self.e, &t.ctx, &r, self.sys.rank.rank),
@@ -324,7 +316,7 @@ impl Exec<'_> {
 
     // Destination read of an in-place float op (`Ecl_FloatVarRef` 0x420950): 10042–10044 are the pos, not the
     // final pos; anything but a writable float variable reads the argument slot.
-    fn af_dst(&self, t: &Thread, d: Dst) -> f32 {
+    pub(crate) fn af_dst(&self, t: &Thread, d: Dst) -> f32 {
         let lit = f32::from_bits(d.arg.raw);
         match FltVar::from_id(lit as i32).filter(|_| d.arg.var) {
             Some(r) => read_f(self.m, self.e, &t.ctx, &r),
@@ -333,7 +325,7 @@ impl Exec<'_> {
     }
 
     // Destination write; anything but a writable variable of the right type writes into the file.
-    fn set_i(&mut self, t: &mut Thread, ins: &Ins, d: Dst, v: i32) {
+    pub(crate) fn set_i(&mut self, t: &mut Thread, ins: &Ins, d: Dst, v: i32) {
         match IntVar::from_id(d.arg.raw.cast_signed()).filter(|_| d.arg.var) {
             Some(r) => self.write_i(t, r, v),
             None => {
@@ -342,7 +334,7 @@ impl Exec<'_> {
         }
     }
 
-    fn set_f(&mut self, t: &mut Thread, ins: &Ins, d: Dst, v: f32) {
+    pub(crate) fn set_f(&mut self, t: &mut Thread, ins: &Ins, d: Dst, v: f32) {
         if let Some(r) = FltVar::from_id(f32::from_bits(d.arg.raw) as i32).filter(|_| d.arg.var) {
             self.write_f(t, r, v);
         } else {
@@ -351,7 +343,7 @@ impl Exec<'_> {
     }
 
     // Interpolation targets: float variables, else int variables (truncated).
-    fn set_var_any(&mut self, t: &mut Thread, id: i32, v: f32) {
+    pub(crate) fn set_var_any(&mut self, t: &mut Thread, id: i32, v: f32) {
         if let Some(r) = FltVar::from_id(id) {
             self.write_f(t, r, v);
         } else if let Some(r) = IntVar::from_id(id) {
@@ -360,7 +352,7 @@ impl Exec<'_> {
     }
 
     // Op 4 jump: clock = t; ip = this instruction + byte offset.
-    fn jump(&mut self, t: &mut Thread, ins: &Ins, time: Arg, to: Arg) -> Flow {
+    pub(crate) fn jump(&mut self, t: &mut Thread, ins: &Ins, time: Arg, to: Arg) -> Flow {
         let time = self.ai(t, time);
         let off = self.ai(t, to);
         t.ctx.clock.set(time);
@@ -369,7 +361,7 @@ impl Exec<'_> {
     }
 
     // Opcode switch, one fn per op group; ops outside the table are ignored.
-    fn exec(&mut self, t: &mut Thread, ins: &Ins) -> Flow {
+    pub(crate) fn exec(&mut self, t: &mut Thread, ins: &Ins) -> Flow {
         match self.m.ecl.op(ins) {
             Op::Flow(op) => return self.op_flow(t, ins, op),
             Op::Var(op) => self.op_var(t, ins, op),
@@ -385,7 +377,7 @@ impl Exec<'_> {
 }
 
 // `ease` table of 05 (shared with ANM interpolation), mode from the script.
-fn ease(mode: i32, t: f32) -> f32 {
+pub(crate) fn ease(mode: i32, t: f32) -> f32 {
     anmvm::ease(lo8(mode), t)
 }
 
@@ -2029,8 +2021,8 @@ mod ecl_format_tests {
 }
 #[cfg(test)]
 mod tests {
-    use super::ops_spell::FIXED_BONUS_CAP;
-    use super::ops_var::hermite;
+    use crate::enemyscriptpattern::ops_spell::FIXED_BONUS_CAP;
+    use crate::enemyscriptpattern::ops_var::hermite;
     use super::*;
     use crate::core::bullet::Warp;
     use crate::core::enemy::*;

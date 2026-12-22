@@ -116,7 +116,7 @@ and `config/mapping.csv` using the rules above), adjust
 | `Player` | `src/player.rs`<br>`src/playershot.rs`<br>`src/bomb.rs` | verified | 45 | 21,658 | Player movement/options, collision, shots, bomb state, damage, death and respawn |
 | `Background` | `src/stage.rs`<br>`src/core/emit/stage.rs` | verified | 17 | 16,875 | Stage background objects, camera interpolation, spell backgrounds and stage drawing |
 | `Gui` | `src/gui.rs`<br>`src/core/emit/hud.rs`<br>`src/stage.rs` | verified | 37 | 16,037 | HUD, boss UI, stage elements, dialogue host and stage-clear presentation |
-| `Spellcard` | `src/spellcard.rs`<br>`src/core/emit/gui.rs`<br>`src/enemyscript/ops_spell.rs` | verified | 31 | 15,575 | Spell-card lifecycle, timers, bonus counters, cut-ins and spell presentation |
+| `Spellcard` | `src/spellcard.rs`<br>`src/core/emit/gui.rs`<br>`src/enemyscriptpattern/ops_spell.rs` | verified | 31 | 15,575 | Spell-card lifecycle, timers, bonus counters, cut-ins and spell presentation |
 | `Supervisor` | `src/unsorted445453.rs`<br>`src/unsorted4418c0.rs`<br>`src/startup.rs`<br>`src/settings.rs`<br>`src/core/config.rs` | verified | 56 | 13,754 | Scene switching, boot/loading flow, config load, timing, FPS and platform wiring |
 | `GameManager` | `src/gamemanager.rs`<br>`src/app.rs`<br>`src/scoredat.rs` | verified | 71 | 13,641 | Game flow, stage setup, clock, score/rank state, unlocks and save coordination |
 | `EnemyManager` | `src/enemy.rs`<br>`src/core/emit/enemy.rs` | verified | 15 | 12,634 | Enemy timeline spawning, update and draw passes, chain lifecycle and spell host |
@@ -127,7 +127,7 @@ and `config/mapping.csv` using the rules above), adjust
 | `GuiImpl` | `src/gui/msg.rs`<br>`src/core/emit/hud.rs` | verified | 4 | 8,079 | Dialogue interpreter, message files, portraits, text sequencing and drawing |
 | `ReplayManager` | `src/replay.rs` | verified | 13 | 7,216 | Replay recording/playback, frame state capture, input stream and .rpy serialization |
 | `GameWindow` | `src/unsorted4418c0.rs`<br>`src/platform.rs`<br>`src/render/gfx.rs` | verified | 15 | 6,871 | Win32/Direct3D window and device setup replaced by the tested Wayland/winit and wgpu platform layer |
-| `EclRunLow` | `src/enemyscript.rs`<br>`src/enemyscript/ops_move.rs`<br>`src/enemyscript/ops_flow.rs`<br>`src/enemyscript/ops_var.rs` | verified | 15 | 6,035 | Low ECL opcode range: movement, interpolation, contexts, comparisons, calls and ANM setup |
+| `EclRunLow` | `src/enemyscript.rs`<br>`src/enemyscriptpattern/ops_move.rs`<br>`src/enemyscriptpattern/ops_flow.rs`<br>`src/enemyscriptpattern/ops_var.rs` | verified | 15 | 6,035 | Low ECL opcode range: movement, interpolation, contexts, comparisons, calls and ANM setup |
 | `Ending` | `src/ending.rs` | verified | 10 | 5,119 | Ending script interpreter, fades and ending draw flow |
 | `MidiOutput` | `src/midi.rs` | verified | 19 | 4,911 | Original SMF parser/sequencer, track playback, fade and timing logic |
 | `EffectManager` | `src/effect.rs`<br>`src/core/emit/effect.rs` | verified | 16 | 4,854 | Effect pools, spawning, update/draw and background/bullet-layer effects |
@@ -154,12 +154,12 @@ and `config/mapping.csv` using the rules above), adjust
 | `AnmLoaded` | `src/spritedraw.rs` | verified | 8 | 1,256 | Loaded ANM entry sprite/script lookup and execution |
 | `EclTimeline` | `src/enemy.rs`<br>`src/enemyscript.rs` | verified | 2 | 1,238 | Enemy timeline execution and scheduling |
 | `CWaveFile` | `src/dsutil.rs` | verified | 11 | 1,204 | WAV header parsing and PCM streaming |
-| `EclRunHigh` | `src/enemyscript.rs`<br>`src/enemyscript/ops_bullet.rs`<br>`src/enemyscript/ops_spell.rs` | verified | 2 | 1,135 | High ECL opcodes, typed packet spawn and shot dispatch |
-| `EclHelpers` | `src/enemyscript/ops_move.rs`<br>`src/enemyscript.rs` | verified | 2 | 1,023 | Shared ECL polar/relative motion setup |
+| `EclRunHigh` | `src/enemyscript.rs`<br>`src/enemyscriptpattern/ops_bullet.rs`<br>`src/enemyscriptpattern/ops_spell.rs` | verified | 2 | 1,135 | High ECL opcodes, typed packet spawn and shot dispatch |
+| `EclHelpers` | `src/enemyscriptpattern/ops_move.rs`<br>`src/enemyscript.rs` | verified | 2 | 1,023 | Shared ECL polar/relative motion setup |
 | `ZunTimer` | `src/spriteengine.rs`<br>`src/ascii.rs` | verified | 22 | 1,018 | Timer arithmetic, ticks, fractions and comparison helpers |
 | `GameErrorContext` | `src/crashlog.rs` | verified | 5 | 896 | Error logging/fatal reporting routed through tested crashlog and th08.log/last_error.txt |
 | `Float3` | `src/core/types.rs`<br>`src/stage.rs`<br>`src/render/gfx.rs` | verified | 13 | 723 | Vector math, operators and angle/magnitude helpers mapped to f32 arrays |
-| `EclExIns` | `src/enemyscript/ops_spell.rs`<br>`src/enemyscript/ops_native.rs`<br>`src/enemyscript.rs` | verified | 3 | 660 | Extra ECL instructions and native callbacks |
+| `EclExIns` | `src/enemyscriptpattern/ops_spell.rs`<br>`src/enemyscriptpattern/ops_native.rs`<br>`src/enemyscript.rs` | verified | 3 | 660 | Extra ECL instructions and native callbacks |
 | `Rng` | `src/rng.rs` | verified | 11 | 429 | Deterministic TH08 RNG state and integer/float generation |
 | `AnmVmBase` | `src/spriteengine.rs` | verified | 7 | 386 | Shared ANM VM visibility, interrupt and blend-mode helpers |
 | `MidiTimer` | `src/midi.rs`<br>`src/dsutil.rs` | verified | 8 | 346 | Output-clock millisecond ticks drive the sequencer in place of WinMM timer callbacks; covered by midi/audio tests |

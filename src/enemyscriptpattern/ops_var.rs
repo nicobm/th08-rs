@@ -1,6 +1,6 @@
 //! ECL variable ops and interpolation slots (07 §5.6, §6, §7 ops 6–39, 86/87, 166, 169).
 
-use super::{Exec, ease, var_f, var_i};
+use crate::enemyscript::{Exec, ease, var_f, var_i};
 use crate::core::anmvm::{self, wrap_add};
 use crate::core::enemy::{Interp, Thread};
 use crate::core::fmath;
@@ -40,7 +40,7 @@ fn rand_sign<T: std::ops::Neg<Output = T>>(r: u16, b: T) -> T {
 }
 
 // EclInterp_Fn7 0x421180: f32 product/sum order as in the disasm; any other order is 1 ulp off.
-pub(super) fn hermite(t: f32, v: [f32; 4]) -> f32 {
+pub(crate) fn hermite(t: f32, v: [f32; 4]) -> f32 {
     let h0 = ((t - 1.0) * (t - 1.0)) * (2.0 * t + 1.0);
     let h1 = (t * t) * (3.0 - 2.0 * t);
     let h2 = ((1.0 - t) * (1.0 - t)) * t;
@@ -49,7 +49,7 @@ pub(super) fn hermite(t: f32, v: [f32; 4]) -> f32 {
 }
 
 impl Exec<'_> {
-    pub(super) fn op_var(&mut self, t: &mut Thread, ins: &Ins, op: VarOp) {
+    pub(crate) fn op_var(&mut self, t: &mut Thread, ins: &Ins, op: VarOp) {
         match op {
             VarOp::ISet { dst, v } => {
                 let v = self.ai(t, v);
@@ -267,7 +267,7 @@ impl Exec<'_> {
     }
 
     // Variable interpolation slots; a position target turns into velocity + angle, pos restored.
-    pub(super) fn run_interp(&mut self, t: &mut Thread) {
+    pub(crate) fn run_interp(&mut self, t: &mut Thread) {
         let gs = self.anm.speed;
         let old = self.e.pos;
         let mut moved = false;

@@ -13,7 +13,7 @@ fn off(id: i32, base: i32) -> usize {
 
 // Writable int variables.
 #[derive(Clone, Copy)]
-pub(super) enum IntVar {
+pub(crate) enum IntVar {
     Ctx(usize),
     EInt(usize),
     Difficulty,
@@ -27,7 +27,7 @@ pub(super) enum IntVar {
 
 // Writable float variables; 10045–47 (player pos) are writable (!).
 #[derive(Clone, Copy)]
-pub(super) enum FltVar {
+pub(crate) enum FltVar {
     Ctx(usize),
     EFlt(usize),
     Pos(usize),
@@ -45,7 +45,7 @@ pub(super) enum FltVar {
 }
 
 impl IntVar {
-    pub(super) fn from_id(id: i32) -> Option<Self> {
+    pub(crate) fn from_id(id: i32) -> Option<Self> {
         Some(match id {
             10000..=10007 => Self::Ctx(V_INT0 + off(id, 10000)),
             10008..=10015 => Self::EInt(off(id, 10008)),
@@ -64,7 +64,7 @@ impl IntVar {
 }
 
 impl FltVar {
-    pub(super) fn from_id(id: i32) -> Option<Self> {
+    pub(crate) fn from_id(id: i32) -> Option<Self> {
         Some(match id {
             10016..=10023 => Self::Ctx(V_FLT0 + off(id, 10016)),
             10024..=10031 => Self::EFlt(off(id, 10024)),
@@ -179,7 +179,7 @@ pub(crate) fn var_i(
     }
 }
 
-pub(super) fn read_i(m: &EnemyManager, e: &Enemy, c: &Context, r: &IntVar, rank: i32) -> i32 {
+pub(crate) fn read_i(m: &EnemyManager, e: &Enemy, c: &Context, r: &IntVar, rank: i32) -> i32 {
     match *r {
         IntVar::Ctx(k) => c.int(k),
         IntVar::EInt(k) => e.ivars[k],
@@ -193,7 +193,7 @@ pub(super) fn read_i(m: &EnemyManager, e: &Enemy, c: &Context, r: &IntVar, rank:
     }
 }
 
-pub(super) fn read_f(m: &EnemyManager, e: &Enemy, c: &Context, r: &FltVar) -> f32 {
+pub(crate) fn read_f(m: &EnemyManager, e: &Enemy, c: &Context, r: &FltVar) -> f32 {
     match *r {
         FltVar::Ctx(k) => c.flt(k),
         FltVar::EFlt(k) => e.fvars[k],

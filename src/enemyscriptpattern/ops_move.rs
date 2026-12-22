@@ -1,6 +1,6 @@
 //! ECL movement ops: position, polar / interpolated / orbit modes, clamp, boxes (07 §7 ops 63–78, 82, 178; §8).
 
-use super::Exec;
+use crate::enemyscript::Exec;
 use crate::core::anmvm::wrap_add;
 use crate::core::enemy::{A_CLAMP, A_MIRROR, Thread};
 use crate::core::types::angle_from;
@@ -8,7 +8,7 @@ use std::f32::consts::PI;
 use crate::enemyscript::MoveOp;
 
 impl Exec<'_> {
-    pub(super) fn op_move(&mut self, t: &Thread, op: MoveOp) {
+    pub(crate) fn op_move(&mut self, t: &Thread, op: MoveOp) {
         match op {
             MoveOp::SetPos { x, y } => {
                 self.e.pos = [self.af(t, x), self.af(t, y), 0.0];

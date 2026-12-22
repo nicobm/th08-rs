@@ -1,6 +1,6 @@
 //! ECL native functions, op 136 once / op 137 every POST; `arg` = instr +0x10 (07 §12).
 
-use super::Exec;
+use crate::enemyscript::Exec;
 use crate::core::anmvm::wrap_add;
 use crate::core::bullet::{MAX_BULLETS, Warp};
 use crate::core::enemy::{A_KEEP_OFFSCREEN, B_PAUSED, MAX_ENEMIES, Thread, V_FLT0, V_INT0, V_INT1};
@@ -14,7 +14,7 @@ const BULLET_MARKED: u32 = 0x10_0000;
 const WHITE: i32 = 0xFFFF_FFFF_u32.cast_signed();
 
 impl Exec<'_> {
-    pub(super) fn native(&mut self, t: &mut Thread, n: i32, arg: i32) {
+    pub(crate) fn native(&mut self, t: &mut Thread, n: i32, arg: i32) {
         match n {
             0 => self
                 .sys

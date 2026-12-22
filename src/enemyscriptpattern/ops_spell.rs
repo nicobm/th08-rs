@@ -1,6 +1,6 @@
 //! ECL boss and spell-card ops: boss slots, life thresholds, timeouts, death, spell cards (07 §7, §10.2, §11).
 
-use super::{Exec, Flow, at_mut};
+use crate::enemyscript::{Exec, Flow, at_mut};
 use crate::core::anmmgr::AnmManager;
 use crate::core::enemy::{
     A_BOSS, A_DEATH_SHIFT, A_FIXED_BONUS, A_LAST_SPELL, EnemyManager, Spell, Thread,
@@ -11,7 +11,7 @@ use crate::core::types::EnemyIdx;
 use crate::enemyscript::{Arg, BossOp, Ins, SpellBlock};
 
 // Card bonus cap g_Gui +0x2638 for flag A bit 27 / op 155 (op 155).
-pub(super) const FIXED_BONUS_CAP: i32 = 99_999_990;
+pub(crate) const FIXED_BONUS_CAP: i32 = 99_999_990;
 
 // Spell practice (GameFlags bit 14) with a last spell running or captured (bits 7–8) (11 §2.1).
 fn practice_guard(f: u32) -> bool {
@@ -19,7 +19,7 @@ fn practice_guard(f: u32) -> bool {
 }
 
 impl Exec<'_> {
-    pub(super) fn op_boss(&mut self, t: &mut Thread, ins: &Ins, op: BossOp) -> Flow {
+    pub(crate) fn op_boss(&mut self, t: &mut Thread, ins: &Ins, op: BossOp) -> Flow {
         match op {
             BossOp::KillAll => {
                 return self.with_self_in_slot(t, |m, anm, sys| {

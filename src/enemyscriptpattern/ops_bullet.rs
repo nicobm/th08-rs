@@ -1,6 +1,6 @@
 //! ECL bullet ops: bullet blocks, auto-fire, descriptor edits, cancels (07 §7 ops 96–113, 152, 161, 162; §9.1–§9.3).
 
-use super::{Exec, add3, at_mut};
+use crate::enemyscript::{Exec, add3, at_mut};
 use crate::core::bullet::{BulletDesc, ExCmd};
 use crate::core::enemy::{A_MIRROR, A_STORE_FIRE, A_YOUKAI, Thread};
 use crate::enemyscript::{BulletBlock, BulletOp, Ins};
@@ -12,7 +12,7 @@ const BLK_HUMAN_ONLY: u32 = 0x1_0000;
 const DESC_SFX: u32 = 0x200;
 
 // Rank lerps: rank = var 10041 (8–16), integer division truncates toward 0.
-pub(super) fn lerp_i(a: i32, b: i32, rank: i32) -> i32 {
+pub(crate) fn lerp_i(a: i32, b: i32, rank: i32) -> i32 {
     a + ((b - a) * rank) / 32
 }
 
@@ -21,7 +21,7 @@ fn lerp_f(a: f32, b: f32, rank: i32) -> f32 {
 }
 
 impl Exec<'_> {
-    pub(super) fn op_bullet(&mut self, t: &Thread, ins: &Ins, op: BulletOp) {
+    pub(crate) fn op_bullet(&mut self, t: &Thread, ins: &Ins, op: BulletOp) {
         match op {
             BulletOp::Bullets => self.bullet_op(t, ins),
             // interval = n + lerp_i(n/5, −n/5); 106 starts the timer at Rng_Range(interval).
@@ -172,12 +172,12 @@ impl Exec<'_> {
             .with_bullets(|b, sys| b.spawn_pattern(anm, desc, p, sys));
     }
 
-    pub(super) fn cancel_all(&mut self, mode: i32) {
+    pub(crate) fn cancel_all(&mut self, mode: i32) {
         self.m.cancel_all(self.anm, mode, &mut self.sys);
     }
 
     // Enemy_AutoFireAndDirAnim 0x423150.
-    pub(super) fn autofire_and_dir_anim(&mut self, t: &mut Thread) {
+    pub(crate) fn autofire_and_dir_anim(&mut self, t: &mut Thread) {
         // The whole function (auto-fire and direction animation) runs only while life > 0.
         if self.e.life <= 0 {
             return;
