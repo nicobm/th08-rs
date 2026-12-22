@@ -2,8 +2,9 @@
 
 This ledger measures how much of the C++ reference reconstruction is covered
 by the Rust port, and how much of that coverage is backed by Rust module tests.
-It is computed by the Rust tool `tools/bin/port-ledger.rs`; no Python or manual
-counting is used for the published numbers.
+It is computed by the Rust tool `tools/bin/port-ledger.rs`; no Python, shell
+or manual counting is used for the published numbers. All code and tooling in
+this repository is Rust; do not add scripts in other languages.
 
 ## What the percentages mean
 

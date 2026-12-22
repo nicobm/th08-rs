@@ -4,6 +4,8 @@
 
 - C++ reference: `N0zoM1z0/th08` (complete Touhou 8 v1.00d reconstruction; upstream decompilation project `GensokyoClub/th08`). A local checkout can be passed to `port-ledger --reference <th08-cxx-dir>`.
 - This repository is a pure-safe-Rust port (`#![forbid(unsafe_code)]`); preserve its lint, architecture and platform rules.
+- **Rust-only policy:** every program, script, tool, test and automation added to this repository must be written in Rust. Do not add Python, shell scripts, Perl, Node/JavaScript, C/C++ or any other programming language. Put new tooling in Cargo binaries/tests/examples (for example `tools/bin/*.rs`); CSV/TSV files in `tools/port-ledger/` are data inputs, not code, and must be produced/validated by the Rust `port-ledger` binary.
+- Never use Python or shell one-liners to compute, publish or update repository metrics or generated documentation. `cargo run --release --bin port-ledger` is the only generator/validator.
 - `th08-rs` is a fork of an earlier Rust port (`kauri-off/th08-rs`) which originated from C++. Verify inherited behavior against the C++ reference; do not assume existing Rust code is correct or copy modules from another port.
 - Compare behavior directly against the C++ reference. Do not invent, “fix” or “improve” game behavior. Keep names, structure and style consistent with the surrounding Rust code.
 - `docs/specs/` documents the ported behavior, but the C++ reconstruction remains the behavioral reference when they differ.

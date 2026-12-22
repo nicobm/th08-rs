@@ -64,6 +64,7 @@ No game data is included. Supply your own Japanese v1.00d copy:
 ## Technologies
 
 - Rust 2024, `#![forbid(unsafe_code)]`; deterministic core with pinned floating-point math.
+- 100% Rust code and tooling: the game, format parsers, tools and the translation-ledger generator/validator are all Rust; no Python, shell, C/C++ or other-language scripts are added to the repository.
 - `winit` (Wayland-only, CJK CSD titles) and `wgpu` (Vulkan only).
 - Pure-Rust `oxisound-pulse` audio and `/dev/input/js*` gamepad reader (no `libudev`).
 - Pure-Rust format parsers, `image`, `zip`, `hound`; no SDL, X11, or C/C++ build deps.
@@ -99,7 +100,7 @@ function snapshot and the Rust module ledger.
 
 ## Contributing
 
-Questions and pull requests are welcome in [GitHub Issues](https://github.com/nicobm/th08-rs/issues). Keep the code pure safe Rust and do not add copyrighted game data.
+Questions and pull requests are welcome in [GitHub Issues](https://github.com/nicobm/th08-rs/issues). Keep the crate and all tooling 100% Rust (no Python/shell/C/C++ scripts) and do not add copyrighted game data.
 
 ## License
 
