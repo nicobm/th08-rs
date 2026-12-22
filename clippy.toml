@@ -69,3 +69,8 @@ disallowed-types = [
 disallowed-macros = [
     { path = "std::thread_local", reason = "no interior mutability in core" },
 ]
+
+# Test code may use unwrap/expect/panic directly; production code must not.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true

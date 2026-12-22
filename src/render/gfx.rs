@@ -1617,7 +1617,10 @@ impl Gfx {
         self.queue.submit([enc.finish()]);
         buf.slice(..).map_async(wgpu::MapMode::Read, |_| {});
         let _ = self.device.poll(wgpu::PollType::wait_indefinitely());
-        let data = buf.slice(..).get_mapped_range().unwrap().to_vec();
+        let data = match buf.slice(..).get_mapped_range() {
+            Ok(range) => range.to_vec(),
+            Err(_) => return image::RgbaImage::new(w, h),
+        };
         let mut px: Vec<u8> = data
             .chunks_exact(row as usize)
             .flat_map(|r| &r[..(w * 4) as usize])
@@ -1632,7 +1635,7 @@ impl Gfx {
                 .iter_mut()
                 .for_each(|p| p.swap(0, 2));
         }
-        image::RgbaImage::from_raw(w, h, px).unwrap()
+        image::RgbaImage::from_raw(w, h, px).unwrap_or_else(|| image::RgbaImage::new(w, h))
     }
 
     fn clear_batches(&mut self) {

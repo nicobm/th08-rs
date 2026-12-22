@@ -1235,7 +1235,9 @@ impl Report {
                 Some(i) => self.worst[i] = note(),
                 None if self.worst.len() < self.worst_n => self.worst.push(note()),
                 None if self.worst.last().is_some_and(|w| w.score < score) => {
-                    *self.worst.last_mut().unwrap() = note();
+                    if let Some(last) = self.worst.last_mut() {
+                        *last = note();
+                    }
                 }
                 None => {}
             }
@@ -1267,8 +1269,10 @@ impl Report {
             }
             g.frames += 1;
             if g.last_present != i64::MIN && r.present == g.last_present + 1 {
-                if g.ranges.len() == g.n_ranges {
-                    g.ranges.last_mut().unwrap().1 = r.present;
+                if g.ranges.len() == g.n_ranges
+                    && let Some(last) = g.ranges.last_mut()
+                {
+                    last.1 = r.present;
                 }
             } else {
                 g.n_ranges += 1;

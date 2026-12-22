@@ -3,7 +3,7 @@
 ## Source of truth
 
 - C++ reference: `N0zoM1z0/th08` (complete Touhou 8 v1.00d reconstruction; upstream decompilation project `GensokyoClub/th08`). A local checkout can be passed to `port-ledger --reference <th08-cxx-dir>`.
-- This repository is a pure-safe-Rust port (`#![forbid(unsafe_code)]`); preserve its lint, architecture and platform rules.
+- This repository is a pure-safe-Rust port (`#![forbid(unsafe_code)]`); preserve its lint, architecture and platform rules. Keep the Cargo clippy denies `unwrap_used = "deny"` and `panic = "deny"` passing: production code must not use `unwrap()`/`panic!()` (tests are exempt via `clippy.toml` allow-in-tests settings).
 - `th08-rs` is a fork of an earlier Rust port (`kauri-off/th08-rs`) which originated from C++. Verify inherited behavior against the C++ reference; do not assume existing Rust code is correct or copy modules from another port.
 - Compare behavior directly against the C++ reference. Do not invent, “fix” or “improve” game behavior. Keep names, structure and style consistent with the surrounding Rust code.
 - `docs/specs/` documents the ported behavior, but the C++ reconstruction remains the behavioral reference when they differ.
@@ -27,6 +27,7 @@
   `cargo clippy --all-targets -- -D warnings`
   `cargo build --release`
   `cargo run --release --bin port-ledger -- --check`
+  `cargo run --release --bin verify-ledger -- --check`
 - If the C++ checkout is available:
   `cargo run --release --bin port-ledger -- --reference <th08-cxx-dir> --check`
 - Commit in English with a summary and technical description. Do not push.
@@ -56,3 +57,24 @@ Whenever a translation, refactor, test or parity change happens:
 4. Verify with `cargo run --release --bin port-ledger -- --check` (and `--reference <th08-cxx-dir>` when available).
 5. Never hand-edit the generated blocks between `<!-- PORT-LEDGER:START -->` / `<!-- PORT-LEDGER:END -->` or `<!-- TRANSLATION-LEDGER:START -->` / `<!-- TRANSLATION-LEDGER:END -->`.
 6. Do not inflate statuses. Coverage percentages measure translated C++ code, not proof of full semantic equivalence.
+
+## Verification ledger
+
+The complementary verification ledger tracks golden format/pipeline coverage, required headless/live-asset scenarios and engineering guardrails:
+
+- `tools/verify-ledger/formats.tsv`: required format/pipeline checks mapped to real Rust tests.
+- `tools/verify-ledger/scenarios.tsv`: required headless and live-asset scenarios mapped to tests or `verify_gameplay` cases (`-` marks uncovered gaps).
+- `tools/bin/verify-ledger.rs`: Rust generator/validator.
+- `docs/VERIFICATION_LEDGER.md`: methodology and generated verification tables.
+- `README.md`: generated **Verification Ledger** summary section.
+
+All verification-ledger tooling must remain Rust (no Python, shell or other-language scripts). Do not inflate metrics: a `covered` row is valid only when it points to a real Rust test or `verify_gameplay` case that exists; leave `-` for real gaps and document them.
+
+When adding or renaming tests, gameplay cases, formats or scenarios, update the matching TSV row with the real evidence, then run:
+
+```bash
+cargo run --release --bin verify-ledger -- --write
+cargo run --release --bin verify-ledger -- --check
+```
+
+Run `cargo test`, `clippy`, the release build and `verify_gameplay` with real assets to prove the listed evidence passes. A change is not finished until the touched translation row, verification rows and generated docs are current, and the commit is in English without pushing.

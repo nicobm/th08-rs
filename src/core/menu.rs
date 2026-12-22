@@ -961,10 +961,12 @@ impl MainMenu {
         let lmax = lives_max(&ctx.w.game, ctx.core.unlock);
         let cfg = &mut ctx.w.game.cfg;
         if matches!(item, 3 | 4) {
-            let v = Self::option_value(cfg, item).unwrap();
-            let old = *v;
-            *v = volume_step(old, &inp);
-            if *v != old {
+            let old = Self::option_value(cfg, item).map(|v| {
+                let old = *v;
+                *v = volume_step(old, &inp);
+                old
+            });
+            if old.is_some_and(|old| Self::option_value(cfg, item).is_some_and(|v| *v != old)) {
                 ctx.w.bgm.set_volumes(&ctx.w.game.cfg);
             }
         } else {

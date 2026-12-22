@@ -1620,7 +1620,7 @@ fn txt_line(o: &mut Vec<u8>, t: &str) {
 }
 
 fn hscr_i32(h: &Hscr, o: usize) -> i32 {
-    i32::from_le_bytes(h.0[o..o + 4].try_into().unwrap())
+    i32::from_le_bytes([h.0[o], h.0[o + 1], h.0[o + 2], h.0[o + 3]])
 }
 
 fn cstr(b: &[u8]) -> Vec<u8> {

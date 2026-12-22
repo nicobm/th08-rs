@@ -14,6 +14,7 @@ Direct Wayland, Linux-only, pure safe Rust implementation of **東方永夜抄�
 - [Required Game Files](#required-game-files)
 - [Technologies](#technologies)
 - [Translation Ledger](#translation-ledger)
+- [Verification Ledger](#verification-ledger)
 - [Thanks](#thanks)
 - [Contributing](#contributing)
 - [License](#license)
@@ -85,6 +86,23 @@ function snapshot and the Rust module ledger.
 | Rust partial / approximate | 0 / 1106 (0.00%) | 0 / 459,396 (0.00%) |
 | Excluded (debug-only C++ code) | 0 / 1106 (0.00%) | 0 / 459,396 (0.00%) |
 <!-- PORT-LEDGER:END -->
+
+## Verification Ledger
+
+The generated verification coverage ledger is documented in
+[docs/VERIFICATION_LEDGER.md](docs/VERIFICATION_LEDGER.md). Percentages are
+computed by `cargo run --release --bin verify-ledger` from Rust test evidence,
+required runtime scenario rows and repository guardrails.
+
+<!-- VERIFY-LEDGER:START -->
+| Metric | Covered | Required | Coverage |
+| :--- | ---: | ---: | ---: |
+| Golden format / pipeline checks | 29 | 29 | 100.00% |
+| Headless scenarios | 23 | 23 | 100.00% |
+| Live-asset scenarios | 6 | 17 | 35.29% |
+| All required scenarios | 29 | 40 | 72.50% |
+| Engineering guardrails | 3 | 3 | 100.00% |
+<!-- VERIFY-LEDGER:END -->
 
 ## Thanks
 

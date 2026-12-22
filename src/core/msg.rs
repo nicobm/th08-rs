@@ -636,12 +636,21 @@ impl Dialogue {
         }
         let skip = self.skippable && inp.down(input::SKIP);
         // Ctrl fast-forward: clock = time of the current instruction.
-        if skip && let Some(i) = self.file.as_ref().unwrap().ins(self.ip) {
+        if skip
+            && let Some(i) = self
+                .file
+                .as_ref()
+                .and_then(|file| file.ins(self.ip))
+        {
             self.clock.set(i32::from(i.time));
         }
         let mut stalled = false;
         loop {
-            let Some(ins) = self.file.as_ref().unwrap().ins(self.ip) else {
+            let Some(file) = self.file.as_ref() else {
+                self.entry = -1;
+                return !dying;
+            };
+            let Some(ins) = file.ins(self.ip) else {
                 // Port-only guard: running off the file ends the dialogue.
                 self.entry = -1;
                 return !dying;
@@ -649,7 +658,10 @@ impl Dialogue {
             if self.clock.cur < i32::from(ins.time) {
                 break;
             }
-            let f = self.file.take().unwrap();
+            let Some(f) = self.file.take() else {
+                self.entry = -1;
+                return !dying;
+            };
             let r = self.exec(&f, anm, rng, inp, ins);
             self.file = Some(f);
             match r {

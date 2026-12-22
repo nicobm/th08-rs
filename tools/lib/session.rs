@@ -53,7 +53,9 @@ pub fn compare(rec: &[Row], port: &[Row]) -> Comparison {
             c.visits.push((r[26], *n, i + 1, 0, 0));
             visit_open = true;
         }
-        let v = c.visits.last_mut().unwrap();
+        let Some(v) = c.visits.last_mut() else {
+            continue;
+        };
         v.3 += 1;
         if r[34] != 0 {
             c.skipped_loading += 1;

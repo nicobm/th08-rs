@@ -5,6 +5,8 @@ unsafe_code = "forbid"
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+panic = "deny"
 cast_lossless = "warn"
 cast_possible_wrap = "warn"
 cast_sign_loss = "warn"
@@ -85,6 +87,10 @@ path = "tools/bin/stdview.rs"
 [[bin]]
 name = "th08-replay"
 path = "tools/bin/th08-replay.rs"
+
+[[bin]]
+name = "verify-ledger"
+path = "tools/bin/verify-ledger.rs"
 
 [[example]]
 name = "verify_gameplay"

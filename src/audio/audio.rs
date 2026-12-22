@@ -567,8 +567,9 @@ impl Audio {
                 if let Err(e) = &w {
                     log::warn!("{name}.wav: {e:#}");
                 }
-                waves.push((name, w.ok()));
-                waves.last().unwrap().1.clone()
+                let w = w.ok();
+                waves.push((name, w.clone()));
+                w
             };
             voices.push(Voice {
                 wave: w,

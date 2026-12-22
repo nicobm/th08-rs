@@ -104,8 +104,8 @@ pub fn num_g(v: f32) -> String {
         return if v.is_sign_negative() { "-0" } else { "0" }.into();
     }
     let sci = format!("{v:.5e}");
-    let (mant, exp) = sci.split_once('e').unwrap();
-    let exp: i32 = exp.parse().unwrap();
+    let (mant, exp) = sci.split_once('e').unwrap_or((&sci, "0"));
+    let exp: i32 = exp.parse().unwrap_or(0);
     let strip = |s: &str| {
         if s.contains('.') {
             s.trim_end_matches('0').trim_end_matches('.').to_string()

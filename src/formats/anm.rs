@@ -54,7 +54,7 @@ pub struct Chunk {
 }
 
 fn u32at(b: &[u8], o: usize) -> u32 {
-    u32::from_le_bytes(b[o..o + 4].try_into().unwrap())
+    u32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]])
 }
 
 fn f32at(b: &[u8], o: usize) -> f32 {

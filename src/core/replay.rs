@@ -102,7 +102,9 @@ pub(crate) fn record_stage_start(g: &mut crate::core::gamemgr::Game, st: &crate:
         r.info[0x11C - HEADER] = clear_status(g);
         g.rpy = Some(r);
     }
-    let r = g.rpy.as_mut().unwrap();
+    let Some(r) = g.rpy.as_mut() else {
+        return;
+    };
     // Only the record of the highest stage below this one gets +0 := score (scan 0 .. stage − 1, last non-null).
     if let Some(s) = r.stages[..stage].iter_mut().flatten().last() {
         s.score = lo32(st.score10);

@@ -38,7 +38,9 @@ fn main() -> anyhow::Result<()> {
     let texs = th08::formats::anm::textures(&b)?;
     for (i, (c, t)) in th08::formats::anm::parse(&b)?.iter().zip(&texs).enumerate() {
         let Some(t) = t else { continue };
-        let mut img = image::RgbaImage::from_raw(t.width, t.height, t.rgba.clone()).unwrap();
+        let Some(mut img) = image::RgbaImage::from_raw(t.width, t.height, t.rgba.clone()) else {
+            continue;
+        };
         for s in c
             .sprites
             .iter()
