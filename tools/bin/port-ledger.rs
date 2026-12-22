@@ -225,7 +225,7 @@ fn validate_targets(root: &Path, ledger: &[LedgerRow]) -> Result<()> {
     Ok(())
 }
 
-// N0zoM1z0/th08 does not publish a `module` column; its public inventory
+// The bundled snapshot's source, N0zoM1z0/th08, does not publish a `module` column; its public inventory
 // (`reccmp-functions.csv`, `mapping.csv`, `matches.csv`) identifies functions by
 // symbol name. Group class/namespace members under the first component after
 // `th08::`, and put free functions, anonymous namespaces and external symbols in

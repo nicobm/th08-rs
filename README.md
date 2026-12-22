@@ -2,7 +2,7 @@
 
 Clean-room reimplementation of 東方永夜抄　～ Imperishable Night.
 
-Direct Wayland, Linux-only, pure safe Rust implementation of **東方永夜抄　～ Imperishable Night.** (v1.00d), based on the [GensokyoClub/th08](https://github.com/GensokyoClub/th08) decompilation and using the complete authored C++ reconstruction of [N0zoM1z0/th08](https://github.com/N0zoM1z0/th08) as the translation reference; forked from [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs). No `unsafe` in the crate, no C/C++ game code, no launcher UI, no game data. The repository is `th08-rs`; the Cargo package and binary are `th08`.
+Direct Wayland, Linux-only, pure safe Rust implementation of **東方永夜抄　～ Imperishable Night.** (v1.00d), using the [Cirno-Labs/th08](https://github.com/Cirno-Labs/th08) matching decompilation as the behavioral reference and forked from [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs). No `unsafe` in the crate, no C/C++ game code, no launcher UI, no game data. The repository is `th08-rs`; the Cargo package and binary are `th08`.
 
 ## Table of Contents
 
@@ -21,7 +21,7 @@ Direct Wayland, Linux-only, pure safe Rust implementation of **東方永夜抄�
 
 ## Background
 
-[N0zoM1z0/th08](https://github.com/N0zoM1z0/th08) is the complete C++ source reconstruction of **東方永夜抄　～ Imperishable Night.** v1.00d and is the behavioral reference used by this port and its translation ledger. [GensokyoClub/th08](https://github.com/GensokyoClub/th08) is the upstream v1.00d decompilation project. `th08-rs` is a native 64-bit Linux (Wayland-only) Rust implementation built on [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs) and its behavioral specifications in [`docs/specs/`](docs/specs/), not a static recompilation of `th08.exe`.
+[Cirno-Labs/th08](https://github.com/Cirno-Labs/th08) is the from-scratch matching C++ decompilation of **東方永夜抄　～ Imperishable Night.** v1.00d (all game functions match the original byte for byte, with a byte-identical standalone executable and replay verification) and is the behavioral reference used by this port. `th08-rs` is a native 64-bit Linux (Wayland-only) Rust implementation built on [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs) and its behavioral specifications in [`docs/specs/`](docs/specs/), not a static recompilation of `th08.exe`.
 
 It preserves deterministic core logic with pinned floating-point math, the original on-disk formats, a pure-Rust format layer, and a decoupled core with no window, GPU, audio-device, or filesystem dependency. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/STATUS.md`](docs/STATUS.md), and [`docs/AUDIT.md`](docs/AUDIT.md) for the current architecture, status, and verification audit.
 
@@ -115,8 +115,8 @@ required runtime scenario rows and repository guardrails.
 
 ## Thanks
 
-- [N0zoM1z0/th08](https://github.com/N0zoM1z0/th08) for the complete authored C++ reconstruction used as the translation and ledger reference.
-- [GensokyoClub/th08](https://github.com/GensokyoClub/th08) for the upstream v1.00d decompilation.
+- [Cirno-Labs/th08](https://github.com/Cirno-Labs/th08) for the matching v1.00d C++ decompilation used as the current behavioral reference.
+- [N0zoM1z0/th08](https://github.com/N0zoM1z0/th08) and [GensokyoClub/th08](https://github.com/GensokyoClub/th08) for the C++ reconstruction that supplied the earlier behavioral specs and translation-ledger inventory.
 - [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs) for the upstream Rust implementation and behavioral specs.
 - Team Shanghai Alice (ZUN) for *東方永夜抄　～ Imperishable Night.*
 
@@ -126,4 +126,4 @@ Questions and pull requests are welcome in [GitHub Issues](https://github.com/ni
 
 ## License
 
-GPL-3.0-or-later. See [LICENSE](LICENSE). © 2026 nicobm and contributors. Touhou Project assets remain © Team Shanghai Alice.
+GPL-3.0-only. See [LICENSE](LICENSE). © 2026 nicobm and contributors. Touhou Project assets remain © Team Shanghai Alice.

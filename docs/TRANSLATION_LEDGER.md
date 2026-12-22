@@ -8,18 +8,20 @@ this repository is Rust; do not add scripts in other languages.
 
 ## What the percentages mean
 
-The denominator is the set of **authored, byte-exact functions** recorded by
-the reference C++ reconstruction, `N0zoM1z0/th08` (the complete TH08 v1.00d
-source reconstruction; the port's upstream decompilation project is
-`GensokyoClub/th08`). The bundled snapshot
-`tools/port-ledger/cxx-authored.csv` contains their aggregate function and
-machine-code byte counts per C++ module.
+The denominator is the set of **authored, byte-exact functions** recorded in the
+bundled snapshot `tools/port-ledger/cxx-authored.csv`. That snapshot was derived
+from the earlier `N0zoM1z0/th08` C++ source reconstruction (the complete TH08
+v1.00d reconstruction; former upstream decompilation project `GensokyoClub/th08`).
+The port's behavioral C++ reference is now
+[`Cirno-Labs/th08`](https://github.com/Cirno-Labs/th08), a from-scratch matching
+v1.00d decompilation; the bundled N0zo-based inventory is kept until it is
+re-derived from the Cirno-Labs sources.
 
 ### Reference ledger format and derivation
 
-`N0zoM1z0/th08` does not publish the same `functions.csv` /
-`function-origins.csv` files as the TH10 reference. Its authoritative public
-inventory is:
+The bundled snapshot's source, `N0zoM1z0/th08`, does not publish the same
+`functions.csv` / `function-origins.csv` files as the TH10 reference. Its
+authoritative public inventory is:
 
 - `config/reccmp-functions.csv`: authored functions have `type = function`;
   `type = library` rows (CRT and D3DX8) are excluded from the denominator.
@@ -77,13 +79,13 @@ cargo run --release --bin port-ledger -- --write
 # CI-style check that generated sections are current
 cargo run --release --bin port-ledger -- --check
 
-# Also validate the bundled C++ snapshot against a local reference checkout
+# Also validate the legacy N0zoM1z0 snapshot against a local checkout
 cargo run --release --bin port-ledger -- --reference /path/to/N0zoM1z0/th08 --check
 ```
 
 When C++ coverage changes, update `tools/port-ledger/cxx-authored.csv` from the
-reference checkout (`config/reccmp-functions.csv`, `config/matches.csv` and
-`config/mapping.csv` using the rules above), adjust
+snapshot's reference checkout (`config/reccmp-functions.csv`, `config/matches.csv`
+and `config/mapping.csv` using the rules above), adjust
 `tools/port-ledger/ledger.tsv`, then run `--write` and `--check`.
 
 ## Generated ledger

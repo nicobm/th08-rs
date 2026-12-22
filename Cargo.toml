@@ -35,7 +35,7 @@ disallowed_macros = "allow"
 [package]
 name = "th08"
 version = "1.0.0"
-license = "GPL-3.0-or-later"
+license = "GPL-3.0-only"
 edition = "2024"
 rust-version = "1.98"
 description = "Clean-room reimplementation of 東方永夜抄　～ Imperishable Night."
