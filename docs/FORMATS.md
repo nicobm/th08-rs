@@ -3,7 +3,7 @@
 Short reference of the on-disk formats the port reads and writes, each with its spec section and the Rust module
 that implements it. The numbered specs stay the source of truth.
 
-## th08.dat (PBGZ) — source: docs/specs/01_archive.md (src/formats/archive.rs); verified by byte-identical extraction
+## th08.dat (PBGZ) — source: docs/specs/01_archive.md (src/archive.rs); verified by byte-identical extraction
 - "PBGZ", then 12 bytes ciphered (key 0x1b, step 0x37, block 12, limit 0x400) → 3 u32 minus 123456 / 345678 / 567891
   = count / table offset / table decompressed size.
 - Table: from table offset to EOF, cipher (0x3e,0x9b,0x80,0x400) → LZSS → records {cstr name, u32 off, u32 size, u32 0}.
@@ -21,7 +21,7 @@ that implements it. The numbered specs stay the source of truth.
 - Chunk header 0x40: +0 n_sprites, +4 n_scripts, +0x1C name offset, +0x28 version (=3), +0x30 THTX offset (0 = none),
   +0x34 low byte 1 = texture embedded, +0x38 next chunk offset (relative, 0 = last).
 - +0x40: n_sprites u32 offsets → {u32 id, f32 x, y, w, h} (pixels in texture). Then n_scripts × {i32 id, u32 offset}. Then name.
-- Script data: {i16 op, u16 size incl. header, i16 time, u16 var mask, 4-byte args}, ends with op −1. Semantics: docs/specs/05_anm_vm.md (src/core/anmvm.rs).
+- Script data: {i16 op, u16 size incl. header, i16 time, u16 var mask, 4-byte args}, ends with op −1. Semantics: docs/specs/05_anm_vm.md (src/spriteengine.rs).
   Data uses 57 distinct opcodes; only draw mode 2 is ever set by scripts (op 83), owners pick the rest.
 - THTX: "THTX", u16 0, u16 fmt, u16 w, u16 h, u32 size, raw D3D texels. fmt 1 BGRA8888, 2 ARGB1555, 3 RGB565, 4 BGR888, 5 ARGB4444.
 
@@ -55,7 +55,7 @@ that implements it. The numbered specs stay the source of truth.
 - Some files carry metas with lengths that strict SMF parsers reject (th08_01: key signature `FF 59 00`); metas are
   skipped by their length. Every channel with notes sets CC 7.
 
-## WAV (SE) — source: docs/specs/13_sfx_effects.md §1 (src/audio/audio.rs)
+## WAV (SE) — source: docs/specs/13_sfx_effects.md §1 (src/dsutil.rs)
 - `se_*.wav` in th08.dat: RIFF/WAVE, `fmt ` PCM (format 1), 8-bit unsigned or 16-bit signed, mono or stereo; `data` chunk; other chunks skipped.
 - SE table (src/sound.rs): 46 ids → 36 waves, volume in 1/100 dB (DirectSound attenuation, gain = 10^(dB/2000)); pan −1000..1000 = (x − 192)·1000/192.
 - Config volume curve: k = 1 − (1 − v/100)³, vol = trunc((table + 5000)·k) − 5000, v = 0 → −10000.

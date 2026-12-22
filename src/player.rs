@@ -256,8 +256,8 @@ impl Stats {
 
     // GameMgr_UpdateChecksum 0x406E50: only the 2 × Rng_Range(100000) draws are kept (11 §1.5).
     pub fn checksum(rng: &mut Rng) {
-        rng.range(100_000);
-        rng.range(100_000);
+        rng.get_random_u32_in_range(100_000);
+        rng.get_random_u32_in_range(100_000);
     }
 
     // `s = g_Rng; GameMgr_UpdateChecksum; g_Rng = s`: state kept, the 4 draws still count in `rng_ctr` (11 §1.4).
@@ -270,10 +270,10 @@ impl Stats {
     // GameMgr_ScrambleDecoys 0x44E160: 5 × Range + 3 × Float, draws only (11 §1.5).
     pub fn scramble(rng: &mut Rng) {
         for _ in 0..5 {
-            rng.range(100_000);
+            rng.get_random_u32_in_range(100_000);
         }
         for _ in 0..3 {
-            rng.next_f32();
+            rng.get_random_f32_zero_to_one();
         }
     }
 

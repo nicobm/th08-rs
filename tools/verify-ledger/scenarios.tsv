@@ -4,11 +4,11 @@ single_instance_guard	headless	test:src/single_instance.rs::second_instance_is_r
 snapshot_bmp_encoding	headless	test:src/platform/app.rs::snapshot_bmp_encoding_and_names	In-game BMP snapshot encoding and file naming
 headless_fast_frame_pacing	headless	test:src/pacer.rs::fast_frames_never_wait	TH08_FAST_FRAMES advances logical frames without wall-clock waits
 headless_offscreen_capture	headless	test:src/render/gfx.rs::fast_frames_skip_present_and_keep_capture	Fast-frame Present skips swapchain rendering while captures still render offscreen
-pbg_archive_and_lzss	headless	test:src/formats/archive.rs::lzss_and_cipher_round_trip	Archive/LZSS/cipher round-trip without game assets
+pbg_archive_and_lzss	headless	test:src/archive.rs::lzss_and_cipher_round_trip	Archive/LZSS/cipher round-trip without game assets
 score_dat_ranking_and_attempts	headless	test:src/formats/scoredat.rs::stamp_and_attempt	Score attempt/capture records and ranking updates
 replay_runtime_save_load	headless	test:src/replay.rs::save_parses_back	Replay serialization/parse and runtime state restoration
-anm_vm_execution	headless	test:src/core/anmvm.rs::timing_interp_and_interrupts	ANM timers, interpolation, interrupts and VM execution
-ecl_vm_execution	headless	test:src/core/eclvm.rs::hermite_eval_order	ECL interpolation/animation VM arithmetic
+anm_vm_execution	headless	test:src/spriteengine.rs::timing_interp_and_interrupts	ANM timers, interpolation, interrupts and VM execution
+ecl_vm_execution	headless	test:src/enemyscript.rs::hermite_eval_order	ECL interpolation/animation VM arithmetic
 stage_camera_and_fog	headless	test:src/stage.rs::camera_interpolation_and_jump	Stage camera interpolation, jumps and fog state
 player_collision_and_damage	headless	test:src/player.rs::collisions	Player hitbox, graze, bullet and item collision rules
 player_deathbomb_and_respawn	headless	test:src/player.rs::deathbomb_window_and_death	Deathbomb window, death and respawn transitions
@@ -19,10 +19,10 @@ music_room_parser_and_cursor	headless	test:src/musicscreen.rs::cursor_window	Mus
 result_ranking_and_name_entry	headless	test:src/resultscreen.rs::ranking_stage_map	Result ranking screen mapping and state transitions
 ending_fades	headless	test:src/ending.rs::fades	Ending fade timing and ramp behavior
 menu_key_config_and_navigation	headless	test:src/mainmenu.rs::key_config_assign	Menu key-config assignment and navigation state
-spellcard_practice_guard	headless	test:src/core/eclvm.rs::spell_practice_guard	Spell-practice mode gating and spell-card state rules
+spellcard_practice_guard	headless	test:src/enemyscript.rs::spell_practice_guard	Spell-practice mode gating and spell-card state rules
 game_flow_routing	headless	test:src/gamemanager.rs::routing	Game-manager scene routing and stage flow setup
-audio_wav_mixing	headless	test:src/audio/audio.rs::wav_pause_and_fade	WAV/BGM pause, fade and pure-Rust mixer behavior
-midi_sequencer_timing	headless	test:src/audio/midi.rs::timing_tempo_and_loop	SMF timing, looping and sequencer fade behavior
+audio_wav_mixing	headless	test:src/dsutil.rs::wav_pause_and_fade	WAV/BGM pause, fade and pure-Rust mixer behavior
+midi_sequencer_timing	headless	test:src/midi.rs::timing_tempo_and_loop	SMF timing, looping and sequencer fade behavior
 text_rasterization	headless	test:src/render/text.rs::gradient_rows	Glyph/text rasterization triangle and gradient path
 title_screen	live-assets	example:tools/verify_gameplay.rs::title	Title frame renders on Wayland/Vulkan with real assets
 difficulty_select	live-assets	example:tools/verify_gameplay.rs::difficulty	Enter from title to difficulty select with scripted input

@@ -644,14 +644,14 @@ impl BulletManager {
             // Op 100: ((i·2π)/c1 + (π/c1 + (0 + aim))) + a1.
             4 => (i as f32 * tau / c1 as f32 + (PI / c1 as f32 + (0.0 + aim))) + a1,
             5 => i as f32 * tau / c1 as f32 + PI / c1 as f32 + a1,
-            6 => rng.next_f32() * (a1 - a2) + a2,
+            6 => rng.get_random_f32_zero_to_one() * (a1 - a2) + a2,
             7 => {
-                speed = rng.next_f32() * (d.speed1 - d.speed2) + d.speed2;
+                speed = rng.get_random_f32_zero_to_one() * (d.speed1 - d.speed2) + d.speed2;
                 ring
             }
             _ => {
-                let a = rng.next_f32() * (a1 - a2) + a2;
-                speed = rng.next_f32() * (d.speed1 - d.speed2) + d.speed2;
+                let a = rng.get_random_f32_zero_to_one() * (a1 - a2) + a2;
+                speed = rng.get_random_f32_zero_to_one() * (d.speed1 - d.speed2) + d.speed2;
                 a
             }
         };

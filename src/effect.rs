@@ -394,14 +394,14 @@ impl Effects {
         match kind {
             // Sparks: 2 RNG draws (x then y).
             3 => {
-                let vx = (rng.next_f32() * 256.0 - 128.0) * 4.0 / 33.0;
-                let vy = (rng.next_f32() * 256.0 - 128.0) * 4.0 / 33.0;
+                let vx = (rng.get_random_f32_zero_to_one() * 256.0 - 128.0) * 4.0 / 33.0;
+                let vy = (rng.get_random_f32_zero_to_one() * 256.0 - 128.0) * 4.0 / 33.0;
                 e.vel = [vx * gs, vy * gs, 0.0];
                 e.acc = [-vx / 20.0 * gs, -vy / 20.0 * gs, 0.0];
             }
             4..=11 => {
-                let vx = (rng.next_f32() * 256.0 - 128.0) / 12.0;
-                let vy = (rng.next_f32() * 256.0 - 128.0) / 12.0;
+                let vx = (rng.get_random_f32_zero_to_one() * 256.0 - 128.0) / 12.0;
+                let vy = (rng.get_random_f32_zero_to_one() * 256.0 - 128.0) / 12.0;
                 e.vel = [vx * gs, vy * gs, 0.0];
                 e.acc = [-vx / 19.0 * gs, -vy / 19.0 * gs, 0.0];
             }
@@ -415,7 +415,7 @@ impl Effects {
             // EffInit_Converge 0x426B20: angle = Rng_FloatRange(2π) − π, one draw.
             17 | 18 | 27 => {
                 e.centre = pos;
-                let a = rng.next_f32() * (2.0 * PI) - PI;
+                let a = rng.get_random_f32_zero_to_one() * (2.0 * PI) - PI;
                 e.dir = [cos_f(a), sin_f(a), 0.0];
                 e.life = match kind {
                     17 => 60,
@@ -426,7 +426,7 @@ impl Effects {
             // 3D background particles: base = camera + facing/2; 10 draws (19) / 8 draws (51, 63) in
             // table order. Type 51/63 keep the original's expression order for 24-bit bit-exactness.
             19 | 51 | 63 => {
-                let mut r = |x: f32| rng.next_f32() * x;
+                let mut r = |x: f32| rng.get_random_f32_zero_to_one() * x;
                 let base: [f32; 3] =
                     std::array::from_fn(|k| view.pos[k] + view.facing[k] + -view.facing[k] / 2.0);
                 let (off, v, a);
@@ -443,19 +443,19 @@ impl Effects {
                     e.spin = r(ORBIT_SPIN) - 0.015_708;
                 } else {
                     let h = view.facing.map(|f| -f / 2.0);
-                    let ox = h[0] + rng.next_signed() * 60.0;
+                    let ox = h[0] + rng.get_random_f32_minus_one_to_one() * 60.0;
                     let oy = h[1]
                         + if kind == 51 {
-                            rng.next_signed() * 100.0 - 50.0
+                            rng.get_random_f32_minus_one_to_one() * 100.0 - 50.0
                         } else {
-                            rng.next_signed() * 200.0 - 200.0
+                            rng.get_random_f32_minus_one_to_one() * 200.0 - 200.0
                         };
-                    let oz = h[2] + (rng.next_f32() * 100.0 - 100.0);
-                    let vx = rng.next_signed() * 0.001 + param[0];
-                    let vy = rng.next_signed() * 0.03 + if kind == 51 { param[1] } else { 0.4 };
-                    let vz = -(rng.next_f32() * 0.1) - 0.3 + param[2];
-                    let ax = rng.next_signed() * 0.0001;
-                    let ay = rng.next_signed() * 0.0001;
+                    let oz = h[2] + (rng.get_random_f32_zero_to_one() * 100.0 - 100.0);
+                    let vx = rng.get_random_f32_minus_one_to_one() * 0.001 + param[0];
+                    let vy = rng.get_random_f32_minus_one_to_one() * 0.03 + if kind == 51 { param[1] } else { 0.4 };
+                    let vz = -(rng.get_random_f32_zero_to_one() * 0.1) - 0.3 + param[2];
+                    let ax = rng.get_random_f32_minus_one_to_one() * 0.0001;
+                    let ay = rng.get_random_f32_minus_one_to_one() * 0.0001;
                     (off, v, a) = ([ox, oy, oz], [vx, vy, vz], [ax, ay, -0.0003]);
                     e.pull = [-9999.0, 0.0, 0.0];
                 }
@@ -472,11 +472,11 @@ impl Effects {
                 e.centre = pos;
                 // EffInit_Burst 0x4270C0: ECL passes −999.0 for "random"; 0 and negative angles are kept.
                 let a = if param[0] <= -990.0 {
-                    rng.next_f32() * (2.0 * PI) - PI
+                    rng.get_random_f32_zero_to_one() * (2.0 * PI) - PI
                 } else {
                     anmvm::wrap_add(param[0], 0.0)
                 };
-                let m = 1.0 + rng.next_f32() * 1.5;
+                let m = 1.0 + rng.get_random_f32_zero_to_one() * 1.5;
                 e.dir = [cos_f(a) * m, sin_f(a) * m, 0.0];
             }
             // No init; the spawners pass the player pos +0x2B4.
@@ -1413,7 +1413,7 @@ impl ScreenEffect {
 
     // Offsets x then y, each one of {0, +a, −a} by Rng_Range(3): 2 RNG draws per frame.
     fn shake(anm: &mut AnmManager, rng: &mut crate::core::rng::Rng, a: f32) {
-        let mut pick = || match rng.range(3) {
+        let mut pick = || match rng.get_random_u32_in_range(3) {
             0 => 0.0,
             1 => a,
             _ => -a,
@@ -1727,7 +1727,7 @@ mod tests {
             // The type's script runs first and may draw; replay exactly as many draws before the init's one.
             let mut a = 0.0;
             while probe.state != rng.state {
-                a = probe.next_f32() * (2.0 * PI) - PI;
+                a = probe.get_random_f32_zero_to_one() * (2.0 * PI) - PI;
             }
             assert_eq!(fx[i].dir, [cos_f(a), sin_f(a), 0.0], "type {kind}");
         }

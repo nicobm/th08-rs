@@ -109,14 +109,14 @@ pub(crate) fn var_f(
         return read_i(m, e, c, &r, rank) as f32;
     }
     match id {
-        10032 => (rng.next_u32() & 0x7FFF_FFFF) as f32,
-        10033 => rng.next_f32(),
-        10034 => rng.next_u32().cast_signed() as f32,
-        10035 => rng.next_signed(),
+        10032 => (rng.get_random_u32() & 0x7FFF_FFFF) as f32,
+        10033 => rng.get_random_f32_zero_to_one(),
+        10034 => rng.get_random_u32().cast_signed() as f32,
+        10035 => rng.get_random_f32_minus_one_to_one(),
         10048 => angle_from(e.final_pos, m.g.player),
         10050 => dist(e.final_pos, m.g.player),
         10052 => m.g.player_char as f32,
-        10082 => rng.next_f32() * 2.0 * PI - PI,
+        10082 => rng.get_random_f32_zero_to_one() * 2.0 * PI - PI,
         10083 => e.last_damage as f32,
         10084 => e.boss_slot as f32,
         10085..=10087 => e.displacement[off(id, 10085)],
@@ -146,9 +146,9 @@ pub(crate) fn var_i(
     }
     match id {
         // 0x41F5E7: Rng_Float truncated, one Next32; 1 only when it rounds up to 1.0.
-        10033 => rng.next_f32() as i32,
-        10032 => (rng.next_u32() & 0x7FFF_FFFF).cast_signed(),
-        10034 => rng.next_u32().cast_signed(),
+        10033 => rng.get_random_f32_zero_to_one() as i32,
+        10032 => (rng.get_random_u32() & 0x7FFF_FFFF).cast_signed(),
+        10034 => rng.get_random_u32().cast_signed(),
         // 2 if stage time + pending capture time + live time orbs ≥ TIME_THR (11 §3.1).
         10098 => {
             let pending = m.g.payout.map_or(0, |c| c.time);

@@ -637,7 +637,7 @@ mod tests {
             rng_snap: 0,
         };
         let mut rng = crate::core::rng::Rng::seeded(0x1234);
-        rng.next_u32();
+        rng.get_random_u32();
         let s = rng.state;
         t.frame_hook(&mut rng);
         // The trace count (`total`) is not reset by the hook.

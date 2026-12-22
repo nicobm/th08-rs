@@ -61,12 +61,12 @@ impl Exec<'_> {
             }
             VarOp::IRandSign { dst, v } => {
                 let b = self.ai(t, v);
-                let v = rand_sign(self.sys.rng.next_u16(), b);
+                let v = rand_sign(self.sys.rng.get_random_u16(), b);
                 self.set_i(t, ins, dst, v);
             }
             VarOp::FRandSign { dst, v } => {
                 let b = self.af(t, v);
-                let v = rand_sign(self.sys.rng.next_u16(), b);
+                let v = rand_sign(self.sys.rng.get_random_u16(), b);
                 self.set_f(t, ins, dst, v);
             }
             VarOp::IArith { kind, dst, rhs } => {
@@ -167,7 +167,7 @@ impl Exec<'_> {
             // Op 169: leftward / rightward cone from one Rng_Float.
             VarOp::RandAwayAngle(dst) => {
                 let (x, px) = (self.e.pos[0], self.m.g.player[0]);
-                let r = self.sys.rng.next_f32() * (PI / 2.0);
+                let r = self.sys.rng.get_random_f32_zero_to_one() * (PI / 2.0);
                 let a = if x > px && x > 96.0 || x > 288.0 {
                     wrap_add(r + 3.0 * PI / 4.0, 0.0)
                 } else {

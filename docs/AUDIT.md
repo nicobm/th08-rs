@@ -150,7 +150,7 @@ assets extracted from the local archive (`th08.dat` SHA-256
 
 ### Claim 3.2: Audio backend on `oxisound-core` + `oxisound-pulse`
 - **Verification:** `Cargo.toml` uses `oxisound-core = "0.2.1"` and `oxisound-pulse = "0.2.1"`.
-  `src/audio/audio.rs::open_stream` uses
+  `src/dsutil.rs::open_stream` uses
   `oxisound_pulse::PulseDevice::open_default(PulseDeviceRole::Sink, WINDOW_TITLE)?.open_output_concrete(config)` so
   PipeWire/PulseAudio volume menus show `東方永夜抄　～ Imperishable Night.` instead of the backend's default
   `oxisound` client name, with 44.1 kHz stereo, 512-frame chunks (`11.6 ms`), an 0.08 s client ring and 4 ms retry sleeps on

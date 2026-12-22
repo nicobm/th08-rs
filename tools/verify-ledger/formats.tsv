@@ -1,21 +1,21 @@
 format	family	evidence	notes
-PBGZ archive + LZSS + cipher	archive	test:src/formats/archive.rs::lzss_and_cipher_round_trip	Archive decompression, LZSS round-trip and table cipher behavior
-PBGZ header and length validation	archive	test:src/formats/archive.rs::header_checks	Archive magic/header checks and malformed length rejection
+PBGZ archive + LZSS + cipher	archive	test:src/archive.rs::lzss_and_cipher_round_trip	Archive decompression, LZSS round-trip and table cipher behavior
+PBGZ header and length validation	archive	test:src/archive.rs::header_checks	Archive magic/header checks and malformed length rejection
 score.dat chunks and checksum	score	test:src/formats/scoredat.rs::round_trip	Score record fields, chunk codec and checksum round-trip
 score.dat ranking insertion	score	test:src/formats/scoredat.rs::rebuild_flips_ties	High-score ordering, tie behavior and record insertion
 replay .rpy codec	replay	test:src/formats/replay.rs::encode_round_trip	Replay header, info block, stage records and encode/decode round-trip
 replay runtime persistence	replay	test:src/replay.rs::save_parses_back	Replay runtime save/parse state and playback data restoration
 thbgm.fmt track table	audio	test:src/formats/thbgm.rs::fmt_records	BGM track metadata and loop offsets
 WAV PCM ring buffering	audio	test:src/audio/bgm.rs::pcm_writer_blocks_cut_and_pad	PCM writer block, cut and padding semantics
-SE mixer pan/volume	audio	test:src/audio/audio.rs::se_mix_pan_and_volume	Sound-effect mixing pan, volume and buffer behavior
-MIDI SMF parser/sequencer	audio	test:src/audio/midi.rs::timing_tempo_and_loop	SMF parse, tempo timing, looping and channel messages
+SE mixer pan/volume	audio	test:src/dsutil.rs::se_mix_pan_and_volume	Sound-effect mixing pan, volume and buffer behavior
+MIDI SMF parser/sequencer	audio	test:src/midi.rs::timing_tempo_and_loop	SMF parse, tempo timing, looping and channel messages
 TextHelper rasterizer pipeline	ui	test:src/render/text.rs::gradient_rows	Glyph/text raster triangle and gradient pipeline
 ANM script signature table	anm	test:src/formats/anm.rs::decode_covers_signature_table	ANM instruction signature and decode coverage
 ANM vanilla script decode	anm	test:src/formats/anm.rs::decode_vanilla_scripts	Decodes shipped ANM scripts when TH08_DIR is set
-ANM VM script execution	anm	test:src/core/anmvm.rs::timing_interp_and_interrupts	ANM interpolation, timers, interrupts and opcode execution
+ANM VM script execution	anm	test:src/spriteengine.rs::timing_interp_and_interrupts	ANM interpolation, timers, interrupts and opcode execution
 ECL opcode table decode	ecl	test:src/formats/ecl.rs::decode_every_table_op	ECL opcode/chunk table decoding
 ECL files parse and ops known	ecl	test:src/formats/ecl.rs::all_ecl_parse_and_ops_known	Parses shipped ECL files and validates every opcode when TH08_DIR is set
-ECL VM operations	ecl	test:src/core/eclvm.rs::hermite_eval_order	ECL interpolation and VM arithmetic behavior
+ECL VM operations	ecl	test:src/enemyscript.rs::hermite_eval_order	ECL interpolation and VM arithmetic behavior
 STD stage script layout	stage	test:src/stage.rs::stage_args	STD instruction args and stage script state
 STD files parse	stage	test:src/formats/stdfile.rs::all_std_parse	Parses shipped STD scripts when TH08_DIR is set
 MSG header/string parser	msg	test:src/formats/msg.rs::header_and_string	Message file header and SJIS string parsing

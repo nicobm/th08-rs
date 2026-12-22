@@ -209,14 +209,14 @@ impl ItemManager {
         };
         match mode {
             2 => {
-                let x = rng.next_f32() * 288.0 + 48.0;
-                let y = rng.next_f32() * 192.0 - 64.0;
+                let x = rng.get_random_f32_zero_to_one() * 288.0 + 48.0;
+                let y = rng.get_random_f32_zero_to_one() * 192.0 - 64.0;
                 it.target = [x, y, 0.0];
                 it.vel = pos;
             }
             3 | 5 => {
-                it.vel[1] = -2.0 - rng.next_f32() * 0.2;
-                it.vel[0] = 0.6 * rng.next_signed();
+                it.vel[1] = -2.0 - rng.get_random_f32_zero_to_one() * 0.2;
+                it.vel[0] = 0.6 * rng.get_random_f32_minus_one_to_one();
                 if player.state == 2 {
                     it.state = 0;
                     it.vel = [0.0, -0.9, 0.0];

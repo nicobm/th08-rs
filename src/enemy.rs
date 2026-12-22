@@ -1128,8 +1128,8 @@ impl EnemyManager {
             p.stats.human_frames,
             p.stats.youkai_frames,
         ) = (0, 0, 0);
-        self.g.drop_counter = rng.range16(3);
-        self.g.drop_index = rng.range16(8);
+        self.g.drop_counter = rng.get_random_u16_in_range(3);
+        self.g.drop_index = rng.get_random_u16_in_range(8);
     }
 
     // Player collision: graze box hitbox/0.7, contact box hitbox/1.5, shot/bomb damage.
@@ -1406,13 +1406,13 @@ impl EnemyManager {
             }
             TlOp::SpawnRandX { mut at, x0, x1 } => {
                 if !self.spawn_blocked() {
-                    at.pos[0] = sys.rng.next_f32() * (x1 - x0) + x0;
+                    at.pos[0] = sys.rng.get_random_f32_zero_to_one() * (x1 - x0) + x0;
                     self.spawn(anm, at, sys);
                 }
             }
             TlOp::SpawnRandXFull(mut at) => {
                 if !self.spawn_blocked() {
-                    at.pos[0] = sys.rng.next_f32() * 384.0;
+                    at.pos[0] = sys.rng.get_random_f32_zero_to_one() * 384.0;
                     self.spawn(anm, at, sys);
                 }
             }
@@ -1701,8 +1701,8 @@ impl EnemyManager {
             let pos = e.final_pos;
             crate::pl!(sys).cancel_circle([pos[0], pos[1]], 32.0, 2.0, 8, cancel);
             for _ in 0..orbs {
-                let r = sys.rng.next_f32() * (2 * orbs) as f32;
-                let a = sys.rng.next_signed() * std::f32::consts::PI;
+                let r = sys.rng.get_random_f32_zero_to_one() * (2 * orbs) as f32;
+                let a = sys.rng.get_random_f32_minus_one_to_one() * std::f32::consts::PI;
                 // Vec3_FromPolar 0x42B01D (05 §10 trig sites).
                 let d = crate::core::fmath::polar(a, r);
                 self.spawn_item(
@@ -1733,8 +1733,8 @@ impl EnemyManager {
         let (pos, count) = (e.final_pos, e.children);
         sys.ov.popup_large(pos, count, 0, 0xFFF0_F00F, 2.0);
         for _ in 0..2 * count {
-            let r = sys.rng.next_f32() * 128.0;
-            let a = sys.rng.next_signed() * std::f32::consts::PI;
+            let r = sys.rng.get_random_f32_zero_to_one() * 128.0;
+            let a = sys.rng.get_random_f32_minus_one_to_one() * std::f32::consts::PI;
             let d = crate::core::fmath::polar(a, r);
             self.spawn_item(
                 anm,
@@ -2173,8 +2173,8 @@ impl EnemyManager {
         let power_kind = i32::from(crate::pl!(sys).stats.power >= 128.0);
         for (n, kind) in [(e.extra_power, power_kind), (e.extra_point, 1)] {
             for _ in 0..n.max(0) {
-                let dx = sys.rng.next_f32() * 128.0 - 64.0;
-                let dy = sys.rng.next_f32() * 128.0 - 64.0;
+                let dx = sys.rng.get_random_f32_zero_to_one() * 128.0 - 64.0;
+                let dy = sys.rng.get_random_f32_zero_to_one() * 128.0 - 64.0;
                 items.push(([p[0] + dx, p[1] + dy, p[2]], kind, 0));
             }
         }

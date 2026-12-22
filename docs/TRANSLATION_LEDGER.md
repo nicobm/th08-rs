@@ -108,90 +108,90 @@ and `config/mapping.csv` using the rules above), adjust
 
 | C++ module | Rust target(s) | Status | Functions | Bytes | Notes |
 | :--- | :--- | :--- | ---: | ---: | :--- |
-| `(none)` | `src/core/bomb.rs`<br>`src/player.rs`<br>`src/playershot.rs`<br>`src/bullet.rs`<br>`src/enemy.rs`<br>`src/effect.rs`<br>`src/core/eclvm.rs`<br>`src/core/msg.rs`<br>`src/stage.rs`<br>`src/resultscreen.rs`<br>`src/core/fmath.rs`<br>`src/core/d3dx.rs`<br>`src/core/types.rs`<br>`src/gamemanager.rs`<br>`src/mainmenu.rs`<br>`src/core/menulist.rs`<br>`src/formats/msg.rs`<br>`src/formats/anm.rs` | verified | 159 | 62,205 | Unassigned C++ free functions: bombs, player options/shots, bullets/effects, ECL natives, math and presentation helpers |
+| `(none)` | `src/bomb.rs`<br>`src/player.rs`<br>`src/playershot.rs`<br>`src/bullet.rs`<br>`src/enemy.rs`<br>`src/effect.rs`<br>`src/enemyscript.rs`<br>`src/core/msg.rs`<br>`src/stage.rs`<br>`src/resultscreen.rs`<br>`src/core/fmath.rs`<br>`src/core/d3dx.rs`<br>`src/core/types.rs`<br>`src/gamemanager.rs`<br>`src/mainmenu.rs`<br>`src/core/menulist.rs`<br>`src/formats/msg.rs`<br>`src/formats/anm.rs` | verified | 159 | 62,205 | Unassigned C++ free functions: bombs, player options/shots, bullets/effects, ECL natives, math and presentation helpers |
 | `TitleScreen` | `src/mainmenu.rs`<br>`src/core/menulist.rs`<br>`src/core/emit/menu.rs`<br>`src/core/emit/menulist.rs` | verified | 31 | 40,806 | Title, main menu, difficulty/character select, options, key config, practice/spell/replay menus |
-| `AnmManager` | `src/core/anmmgr.rs`<br>`src/core/anmvm.rs`<br>`src/formats/anm.rs`<br>`src/render/gfx.rs` | verified | 73 | 34,996 | ANM file slots, script execution, sprites, draw modes, texture/surface handling and draw pipeline |
-| `EclManager` | `src/core/eclvm.rs`<br>`src/formats/ecl.rs`<br>`src/enemy.rs` | verified | 7 | 27,079 | ECL script loading, contexts, dispatcher, timeline and enemy host integration |
+| `AnmManager` | `src/spritedraw.rs`<br>`src/spriteengine.rs`<br>`src/formats/anm.rs`<br>`src/render/gfx.rs` | verified | 73 | 34,996 | ANM file slots, script execution, sprites, draw modes, texture/surface handling and draw pipeline |
+| `EclManager` | `src/enemyscript.rs`<br>`src/formats/ecl.rs`<br>`src/enemy.rs` | verified | 7 | 27,079 | ECL script loading, contexts, dispatcher, timeline and enemy host integration |
 | `ResultScreen` | `src/resultscreen.rs`<br>`src/core/emit/result.rs`<br>`src/core/menulist.rs` | verified | 31 | 26,273 | Result, ranking, name entry, score/replay save prompts and result viewer |
-| `Player` | `src/player.rs`<br>`src/playershot.rs`<br>`src/core/bomb.rs` | verified | 45 | 21,658 | Player movement/options, collision, shots, bomb state, damage, death and respawn |
+| `Player` | `src/player.rs`<br>`src/playershot.rs`<br>`src/bomb.rs` | verified | 45 | 21,658 | Player movement/options, collision, shots, bomb state, damage, death and respawn |
 | `Background` | `src/stage.rs`<br>`src/core/camera.rs`<br>`src/formats/stdfile.rs`<br>`src/core/emit/stage.rs` | verified | 17 | 16,875 | Stage background objects, camera interpolation, spell backgrounds and stage drawing |
-| `Gui` | `src/core/hud.rs`<br>`src/core/emit/hud.rs`<br>`src/stage.rs` | verified | 37 | 16,037 | HUD, boss UI, stage elements, dialogue host and stage-clear presentation |
-| `Spellcard` | `src/spellcard.rs`<br>`src/core/emit/gui.rs`<br>`src/core/eclvm/ops_spell.rs` | verified | 31 | 15,575 | Spell-card lifecycle, timers, bonus counters, cut-ins and spell presentation |
-| `Supervisor` | `src/core/supervisor.rs`<br>`src/platform/app.rs`<br>`src/startup.rs`<br>`src/settings.rs`<br>`src/core/config.rs` | verified | 56 | 13,754 | Scene switching, boot/loading flow, config load, timing, FPS and platform wiring |
+| `Gui` | `src/gui.rs`<br>`src/core/emit/hud.rs`<br>`src/stage.rs` | verified | 37 | 16,037 | HUD, boss UI, stage elements, dialogue host and stage-clear presentation |
+| `Spellcard` | `src/spellcard.rs`<br>`src/core/emit/gui.rs`<br>`src/enemyscript/ops_spell.rs` | verified | 31 | 15,575 | Spell-card lifecycle, timers, bonus counters, cut-ins and spell presentation |
+| `Supervisor` | `src/unsorted445453.rs`<br>`src/platform/app.rs`<br>`src/startup.rs`<br>`src/settings.rs`<br>`src/core/config.rs` | verified | 56 | 13,754 | Scene switching, boot/loading flow, config load, timing, FPS and platform wiring |
 | `GameManager` | `src/gamemanager.rs`<br>`src/core/game.rs`<br>`src/core/scoredat.rs` | verified | 71 | 13,641 | Game flow, stage setup, clock, score/rank state, unlocks and save coordination |
 | `EnemyManager` | `src/enemy.rs`<br>`src/core/emit/enemy.rs` | verified | 15 | 12,634 | Enemy timeline spawning, update and draw passes, chain lifecycle and spell host |
 | `BulletManager` | `src/bullet.rs`<br>`src/core/emit/bullet.rs` | verified | 16 | 11,640 | Bullet and laser pools, spawn patterns, transforms, cancels and bullet drawing |
 | `AsciiManager` | `src/ascii.rs`<br>`src/core/emit/ascii.rs` | verified | 31 | 10,579 | ASCII strings, popups, gauges, markers, pause/continue menus and conversion helpers |
 | `Enemy` | `src/enemy.rs`<br>`src/core/emit/enemy.rs` | verified | 22 | 10,530 | Enemy motion, ECL callbacks, damage, drops, child chains, trails and effects |
-| `SoundPlayer` | `src/sound.rs`<br>`src/audio/audio.rs` | verified | 26 | 8,728 | Sound queues, BGM/SE commands, fades and pure-Rust audio playback |
+| `SoundPlayer` | `src/sound.rs`<br>`src/dsutil.rs` | verified | 26 | 8,728 | Sound queues, BGM/SE commands, fades and pure-Rust audio playback |
 | `GuiImpl` | `src/core/msg.rs`<br>`src/formats/msg.rs`<br>`src/core/emit/hud.rs` | verified | 4 | 8,079 | Dialogue interpreter, message files, portraits, text sequencing and drawing |
 | `ReplayManager` | `src/replay.rs`<br>`src/formats/replay.rs` | verified | 13 | 7,216 | Replay recording/playback, frame state capture, input stream and .rpy serialization |
 | `GameWindow` | `src/platform/app.rs`<br>`src/platform.rs`<br>`src/render/gfx.rs` | verified | 15 | 6,871 | Win32/Direct3D window and device setup replaced by the tested Wayland/winit and wgpu platform layer |
-| `EclRunLow` | `src/core/eclvm.rs`<br>`src/core/eclvm/ops_move.rs`<br>`src/core/eclvm/ops_flow.rs`<br>`src/core/eclvm/ops_var.rs` | verified | 15 | 6,035 | Low ECL opcode range: movement, interpolation, contexts, comparisons, calls and ANM setup |
+| `EclRunLow` | `src/enemyscript.rs`<br>`src/enemyscript/ops_move.rs`<br>`src/enemyscript/ops_flow.rs`<br>`src/enemyscript/ops_var.rs` | verified | 15 | 6,035 | Low ECL opcode range: movement, interpolation, contexts, comparisons, calls and ANM setup |
 | `Ending` | `src/ending.rs`<br>`src/formats/end.rs` | verified | 10 | 5,119 | Ending script interpreter, fades and ending draw flow |
-| `MidiOutput` | `src/audio/midi.rs`<br>`src/formats/midi.rs` | verified | 19 | 4,911 | Original SMF parser/sequencer, track playback, fade and timing logic |
+| `MidiOutput` | `src/midi.rs`<br>`src/formats/midi.rs` | verified | 19 | 4,911 | Original SMF parser/sequencer, track playback, fade and timing logic |
 | `EffectManager` | `src/effect.rs`<br>`src/core/emit/effect.rs` | verified | 16 | 4,854 | Effect pools, spawning, update/draw and background/bullet-layer effects |
 | `Bullet` | `src/bullet.rs`<br>`src/core/emit/bullet.rs` | verified | 13 | 4,853 | Bullet state, transform programs, collision motion, bounce/wrap and draw |
 | `MusicRoom` | `src/musicscreen.rs`<br>`src/core/emit/musicroom.rs`<br>`src/formats/musiccmt.rs` | verified | 8 | 4,600 | Music-room list, comments, unlocked/heard flags, selection and draw |
 | `ScreenEffect` | `src/effect.rs`<br>`src/core/emit/effect.rs` | verified | 19 | 4,332 | Fade, dim, pulse, shake and screen-effect timers and drawing |
-| `Controller` | `src/core/input.rs`<br>`src/joystick.rs`<br>`src/platform/padmap.rs`<br>`src/platform/keymap.rs` | verified | 7 | 4,310 | Keyboard/gamepad mapping, repeat timing, input state and scripted input |
+| `Controller` | `src/unsorted.rs`<br>`src/joystick.rs`<br>`src/platform/padmap.rs`<br>`src/platform/keymap.rs` | verified | 7 | 4,310 | Keyboard/gamepad mapping, repeat timing, input state and scripted input |
 | `PauseMenu` | `src/ascii.rs` | verified | 3 | 4,259 | Pause-menu state machine and presentation |
 | `ItemManager` | `src/item.rs`<br>`src/core/emit/stage.rs` | verified | 10 | 4,135 | Item spawn, update, gravity/attraction, pickup, conversion and draw |
 | `TextHelper` | `src/render/text.rs`<br>`src/out/text.rs` | verified | 19 | 4,115 | ab_glyph system-font rasterizer tested for text format/rasterization; GDI MS Gothic glyph pixels remain a documented platform gap |
-| `EclOperands` | `src/core/eclvm/vars.rs`<br>`src/core/eclvm.rs`<br>`src/formats/ecl.rs` | verified | 3 | 3,143 | ECL integer/float operand resolution and variables |
-| `Lzss` | `src/formats/archive.rs` | verified | 9 | 2,920 | LZSS compression/decompression and match-tree encoder |
+| `EclOperands` | `src/enemyscript/vars.rs`<br>`src/enemyscript.rs`<br>`src/formats/ecl.rs` | verified | 3 | 3,143 | ECL integer/float operand resolution and variables |
+| `Lzss` | `src/archive.rs` | verified | 9 | 2,920 | LZSS compression/decompression and match-tree encoder |
 | `RetryMenu` | `src/ascii.rs` | verified | 3 | 2,898 | Continue/retry menu update and draw |
 | `ScoreDat` | `src/formats/scoredat.rs`<br>`src/core/scoredat.rs` | verified | 11 | 2,737 | score.dat chunks, checksum/encryption, records and score-list helpers |
-| `CStreamingSound` | `src/audio/audio.rs`<br>`src/audio/bgm.rs` | verified | 14 | 2,657 | Pure-Rust mixer and thbgm ring streamer replace DirectSound streaming buffers; covered by audio/bgm tests |
-| `PbgArchive` | `src/formats/archive.rs` | verified | 12 | 2,344 | PBGZ archive header, entry table, lookup and decompression |
-| `CSound` | `src/audio/audio.rs` | verified | 14 | 2,204 | Pure-Rust mixer voices replace DirectSound sound buffers; covered by audio tests |
-| `CSoundManager` | `src/audio/audio.rs` | verified | 8 | 2,150 | Pure-Rust audio backend replaces DirectSound manager/buffer creation; covered by audio tests |
+| `CStreamingSound` | `src/dsutil.rs`<br>`src/audio/bgm.rs` | verified | 14 | 2,657 | Pure-Rust mixer and thbgm ring streamer replace DirectSound streaming buffers; covered by audio/bgm tests |
+| `PbgArchive` | `src/archive.rs` | verified | 12 | 2,344 | PBGZ archive header, entry table, lookup and decompression |
+| `CSound` | `src/dsutil.rs` | verified | 14 | 2,204 | Pure-Rust mixer voices replace DirectSound sound buffers; covered by audio tests |
+| `CSoundManager` | `src/dsutil.rs` | verified | 8 | 2,150 | Pure-Rust audio backend replaces DirectSound manager/buffer creation; covered by audio tests |
 | `Chain` | `src/core/task.rs`<br>`src/chain.rs` | verified | 11 | 2,095 | Priority calc/draw chains, callback dispatch and lifetime handling |
-| `FileSystem` | `src/formats/archive.rs`<br>`src/sources.rs`<br>`src/platform.rs` | verified | 6 | 2,061 | Archive cipher helpers, source lookup and host file storage |
+| `FileSystem` | `src/archive.rs`<br>`src/sources.rs`<br>`src/platform.rs` | verified | 6 | 2,061 | Archive cipher helpers, source lookup and host file storage |
 | `Item` | `src/item.rs` | verified | 7 | 1,932 | Item collection behavior and stat conversion |
-| `AnmVm` | `src/core/anmvm.rs`<br>`src/core/anmmgr.rs` | verified | 12 | 1,411 | ANM VM state, variables, interpolation and helper methods |
-| `CPbgFile` | `src/formats/reader.rs`<br>`src/formats/archive.rs`<br>`src/platform.rs` | verified | 13 | 1,329 | PBG file I/O folded into tested reader/archive/Host wrappers |
-| `AnmLoaded` | `src/formats/anm.rs`<br>`src/core/anmmgr.rs` | verified | 8 | 1,256 | Loaded ANM entry sprite/script lookup and execution |
-| `EclTimeline` | `src/enemy.rs`<br>`src/core/eclvm.rs` | verified | 2 | 1,238 | Enemy timeline execution and scheduling |
-| `CWaveFile` | `src/audio/audio.rs`<br>`src/audio/bgm.rs` | verified | 11 | 1,204 | WAV header parsing and PCM streaming |
-| `EclRunHigh` | `src/core/eclvm.rs`<br>`src/core/eclvm/ops_bullet.rs`<br>`src/core/eclvm/ops_spell.rs` | verified | 2 | 1,135 | High ECL opcodes, typed packet spawn and shot dispatch |
-| `EclHelpers` | `src/core/eclvm/ops_move.rs`<br>`src/core/eclvm.rs` | verified | 2 | 1,023 | Shared ECL polar/relative motion setup |
-| `ZunTimer` | `src/core/anmvm.rs`<br>`src/ascii.rs` | verified | 22 | 1,018 | Timer arithmetic, ticks, fractions and comparison helpers |
+| `AnmVm` | `src/spriteengine.rs`<br>`src/spritedraw.rs` | verified | 12 | 1,411 | ANM VM state, variables, interpolation and helper methods |
+| `CPbgFile` | `src/formats/reader.rs`<br>`src/archive.rs`<br>`src/platform.rs` | verified | 13 | 1,329 | PBG file I/O folded into tested reader/archive/Host wrappers |
+| `AnmLoaded` | `src/formats/anm.rs`<br>`src/spritedraw.rs` | verified | 8 | 1,256 | Loaded ANM entry sprite/script lookup and execution |
+| `EclTimeline` | `src/enemy.rs`<br>`src/enemyscript.rs` | verified | 2 | 1,238 | Enemy timeline execution and scheduling |
+| `CWaveFile` | `src/dsutil.rs`<br>`src/audio/bgm.rs` | verified | 11 | 1,204 | WAV header parsing and PCM streaming |
+| `EclRunHigh` | `src/enemyscript.rs`<br>`src/enemyscript/ops_bullet.rs`<br>`src/enemyscript/ops_spell.rs` | verified | 2 | 1,135 | High ECL opcodes, typed packet spawn and shot dispatch |
+| `EclHelpers` | `src/enemyscript/ops_move.rs`<br>`src/enemyscript.rs` | verified | 2 | 1,023 | Shared ECL polar/relative motion setup |
+| `ZunTimer` | `src/spriteengine.rs`<br>`src/ascii.rs` | verified | 22 | 1,018 | Timer arithmetic, ticks, fractions and comparison helpers |
 | `GameErrorContext` | `src/crashlog.rs` | verified | 5 | 896 | Error logging/fatal reporting routed through tested crashlog and th08.log/last_error.txt |
 | `Float3` | `src/core/types.rs`<br>`src/core/camera.rs`<br>`src/render/gfx.rs` | verified | 13 | 723 | Vector math, operators and angle/magnitude helpers mapped to f32 arrays |
-| `EclExIns` | `src/core/eclvm/ops_spell.rs`<br>`src/core/eclvm/ops_native.rs`<br>`src/core/eclvm.rs` | verified | 3 | 660 | Extra ECL instructions and native callbacks |
+| `EclExIns` | `src/enemyscript/ops_spell.rs`<br>`src/enemyscript/ops_native.rs`<br>`src/enemyscript.rs` | verified | 3 | 660 | Extra ECL instructions and native callbacks |
 | `Rng` | `src/rng.rs` | verified | 11 | 429 | Deterministic TH08 RNG state and integer/float generation |
-| `AnmVmBase` | `src/core/anmvm.rs` | verified | 7 | 386 | Shared ANM VM visibility, interrupt and blend-mode helpers |
-| `MidiTimer` | `src/audio/midi.rs`<br>`src/audio/audio.rs` | verified | 8 | 346 | Output-clock millisecond ticks drive the sequencer in place of WinMM timer callbacks; covered by midi/audio tests |
-| `MidiDevice` | `src/audio/midi.rs`<br>`src/audio/audio.rs` | verified | 6 | 345 | In-process rustysynth replaces WinMM MIDI output (SysEx reset subset); covered by midi tests |
+| `AnmVmBase` | `src/spriteengine.rs` | verified | 7 | 386 | Shared ANM VM visibility, interrupt and blend-mode helpers |
+| `MidiTimer` | `src/midi.rs`<br>`src/dsutil.rs` | verified | 8 | 346 | Output-clock millisecond ticks drive the sequencer in place of WinMM timer callbacks; covered by midi/audio tests |
+| `MidiDevice` | `src/midi.rs`<br>`src/dsutil.rs` | verified | 6 | 345 | In-process rustysynth replaces WinMM MIDI output (SysEx reset subset); covered by midi tests |
 | `ChainElem` | `src/core/task.rs`<br>`src/chain.rs` | verified | 4 | 269 | Chain node callbacks and element lifetime |
 | `ZunMemory` | `src/core/world.rs` | verified | 6 | 190 | Rust-owned World state replaces the custom allocation registry; covered by world ownership tests |
 | `Effect` | `src/effect.rs` | verified | 1 | 162 | Effect object initialization and fixed-slot storage |
-| `PbgArchiveEntry` | `src/formats/archive.rs` | verified | 2 | 152 | Archive entry ownership and layout |
-| `PlayerBombWorkItem` | `src/core/bomb.rs` | verified | 1 | 115 | Bomb work-item state initialization |
+| `PbgArchiveEntry` | `src/archive.rs` | verified | 2 | 152 | Archive entry ownership and layout |
+| `PlayerBombWorkItem` | `src/bomb.rs` | verified | 1 | 115 | Bomb work-item state initialization |
 | `GuiMsgVm` | `src/core/msg.rs` | verified | 1 | 99 | Dialogue VM state initialization |
 | `BulletTypeSprites` | `src/formats/sht.rs`<br>`src/bullet.rs` | verified | 1 | 92 | Bullet sprite selection table initialization |
-| `IPbgFile` | `src/formats/archive.rs`<br>`src/formats/reader.rs` | verified | 3 | 89 | PBG file interface folded into tested archive/reader abstractions |
+| `IPbgFile` | `src/archive.rs`<br>`src/formats/reader.rs` | verified | 3 | 89 | PBG file interface folded into tested archive/reader abstractions |
 | `PlayerShot` | `src/playershot.rs` | verified | 1 | 87 | Player shot state initialization |
 | `PlayerOptionState` | `src/player.rs`<br>`src/playershot.rs` | verified | 1 | 78 | Player option state initialization |
 | `BackgroundCamera` | `src/core/camera.rs`<br>`src/stage.rs` | verified | 1 | 77 | Stage/background camera state initialization |
-| `PlayerBombState` | `src/core/bomb.rs` | verified | 1 | 66 | Player bomb state initialization |
+| `PlayerBombState` | `src/bomb.rs` | verified | 1 | 66 | Player bomb state initialization |
 | `Laser` | `src/bullet.rs` | verified | 1 | 64 | Laser state initialization |
-| `EnemyEclContext` | `src/core/eclvm.rs`<br>`src/enemy.rs` | verified | 1 | 62 | Enemy ECL context initialization |
+| `EnemyEclContext` | `src/enemyscript.rs`<br>`src/enemy.rs` | verified | 1 | 62 | Enemy ECL context initialization |
 | `Catk` | `src/formats/scoredat.rs` | verified | 1 | 60 | Spell-card attempt record and WasAttemptedWithShot behavior |
 | `PlayerCollisionRegion` | `src/player.rs` | verified | 2 | 53 | Player collision-region reset/deactivation |
 | `BulletSpawnDescriptor` | `src/bullet.rs`<br>`src/formats/ecl.rs` | verified | 1 | 52 | Bullet spawn descriptor initialization |
-| `DummyMidiTimer` | `src/audio/midi.rs`<br>`src/audio/audio.rs` | verified | 2 | 39 | Output-clock sequencer covers the fallback timer path; covered by midi/audio tests |
+| `DummyMidiTimer` | `src/midi.rs`<br>`src/dsutil.rs` | verified | 2 | 39 | Output-clock sequencer covers the fallback timer path; covered by midi/audio tests |
 | `PlstPlayCounts` | `src/formats/scoredat.rs` | verified | 1 | 39 | Play-count increment helper |
-| `EclTimelineState` | `src/enemy.rs`<br>`src/core/eclvm.rs` | verified | 1 | 37 | Enemy timeline state initialization |
+| `EclTimelineState` | `src/enemy.rs`<br>`src/enemyscript.rs` | verified | 1 | 37 | Enemy timeline state initialization |
 | `AsciiManagerPopup` | `src/ascii.rs` | verified | 1 | 36 | ASCII popup state initialization |
 | `BulletExState` | `src/bullet.rs` | verified | 1 | 33 | Bullet extra-state initialization |
 | `EnemyTrailSample` | `src/enemy.rs` | verified | 1 | 33 | Enemy trail sample initialization |
 | `ScoreListNode` | `src/resultscreen.rs`<br>`src/formats/scoredat.rs` | verified | 1 | 32 | Score-list node initialization and result linking |
-| `GuiFormattedText` | `src/core/hud.rs` | verified | 1 | 31 | Formatted HUD text/popup state |
-| `TrackDescriptor` | `src/audio/midi.rs` | verified | 1 | 28 | MIDI track descriptor initialization |
+| `GuiFormattedText` | `src/gui.rs` | verified | 1 | 31 | Formatted HUD text/popup state |
+| `TrackDescriptor` | `src/midi.rs` | verified | 1 | 28 | MIDI track descriptor initialization |
 | `AsciiManagerString` | `src/ascii.rs` | verified | 1 | 25 | ASCII string queue entry initialization |
-| `EnemyEclInterpolationSlot` | `src/enemy.rs`<br>`src/core/eclvm.rs` | verified | 1 | 25 | Enemy interpolation slot initialization |
+| `EnemyEclInterpolationSlot` | `src/enemy.rs`<br>`src/enemyscript.rs` | verified | 1 | 25 | Enemy interpolation slot initialization |
 | `VertexDiffuseXyzrhw` | `src/out/drawlist.rs`<br>`src/render/gfx.rs` | verified | 1 | 22 | Vertex struct mapped to draw-list vertices |
 | `utils` | `src/core/utils.rs` | verified | 2 | 10 | Debug printf helpers compiled out of release C++ builds; routed to Rust debug logging |
 

@@ -193,26 +193,26 @@ impl Exec<'_> {
         let wrap = |a: f32| wrap_add(a, 0.0);
         let mut a;
         if op178 {
-            if rng.range(4) == 0 {
-                a = rng.next_signed() * PI;
+            if rng.get_random_u32_in_range(4) == 0 {
+                a = rng.get_random_f32_minus_one_to_one() * PI;
             } else if x <= px {
                 a = if x - (px - 384.0) <= px - x {
-                    wrap(rng.next_f32() * (PI / 2.0) + 3.0 * PI / 4.0)
+                    wrap(rng.get_random_f32_zero_to_one() * (PI / 2.0) + 3.0 * PI / 4.0)
                 } else {
-                    rng.next_f32() * (PI / 2.0) - PI / 4.0
+                    rng.get_random_f32_zero_to_one() * (PI / 2.0) - PI / 4.0
                 };
             } else {
                 a = if (px + 384.0) - x <= x - px {
-                    wrap(rng.next_f32() * (PI / 2.0) - PI / 4.0)
+                    wrap(rng.get_random_f32_zero_to_one() * (PI / 2.0) - PI / 4.0)
                 } else {
-                    wrap(rng.next_f32() * (PI / 2.0) + 3.0 * PI / 4.0)
+                    wrap(rng.get_random_f32_zero_to_one() * (PI / 2.0) + 3.0 * PI / 4.0)
                 };
             }
         } else {
             a = if x <= px {
-                rng.next_f32() * (PI / 2.0) - PI / 4.0
+                rng.get_random_f32_zero_to_one() * (PI / 2.0) - PI / 4.0
             } else {
-                wrap(rng.next_f32() * (PI / 2.0) + 3.0 * PI / 4.0)
+                wrap(rng.get_random_f32_zero_to_one() * (PI / 2.0) + 3.0 * PI / 4.0)
             };
             if x < x0 + 96.0 {
                 if a > PI / 2.0 {

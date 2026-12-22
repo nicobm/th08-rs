@@ -3,7 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub mod anm;
-pub mod archive;
+pub use crate::archive;
 pub mod cfg;
 pub mod ecl;
 pub mod end;
@@ -20,7 +20,7 @@ pub mod stdfile;
 pub mod thbgm;
 
 #[cfg(test)]
-mod testdata;
+pub(crate) mod testdata;
 
 // Random bytes a writer draws (Rng_Range16(256) in the original savers, 15 §2.1, §3.6), in call order.
 pub trait ByteSource {

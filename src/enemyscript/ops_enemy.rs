@@ -446,8 +446,8 @@ impl Exec<'_> {
         let p = self.e.pos;
         let low = crate::pl!(self.sys).stats.power < 128.0;
         for i in 0..n.max(0) {
-            let dx = self.sys.rng.next_f32() * 128.0 - 64.0;
-            let dy = self.sys.rng.next_f32() * 128.0 - 64.0;
+            let dx = self.sys.rng.get_random_f32_zero_to_one() * 128.0 - 64.0;
+            let dy = self.sys.rng.get_random_f32_zero_to_one() * 128.0 - 64.0;
             let kind = if all_one || !low {
                 1
             } else if i == 0 {

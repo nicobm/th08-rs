@@ -8,11 +8,11 @@
 )]
 #![forbid(unsafe_code)]
 
-pub mod anmmgr;
-pub mod anmvm;
+pub use crate::spritedraw as anmmgr;
+pub use crate::spriteengine as anmvm;
 pub use crate::ascii;
 pub mod assets;
-pub mod bomb;
+pub use crate::bomb;
 pub use crate::bullet;
 pub mod camera;
 pub use crate::chain;
@@ -20,9 +20,9 @@ pub mod config;
 pub mod content;
 pub mod coreconfig;
 pub mod d3dx;
-pub mod eclvm;
+pub use crate::enemyscript as eclvm;
 pub use crate::effect;
-mod emit;
+pub(crate) mod emit;
 pub use crate::ending;
 pub use crate::enemy;
 pub mod fmath;
@@ -30,8 +30,8 @@ pub mod game;
 pub use crate::gamemanager as gamemgr;
 pub use crate::spellcard as gui;
 pub mod host;
-pub mod hud;
-pub mod input;
+pub use crate::gui as hud;
+pub use crate::unsorted as input;
 pub use crate::item;
 pub use crate::mainmenu as menu;
 pub mod menulist;
@@ -46,7 +46,7 @@ pub use crate::rng;
 pub mod scoredat;
 pub use crate::sound;
 pub use crate::stage;
-pub mod supervisor;
+pub use crate::unsorted445453 as supervisor;
 pub mod task;
 pub mod testdata;
 pub mod trace;

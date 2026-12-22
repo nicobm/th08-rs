@@ -739,7 +739,7 @@ impl Player {
                 if !self.default_init(anm, slot, t, e, sys) {
                     return false;
                 }
-                let a = sys.rng.next_signed() * PI / 48.0 - FRAC_PI_2;
+                let a = sys.rng.get_random_f32_minus_one_to_one() * PI / 48.0 - FRAC_PI_2;
                 self.set_dir(slot, a, e.speed);
                 true
             }
@@ -785,7 +785,7 @@ impl Player {
             // 0x450580: vy −= Rng_Float × 0.1 + 0.27 (RNG), only while flying (state 1, 09 §2.1).
             3 => {
                 if b.state == 1 {
-                    b.vel[1] -= sys.rng.next_f32() * 0.1 + 0.27;
+                    b.vel[1] -= sys.rng.get_random_f32_zero_to_one() * 0.1 + 0.27;
                 }
                 false
             }
@@ -898,7 +898,7 @@ impl Player {
             // 0x450C50 explosion: first hit draws the RNG even when the sprite has no size entry.
             1 => {
                 if b.state == 1 {
-                    let a = sys.rng.next_f32() * FRAC_PI_2 - 3.0 * PI / 4.0;
+                    let a = sys.rng.get_random_f32_zero_to_one() * FRAC_PI_2 - 3.0 * PI / 4.0;
                     let size = match b.vm.script_index {
                         0xC => Some(48.0),
                         0xE => Some(64.0),

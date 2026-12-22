@@ -794,12 +794,12 @@ impl GameManager {
     fn fresh_start(ctx: &mut Ctx, st: &mut Stats) {
         // Port rule (11 §1.2): the loader thread's 53-bit precision does not affect these integer/decoy draws.
         let rng = &mut ctx.w.rng;
-        rng.next_u32();
+        rng.get_random_u32();
         for _ in 0..21 {
-            rng.next_u32();
+            rng.get_random_u32();
         }
         for _ in 0..9 {
-            rng.next_f32();
+            rng.get_random_f32_zero_to_one();
         }
         let g = &mut ctx.w.game;
         let diff = g.diff();

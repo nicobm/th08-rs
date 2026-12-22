@@ -29,7 +29,7 @@ impl Exec<'_> {
                 let n = self.ai(t, n);
                 let iv = n + lerp_i(n / 5, -n / 5, self.sys.rank.rank);
                 self.e.autofire_interval = iv;
-                let start = if rand { self.sys.rng.range(iv) } else { 0 };
+                let start = if rand { self.sys.rng.get_random_u32_in_range(iv) } else { 0 };
                 self.e.autofire_timer.set(start);
             }
             BulletOp::AutofireStore(true) => self.e.flags |= A_STORE_FIRE,
