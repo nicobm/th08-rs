@@ -5,7 +5,6 @@ use crate::core::ascii::Text;
 use crate::core::builtin::Builtin;
 use crate::core::drawlist::{TexId, TextCmd};
 use crate::core::game::Ctx;
-use crate::core::gamemgr;
 use crate::core::input::{BOMB, DOWN, ENTER, KEY_R, PAUSE, SHOT, SKIP, UP};
 use crate::core::task::{Chain, Ret};
 use crate::core::text::Text as Txt;
@@ -211,10 +210,9 @@ impl MusicRoom {
             return;
         };
         ctx.w.bgm.play_bgm(&String::from_utf8_lossy(&e.file));
-        let g = &mut ctx.w.game;
-        if matches!(g.cfg.music, 1 | 2) && g.flags & (gamemgr::F_REPLAY | gamemgr::F_DEMO) == 0 {
-            g.score.plst.music[0] = 1;
-        }
+        // Music_PlayFile(entry[playing].file, 0) 0x447F21 marks track 0 (the title theme), not the chosen track,
+        // only in music mode 1/2 and outside replay playback / demos (02 §4, 16 §5.3).
+        ctx.w.game.mark_music_heard(0);
     }
 
     // Comment line k = 0..6 (16 §5.3 state 1 step 3): AnmFile_SetScript(text.anm 10 + k), interrupt 1; empty →

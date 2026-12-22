@@ -337,9 +337,9 @@ impl Ending {
                 b'c' => self.text_rgb = self.script.int_arg().cast_unsigned() & 0x00FF_FFFF,
                 b'm' => {
                     let name = self.script.str_arg();
-                    // Music_Play(0, file) + Music_PlaySlot(0, 0), which marks music flag 0 heard.
+                    // Music_Play(0, file) + Music_PlaySlot(0, 0), which marks music flag 0 heard in modes 1/2.
                     ctx.w.bgm.play_bgm(&name);
-                    ctx.w.game.score.plst.music[0] = 1;
+                    ctx.w.game.mark_music_heard(0);
                 }
                 b'r' => {
                     self.page_timer = self.script.int_arg();

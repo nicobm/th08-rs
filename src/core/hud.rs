@@ -611,12 +611,21 @@ impl Hud {
                 Event::Plate(n) => set_boss_plate(&ctx.w.anm, &mut ctx.rec, n),
                 Event::SpellBase(n) => crate::stg!(ctx.w).spell_first = n,
                 Event::Bgm(n) if n < 0 => ctx.w.bgm.stop_bgm(),
-                // Msg op 7 (10 §5.1): song-title card = stgNtxt script 3 with sprite n + 3, then preloaded BGM slot n.
+                // Msg op 7 (10 §5.1): song-title card = stgNtxt script 3 with sprite n + 3, then preloaded BGM slot n;
+                // Music_PlaySlot marks music-room track table[stage*3 + n] heard (02 §4).
                 Event::Bgm(n) => {
                     let vm = &mut self.title[3];
                     ctx.w.anm.set_script(&mut ctx.w.rng, vm, TXT_SLOT, 3);
                     vm.set_sprite(&ctx.w.anm, n + 3);
-                    ctx.w.bgm.play_slot(table_index(n));
+                    let slot = table_index(n);
+                    ctx.w.bgm.play_slot(slot);
+                    let track = crate::core::gamemgr::STAGE_TRACKS[ctx.w.game.stage % 9]
+                        .get(slot)
+                        .copied()
+                        .flatten();
+                    if let Some(track) = track {
+                        ctx.w.game.mark_music_heard(track);
+                    }
                 }
                 Event::BgmFade => ctx.w.bgm.fade_bgm(4.0, ctx.w.anm.speed),
                 // Msg op 14 (10 §5.1, 13 §3): ScreenEffect type 4, 442 frames to white, draw prio 0x15.

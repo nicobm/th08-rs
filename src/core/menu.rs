@@ -1000,12 +1000,7 @@ impl MainMenu {
                         ctx.w.bgm.load_bgm(8, "bgm/th08_01.mid");
                         ctx.w.bgm.play_slot(8);
                         // Music_PlaySlot marks track 0 heard unless replay playback or demo; mode 0 marks nothing (02 §4).
-                        let g = &mut ctx.w.game;
-                        if matches!(g.cfg.music, 1 | 2)
-                            && g.flags & (gamemgr::F_REPLAY | gamemgr::F_DEMO) == 0
-                        {
-                            g.score.plst.music[0] = 1;
-                        }
+                        ctx.w.game.mark_music_heard(0);
                     }
                 }
             }
@@ -1215,6 +1210,8 @@ impl MainMenu {
         ctx.w.load_frames = 0;
         if title_music(&ctx.w.game) {
             ctx.w.bgm.play_bgm("bgm/th08_01.mid");
+            // Music_PlaySlot(8, 0) marks title track 0 heard unless replay/demo (02 §4).
+            ctx.w.game.mark_music_heard(0);
         }
         ctx.w
             .anm

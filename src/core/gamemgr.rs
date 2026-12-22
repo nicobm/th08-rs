@@ -117,32 +117,50 @@ const RANK: [[i32; 3]; 5] = [
     [16, 15, 16],
 ];
 
-// Spell-practice BGM (02 §4, table 0x4C7670): the first record whose max spell id >= the card id; the flag is
-// record +0x10, 1 only for the two th08_13b records (retry music rule, 12 §3 state 10); the last
-// field is record +0xC, the song-title sprite − 3 in stgNtxt.anm (12 §5.1a).
-const SPELL_BGM: [(i16, &str, bool, i32); 18] = [
-    (1, "bgm/th08_00.mid", false, 0),
-    (12, "bgm/th08_03.mid", false, 1),
-    (16, "bgm/th08_04.mid", false, 0),
-    (31, "bgm/th08_05.mid", false, 1),
-    (35, "bgm/th08_06.mid", false, 0),
-    (53, "bgm/th08_07.mid", false, 1),
-    (76, "bgm/th08_09.mid", false, 1),
-    (99, "bgm/th08_10.mid", false, 1),
-    (118, "bgm/th08_12.mid", false, 1),
-    (122, "bgm/th08_13.mid", false, 0),
-    (142, "bgm/th08_14.mid", false, 1),
-    (146, "bgm/th08_13b.mid", true, 2),
-    (150, "bgm/th08_13.mid", false, 0),
-    (170, "bgm/th08_15.mid", false, 1),
-    (190, "bgm/th08_13b.mid", true, 2),
-    (193, "bgm/th08_18.mid", false, 0),
-    (204, "bgm/th08_19.mid", false, 1),
-    (222, "bgm/th08_20.mid", false, 2),
+// Music-room track index per stage and STD BGM slot 0..2 (table 0x4C7240: 9 records × 3 words; word 0 by stage
+// index 0–8 = 1, 3, 5, 7, 7, 10, 12, 12, 16; slots 1/2 from the stage STD files, `None` where no slot is loaded).
+pub const STAGE_TRACKS: [[Option<usize>; 3]; 9] = [
+    [Some(1), Some(2), None],
+    [Some(3), Some(4), None],
+    [Some(5), Some(6), None],
+    [Some(7), Some(8), None],
+    [Some(7), Some(9), None],
+    [Some(10), Some(11), None],
+    [Some(12), Some(13), Some(15)],
+    [Some(12), Some(14), Some(15)],
+    [Some(16), Some(17), None],
+];
+
+// Spell-practice BGM (02 §4, table 0x4C7670): the first record whose max spell id >= the card id; the field after
+// the name is the music-room track (record +4), then the retry-restart flag (+0x10, 1 only for the two th08_13b
+// records, read by the retry music rule, 12 §3 state 10) and record +0xC, the song-title sprite − 3 in stgNtxt.anm.
+const SPELL_BGM: [(i16, &str, bool, i32, usize); 18] = [
+    (1, "bgm/th08_00.mid", false, 0, 1),
+    (12, "bgm/th08_03.mid", false, 1, 2),
+    (16, "bgm/th08_04.mid", false, 0, 3),
+    (31, "bgm/th08_05.mid", false, 1, 4),
+    (35, "bgm/th08_06.mid", false, 0, 5),
+    (53, "bgm/th08_07.mid", false, 1, 6),
+    (76, "bgm/th08_09.mid", false, 1, 8),
+    (99, "bgm/th08_10.mid", false, 1, 9),
+    (118, "bgm/th08_12.mid", false, 1, 11),
+    (122, "bgm/th08_13.mid", false, 0, 12),
+    (142, "bgm/th08_14.mid", false, 1, 13),
+    (146, "bgm/th08_13b.mid", true, 2, 15),
+    (150, "bgm/th08_13.mid", false, 0, 12),
+    (170, "bgm/th08_15.mid", false, 1, 14),
+    (190, "bgm/th08_13b.mid", true, 2, 15),
+    (193, "bgm/th08_18.mid", false, 0, 16),
+    (204, "bgm/th08_19.mid", false, 1, 17),
+    (222, "bgm/th08_20.mid", false, 2, 20),
 ];
 
 fn spell_bgm(card: i16) -> Option<&'static str> {
     SPELL_BGM.iter().find(|r| r.0 >= card).map(|r| r.1)
+}
+
+fn spell_track(card: i16) -> Option<usize> {
+    SPELL_BGM.iter().find(|r| r.0 >= card).map(|r| r.4)
 }
 
 // `FUN_00439916`: the card's 0x4C7670 record +0x10 retry-restart flag (02 §4).
@@ -508,6 +526,17 @@ impl Game {
     pub fn update_run_time(&mut self, now: u64) {
         if let Some(t) = self.run_clock.replace(now) {
             crate::core::scoredat::Plst::add_time(&mut self.score.plst.run_time, now.saturating_sub(t));
+        }
+    }
+
+    // Music_PlaySlot / Music_PlayFile heard flag (02 §4): marks music-room track `track` in music mode 1/2 unless
+    // replay playback or demo; mode 0 marks nothing.
+    pub fn mark_music_heard(&mut self, track: usize) {
+        if matches!(self.cfg.music, 1 | 2)
+            && self.flags & (F_REPLAY | F_DEMO) == 0
+            && let Some(slot) = self.score.plst.music.get_mut(track)
+        {
+            *slot = 1;
         }
     }
 
@@ -1206,6 +1235,15 @@ impl GameManager {
         ctx.w.game.load_prompt = 0;
         if std::mem::take(&mut self.music_start) == 1 {
             ctx.w.bgm.play_slot(0);
+            let g = &mut ctx.w.game;
+            let track = if g.spell_practice() {
+                spell_track(g.card)
+            } else {
+                STAGE_TRACKS[g.stage % 9][0]
+            };
+            if let Some(track) = track {
+                g.mark_music_heard(track);
+            }
         }
         Self::pause_key(ctx);
         let msg_active = ctx
@@ -1505,6 +1543,55 @@ mod tests {
                 skips(127)
             ],
             [20, 15, 15, 12, 12, 0]
+        );
+    }
+
+    // 02 §4: Music_PlaySlot / Music_PlayFile mark the music-room entry heard in modes 1/2 only, never in replay/demo;
+    // the stage and spell-practice tables map to music-room indexes.
+    #[test]
+    fn music_heard_flags_and_tracks() {
+        let mut g = Game::default();
+        g.cfg.music = 1;
+        g.mark_music_heard(5);
+        assert_eq!(g.score.plst.music[5], 1);
+        g.cfg.music = 2;
+        g.mark_music_heard(6);
+        assert_eq!(g.score.plst.music[6], 1);
+        g.cfg.music = 0;
+        g.mark_music_heard(7);
+        assert_eq!(g.score.plst.music[7], 0);
+        g.cfg.music = 1;
+        g.flags = F_REPLAY;
+        g.mark_music_heard(8);
+        assert_eq!(g.score.plst.music[8], 0);
+        g.flags = F_DEMO;
+        g.mark_music_heard(9);
+        assert_eq!(g.score.plst.music[9], 0);
+        assert_eq!(
+            STAGE_TRACKS.map(|r| r[0]),
+            [
+                Some(1),
+                Some(3),
+                Some(5),
+                Some(7),
+                Some(7),
+                Some(10),
+                Some(12),
+                Some(12),
+                Some(16)
+            ]
+        );
+        assert_eq!(
+            [0, 12, 13, 146, 190, 222, 223].map(spell_track),
+            [
+                Some(1),
+                Some(2),
+                Some(3),
+                Some(15),
+                Some(15),
+                Some(20),
+                None
+            ]
         );
     }
 
