@@ -1,12 +1,12 @@
 //! ECL boss and spell-card ops: boss slots, life thresholds, timeouts, death, spell cards (07 §7, §10.2, §11).
 
 use crate::enemyscript::{Exec, Flow, at_mut};
-use crate::core::anmmgr::AnmManager;
-use crate::core::enemy::{
+use crate::spritedraw::AnmManager;
+use crate::enemy::{
     A_BOSS, A_DEATH_SHIFT, A_FIXED_BONUS, A_LAST_SPELL, EnemyManager, Spell, Thread,
 };
-use crate::core::game::Sys;
-use crate::core::gamemgr::{F_13, F_LAST_CAPTURED, F_LAST_SPELL, F_SPELL_PRACTICE};
+use crate::app::Sys;
+use crate::gamemanager::{F_13, F_LAST_CAPTURED, F_LAST_SPELL, F_SPELL_PRACTICE};
 use crate::core::types::EnemyIdx;
 use crate::enemyscript::{Arg, BossOp, Ins, SpellBlock};
 
@@ -233,14 +233,14 @@ impl Exec<'_> {
         self.sys.panel.mark_lives(3);
         self.sys.panel.mark_bombs(3);
         // Shown by card id; CATK below keeps the ECL bytes.
-        let name = crate::core::text::Text::new(spell.name.clone().into());
-        self.sys.gui.push(crate::core::gui::Req::BossShow {
+        let name = crate::textsurface::Text::new(spell.name.clone().into());
+        self.sys.gui.push(crate::spellcard::Req::BossShow {
             face: spell.face,
             name,
             card: spell.id,
             name_only: false,
         });
-        self.sys.gui.push(crate::core::gui::Req::Attempt {
+        self.sys.gui.push(crate::spellcard::Req::Attempt {
             card: spell.id,
             name: spell.name.clone(),
             owner: spell.owner.clone(),

@@ -176,7 +176,7 @@ assets extracted from the local archive (`th08.dat` SHA-256
 - **Verification:** `src/app.rs` calls `Renderer::set_font(ctx.core.font)`; `Gfx::set_font` stores the font
   override and resets the text raster cache; `src/textsurface.rs::Raster::new` resolves it via
   `system_font` before the system path list, and `TH08_FONT` remains supported by `system_font` itself. Verified by
-  `render::text::tests::triangle_impulse` / `gradient_rows` and `render::text::font_tests::system_font_read_once`
+  `textsurface::tests::triangle_impulse` / `gradient_rows` and `textsurface::font_tests::system_font_read_once`
   (the latter confirms the system font lookup; `Renderer::set_font` propagation is covered by code inspection and the
   live dialogue/menu captures).
 - **Verdict:** **Verified.**
@@ -190,7 +190,7 @@ assets extracted from the local archive (`th08.dat` SHA-256
     `src/platform/safearea.rs`, `src/nowplaying.rs`, `src/transport.rs`, `src/stats.rs`);
   - deleted the translation/presentation-pack stack (`src/i18n.rs`, `src/packs.rs`, `src/render/textdb.rs`,
     `tools/bin/pack-check.rs`, `tools/lib/packcheck.rs`) and their text/image overrides in `core::content`,
-    `core::game`, `out::drawlist`, and `render::gfx`/`render::text`; removed the remaining `TextRef`/`TextSite`/
+    `app`, `out::drawlist`, and `render::gfx`/`textsurface`; removed the remaining `TextRef`/`TextSite`/
     `Align`/`thcrap` metadata and unused message/ending key helpers, reducing `src/out` to plain Shift-JIS text
     payloads and formatting;
   - deleted the repacked-content subsystem (`src/formats/pack.rs`, `src/repack/`, `src/core/vanilla.rs`,

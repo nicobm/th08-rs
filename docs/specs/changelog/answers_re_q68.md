@@ -45,10 +45,10 @@ class.
 |---|---|---|---|
 | ref500 silentselene_50948 (to present ~76.9k) | 77990 / 78940 (Q68NOA) | 78015 / 78940 | face_st05 colour 25 → 0 |
 | ref500 silentselene_54840 (to ~60k) | 61943 / 62082 | 61971 / 62082 | face_st04b colour 28 → 0 |
-| dl3 gensokyou_th8_udTh03 (to ~55.8k) | 55787 / 55818 | 55799 / 55818 | face_st04a colour 12 → 0 |
+| dl3 replay_udTh03 (to ~55.8k) | 55787 / 55818 | 55799 / 55818 | face_st04a colour 12 → 0 |
 | dl3 silentselene_54440 presents 44000–49882 (drawdiff on the a0 log) | stg5bg missing 5, extra 2, changed 5 | 0 / 0 / 0 | TOOL |
 | dl3 silentselene_54440 (to ~59.3k, c0 log, drawdiff Q68NOTOOL vs session) | stg5bg missing 5, extra 2, changed 55 (pos/z) | 0 / 0 / 0 | TOOL |
-| dl3 gensokyou_th8_udSs12 (to ~80k, same) | stg5bg 5 / 2 / 70 (pos/z) + 25 colour; stg6bg changed 13 | stg5bg 25 colour only (one frame 74264, ±2 stage tint); stg6bg 0 | TOOL |
+| dl3 replay_udSs12 (to ~80k, same) | stg5bg 5 / 2 / 70 (pos/z) + 25 colour; stg6bg changed 13 | stg5bg 25 colour only (one frame 74264, ±2 stage tint); stg6bg 0 | TOOL |
 
 ## Full-set compare (orchestrator)
 After the IMPL cycle with A and the TOOL changes on master: `target/longcheck.sh <IMPL-tag>` (ref500 + ref_b2 logic

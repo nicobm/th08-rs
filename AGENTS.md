@@ -8,8 +8,8 @@
 - `th08-rs` is a fork of an earlier Rust port (`kauri-off/th08-rs`) which originated from C++. Verify inherited behavior against the Cirno-Labs C++ reference; do not assume existing Rust code is correct or copy modules from another port.
 - Compare behavior directly against the C++ reference. Do not invent, “fix” or “improve” game behavior. Keep names, structure and style consistent with the surrounding Rust code.
 - `docs/specs/` documents the ported behavior, but the C++ reconstruction remains the behavioral reference when they differ.
-- The bundled translation-ledger snapshot (`tools/port-ledger/cxx-authored.csv`) was derived from the earlier `N0zoM1z0/th08` inventory; `port-ledger --reference` still validates that N0zo snapshot layout. Re-derive the snapshot from `Cirno-Labs/th08` when updating coverage.
-- Game implementation is migrating into the crate-root `src/` tree with one module per `Cirno-Labs/th08/src/*.cpp` unit, in that same order (`src/lib.rs`, tracked in `docs/CIRNO_MODULES.md`). Reuse and move the existing Rust implementation module by module; keep the legacy module paths as re-exports until a unit is fully migrated and parity tests pass.
+- The bundled translation-ledger snapshot (`tools/port-ledger/cxx-authored.csv`) is still the legacy module inventory and `port-ledger --reference` validates that legacy layout. Re-derive the snapshot from `Cirno-Labs/th08` when updating coverage.
+- Game implementation lives in the crate-root `src/` tree with one module per `Cirno-Labs/th08/src/*.cpp` unit, in that same order (`src/lib.rs`, tracked in `docs/CIRNO_MODULES.md`). Reuse and move the existing Rust implementation module by module; do not recreate the old module-path aliases.
 - In migrated units, function names follow the `Cirno-Labs/th08` C++ names in Rust snake_case (for example `Rng::GetRandomU16` becomes `Rng::get_random_u16`), while type names keep the reference spelling (`Rng`, `MainMenu`, `SpriteEngine`). Keep the original C++ symbol/address in a comment when it helps traceability.
 
 ## Language policy

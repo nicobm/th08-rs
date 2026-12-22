@@ -6,18 +6,17 @@
 
 //! Effect manager g_EffectMgr 0x4ECE60, screen effects ScreenEffect_Register 0x45B8B0: calc, draw step (13 §2–§3).
 
-use crate::core::anmmgr::{self, AnmManager};
-use crate::core::anmvm::{self, AnmVm, Timer};
+use crate::spritedraw::{self, AnmManager};
+use crate::spriteengine::{self, AnmVm, Timer};
 use crate::stage::Camera;
 use crate::core::d3dx;
-use crate::core::drawlist::PLAYFIELD;
+use crate::out::drawlist::PLAYFIELD;
 use crate::core::fmath::{cos_f, sin_cos_f, sin_f};
-use crate::core::game::Ctx;
-pub use crate::screeneffect::{
-    ScreenEffect, ScreenEnv, ScreenTask, loading_overlay, register_pending, screen_now,
-};
-pub(crate) use crate::screeneffect::screen_fx;
-use crate::core::task::{self, Chain, Ret, Task};
+use crate::app::Ctx;
+use crate::screeneffect::{ScreenEffect, screen_fx};
+#[cfg(test)]
+use crate::screeneffect::ScreenEnv;
+use crate::chain::task::{self, Chain, Ret, Task};
 use crate::core::types::{D3dColor, EffectIdx};
 use anyhow::Result;
 use std::f32::consts::PI;
@@ -329,9 +328,9 @@ impl Effect {
     // Enemy_UpdateOrbitEffects 0x42E010: visibility, centre, radius grows 0.3/frame to d, spin.
     pub fn orbit_follow(&mut self, centre: [f32; 3], target: f32, hidden: bool) {
         if hidden {
-            self.vm.flags &= !anmvm::F_VISIBLE;
+            self.vm.flags &= !spriteengine::F_VISIBLE;
         } else {
-            self.vm.flags |= anmvm::F_VISIBLE;
+            self.vm.flags |= spriteengine::F_VISIBLE;
         }
         self.centre = centre;
         if target <= self.ring.radius {
@@ -339,7 +338,7 @@ impl Effect {
         } else {
             self.ring.radius += 0.3;
         }
-        self.ring.start = anmvm::wrap_add(self.ring.start, ORBIT_SPIN);
+        self.ring.start = spriteengine::wrap_add(self.ring.start, ORBIT_SPIN);
     }
 }
 
@@ -390,7 +389,7 @@ impl Effects {
     }
 
     // Per-type init of table 0x4C6D30; velocities and accelerations are × gs at init.
-    fn type_init(&mut self, rng: &mut crate::core::rng::Rng, gs: f32, i: EffectIdx) -> bool {
+    fn type_init(&mut self, rng: &mut crate::rng::Rng, gs: f32, i: EffectIdx) -> bool {
         let player = self.player;
         let view = self.view;
         let e = &mut self[i];
@@ -478,7 +477,7 @@ impl Effects {
                 let a = if param[0] <= -990.0 {
                     rng.get_random_f32_zero_to_one() * (2.0 * PI) - PI
                 } else {
-                    anmvm::wrap_add(param[0], 0.0)
+                    spriteengine::wrap_add(param[0], 0.0)
                 };
                 let m = 1.0 + rng.get_random_f32_zero_to_one() * 1.5;
                 e.dir = [cos_f(a) * m, sin_f(a) * m, 0.0];
@@ -538,7 +537,7 @@ impl Effects {
     fn start_script(
         &mut self,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         i: EffectIdx,
         colour: D3dColor,
         zoff: bool,
@@ -546,10 +545,10 @@ impl Effects {
         let e = &mut self[i];
         let script = SCRIPTS.get(e.kind as usize).copied().unwrap_or(-1);
         if script >= 0 {
-            anm.set_script(rng, &mut e.vm, SCRIPT_SLOT, anmvm::table_index(script));
+            anm.set_script(rng, &mut e.vm, SCRIPT_SLOT, spriteengine::table_index(script));
         }
         if zoff {
-            e.vm.flags |= anmvm::F_ZWRITE_OFF;
+            e.vm.flags |= spriteengine::F_ZWRITE_OFF;
         }
         e.vm.color = colour.to_bgra();
         e.vm.pos_offset = [0.0; 3];
@@ -561,11 +560,11 @@ impl Effects {
         match e.kind {
             19 => {
                 e.vm.rotation[2] = e.rot;
-                e.vm.flags |= anmvm::F_ROT_DIRTY;
+                e.vm.flags |= spriteengine::F_ROT_DIRTY;
             }
             60 | 61 => {
                 e.vm.rotation[2] = e.spin;
-                e.vm.flags |= anmvm::F_ROT_DIRTY;
+                e.vm.flags |= spriteengine::F_ROT_DIRTY;
             }
             _ => {}
         }
@@ -574,7 +573,7 @@ impl Effects {
     fn init_start(
         &mut self,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         i: EffectIdx,
         f: FxEnv,
     ) -> bool {
@@ -593,7 +592,7 @@ impl Effects {
     pub fn spawn_at(
         &mut self,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         f: FxEnv,
         count: i32,
     ) -> Option<EffectIdx> {
@@ -604,7 +603,7 @@ impl Effects {
     pub fn spawn_high(
         &mut self,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         kind: u8,
         pos: [f32; 3],
         colour: u32,
@@ -621,7 +620,7 @@ impl Effects {
     pub fn spawn_fixed_param(
         &mut self,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         f: FxEnv,
         k: usize,
     ) -> EffectIdx {
@@ -631,7 +630,7 @@ impl Effects {
     }
 
     // Per-type update; false frees the effect.
-    fn update(&mut self, i: EffectIdx, areas: &mut crate::core::bomb::AreaQueue) -> bool {
+    fn update(&mut self, i: EffectIdx, areas: &mut crate::bomb::AreaQueue) -> bool {
         let player = self.player;
         let view = self.view;
         let boss = self.boss;
@@ -672,9 +671,9 @@ impl Effects {
                         return false;
                     }
                     let f = 1.0 - f32::from(e.fade_n) / 16.0;
-                    e.vm.color[anmvm::A] = ftol_u8(f * 255.0);
+                    e.vm.color[spriteengine::A] = ftol_u8(f * 255.0);
                     e.vm.scale = [2.0 - f, 2.0 - f];
-                    e.vm.flags |= anmvm::F_SCALE_DIRTY;
+                    e.vm.flags |= spriteengine::F_SCALE_DIRTY;
                 }
             }
             // Converge: pos = centre + dir·(256 − 256·t/life); 18 keeps z.
@@ -698,8 +697,8 @@ impl Effects {
                     return false;
                 }
                 if e.kind == 19 {
-                    e.vm.rotation[2] = anmvm::wrap_add(e.vm.rotation[2], e.spin);
-                    e.vm.flags |= anmvm::F_ROT_DIRTY;
+                    e.vm.rotation[2] = spriteengine::wrap_add(e.vm.rotation[2], e.spin);
+                    e.vm.flags |= spriteengine::F_ROT_DIRTY;
                     if e.pos[2] >= 0.0 {
                         return false;
                     }
@@ -713,7 +712,7 @@ impl Effects {
                     }
                     // Type 51: colour2 = colour × stage overlay colour, (a·b) >> 8, before this frame's VM run.
                     if e.kind == 51 {
-                        e.vm.flags |= anmvm::F_COLOR2;
+                        e.vm.flags |= spriteengine::F_COLOR2;
                         e.vm.color2 = std::array::from_fn(|k| {
                             ((u32::from(e.vm.color[k]) * u32::from(overlay[k])) >> 8) as u8
                         });
@@ -767,7 +766,7 @@ impl Effects {
                 r.segments = e.vm.ivars[0].max(3);
                 r.waves = e.vm.ivars[1] as f32;
             }
-            if matches!(e.kind, 53 | 54) && e.vm.color[anmvm::A] == 0 {
+            if matches!(e.kind, 53 | 54) && e.vm.color[spriteengine::A] == 0 {
                 return false;
             }
             // EffUpd_DissolveRing 0x427A60: segments := 32 every update.
@@ -786,9 +785,9 @@ impl Effects {
     pub fn calc(
         &mut self,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         flags: u32,
-        areas: &mut crate::core::bomb::AreaQueue,
+        areas: &mut crate::bomb::AreaQueue,
     ) {
         let gs = anm.speed;
         self.live = 0;
@@ -802,7 +801,7 @@ impl Effects {
             self.live += 1;
             // Bit 10 read live per slot: a spell-card death in the enemy calc (prio 11) already freezes
             // this frame's effects (prio 13); no effect update writes the flags, so the word passed in is live.
-            let frozen = flags & crate::core::gamemgr::F_DEATH != 0;
+            let frozen = flags & crate::gamemanager::F_DEATH != 0;
             if !frozen || self[i].keep_frozen {
                 if !self.update(i, areas) {
                     self[i].active = false;
@@ -861,7 +860,7 @@ impl Effects {
                 ],
                 PLAYFIELD,
             );
-            let len = anmmgr::length3([s2[0] - s[0], s2[1] - s[1], s2[2] - s[2]]);
+            let len = spritedraw::length3([s2[0] - s[0], s2[1] - s[1], s2[2] - s[2]]);
             // Callback 0x428310: boss pull within 160 px, player push within 88 px; only these D updates
             // are skipped while paused / game over, `s += D` always runs.
             if matches!(e.kind, 51 | 63) && !self.paused {
@@ -907,7 +906,7 @@ fn bomb_ring(kind: u8) -> bool {
 fn bomb_ring_update(
     e: &mut Effect,
     fixed: usize,
-    areas: &mut crate::core::bomb::AreaQueue,
+    areas: &mut crate::bomb::AreaQueue,
 ) -> (Vec<ScreenEffect>, bool) {
     let t = e.age.cur;
     let tf = t as f32;
@@ -934,7 +933,7 @@ fn bomb_ring_update(
             } else {
                 PI / 80.0
             };
-            r.start = anmvm::wrap_add(r.start, spin);
+            r.start = spriteengine::wrap_add(r.start, spin);
             let n = fixed as f32 - 4.0;
             if t < 50 {
                 let k = 1.0 - tf / 50.0;
@@ -1002,7 +1001,7 @@ fn boundary_sides(
     d_life: i32,
     period: i32,
     c_life: i32,
-    areas: &mut crate::core::bomb::AreaQueue,
+    areas: &mut crate::bomb::AreaQueue,
 ) {
     let s = r.radius * SIDE_SCALE;
     let mut a = r.start + PI / 4.0;
@@ -1012,8 +1011,8 @@ fn boundary_sides(
         }
         let d = crate::core::fmath::polar(a, s);
         let c = [centre[0] + d[0], centre[1] + d[1]];
-        let rot = anmvm::wrap_add(a, PI / 2.0);
-        let d = crate::core::bomb::Area {
+        let rot = spriteengine::wrap_add(a, PI / 2.0);
+        let d = crate::bomb::Area {
             pos: c,
             size: [8.0 * s, 4.0 * r.width],
             rot,
@@ -1025,7 +1024,7 @@ fn boundary_sides(
             ..Default::default()
         };
         areas.push((true, d));
-        let k = crate::core::bomb::Area {
+        let k = crate::bomb::Area {
             pos: c,
             size: [4.0 * s, 4.0 * r.width],
             rot,
@@ -1044,7 +1043,7 @@ impl Effects {
     pub fn spawn(
         &mut self,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         kind: u8,
         pos: [f32; 3],
         count: i32,
@@ -1060,7 +1059,7 @@ impl Effects {
     pub fn spawn_param(
         &mut self,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         kind: u8,
         pos: [f32; 3],
         param: [f32; 3],
@@ -1078,7 +1077,7 @@ impl Effects {
     pub fn spawn_fixed(
         &mut self,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         kind: u8,
         pos: [f32; 3],
         k: usize,
@@ -1093,7 +1092,7 @@ impl Effects {
     pub fn spell_ring(
         &mut self,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         pos: [f32; 3],
         special: bool,
     ) {
@@ -1127,7 +1126,7 @@ pub fn bg_file(stage: usize, practice_card: Option<i16>) -> &'static str {
             "eff09rm.anm",
             "eff09yy.anm",
             "eff09yk.anm",
-        ][anmvm::table_index(i32::from(c - 0xD8))];
+        ][spriteengine::table_index(i32::from(c - 0xD8))];
     }
     [
         "eff01.anm",
@@ -1147,8 +1146,8 @@ pub struct EffectTask;
 
 impl EffectTask {
     // EffectMgr_Register: calc prio 13 + draw prio 12, the effect level copied from the config.
-    pub fn register(ctx: &mut Ctx) -> Result<crate::core::chain::Node> {
-        let t = crate::core::chain::Node::Effects;
+    pub fn register(ctx: &mut Ctx) -> Result<crate::chain::Node> {
+        let t = crate::chain::Node::Effects;
         task::add(ctx, Chain::Calc, CALC_PRIO, 0, t)?;
         task::add(ctx, Chain::Draw, DRAW_PRIO, 0, t)?;
         Ok(t)
@@ -1194,7 +1193,7 @@ impl Task<Ctx> for EffectTask {
 pub fn death_ring(
     e: &mut Effects,
     anm: &mut AnmManager,
-    rng: &mut crate::core::rng::Rng,
+    rng: &mut crate::rng::Rng,
     pos: [f32; 3],
     frames: i32,
 ) {
@@ -1213,7 +1212,7 @@ pub fn death_ring(
 pub fn invuln_ring(
     fx: &mut Effects,
     anm: &mut AnmManager,
-    rng: &mut crate::core::rng::Rng,
+    rng: &mut crate::rng::Rng,
     pos: [f32; 3],
     frames: i32,
 ) {
@@ -1250,7 +1249,7 @@ mod tests {
     // 07 §11.1: the spell ring start writes only VM pos.y.
     #[test]
     fn invuln_and_spell_ring_spawn() {
-        let mut rng = crate::core::rng::Rng::default();
+        let mut rng = crate::rng::Rng::default();
         let mut fx = Effects::default();
         let mut anm = AnmManager::default();
         invuln_ring(&mut fx, &mut anm, &mut rng, [1.0, 2.0, 0.0], 90);
@@ -1312,7 +1311,7 @@ mod tests {
     // 13 §3 type 1/7: the shake freeze reads GameFlags bit 10 live.
     #[test]
     fn shake_frozen_reads_flags_live() {
-        assert!(ScreenEffect::frozen(crate::core::gamemgr::F_DEATH, 0));
+        assert!(ScreenEffect::frozen(crate::gamemanager::F_DEATH, 0));
         assert!(!ScreenEffect::frozen(0, 0));
         assert!(ScreenEffect::frozen(0, 1));
     }
@@ -1320,7 +1319,7 @@ mod tests {
     // Ring init 0x4272E0: 24 segments by default, centre = spawn pos, crossed param copy.
     #[test]
     fn ring_init_defaults() {
-        let mut rng = crate::core::rng::Rng::default();
+        let mut rng = crate::rng::Rng::default();
         let mut fx = Effects::default();
         let mut anm = AnmManager::default();
         let pos = [10.0, 20.0, 0.0];
@@ -1356,8 +1355,8 @@ mod tests {
         for kind in [17, 18, 27] {
             let mut fx = Effects::default();
             let mut anm = AnmManager::default();
-            let mut rng = crate::core::rng::Rng::seeded(0x1234);
-            let mut probe = crate::core::rng::Rng::seeded(0x1234);
+            let mut rng = crate::rng::Rng::seeded(0x1234);
+            let mut probe = crate::rng::Rng::seeded(0x1234);
             let i = fx
                 .spawn_at(&mut anm, &mut rng, fx_env(kind, [0.0; 3]), 1)
                 .unwrap();
@@ -1376,7 +1375,7 @@ mod tests {
         let spark = |gs: f32| {
             let mut fx = Effects::default();
             let mut anm = AnmManager::default();
-            let mut rng = crate::core::rng::Rng::seeded(0x59);
+            let mut rng = crate::rng::Rng::seeded(0x59);
             anm.speed = gs;
             let i = fx
                 .spawn_at(&mut anm, &mut rng, fx_env(8, [0.0; 3]), 1)
@@ -1409,7 +1408,7 @@ mod tests {
     #[test]
     fn flash_alpha_uses_timer_getf() {
         let (mut anm, mut rng, mut rel) =
-            (AnmManager::default(), crate::core::rng::Rng::default(), false);
+            (AnmManager::default(), crate::rng::Rng::default(), false);
         let env = ScreenEnv::default();
         let mut f = screen_fx(3, 30, 1, WHITE.0.cast_signed(), 0);
         let mut seen = Vec::new();
@@ -1433,7 +1432,7 @@ mod tests {
     // 13 §2.2: one 512-slot budget per call; exhausted → dummy and the cursor is back where it started (+ extra).
     #[test]
     fn spawn_shares_budget() {
-        let mut rng = crate::core::rng::Rng::default();
+        let mut rng = crate::rng::Rng::default();
         let mut fx = Effects::default();
         let mut anm = AnmManager::default();
         for x in &mut fx.fx[..RING_POOL - 3] {
@@ -1481,9 +1480,9 @@ mod tests {
             width: 4.0,
             ..Ring::default()
         };
-        let mut q = crate::core::bomb::AreaQueue::new();
+        let mut q = crate::bomb::AreaQueue::new();
         boundary_sides([192.0, 224.0, 0.0], &r, 70, 4, 100, &mut q);
-        let mut p = crate::core::player::Player::default();
+        let mut p = crate::player::Player::default();
         p.take_queued_areas(&mut q);
         let s = 100.0 * f32::from_bits(0x3F35_04F2);
         let d: Vec<_> = p.damage_areas.iter().filter(|a| a.active).collect();
@@ -1493,7 +1492,7 @@ mod tests {
             if a >= PI {
                 a -= 2.0 * PI;
             }
-            let rot = anmvm::wrap_add(a, PI / 2.0);
+            let rot = spriteengine::wrap_add(a, PI / 2.0);
             assert_eq!(area.rot.to_bits(), rot.to_bits());
             assert!((-PI..=PI).contains(&area.rot));
             assert_eq!(area.size, [8.0 * s, 16.0]);

@@ -1,14 +1,14 @@
 //! HUD emit: side panel, boss UI, dialogue (Msg_Draw) and stage-clear VMs (12 §5.3–§5.4, 10 §7).
 
-use crate::core::anmmgr::AnmManager;
-use crate::core::drawlist::{Blend, FULLSCREEN, PLAYFIELD, Recorder, Vertex};
-use crate::core::game::View;
-use crate::core::hud::{
+use crate::spritedraw::AnmManager;
+use crate::out::drawlist::{Blend, FULLSCREEN, PLAYFIELD, Recorder, Vertex};
+use crate::app::View;
+use crate::gui::{
     BOMBS_Y, FRONT_SLOT, GRAZE_Y, HISCORE_Y, Hud, LIVES_Y, POINT_Y, POWER_Y, SCORE_Y, TIME_Y,
     dialogue_active,
 };
-use crate::core::msg::Dialogue;
-use crate::core::player::Stats;
+use crate::gui::msg::Dialogue;
+use crate::player::Stats;
 use crate::core::types::lo8;
 
 // Panel tile depths: score rows 0.49, other rows 0.48 (12 §5.3).

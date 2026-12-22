@@ -6,20 +6,20 @@
 
 //! Result object `Result_Register(mode)` 0x4582A0 (16 §2): name entry, ranking, end panel, result viewer; calc and draw step.
 
-use crate::core::anmvm::{self, AnmVm, table_index};
-use crate::core::ascii::Text;
-use crate::core::builtin::Builtin;
-use crate::core::drawlist::TexId;
-use crate::core::game::Ctx;
-use crate::core::gamemgr::{self, F_ENDING_OK};
-use crate::core::input::{
+use crate::spriteengine::{self, AnmVm, table_index};
+use crate::ascii::Text;
+use crate::out::builtin::Builtin;
+use crate::out::drawlist::TexId;
+use crate::app::Ctx;
+use crate::gamemanager::{self, F_ENDING_OK};
+use crate::unsorted::{
     BOMB, DOWN, ENTER, FOCUS, Input, KEY_D, KEY_Q, KEY_S, LEFT, PAUSE, RIGHT, SHOT, SKIP, UP,
 };
-use crate::core::menu::{CANCEL, CONFIRM};
-use crate::core::scoredat::{C_ATTEMPTS, C_BONUS, C_CAPTURES, C_PRACTICE, CARDS, Hscr};
-use crate::core::sound;
-use crate::core::task::{Chain, Ret};
-use crate::core::text::{FmtArg, Text as Txt};
+use crate::mainmenu::{CANCEL, CONFIRM};
+use crate::scoredat::{C_ATTEMPTS, C_BONUS, C_CAPTURES, C_PRACTICE, CARDS, Hscr};
+use crate::sound;
+use crate::chain::task::{Chain, Ret};
+use crate::textsurface::{FmtArg, Text as Txt};
 use crate::core::types::{D3dColor, SceneId, lo8};
 use crate::core::world::World;
 use crate::textsurface::SjisString;
@@ -118,7 +118,7 @@ fn stage_shown(b: u8) -> u8 {
 // Card ids of result-viewer group g (§2.4): 0–4 = Spell_DifficultyOf, 5 = all 222.
 fn group_cards(g: i32) -> Vec<usize> {
     (0..CARDS)
-        .filter(|&id| g >= 5 || (id < 205 && crate::core::menulist::difficulty_of(id) == table_index(g)))
+        .filter(|&id| g >= 5 || (id < 205 && crate::mainmenu::menulist::difficulty_of(id) == table_index(g)))
         .collect()
 }
 
@@ -168,7 +168,7 @@ pub struct ResultScreen {
     // Replay save (16 §2.6): +0x28 slot, +0x46470 the 15 slot headers (valid T8RP v6, decoded file), +0x476E8 date,
     // +0x4772C score of the new entry.
     slot: i32,
-    slots: Vec<(bool, Option<crate::core::replay::Replay>)>,
+    slots: Vec<(bool, Option<crate::replay::Replay>)>,
     entry_date: String,
     entry_score: u32,
     // +0x4C hidden-code counter (15 §2.12).
@@ -191,7 +191,7 @@ fn text_vm(w: &World, slot: usize, sprite: i32, centred: bool) -> AnmVm {
     vm.anm_slot = slot as _;
     vm.set_sprite(&w.anm, sprite);
     if !centred {
-        vm.flags |= anmvm::F_ANCHOR_X | anmvm::F_ANCHOR_Y;
+        vm.flags |= spriteengine::F_ANCHOR_X | spriteengine::F_ANCHOR_Y;
     }
     vm.color = [255; 4];
     vm
@@ -263,7 +263,7 @@ impl ResultScreen {
     // Result_SetState 0x4550B7: the frame and sub counters restart (the original also stores prev = state).
     // Mode 1 (16 §2.1 "Initial state"): `Result_Register` writes 9 / 0x11 / 0x16, and `Result_OnRegister` turns
     // 0x11 / 0x16 into 10 by a direct write (frame stays 0), so the first Result_Calc already runs state 10.
-    fn register_state(&mut self, g: &mut gamemgr::Game) {
+    fn register_state(&mut self, g: &mut gamemanager::Game) {
         if self.mode != 1 {
             return;
         }
@@ -307,8 +307,8 @@ impl ResultScreen {
 
     // Text_RenderToVm into text VM k (white, outline 0, font 15) and alpha 255.
     fn render(&mut self, ctx: &mut Ctx, k: usize, s: Txt) {
-        crate::core::menulist::render_strip(ctx, &mut self.text_vms[k], s);
-        self.text_vms[k].color[anmvm::A] = 255;
+        crate::mainmenu::menulist::render_strip(ctx, &mut self.text_vms[k], s);
+        self.text_vms[k].color[spriteengine::A] = 255;
     }
 
     // Menu page pattern of states 1, 3, 4, 6, 7 (16 §2.4). Returns Some(true) on confirm, Some(false) on cancel.
@@ -743,7 +743,7 @@ impl ResultScreen {
 
     fn set_play_alpha(&mut self, a: u8) {
         for vm in &mut self.text_vms[..20] {
-            vm.color[anmvm::A] = a;
+            vm.color[spriteengine::A] = a;
         }
     }
 
@@ -783,7 +783,7 @@ impl ResultScreen {
     }
 
     // One frame of the name grid (16 §2.2), split from `Ctx` so unit tests can drive it headlessly.
-    fn edit_name_keys(&mut self, inp: Input, sound: &mut crate::core::sound::Queue) -> NameKeys {
+    fn edit_name_keys(&mut self, inp: Input, sound: &mut crate::sound::Queue) -> NameKeys {
         let rep = |b: u16| inp.pressed_or_repeat(b);
         let (c, moves) = move_char_cursor(
             self.char_cursor,
@@ -833,12 +833,12 @@ impl ResultScreen {
             } else {
                 [0x60; 3]
             };
-            (vm.color[anmvm::R], vm.color[anmvm::G], vm.color[anmvm::B]) = (v[0], v[1], v[2]);
+            (vm.color[spriteengine::R], vm.color[spriteengine::G], vm.color[spriteengine::B]) = (v[0], v[1], v[2]);
         }
     }
 
     // Result_CursorLeftRight over 2 entries, edge or repeat, SE 12.
-    fn yes_no_keys(&mut self, inp: Input, sound: &mut crate::core::sound::Queue) {
+    fn yes_no_keys(&mut self, inp: Input, sound: &mut crate::sound::Queue) {
         if inp.pressed_or_repeat(LEFT) || inp.pressed_or_repeat(RIGHT) {
             self.cursor ^= 1;
             sound.play(sound::SELECT);
@@ -846,7 +846,7 @@ impl ResultScreen {
     }
 
     // SE 11, state 2, all VMs interrupt 2 (16 §2.6).
-    fn leave_save(&mut self, sound: &mut crate::core::sound::Queue) {
+    fn leave_save(&mut self, sound: &mut crate::sound::Queue) {
         sound.play(sound::CANCEL);
         self.set_state(State::Leave);
         self.interrupt_all(2);
@@ -856,8 +856,8 @@ impl ResultScreen {
     fn save_ask(
         &mut self,
         inp: Input,
-        g: &gamemgr::Game,
-        sound: &mut crate::core::sound::Queue,
+        g: &gamemanager::Game,
+        sound: &mut crate::sound::Queue,
         host: &mut dyn crate::core::host::Host,
     ) {
         if self.frame == 10 {
@@ -892,8 +892,8 @@ impl ResultScreen {
     // state 12, all 72 VMs interrupt 12, frame 0, headers re-read in the same call; +0x1C is not reset.
     fn back_to_list(
         &mut self,
-        sound: &mut crate::core::sound::Queue,
-        ver: &crate::core::scoredat::VerList,
+        sound: &mut crate::sound::Queue,
+        ver: &crate::scoredat::VerList,
         host: &mut dyn crate::core::host::Host,
     ) {
         sound.play(sound::OK);
@@ -906,7 +906,7 @@ impl ResultScreen {
     // The state body never runs with frame 0 (Result_Calc adds 1 after the state that set it), so this is done here.
     fn enter_slot_list(
         &mut self,
-        ver: &crate::core::scoredat::VerList,
+        ver: &crate::scoredat::VerList,
         host: &mut dyn crate::core::host::Host,
     ) {
         self.set_state(State::SaveSlot);
@@ -925,8 +925,8 @@ impl ResultScreen {
     fn save_slot(
         &mut self,
         inp: Input,
-        g: &gamemgr::Game,
-        sound: &mut crate::core::sound::Queue,
+        g: &gamemanager::Game,
+        sound: &mut crate::sound::Queue,
         now: crate::core::host::LocalTime,
     ) {
         if self.frame < 20 {
@@ -998,7 +998,7 @@ impl ResultScreen {
         let k = self.edit_name(ctx);
         if k.end {
             let name = self.name;
-            crate::core::replay::save(ctx, table_index(self.slot) + 1, &name);
+            crate::replay::save(ctx, table_index(self.slot) + 1, &name);
             let l = &mut ctx.w.game.score.lsnm;
             l.fill(0);
             l[..8].copy_from_slice(&name);
@@ -1012,7 +1012,7 @@ impl ResultScreen {
     }
 
     // name[min(pos, 7)] = ch; pos < 8 → pos += 1; at 8 the cursor jumps to END; SE 10 (16 §2.2).
-    fn type_char(&mut self, ch: u8, sound: &mut crate::core::sound::Queue) {
+    fn type_char(&mut self, ch: u8, sound: &mut crate::sound::Queue) {
         self.name[table_index(self.name_pos.min(7))] = ch;
         if self.name_pos < 8 {
             self.name_pos += 1;
@@ -1205,7 +1205,7 @@ impl ResultScreen {
         );
         let g = &ctx.w.game;
         let shot = (g.shot as usize + g.demo_shot_bias as usize) % 12;
-        let names = &crate::core::menulist::CHARS;
+        let names = &crate::mainmenu::menulist::CHARS;
         for i in 0..15 {
             let p = self.vms[56 + i].pos;
             let col = if int(i) == self.slot {
@@ -1492,12 +1492,12 @@ impl ResultScreen {
 // Slot n's header (16 §2.6 state 12): the decoded copy of a file that passes Replay_Load (15 §3.7); None = missing
 // or failed. A loaded copy is always valid (T8RP, version 6 checked by the load).
 fn read_slot(
-    ver: &crate::core::scoredat::VerList,
+    ver: &crate::scoredat::VerList,
     host: &mut dyn crate::core::host::Host,
     n: usize,
-) -> Option<crate::core::replay::Replay> {
+) -> Option<crate::replay::Replay> {
     let f = host.read(&format!("replay/th8_{n:02}.rpy"))?;
-    crate::core::replay::parse(&f, ver.get()).ok()
+    crate::replay::parse(&f, ver.get()).ok()
 }
 
 // Name-entry cursor (16 §2.2): Up, Down, Left, Right are four independent tests in that order, each skipping the
@@ -1565,7 +1565,7 @@ impl HiddenCode {
 
 // Effect of the hidden code (15 §2.12): every CLRD mask := 0xFFFF; in all 222 CATK records (magic or not) the 13
 // story attempt counters (+0x124) += 1. QUIRK: no 9999 cap and no checksum update. SE by the caller.
-fn hidden_unlock(g: &mut gamemgr::Game) {
+fn hidden_unlock(g: &mut gamemanager::Game) {
     for m in g.clear_nc.iter_mut().chain(&mut g.clear_any) {
         *m = [0xFFFF; 5];
     }
@@ -1578,7 +1578,7 @@ fn hidden_unlock(g: &mut gamemgr::Game) {
 
 // Play-data line k (16 §2.4 table; PLST 15 §2.9). `cont_last` = block of the continue row's last column: 5 on the
 // page (QUIRK: the unused block, always 0), 6 in score.txt (16 §2.7 step 5).
-fn play_line(p: &crate::core::scoredat::Plst, k: usize, cont_last: usize) -> Txt {
+fn play_line(p: &crate::scoredat::Plst, k: usize, cont_last: usize) -> Txt {
     let row = |label: Builtin, idx: usize, last: usize| {
         let mut a = vec![FmtArg::Text(label.txt())];
         a.extend([0, 1, 2, 3, 4, last].map(|b| FmtArg::Int(i64::from(p.counters[b][idx]))));
@@ -1639,7 +1639,7 @@ fn cstr(b: &[u8]) -> Vec<u8> {
 }
 
 // Card names: CATK +0x10 (raw Shift-JIS) or 5 full-width ?; padded with spaces to 48 bytes.
-fn txt_card_names(s: &crate::core::scoredat::ScoreDat) -> Vec<Vec<u8>> {
+fn txt_card_names(s: &crate::scoredat::ScoreDat) -> Vec<Vec<u8>> {
     let unknown = encoding_rs::SHIFT_JIS
         .encode(Builtin::Unknown5.text())
         .0
@@ -1664,7 +1664,7 @@ fn txt_card_names(s: &crate::core::scoredat::ScoreDat) -> Vec<Vec<u8>> {
 // One ranking entry (rank n) of the score.txt per-difficulty block (16 §2.7).
 fn txt_entry(
     buf: &mut Vec<u8>,
-    s: &crate::core::scoredat::ScoreDat,
+    s: &crate::scoredat::ScoreDat,
     names: &[Vec<u8>],
     n: usize,
     h: &Hscr,
@@ -1749,7 +1749,7 @@ fn txt_entry(
 }
 
 // The score.txt spell-card block: story and practice totals of every card met (16 §2.7).
-fn txt_cards(out: &mut Vec<u8>, s: &crate::core::scoredat::ScoreDat, names: &[Vec<u8>]) {
+fn txt_cards(out: &mut Vec<u8>, s: &crate::scoredat::ScoreDat, names: &[Vec<u8>]) {
     txt_line(out, TXT_RULE);
     txt_line(out, "スペルカード一覧 本編　練習");
     for (i, c) in s.catk.iter().enumerate() {
@@ -1778,7 +1778,7 @@ fn txt_cards(out: &mut Vec<u8>, s: &crate::core::scoredat::ScoreDat, names: &[Ve
 
 // `Result_DumpScoreTxt` 0x454298 (16 §2.7): the Shift-JIS, CR LF text of the in-memory records. `stamp` is the
 // local time as "%y/%m/%d %H:%M:%S"; the play-data block reads PLST as it is (the caller updates the run time).
-pub fn score_txt(s: &crate::core::scoredat::ScoreDat, stamp: &str) -> Vec<u8> {
+pub fn score_txt(s: &crate::scoredat::ScoreDat, stamp: &str) -> Vec<u8> {
     let mut out = Vec::new();
     let names = txt_card_names(s);
     for t in [
@@ -1848,14 +1848,14 @@ mod tests {
     #[test]
     fn literals_are_sjis() {
         round_trips(&format!("{:3}/{:3}（キャラ切り替え↓↑）", 1, 2));
-        let p = crate::core::scoredat::Plst::default();
+        let p = crate::scoredat::Plst::default();
         (0..19).for_each(|k| round_trips(&play_line(&p, k, 5).raw.decode()));
     }
 
     // The play-data formats reproduce the original's bytes (§2.4 table).
     #[test]
     fn play_lines_from_formats() {
-        let mut p = crate::core::scoredat::Plst {
+        let mut p = crate::scoredat::Plst {
             run_time: [123, 4, 56, 0],
             play_time: [0, 59, 7, 0],
             ..Default::default()
@@ -1891,10 +1891,10 @@ mod tests {
     fn register_practice_state() {
         for (flags, st) in [
             (0, State::Name),
-            (gamemgr::F_PRACTICE, State::Save),
-            (gamemgr::F_SPELL_PRACTICE, State::Save),
+            (gamemanager::F_PRACTICE, State::Save),
+            (gamemanager::F_SPELL_PRACTICE, State::Save),
         ] {
-            let mut g = gamemgr::Game::default();
+            let mut g = gamemanager::Game::default();
             g.flags = flags;
             let mut r = ResultScreen::new(1);
             r.register_state(&mut g);
@@ -1906,7 +1906,7 @@ mod tests {
     #[test]
     fn name_entry_edits_and_finishes() {
         let mut r = ResultScreen::new(1);
-        let mut snd = crate::core::sound::Queue::default();
+        let mut snd = crate::sound::Queue::default();
         let shot = Input {
             held: SHOT,
             ..Default::default()
@@ -1951,7 +1951,7 @@ mod tests {
     // 16 §2.6: state 10 → 11 keeps frame 10, so state 11 takes input 10 frames later.
     #[test]
     fn save_msg_keeps_frame() {
-        let mut g = gamemgr::Game::default();
+        let mut g = gamemanager::Game::default();
         g.stats.continues = 1;
         let mut r = ResultScreen::new(1);
         r.vms = vec![AnmVm::default(); VM_COUNT];
@@ -1961,7 +1961,7 @@ mod tests {
         r.save_ask(
             Input::default(),
             &g,
-            &mut crate::core::sound::Queue::default(),
+            &mut crate::sound::Queue::default(),
             &mut crate::core::host::MemHost::default(),
         );
         assert_eq!((r.state, r.frame), (State::SaveMsg, 10));
@@ -2025,7 +2025,7 @@ mod tests {
         assert!(!c.step(Input::default()));
         assert_eq!(c, HiddenCode(0));
 
-        let mut g = gamemgr::Game::default();
+        let mut g = gamemanager::Game::default();
         g.score.catk[3].present = true;
         g.score.catk[3].counters[C_ATTEMPTS][0] = 9999;
         let sum = g.score.catk[3].compute_checksum();
@@ -2094,7 +2094,7 @@ mod tests {
             return;
         };
         ctx.w.game.persist = true;
-        crate::core::supervisor::setup_new_game(&mut ctx.w.game, &ctx.core, 0);
+        crate::unsorted445453::setup_new_game(&mut ctx.w.game, &ctx.core, 0);
         // … then Bomb on the "save replay?" prompt (16 §2.6 state 10, input from frame 12) → title.
         let keys: [(u32, u16); 7] = [
             (20, DOWN),
@@ -2158,12 +2158,12 @@ mod tests {
         assert!(s.hscr.contains(&h));
         assert_eq!(s.hiscore(0, 1), h.score().max(100_000));
         // Save → load → save: identical with the same two random header bytes (15 §2.1).
-        let mut r1 = crate::core::rng::Rng::seeded(3);
-        let mut r2 = crate::core::rng::Rng::seeded(3);
+        let mut r1 = crate::rng::Rng::seeded(3);
+        let mut r2 = crate::rng::Rng::seeded(3);
         let again = ctx.w.game.ver_list.parse(&s.encode(&mut r1)).unwrap();
         assert_eq!(
             again.encode(&mut r2),
-            s.encode(&mut crate::core::rng::Rng::seeded(3))
+            s.encode(&mut crate::rng::Rng::seeded(3))
         );
         // The viewer (mode 0): top → difficulty (Normal) → character 0 → ranking.
         let mut k = 0;
@@ -2192,7 +2192,7 @@ mod tests {
     #[test]
     fn save_slot_confirm_then_cancel() {
         let mut host = crate::core::host::MemHost::default();
-        let g = gamemgr::Game::default();
+        let g = gamemanager::Game::default();
         let mut r = ResultScreen::new(1);
         r.vms = vec![AnmVm::default(); VM_COUNT];
         r.text_vms = vec![AnmVm::default(); 28];
@@ -2202,7 +2202,7 @@ mod tests {
         };
         r.set_state(State::Save);
         r.frame = 12;
-        r.save_ask(confirm, &g, &mut crate::core::sound::Queue::default(), &mut host);
+        r.save_ask(confirm, &g, &mut crate::sound::Queue::default(), &mut host);
         assert_eq!((r.state, r.frame), (State::SaveSlot, 0));
         assert!(r.flush);
         assert!(r.vms.iter().all(|v| v.pending_interrupt == 12));
@@ -2214,7 +2214,7 @@ mod tests {
         r.save_slot(
             both,
             &g,
-            &mut crate::core::sound::Queue::default(),
+            &mut crate::sound::Queue::default(),
             LocalTime::default(),
         );
         assert_eq!((r.state, r.frame), (State::Save, 0));
@@ -2229,7 +2229,7 @@ mod tests {
         let mut bad = b"T8RP\x06\x00".to_vec();
         bad.resize(0x200, 0x55);
         host.files.insert("replay/th8_01.rpy".into(), bad);
-        let g = gamemgr::Game::default();
+        let g = gamemanager::Game::default();
         let mut r = ResultScreen::new(1);
         r.vms = vec![AnmVm::default(); VM_COUNT];
         r.text_vms = vec![AnmVm::default(); 28];
@@ -2240,7 +2240,7 @@ mod tests {
         // Result_Calc order: state, then frame += 1.
         r.set_state(State::Save);
         r.frame = 12;
-        r.save_ask(confirm, &g, &mut crate::core::sound::Queue::default(), &mut host);
+        r.save_ask(confirm, &g, &mut crate::sound::Queue::default(), &mut host);
         assert_eq!(r.state, State::SaveSlot);
         assert_eq!(r.slots.len(), 15);
         assert!(r.slots.iter().all(|e| !e.0));
@@ -2249,7 +2249,7 @@ mod tests {
             r.save_slot(
                 Input::default(),
                 &g,
-                &mut crate::core::sound::Queue::default(),
+                &mut crate::sound::Queue::default(),
                 LocalTime::default(),
             );
             r.frame += 1;
@@ -2257,7 +2257,7 @@ mod tests {
         r.save_slot(
             confirm,
             &g,
-            &mut crate::core::sound::Queue::default(),
+            &mut crate::sound::Queue::default(),
             LocalTime::default(),
         );
         assert_eq!((r.state, r.slot), (State::SaveName, 0));

@@ -4,7 +4,7 @@ use crate::tools::drawlog::{Frame, Kind, Report, Vtx};
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
-use crate::core::drawlist::{Blend, Recorder, Rect, TexId, Vertex};
+use crate::out::drawlist::{Blend, Recorder, Rect, TexId, Vertex};
 use crate::render::gfx::Gfx;
 
 pub struct Renderer {
@@ -158,7 +158,7 @@ impl Renderer {
                             let (u0, v0) = (n[0] / iw, n[1] / ih);
                             let (u1, v1) = ((n[0] + n[2]) / iw, (n[1] + n[3]) / ih);
                             let (x0, y0, x1, y1) = (n[4], n[5], n[4] + n[2], n[5] + n[3]);
-                            self.rec.set_viewport(crate::core::drawlist::FULLSCREEN);
+                            self.rec.set_viewport(crate::out::drawlist::FULLSCREEN);
                             let q = [
                                 (x0, y0, u0, v0),
                                 (x1, y0, u1, v0),
@@ -381,7 +381,7 @@ where
 // Tools-bound: needs a GPU adapter (headless `Gfx` readback).
 #[cfg(test)]
 mod tests {
-    use crate::core::input::{BOMB, DOWN, SHOT, UP};
+    use crate::unsorted::{BOMB, DOWN, SHOT, UP};
     use crate::core::types::SceneId;
 
     // `TH08_RESULT_SHOTS=k1,k2,…`: /tmp/th08_result_<tag>_<k>.png at those result frames of result.rs
@@ -398,7 +398,7 @@ mod tests {
         };
         let gfx = pollster::block_on(crate::render::gfx::Gfx::headless()).expect("no GPU adapter");
         let src = crate::sources::native(dir);
-        let mut ctx = pollster::block_on(crate::core::game::Ctx::load_with(
+        let mut ctx = pollster::block_on(crate::app::Ctx::load_with(
             src.clone(),
             crate::settings::get().tool_io(gfx, &src),
             crate::settings::get().core(),
@@ -412,7 +412,7 @@ mod tests {
             .storage
             .set_save_dir(Some(save.clone()));
         ctx.w.game.persist = true;
-        let shot = |ctx: &mut crate::core::game::Ctx, on: bool, k: u32, tag: &str| {
+        let shot = |ctx: &mut crate::app::Ctx, on: bool, k: u32, tag: &str| {
             if on && want.contains(&k) {
                 let g = ctx
                     .renderer
@@ -423,7 +423,7 @@ mod tests {
             }
             ctx.present();
         };
-        crate::core::supervisor::setup_new_game(&mut ctx.w.game, &ctx.core, 0);
+        crate::unsorted445453::setup_new_game(&mut ctx.w.game, &ctx.core, 0);
         let keys: [(u32, u16); 7] = [
             (20, DOWN),
             (28, SHOT),

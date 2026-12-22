@@ -1,11 +1,12 @@
 //! Effect manager and screen-effect emit: lists A / C / D / E, list B background draws, rings, overlays (13 §2–§3).
 
-use crate::core::anmmgr::AnmManager;
-use crate::core::anmvm::{self, AnmVm};
-use crate::core::drawlist::{FULLSCREEN, PLAYFIELD, Recorder, Vertex};
-use crate::core::effect::{BgDraw, Effect, Effects, ScreenEffect, ftol_u8, is_ring};
+use crate::spritedraw::AnmManager;
+use crate::spriteengine::{self, AnmVm};
+use crate::out::drawlist::{FULLSCREEN, PLAYFIELD, Recorder, Vertex};
+use crate::effect::{BgDraw, Effect, Effects, ftol_u8, is_ring};
+use crate::screeneffect::ScreenEffect;
 use crate::core::fmath::{cos_f, sin_cos_f, sin_f};
-use crate::core::game::View;
+use crate::app::View;
 use crate::core::types::{D3dColor, EffectIdx};
 use std::f32::consts::PI;
 
@@ -59,7 +60,7 @@ fn billboard_c(fx: &Effects, anm: &AnmManager, rec: &mut Recorder, i: EffectIdx)
     let e = &fx[i];
     let mut vm = e.vm.clone();
     vm.pos = e.pos;
-    vm.flags &= !anmvm::F_STAGE_CAM;
+    vm.flags &= !spriteengine::F_STAGE_CAM;
     crate::core::emit::anm::emit_mode_z(anm, rec, &vm, 4, 0.0);
 }
 
@@ -119,15 +120,15 @@ pub fn ring_at(fx: &Effects, anm: &AnmManager, rec: &mut Recorder, idx: usize) {
 // Ring renderer 0x427450: strip of 2(n+1) vertices, v along the ring, u across the band, WRAP sampling.
 fn draw_ring(anm: &AnmManager, rec: &mut Recorder, e: &Effect) {
     let vm = &e.vm;
-    if vm.flags & (anmvm::F_VISIBLE | anmvm::F_ENABLED) != (anmvm::F_VISIBLE | anmvm::F_ENABLED)
-        || vm.color[anmvm::A] == 0
+    if vm.flags & (spriteengine::F_VISIBLE | spriteengine::F_ENABLED) != (spriteengine::F_VISIBLE | spriteengine::F_ENABLED)
+        || vm.color[spriteengine::A] == 0
         || !vm.has_sprite
     {
         return;
     }
     let Some(&spr) = anm.sprite(
-        anmvm::table_index(i32::from(vm.anm_slot)),
-        anmvm::table_index(i32::from(vm.sprite_index)),
+        spriteengine::table_index(i32::from(vm.anm_slot)),
+        spriteengine::table_index(i32::from(vm.sprite_index)),
     ) else {
         return;
     };
@@ -139,7 +140,7 @@ fn draw_ring(anm: &AnmManager, rec: &mut Recorder, e: &Effect) {
     let (cx, cy) = (e.centre[0] + 32.0 + 0.5, e.centre[1] + 16.0 + 0.5);
     // Raw VM colour: `Anm_RingSetUV` 0x464B00 skips the global ANM tint.
     let c = vm.color;
-    let rgba = [c[anmvm::R], c[anmvm::G], c[anmvm::B], c[anmvm::A]];
+    let rgba = [c[spriteengine::R], c[spriteengine::G], c[spriteengine::B], c[spriteengine::A]];
     let wrap = |a: f32| if a >= PI { a - 2.0 * PI } else { a };
     let point = |k: i32, outer: bool| -> [f32; 2] {
         let th = wrap(r.start + k as f32 * step);
@@ -182,7 +183,7 @@ fn draw_ring(anm: &AnmManager, rec: &mut Recorder, e: &Effect) {
         let z = if r.amp == 0.0 { e.centre[2] } else { 0.0 };
         let v = std::array::from_fn(|i| Vertex::screen(p[i][0], p[i][1], z, uv[i], rgba));
         // z-write on unless VM flag bit 13 (`AnmManager_SetRenderState2D`).
-        rec.strip(spr.tex, blend, vm.flags & anmvm::F_ZWRITE_OFF == 0, v);
+        rec.strip(spr.tex, blend, vm.flags & spriteengine::F_ZWRITE_OFF == 0, v);
     }
 }
 

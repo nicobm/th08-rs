@@ -707,7 +707,7 @@ pub(crate) mod tests {
     // The shipped files: format 0, one track, division 480; every song reaches its loop end repeatedly.
     #[test]
     fn shipped_files() {
-        let Some(a) = crate::audio::audio::test_archive() else {
+        let Some(a) = crate::dsutil::test_archive() else {
             return;
         };
         let names: Vec<_> = a
@@ -743,7 +743,7 @@ pub(crate) mod tests {
 
     #[test]
     fn th08_01_loop_period() {
-        let Some(a) = crate::audio::audio::test_archive() else {
+        let Some(a) = crate::dsutil::test_archive() else {
             return;
         };
         let song = parse(&a.read("th08_01.mid").unwrap()).unwrap();
@@ -817,7 +817,7 @@ pub(crate) mod tests {
     // Spec scan example: th08_01 CC 2 at tick 3840, CC 4 at 77762, end of track 81610; every played channel sets CC 7.
     #[test]
     fn shipped_scan() {
-        let Some(a) = crate::audio::audio::test_archive() else {
+        let Some(a) = crate::dsutil::test_archive() else {
             return;
         };
         let song = parse(&a.read("th08_01.mid").unwrap()).unwrap();
@@ -909,7 +909,7 @@ pub(crate) mod tests {
     // only its held notes, scaled down by the CC 7 resend.
     #[test]
     fn player_renders_to_buffer() {
-        let Some(a) = crate::audio::audio::test_archive() else {
+        let Some(a) = crate::dsutil::test_archive() else {
             return;
         };
         let font = Arc::new(rustysynth::SoundFont::new(&mut &tiny_sf2()[..]).unwrap());

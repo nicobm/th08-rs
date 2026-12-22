@@ -1,6 +1,6 @@
 //! ECL variables: ids 10000–10100, getters 0x41F420 / 0x420120 and references 0x41FE10 / 0x420950 (07 §6).
 
-use crate::core::enemy::{
+use crate::enemy::{
     Context, Enemy, EnemyManager, MAX_ENEMIES, V_ARGF, V_ARGI, V_FLT0, V_FLT1, V_INT0, V_INT1,
 };
 use crate::core::types::angle_from;
@@ -90,7 +90,7 @@ impl FltVar {
 // Variable getters evaluated on any enemy/context (also used for boss queries, ops 86/87).
 pub(crate) fn var_f(
     m: &mut EnemyManager,
-    rng: &mut crate::core::rng::Rng,
+    rng: &mut crate::rng::Rng,
     e: &Enemy,
     c: &Context,
     lit: f32,
@@ -133,9 +133,9 @@ pub(crate) fn var_f(
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn var_i(
     m: &mut EnemyManager,
-    pl: &crate::core::player::Player,
-    bm: Option<&crate::core::bullet::BulletManager>,
-    rng: &mut crate::core::rng::Rng,
+    pl: &crate::player::Player,
+    bm: Option<&crate::bullet::BulletManager>,
+    rng: &mut crate::rng::Rng,
     e: &Enemy,
     c: &Context,
     id: i32,
@@ -155,7 +155,7 @@ pub(crate) fn var_i(
             let orbs = bm
                 .expect("bullet manager")
                 .items
-                .count(crate::core::item::TIME_ORB);
+                .count(crate::item::TIME_ORB);
             let st = &pl.stats;
             if st.time + pending + orbs >= st.time_threshold {
                 2

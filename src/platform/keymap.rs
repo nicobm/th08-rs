@@ -1,7 +1,7 @@
 //! Fixed keyboard mapping over the original Input_Poll DIK table (11 §7, 0x43D970): WASD + JKLI plus the classic
 //! arrow / Z / X / Shift / Ctrl bindings, matching th06-rs and th07-rs.
 
-use crate::core::input::*;
+use crate::unsorted::*;
 use winit::keyboard::KeyCode;
 
 pub fn table() -> &'static [(KeyCode, u16)] {

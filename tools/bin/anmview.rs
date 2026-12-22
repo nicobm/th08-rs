@@ -24,7 +24,7 @@ fn main() -> anyhow::Result<()> {
                 println!(
                     "script {scr} (id {})\n{}",
                     s.id,
-                    th08::core::anmvm::disasm(&s.data)
+                    th08::spriteengine::disasm(&s.data)
                 );
                 scr += 1;
             }

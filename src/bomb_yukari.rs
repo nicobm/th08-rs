@@ -7,7 +7,7 @@
 //! Cirno-Labs/th08 `src/bomb_yukari.cpp` unit: Yukari bombs.
 
 use crate::bomb::*;
-use crate::core::player::Player;
+use crate::player::Player;
 
 impl Player {
     // 14 §2.13 / §2.14 Yukari 0x410C40 / 0x410FE0: boundary rings (effects 0x24 / 0x25) and expanding circles.

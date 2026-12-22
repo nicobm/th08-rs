@@ -1,8 +1,8 @@
 //! ECL bullet ops: bullet blocks, auto-fire, descriptor edits, cancels (07 §7 ops 96–113, 152, 161, 162; §9.1–§9.3).
 
 use crate::enemyscript::{Exec, add3, at_mut};
-use crate::core::bullet::{BulletDesc, ExCmd};
-use crate::core::enemy::{A_MIRROR, A_STORE_FIRE, A_YOUKAI, Thread};
+use crate::bullet::{BulletDesc, ExCmd};
+use crate::enemy::{A_MIRROR, A_STORE_FIRE, A_YOUKAI, Thread};
 use crate::enemyscript::{BulletBlock, BulletOp, Ins};
 
 // Bullet block flag mode filters: fired only by a youkai- / human-mode enemy (flag A bit 11).

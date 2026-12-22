@@ -1,9 +1,9 @@
 //! Stage draw emit: replays the DrawLow / DrawHigh items recorded by the stage draw step (06 §10, 07 §12.1).
 
-use crate::core::anmvm;
-use crate::core::drawlist::{PLAYFIELD, Recorder, Vertex};
-use crate::core::game::View;
-use crate::core::stage::{Item, Stage};
+use crate::spriteengine;
+use crate::out::drawlist::{PLAYFIELD, Recorder, Vertex};
+use crate::app::View;
+use crate::stage::{Item, Stage};
 use crate::stage::Vec3;
 
 pub fn node(ctx: &View, rec: &mut Recorder, tag: u8) {
@@ -30,7 +30,7 @@ fn stage(st: &Stage, ctx: &View, rec: &mut Recorder, tag: u8) {
             Item::Ribbon { vm, tex, v } => {
                 let blend = crate::core::emit::anm::blend_for(rec, vm);
                 rec.anm.bound_tex = Some(*tex);
-                rec.strip(*tex, blend, vm.flags & anmvm::F_ZWRITE_OFF == 0, *v);
+                rec.strip(*tex, blend, vm.flags & spriteengine::F_ZWRITE_OFF == 0, *v);
             }
             Item::Ring(i) => crate::core::emit::effect::ring_at(&ctx.w.effects, anm, rec, *i),
             Item::Background(d) => crate::core::emit::effect::background(&ctx.w.effects, anm, rec, d),
@@ -62,6 +62,6 @@ fn mask_frame(rec: &mut Recorder, a: f32, b: f32, c: Vec3) {
         .map(|((sx, sy), r)| {
             Vertex::screen(cx + sx * r, cy + sy * r, 0.8, [0.0, 0.0], [0, 0, 0, 255])
         });
-        rec.strip(white, crate::core::drawlist::Blend::Alpha, true, v);
+        rec.strip(white, crate::out::drawlist::Blend::Alpha, true, v);
     }
 }

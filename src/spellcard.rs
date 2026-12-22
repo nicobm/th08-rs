@@ -6,14 +6,14 @@
 
 //! Spell manager g_Gui (12 §5.8), calc and draw step: spell-name plates, cut-ins, streak strips, the bonus line.
 
-use crate::core::anmmgr::{AnmManager, Tint};
-use crate::core::anmvm::{self, AnmVm, table_index};
-use crate::core::builtin::Builtin;
-use crate::core::drawlist::TextCmd;
-use crate::core::enemy::EnemyManager;
-use crate::core::game::Ctx;
-use crate::core::task::{self, Chain, Ret, Task};
-use crate::core::text::Text;
+use crate::spritedraw::{AnmManager, Tint};
+use crate::spriteengine::{self, AnmVm, table_index};
+use crate::out::builtin::Builtin;
+use crate::out::drawlist::TextCmd;
+use crate::enemy::EnemyManager;
+use crate::app::Ctx;
+use crate::chain::task::{self, Chain, Ret, Task};
+use crate::textsurface::Text;
 use crate::core::types::lo8;
 use anyhow::Result;
 
@@ -24,8 +24,8 @@ pub const DRAW_PRIO: u16 = 15;
 pub const CDBG_SLOT: usize = 15;
 const FACE_SLOT: usize = 16;
 const SPELL_FACE_SLOT: usize = 18;
-const TEXT_SLOT: usize = crate::core::msg::TEXT_SLOT;
-const ASCII_SLOT: usize = crate::core::ascii::ANM_SLOT;
+const TEXT_SLOT: usize = crate::gui::msg::TEXT_SLOT;
+const ASCII_SLOT: usize = crate::ascii::ANM_SLOT;
 // VM run order of Spell_Calc; VM 12 (digit stamp) is never run.
 const CALC_ORDER: [usize; 13] = [0, 2, 4, 6, 10, 1, 3, 5, 7, 8, 9, 11, 13];
 // Bonus line (draw step 4): first stamp at VM 13 pos + (−40, +1), 7 px per digit, digit sprites 0x88 + d.
@@ -99,10 +99,10 @@ pub struct Gui {
 }
 
 impl Gui {
-    pub fn register(ctx: &mut Ctx) -> Result<crate::core::chain::Node> {
+    pub fn register(ctx: &mut Ctx) -> Result<crate::chain::Node> {
         ctx.w.gui_queue.clear();
         ctx.w.gui = Some(Box::new(Gui::new(ctx.w.game.shot)));
-        let t = crate::core::chain::Node::Gui;
+        let t = crate::chain::Node::Gui;
         task::add(ctx, Chain::Calc, CALC_PRIO, 0, t)?;
         task::add(ctx, Chain::Draw, DRAW_PRIO, 0, t)?;
         Ok(t)
@@ -137,7 +137,7 @@ impl Gui {
         t.extend(self.vms.iter().map(|v| {
             u64::from(v.script_index.cast_unsigned()) << 32
                 | u64::from(v.pending_interrupt) << 8
-                | u64::from(v.color[anmvm::A])
+                | u64::from(v.color[spriteengine::A])
         }));
         t
     }
@@ -150,10 +150,10 @@ impl Gui {
         let anm = &mut ctx.w.anm;
         for vm in &mut self.vms[..8] {
             *vm = AnmVm::default();
-            vm.flags &= !anmvm::F_VISIBLE;
+            vm.flags &= !spriteengine::F_VISIBLE;
         }
         anm.set_script(&mut ctx.w.rng, &mut self.vms[6], TEXT_SLOT, 4);
-        self.vms[6].flags &= !anmvm::F_VISIBLE;
+        self.vms[6].flags &= !spriteengine::F_VISIBLE;
         for (k, s) in [(10, 1), (11, 0), (12, 4), (13, 2)] {
             anm.set_script(&mut ctx.w.rng, &mut self.vms[k], ASCII_SLOT, s);
         }
@@ -161,7 +161,7 @@ impl Gui {
     }
 
     // CATK updates (15 §2.5): attempts in Spell_Start, captures in Spell_End; never in replay playback.
-    fn record(g: &mut crate::core::gamemgr::Game, r: &Req) {
+    fn record(g: &mut crate::gamemanager::Game, r: &Req) {
         if g.replay() {
             return;
         }
@@ -196,12 +196,12 @@ impl Gui {
     pub(crate) fn handle(
         &mut self,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         r: Req,
-        sound: &mut crate::core::sound::Queue,
-        panel: &mut crate::core::hud::Panel,
+        sound: &mut crate::sound::Queue,
+        panel: &mut crate::gui::Panel,
         // The HUD's dialogue: Msg_Start(0) may have swapped the portrait file pointers (10 §4).
-        msg: Option<&crate::core::msg::Dialogue>,
+        msg: Option<&crate::gui::msg::Dialogue>,
     ) {
         let v = &mut self.vms;
         match r {

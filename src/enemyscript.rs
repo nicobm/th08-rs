@@ -8,10 +8,10 @@
 
 mod vars;
 
-use crate::core::anmmgr::AnmManager;
-use crate::core::anmvm;
-use crate::core::enemy::{A_NO_PUSH, Enemy, EnemyManager, Thread, V_ARGI};
-use crate::core::game::Sys;
+use crate::spritedraw::AnmManager;
+use crate::spriteengine;
+use crate::enemy::{A_NO_PUSH, Enemy, EnemyManager, Thread, V_ARGI};
+use crate::app::Sys;
 
 use vars::{FltVar, IntVar, read_f, read_i};
 pub(crate) use vars::{var_f, var_i};
@@ -378,7 +378,7 @@ impl Exec<'_> {
 
 // `ease` table of 05 (shared with ANM interpolation), mode from the script.
 pub(crate) fn ease(mode: i32, t: f32) -> f32 {
-    anmvm::ease(lo8(mode), t)
+    spriteengine::ease(lo8(mode), t)
 }
 
 // ECL file format: header, subs, timelines, instruction signatures (07 §2, §7).
@@ -2024,10 +2024,10 @@ mod tests {
     use crate::enemyscriptpattern::ops_spell::FIXED_BONUS_CAP;
     use crate::enemyscriptpattern::ops_var::hermite;
     use super::*;
-    use crate::core::bullet::Warp;
-    use crate::core::enemy::*;
+    use crate::bullet::Warp;
+    use crate::enemy::*;
     use crate::core::fmath;
-    use crate::core::gamemgr::{F_LAST_CAPTURED, F_LAST_SPELL, F_SPELL_PRACTICE};
+    use crate::gamemanager::{F_LAST_CAPTURED, F_LAST_SPELL, F_SPELL_PRACTICE};
     use crate::core::types::EnemyIdx;
     use std::f32::consts::PI;
 
@@ -2083,18 +2083,18 @@ mod tests {
             timelines: Vec::new(),
         };
         let anm = AnmManager::default();
-        let mut player = crate::core::player::Player::default();
+        let mut player = crate::player::Player::default();
         (anm, EnemyManager::new(ecl, &mut player, 1))
     }
 
     // Test systems with the player of `manager`'s enemy manager.
-    fn ts() -> crate::core::game::TestSys {
-        crate::core::game::TestSys::with_player(1)
+    fn ts() -> crate::app::TestSys {
+        crate::app::TestSys::with_player(1)
     }
 
     // A fresh player and bullet manager for each `manager` built inside a loop.
-    fn fresh_player(sys: &mut crate::core::game::Sys) {
-        let ts = crate::core::game::TestSys::with_player(1);
+    fn fresh_player(sys: &mut crate::app::Sys) {
+        let ts = crate::app::TestSys::with_player(1);
         *crate::pl!(sys) = *ts.player.unwrap();
         *crate::bm!(sys) = *ts.bullets.unwrap();
     }
@@ -2177,12 +2177,12 @@ mod tests {
     fn var_10099_spell_state() {
         let (_, mut m) = manager(&[&[]]);
         spawn(&mut m, 0, 0, -1, 0);
-        let mut rng = crate::core::rng::Rng::default();
+        let mut rng = crate::rng::Rng::default();
         let mut read = |m: &mut EnemyManager| {
             let e = m.enemies[0].clone();
             var_i(
                 m,
-                &crate::core::player::Player::default(),
+                &crate::player::Player::default(),
                 None,
                 &mut rng,
                 &e,
@@ -2525,9 +2525,9 @@ mod tests {
     // Native 7: Q's outer x0 is −31.1, so pos −31.0 / prev −31.5 is a zone change (1 vs 2).
     #[test]
     fn native7_prev_bound_quirk() {
-        let mut bm = crate::core::bullet::BulletManager::new(
+        let mut bm = crate::bullet::BulletManager::new(
             &mut AnmManager::default(),
-            &mut crate::core::rng::Rng::default(),
+            &mut crate::rng::Rng::default(),
         );
         let x = &mut bm.bullets[0];
         (x.state, x.pos, x.vel) = (1, [-31.0, 224.0, 0.0], [0.5, 0.0, 0.0]);
@@ -2622,7 +2622,7 @@ mod tests {
             ),
             (0, 2, 1)
         );
-        let t = anmvm::wrap_add(anmvm::wrap_add(0.0, 6.283_185_5 / 2.0), 0.1);
+        let t = spriteengine::wrap_add(spriteengine::wrap_add(0.0, 6.283_185_5 / 2.0), 0.1);
         assert!((m.enemies[3].orbit_angle - t * 0.02).abs() < 1e-6);
         // A changed count sets the flag 10005 when the old count was not 0.
         m.enemies[3].main.ctx.set_int(V_INT0 + 6, 3);
@@ -2715,14 +2715,14 @@ mod tests {
     fn int_read_10033_draws() {
         let (_, mut m) = manager(&[&[]]);
         spawn(&mut m, 0, 0, -1, 0);
-        let mut rng = crate::core::rng::Rng::default();
+        let mut rng = crate::rng::Rng::default();
         let mut r = rng.clone();
         r.get_random_u32();
         let e = m.enemies[0].clone();
         assert_eq!(
             var_i(
                 &mut m,
-                &crate::core::player::Player::default(),
+                &crate::player::Player::default(),
                 None,
                 &mut rng,
                 &e,
@@ -2811,7 +2811,7 @@ mod tests {
                 .sound
                 .drain()
                 .iter()
-                .any(|&(id, _)| id == crate::core::sound::OK_CLOCK);
+                .any(|&(id, _)| id == crate::sound::OK_CLOCK);
             assert_eq!(played, sfx, "clock {clock}");
             assert_eq!(m.g.hud_requests.contains(&181), sfx);
         }
@@ -2942,7 +2942,7 @@ mod tests {
     #[test]
     fn var_10100_remaining_timer() {
         let (_, mut m) = manager(&[&[]]);
-        let mut rng = crate::core::rng::Rng::default();
+        let mut rng = crate::rng::Rng::default();
         spawn(&mut m, 0, 0, -1, 0);
         assert_eq!(m.g.spell_remaining.cur, 0);
         m.g.spell_remaining.set(764);
@@ -2952,7 +2952,7 @@ mod tests {
         assert_eq!(
             var_i(
                 &mut m,
-                &crate::core::player::Player::default(),
+                &crate::player::Player::default(),
                 None,
                 &mut rng,
                 &e,
@@ -2968,7 +2968,7 @@ mod tests {
         assert_eq!(
             var_i(
                 &mut m,
-                &crate::core::player::Player::default(),
+                &crate::player::Player::default(),
                 None,
                 &mut rng,
                 &e,
@@ -3042,10 +3042,10 @@ mod tests {
         );
         assert_eq!(m.enemies[1].chain_next, Some(EnemyIdx(2)));
         assert_eq!(m.enemies[0].children, 1);
-        assert_ne!(c.fx_aura, crate::core::effect::NONE);
+        assert_ne!(c.fx_aura, crate::effect::NONE);
         sys.fx.get(c.fx_aura, |x| {
             assert_eq!(x.vm.pending_interrupt, 1);
-            assert_eq!(x.vm.flags & anmvm::F_COLOR2, 0);
+            assert_eq!(x.vm.flags & spriteengine::F_COLOR2, 0);
         });
     }
 
@@ -3104,14 +3104,14 @@ mod tests {
         m.g.player_mode = 1;
         ecl_run(&mut m, &mut anm, 1, sys);
         let fx = m.enemies[1].fx_aura;
-        assert_ne!(fx, crate::core::effect::NONE);
-        let spin = |m: &EnemyManager, fx: &mut crate::core::effect::Effects| {
+        assert_ne!(fx, crate::effect::NONE);
+        let spin = |m: &EnemyManager, fx: &mut crate::effect::Effects| {
             let mut r = (0, 0.0, 0);
             fx.get(m.enemies[1].fx_aura, |x| {
                 r = (
                     x.vm.pending_interrupt,
                     x.vm.angular_vel[2],
-                    x.vm.flags & anmvm::F_COLOR2,
+                    x.vm.flags & spriteengine::F_COLOR2,
                 );
             });
             r
@@ -3120,7 +3120,7 @@ mod tests {
         assert_eq!((int, c2), (2, 0));
         assert!(w.is_sign_negative());
         ecl_run(&mut m, &mut anm, 1, sys);
-        assert_eq!(spin(&m, sys.fx).2, anmvm::F_COLOR2);
+        assert_eq!(spin(&m, sys.fx).2, spriteengine::F_COLOR2);
         ecl_run(&mut m, &mut anm, 1, sys);
         assert_eq!(spin(&m, sys.fx).2, 0);
     }
@@ -3131,7 +3131,7 @@ mod tests {
         let mut ts = ts();
         let sys = &mut ts.sys();
         let (mut anm, mut m) = manager(&[&[]]);
-        let at = crate::core::enemy::Spawn {
+        let at = crate::enemy::Spawn {
             sub: 0,
             pos: [100.0, 50.0, 0.0],
             life: 10,
@@ -3318,7 +3318,7 @@ mod tests {
         assert_eq!(run(150.0 + 165.0, (11, 12)), (0, 0));
     }
 
-    fn spell_bg_stage(ts: &mut crate::core::game::TestSys) {
+    fn spell_bg_stage(ts: &mut crate::app::TestSys) {
         let std = crate::stage::Std {
             quad_count: 0,
             bgm: Default::default(),
@@ -3326,12 +3326,12 @@ mod tests {
             instances: Vec::new(),
             script: Vec::new(),
         };
-        let mut st = crate::core::stage::Stage::new(0, std);
-        *st.spell_vms_mut() = vec![crate::core::anmvm::AnmVm::default(); 2];
+        let mut st = crate::stage::Stage::new(0, std);
+        *st.spell_vms_mut() = vec![crate::spriteengine::AnmVm::default(); 2];
         ts.stage = Some(Box::new(st));
     }
 
-    fn spell_bg_interrupts(sys: &mut crate::core::game::Sys) -> Vec<u16> {
+    fn spell_bg_interrupts(sys: &mut crate::app::Sys) -> Vec<u16> {
         let st = sys.stage.as_deref_mut().unwrap();
         st.spell_vms_mut()
             .iter()
@@ -3432,7 +3432,7 @@ mod tests {
             scripts: Vec::new(),
             has_texture: false,
         };
-        anm.insert(0, "t", vec![chunk], |_| crate::core::drawlist::TexId(0));
+        anm.insert(0, "t", vec![chunk], |_| crate::out::drawlist::TexId(0));
     }
 
     // 07 §12 natives 28 / 29: 28 sets speed 1/arg first, interrupt 2, live velocities × the new speed, +0x218 :=
@@ -3457,7 +3457,7 @@ mod tests {
         assert_eq!(anm.speed, 0.25);
         assert_eq!(spell_bg_interrupts(sys), [2, 2]);
         let b = crate::bm!(sys);
-        let got = |b: &crate::core::bullet::BulletManager, k: usize| {
+        let got = |b: &crate::bullet::BulletManager, k: usize| {
             let x = &b.bullets[k];
             (x.vel, x.vms[0].sprite_index, x.saved_sprite)
         };

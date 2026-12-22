@@ -4,22 +4,22 @@
     clippy::disallowed_macros
 )]
 
-//! Player 0x17D5EF8, stats block, draw step (09 §1–§3, §6, §9; 11 §5); shots in pshot.rs, bombs in bomb.rs.
-use crate::core::anmmgr::AnmManager;
-use crate::core::anmvm::{self, AnmVm, Timer};
-use crate::core::effect::Effects;
-use crate::core::game::{Ctx, Sys};
-use crate::core::gamemgr::{self, F_LAST_CAPTURED, F_LAST_SPELL, F_SPELL_PRACTICE};
-use crate::core::input;
-use crate::core::item::ItemManager;
-use crate::core::rng::Rng;
-use crate::core::task::{self, Chain, Ret, Task};
+//! Player 0x17D5EF8, stats block, draw step (09 §1–§3, §6, §9; 11 §5); shots in playershot.rs, bombs in bomb.rs.
+use crate::spritedraw::AnmManager;
+use crate::spriteengine::{self, AnmVm, Timer};
+use crate::effect::Effects;
+use crate::app::{Ctx, Sys};
+use crate::gamemanager::{self, F_LAST_CAPTURED, F_LAST_SPELL, F_SPELL_PRACTICE};
+use crate::unsorted;
+use crate::item::ItemManager;
+use crate::rng::Rng;
+use crate::chain::task::{self, Chain, Ret, Task};
 use crate::core::types::{Angle, SceneId, ShotType, lo8};
 use anyhow::Result;
 
-pub use crate::core::bomb::{Area, Bomb};
-pub use crate::core::pshot::{Opt, PBullet};
-pub use crate::playershot::Sht;
+use crate::bomb::{Area, Bomb};
+use crate::playershot::{Opt, PBullet};
+use crate::playershot::Sht;
 
 // Player_Calc 0x44C390.
 pub const CALC_PRIO: u16 = 9;
@@ -249,7 +249,7 @@ impl Stats {
     }
 
     // Rank deltas go straight through the GM sub-counter (11 §3.2); `rank_delta` only sums them per frame.
-    pub fn rank(&mut self, r: &mut crate::core::gamemgr::Rank, d: i32) {
+    pub fn rank(&mut self, r: &mut crate::gamemanager::Rank, d: i32) {
         self.rank_delta += d;
         r.add(d);
     }
@@ -305,12 +305,12 @@ impl Stats {
             self.add_lives(1.0, sys.rng);
             sys.panel.mark_lives(2);
             self.rank(sys.rank, 200);
-            sys.sound.play(crate::core::sound::EXTEND);
+            sys.sound.play(crate::sound::EXTEND);
         } else if self.bombs < 8.0 {
             self.add_bombs(1.0, sys.rng);
             sys.panel.mark_bombs(2);
             self.rank(sys.rank, 200);
-            sys.sound.play(crate::core::sound::EXTEND);
+            sys.sound.play(crate::sound::EXTEND);
         }
     }
 
@@ -411,7 +411,7 @@ pub struct Player {
     // +0xBE838 128 × 0x484 (09 §4.1).
     pub bullets: Vec<PBullet>,
     // +0xE2A38 3 slots (14 §6).
-    pub laser_slots: [crate::core::pshot::LaserSlot; crate::core::pshot::LASER_SLOTS],
+    pub laser_slots: [crate::playershot::LaserSlot; crate::playershot::LASER_SLOTS],
     // +0xE2A68 deathbomb counter / bomb-allowed counter.
     pub deathbomb: i32,
     // +0xE2A6C := 16 by Spell_End (07 §11.1); decremented atop Player_UpdateBomb; a normal bomb start needs 0.
@@ -479,7 +479,7 @@ pub struct Player {
     pub debug_bomb: Option<usize>,
     // Port-only draw-phase scratch: global tint (05 §12.1) the flying bullets of draw 9 were drawn under, when the
     // bomb draw later in the same node turned it off (14 §1.3, §5); None = the emit-time tint is the right one.
-    pub bullet_tint: Option<crate::core::anmmgr::Tint>,
+    pub bullet_tint: Option<crate::spritedraw::Tint>,
 }
 
 impl Default for Player {
@@ -502,9 +502,9 @@ impl Default for Player {
             bomb: Bomb::default(),
             bombing: false,
             bomb_active: false,
-            damage_areas: vec![Area::default(); crate::core::bomb::AREAS],
-            cancel_areas: vec![Area::default(); crate::core::bomb::AREAS],
-            bullets: vec![PBullet::default(); crate::core::pshot::MAX_BULLETS],
+            damage_areas: vec![Area::default(); crate::bomb::AREAS],
+            cancel_areas: vec![Area::default(); crate::bomb::AREAS],
+            bullets: vec![PBullet::default(); crate::playershot::MAX_BULLETS],
             laser_slots: Default::default(),
             deathbomb: 0,
             bomb_cooldown: 0,
@@ -604,7 +604,7 @@ impl Player {
     pub fn load(
         &mut self,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         human: Sht,
         youkai: Sht,
         shot: u8,
@@ -632,7 +632,7 @@ impl Player {
     }
 
     // Player_Load + the player's three nodes; the player itself is `ctx.w.player`, created by GameManager_Register.
-    pub fn register(ctx: &mut Ctx, shot: u8) -> Result<crate::core::chain::Node> {
+    pub fn register(ctx: &mut Ctx, shot: u8) -> Result<crate::chain::Node> {
         let (anm, a, s) = crate::playershot::files(shot);
         let human = crate::playershot::parse(&ctx.archive.read(&a)?)?;
         let youkai = crate::playershot::parse(&ctx.archive.read(&s)?)?;
@@ -646,7 +646,7 @@ impl Player {
             shot,
             ctx.w.game.flags,
         );
-        let t = crate::core::chain::Node::Player;
+        let t = crate::chain::Node::Player;
         task::add(ctx, Chain::Calc, CALC_PRIO, 0, t)?;
         task::add(ctx, Chain::Draw, DRAW_PRIO, 0, t)?;
         task::add(ctx, Chain::Draw, DRAW_PRIO_HIGH, 1, t)?;
@@ -751,7 +751,7 @@ impl Player {
         // Freeze byte 0x160F534 := 0.
         *sys.timer_pause = 0;
         Stats::checksum(sys.rng);
-        sys.sound.play_at(crate::core::sound::PLDEAD, self.pos[0]);
+        sys.sound.play_at(crate::sound::PLDEAD, self.pos[0]);
         sys.fx.spawn(anm, sys.rng, 6, self.pos, 16, 0xFFFF_FFFF);
         self.state = 2;
         self.state_timer.set(0);
@@ -787,10 +787,10 @@ impl Player {
         // Silhouette and ring 59 (fixed slot 11) only with a bomb in stock (the "else" branch): colour2 :=
         // white with the VM colour's alpha, drawn via VM flag bit 17 (05 §2.1).
         if st.bombs >= 1.0 {
-            let a = self.vm.color[anmvm::A];
+            let a = self.vm.color[spriteengine::A];
             self.vm.color2 = [0xFF, 0xFF, 0xFF, a];
-            self.vm.flags |= anmvm::F_COLOR2;
-            crate::core::effect::death_ring(sys.fx, anm, sys.rng, self.pos, n);
+            self.vm.flags |= spriteengine::F_COLOR2;
+            crate::effect::death_ring(sys.fx, anm, sys.rng, self.pos, n);
             // GameFlags bit 10 only in the bombs ≥ 1 branch: a 0-bomb "Miss" during a card freezes nothing.
             if self.env.spell {
                 self.set_freeze_bullets(sys.flags, true);
@@ -802,12 +802,12 @@ impl Player {
 
     // GameFlags bit 10, the spell-card death freeze (11 §2.1).
     pub fn freeze_bullets(&self, flags: u32) -> bool {
-        flags & gamemgr::F_DEATH != 0
+        flags & gamemanager::F_DEATH != 0
     }
 
     pub fn set_freeze_bullets(&mut self, flags: &mut u32, on: bool) {
-        let f = *flags & !gamemgr::F_DEATH;
-        *flags = if on { f | gamemgr::F_DEATH } else { f };
+        let f = *flags & !gamemanager::F_DEATH;
+        *flags = if on { f | gamemanager::F_DEATH } else { f };
     }
 
     // GameFlags bits 7–8: a boss last spell runs or was captured (the dissolve-spell mode, 11 §2.1).
@@ -826,7 +826,7 @@ impl Player {
         sys: &mut Sys,
     ) -> u8 {
         self.grazes += 1;
-        sys.sound.play_at(crate::core::sound::GRAZE, p[0]);
+        sys.sound.play_at(crate::sound::GRAZE, p[0]);
         sys.fx.spawn(
             anm,
             sys.rng,
@@ -956,7 +956,7 @@ impl Player {
     }
 
     // Restarts the sprite VM keeping its position (the player sprite is placed at draw time).
-    pub(crate) fn set_script(&mut self, anm: &mut AnmManager, rng: &mut crate::core::rng::Rng, s: usize) {
+    pub(crate) fn set_script(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng, s: usize) {
         let pos = self.vm.pos;
         anm.set_script(rng, &mut self.vm, ANM_SLOT, s);
         self.vm.pos = pos;
@@ -984,14 +984,14 @@ impl Player {
     }
 
     // Player_Move.
-    fn move_player(&mut self, anm: &mut AnmManager, inp: &input::Input, sys: &mut Sys) {
+    fn move_player(&mut self, anm: &mut AnmManager, inp: &unsorted::Input, sys: &mut Sys) {
         let gs = anm.speed;
         let bits = inp.held;
         let (u, d, l, r) = (
-            bits & input::UP != 0,
-            bits & input::DOWN != 0,
-            bits & input::LEFT != 0,
-            bits & input::RIGHT != 0,
+            bits & unsorted::UP != 0,
+            bits & unsorted::DOWN != 0,
+            bits & unsorted::LEFT != 0,
+            bits & unsorted::RIGHT != 0,
         );
         // Direction code +0xE2A98 in the original's priority order.
         self.direction = match (u, d, l, r) {
@@ -1008,7 +1008,7 @@ impl Player {
         let f = if self.bombing {
             (self.bomb.index & 1) as u8
         } else {
-            u8::from(bits & input::FOCUS != 0)
+            u8::from(bits & unsorted::FOCUS != 0)
         };
         if f == self.focus {
             self.focus_age += 1;
@@ -1037,12 +1037,12 @@ impl Player {
                     sys.rng,
                     22,
                     self.pos,
-                    crate::core::effect::FIX_AURA,
+                    crate::effect::FIX_AURA,
                     0xFFFF_FFFF,
                 );
             } else {
                 sys.fx
-                    .get(crate::core::effect::FIXED_BASE + crate::core::effect::FIX_AURA, |e| {
+                    .get(crate::effect::FIXED_BASE + crate::effect::FIX_AURA, |e| {
                         e.vm.pending_interrupt = 1;
                     });
             }
@@ -1096,8 +1096,8 @@ impl Player {
         self.pos[0] = crate::core::fmath::fclamp(self.pos[0] + vx * gs, CLAMP[0], CLAMP[2]);
         self.pos[1] = crate::core::fmath::fclamp(self.pos[1] + vy * gs, CLAMP[1], CLAMP[3]);
         self.update_boxes();
-        self.update_options(anm, inp.down(input::SHOT), sys);
-        if inp.down(input::SHOT) && self.shot_timer.cur < 0 && !self.env.dialogue {
+        self.update_options(anm, inp.down(unsorted::SHOT), sys);
+        if inp.down(unsorted::SHOT) && self.shot_timer.cur < 0 && !self.env.dialogue {
             self.shot_timer.set(0);
         }
         self.gauge_drift(gs, anm.slowdown_restore);
@@ -1175,7 +1175,7 @@ impl Player {
         let tf = f64::from(self.state_timer.getf());
         let q = (tf / 30.0) as f32;
         self.vm.scale = [1.0 - q, (3.0 * f64::from(q) + 1.0) as f32];
-        self.vm.flags |= anmvm::F_SCALE_DIRTY;
+        self.vm.flags |= spriteengine::F_SCALE_DIRTY;
         let a = (255.0 - tf * 255.0 / 30.0) as i32;
         self.vm.color = [0xFF, 0xFF, 0xFF, lo8(a)];
         self.set_blend(1);
@@ -1186,7 +1186,7 @@ impl Player {
         self.pos = RESPAWN;
         self.state_timer.set(0);
         self.vm.scale = [3.0, 3.0];
-        self.vm.flags |= anmvm::F_SCALE_DIRTY;
+        self.vm.flags |= spriteengine::F_SCALE_DIRTY;
         self.set_script(anm, sys.rng, self.respawn_script());
         self.vm.scale = [3.0, 3.0];
         if self.stats.lives >= 1.0 {
@@ -1214,22 +1214,22 @@ impl Player {
     ) {
         self.deaths += 1;
         log::info!("player death at frame {}", self.frames);
-        sys.sound.play_at(crate::core::sound::TAN00_LOUD, self.pos[0]);
+        sys.sound.play_at(crate::sound::TAN00_LOUD, self.pos[0]);
         sys.fx
-            .free(crate::core::effect::FIXED_BASE + crate::core::effect::FIX_DEATH);
+            .free(crate::effect::FIXED_BASE + crate::effect::FIX_DEATH);
         sys.fx.spawn(anm, sys.rng, 6, self.pos, 16, 0xFFFF_FFFF);
         sys.fx.spawn_fixed(
             anm,
             sys.rng,
             12,
             self.pos,
-            crate::core::effect::FIX_DEATH_BURST,
+            crate::effect::FIX_DEATH_BURST,
             0xFF40_40FF,
         );
         // Unfreeze, then the only tint-off of Player_DyingUpdate (06 §10.2), then the silhouette off.
         self.set_freeze_bullets(sys.flags, false);
         anm.tint_off();
-        self.vm.flags &= !anmvm::F_COLOR2;
+        self.vm.flags &= !spriteengine::F_COLOR2;
         // 0x164D0B0 := 0 here, not in Player_Die: a deathbomb leaves it unchanged (11 §2).
         self.stats.d0b0 = 0;
         self.last_spell = 0;
@@ -1241,20 +1241,20 @@ impl Player {
         let mut drops: Vec<i32> = Vec::new();
         if self.stats.lives < 1.0 {
             self.stats.set_power(0.0, rng);
-            drops.extend([i32::from(crate::core::item::FULL_POWER); 5]);
+            drops.extend([i32::from(crate::item::FULL_POWER); 5]);
         } else {
             let p = self.stats.power;
             self.stats
                 .set_power(if p <= 16.0 { 0.0 } else { p - 16.0 }, rng);
-            drops.push(i32::from(crate::core::item::BIG_POWER));
-            drops.extend([i32::from(crate::core::item::POWER); 5]);
+            drops.push(i32::from(crate::item::BIG_POWER));
+            drops.extend([i32::from(crate::item::POWER); 5]);
             // Shot types 2, 8, 9.
             if matches!(
                 self.shot(),
                 ShotType::SakuyaRemilia | ShotType::Sakuya | ShotType::Remilia
             ) && self.stats.bombs > 0.0
             {
-                drops.push(i32::from(crate::core::item::BOMB));
+                drops.push(i32::from(crate::item::BOMB));
             }
         }
         if let Some(it) = items.as_deref_mut() {
@@ -1277,7 +1277,7 @@ impl Player {
         // Every call before the t > 29 test: x grows 0 → 1, y 3 → 1, additive, integer-timer alpha.
         let f = (1.0 - f64::from(self.state_timer.getf()) / 30.0) as f32;
         self.vm.scale = [1.0 - f, (2.0 * f64::from(f) + 1.0) as f32];
-        self.vm.flags |= anmvm::F_SCALE_DIRTY;
+        self.vm.flags |= spriteengine::F_SCALE_DIRTY;
         self.vm.color = [0xFF, 0xFF, 0xFF, lo8(t * 255 / 30)];
         self.set_blend(1);
         if t <= 29 {
@@ -1285,7 +1285,7 @@ impl Player {
         }
         self.state = 3;
         self.vm.scale = [1.0, 1.0];
-        self.vm.flags |= anmvm::F_SCALE_DIRTY;
+        self.vm.flags |= spriteengine::F_SCALE_DIRTY;
         self.vm.color = [255; 4];
         self.set_blend(0);
         if flags & F_SPELL_PRACTICE == 0 {
@@ -1297,7 +1297,7 @@ impl Player {
     // VM blend bits 4–5 (0x44E0F0 := 1 additive, 0x44E120 := 0 alpha).
     fn set_blend(&mut self, b: u32) {
         self.vm.flags =
-            (self.vm.flags & !(3 << anmvm::F_BLEND_SHIFT)) | (b << anmvm::F_BLEND_SHIFT);
+            (self.vm.flags & !(3 << spriteengine::F_BLEND_SHIFT)) | (b << spriteengine::F_BLEND_SHIFT);
     }
 
     // Player_UpdateInvuln 0x44D2C0: colour 0xFFF02020 when t mod 8 < 2; the ring follows the player.
@@ -1316,7 +1316,7 @@ impl Player {
             } else {
                 [0xFF; 4]
             };
-            let ring = crate::core::effect::FIXED_BASE + crate::core::effect::FIX_INVULN;
+            let ring = crate::effect::FIXED_BASE + crate::effect::FIX_INVULN;
             if self.invuln_ring {
                 let p = self.pos;
                 fx.get(ring, |e| e.pos = p);
@@ -1339,19 +1339,19 @@ impl Player {
     pub fn frame(
         &mut self,
         anm: &mut AnmManager,
-        inp: &input::Input,
+        inp: &unsorted::Input,
         mut items: Option<&mut ItemManager>,
         sys: &mut Sys,
     ) {
         // Step 1: freeze byte 0x160F534 (ECL native 26) pauses the youkai aura (+0xBE834, fixed slot 2) and the
         // gauge-max aura (+0xE2B24, slot 8) with VM flag 0x80000 and skips the rest of the calc.
         let freeze = *sys.timer_pause != 0;
-        for k in [crate::core::effect::FIX_AURA, crate::core::effect::FIX_GAUGE] {
-            sys.fx.get(crate::core::effect::FIXED_BASE + k, |e| {
+        for k in [crate::effect::FIX_AURA, crate::effect::FIX_GAUGE] {
+            sys.fx.get(crate::effect::FIXED_BASE + k, |e| {
                 if freeze {
-                    e.vm.flags |= anmvm::F_PAUSED;
+                    e.vm.flags |= spriteengine::F_PAUSED;
                 } else {
-                    e.vm.flags &= !anmvm::F_PAUSED;
+                    e.vm.flags &= !spriteengine::F_PAUSED;
                 }
             });
         }
@@ -1411,18 +1411,18 @@ impl Player {
                     sys.rng,
                     25,
                     self.pos,
-                    crate::core::effect::FIX_GAUGE,
+                    crate::effect::FIX_GAUGE,
                     0xFFFF_FFFF,
                 );
             } else {
                 sys.fx
-                    .free(crate::core::effect::FIXED_BASE + crate::core::effect::FIX_GAUGE);
+                    .free(crate::effect::FIXED_BASE + crate::effect::FIX_GAUGE);
             }
         }
         if moved && self.gauge_aura {
             let p = self.pos;
             sys.fx
-                .get(crate::core::effect::FIXED_BASE + crate::core::effect::FIX_GAUGE, |e| {
+                .get(crate::effect::FIXED_BASE + crate::effect::FIX_GAUGE, |e| {
                     e.pos = p;
                 });
         }
@@ -1430,13 +1430,13 @@ impl Player {
     }
 
     // Standalone step without a bullet manager (tests).
-    pub fn step(&mut self, anm: &mut AnmManager, inp: &input::Input, sys: &mut Sys) {
+    pub fn step(&mut self, anm: &mut AnmManager, inp: &unsorted::Input, sys: &mut Sys) {
         self.frame(anm, inp, None, sys);
     }
 
     // 0x164D0BB := 1 is written in the same calc (prio 9 death, prio 11 timeline op 16), so later tasks of this frame
     // see it and the ASCII calc (prio 1) opens the continue menu on the next frame (12 §4).
-    pub fn store_game_over(&mut self, g: &mut crate::core::gamemgr::Game) {
+    pub fn store_game_over(&mut self, g: &mut crate::gamemanager::Game) {
         if std::mem::take(&mut self.game_over) {
             g.game_over = 1;
         }
@@ -1482,7 +1482,7 @@ impl Task<Ctx> for PlayerTask {
                 .w
                 .msg
                 .as_deref()
-                .is_some_and(crate::core::msg::Dialogue::active);
+                .is_some_and(crate::gui::msg::Dialogue::active);
         }
         // Items of the bullet manager (08 §8), held for the player's calc.
         let mut b = ctx.w.bullets.as_deref_mut();
@@ -1574,8 +1574,8 @@ mod tests {
         (p, AnmManager::default())
     }
 
-    fn input(bits: u16) -> input::Input {
-        let mut i = input::Input {
+    fn input(bits: u16) -> unsorted::Input {
+        let mut i = unsorted::Input {
             raw: bits,
             ..Default::default()
         };
@@ -1612,7 +1612,7 @@ mod tests {
 
     #[test]
     fn hit_and_graze_use_stored_f32_boxes() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, _) = ready();
         let mut rng = AnmManager::default();
@@ -1651,51 +1651,51 @@ mod tests {
 
     #[test]
     fn movement_speeds_and_bounds() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, mut anm) = ready();
-        p.step(&mut anm, &input(input::LEFT | input::UP), sys);
+        p.step(&mut anm, &input(unsorted::LEFT | unsorted::UP), sys);
         assert!(
             (p.pos[0] - (192.0 - p.sht.diag)).abs() < 1e-5
                 && (p.pos[1] - (384.0 - p.sht.diag)).abs() < 1e-5
         );
         let x = p.pos[0];
-        p.step(&mut anm, &input(input::RIGHT), sys);
+        p.step(&mut anm, &input(unsorted::RIGHT), sys);
         assert!((p.pos[0] - (x + p.sht.speed)).abs() < 1e-5);
         let x = p.pos[0];
-        p.step(&mut anm, &input(input::RIGHT | input::FOCUS), sys);
+        p.step(&mut anm, &input(unsorted::RIGHT | unsorted::FOCUS), sys);
         assert!((p.pos[0] - (x + p.sht_youkai.speed_focus)).abs() < 1e-5);
         for _ in 0..300 {
             p.step(
                 &mut anm,
-                &input(input::FOCUS | input::DOWN | input::RIGHT),
+                &input(unsorted::FOCUS | unsorted::DOWN | unsorted::RIGHT),
                 sys,
             );
         }
         assert_eq!((p.pos[0], p.pos[1], p.focus, p.mode), (376.0, 432.0, 1, 1));
         for _ in 0..300 {
-            p.step(&mut anm, &input(input::UP | input::LEFT), sys);
+            p.step(&mut anm, &input(unsorted::UP | unsorted::LEFT), sys);
         }
         assert_eq!((p.pos[0], p.pos[1], p.mode), (8.0, 16.0, 0));
         p.speed_mult = [0.5, 0.5];
-        p.step(&mut anm, &input(input::DOWN), sys);
+        p.step(&mut anm, &input(unsorted::DOWN), sys);
         assert!((p.pos[1] - (16.0 + p.sht.speed * 0.5)).abs() < 1e-5);
     }
 
     #[test]
     fn mode_after_six_frames() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, mut anm) = ready();
         for k in 1..=8 {
-            p.step(&mut anm, &input(input::FOCUS), sys);
+            p.step(&mut anm, &input(unsorted::FOCUS), sys);
             assert_eq!(p.mode, u8::from(k > 7), "frame {k}");
         }
     }
 
     #[test]
     fn collisions() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, mut anm) = ready();
         p.step(&mut anm, &input(0), sys);
@@ -1741,7 +1741,7 @@ mod tests {
 
     #[test]
     fn die_requests_drop_attracted() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, _) = ready();
         let mut rng = AnmManager::default();
@@ -1757,34 +1757,34 @@ mod tests {
     // the real death turns both off.
     #[test]
     fn die_silhouette() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, mut anm) = ready();
         let mut rng = AnmManager::default();
         p.stats.bombs = 1.0;
         p.vm.color = [0x20, 0x40, 0x60, 0x80];
         p.die(&mut rng, sys);
-        assert!(p.vm.flags & anmvm::F_COLOR2 != 0);
+        assert!(p.vm.flags & spriteengine::F_COLOR2 != 0);
         assert_eq!(p.vm.color2, [0xFF, 0xFF, 0xFF, 0x80]);
         anm.tint_on = true;
         p.deathbomb = 2;
         p.dying_update(&mut anm, &mut None, sys);
-        assert!(anm.tint_on && p.vm.flags & anmvm::F_COLOR2 != 0);
+        assert!(anm.tint_on && p.vm.flags & spriteengine::F_COLOR2 != 0);
         p.dying_update(&mut anm, &mut None, sys);
-        assert!(!anm.tint_on && p.vm.flags & anmvm::F_COLOR2 == 0);
+        assert!(!anm.tint_on && p.vm.flags & spriteengine::F_COLOR2 == 0);
         let (mut p, _) = ready();
         p.stats.bombs = 0.0;
         p.die(&mut rng, sys);
-        assert!(p.vm.flags & anmvm::F_COLOR2 == 0);
+        assert!(p.vm.flags & spriteengine::F_COLOR2 == 0);
     }
 
     // 09 §6.2, §6.3: shrink (1 − q, 3q + 1) and grow (1 − f, 2f + 1) with an additive white fade; alpha blend at the end.
     #[test]
     fn dying_and_respawn_sprite() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, mut anm) = ready();
-        let blend = |p: &Player| (p.vm.flags >> anmvm::F_BLEND_SHIFT) & 3;
+        let blend = |p: &Player| (p.vm.flags >> spriteengine::F_BLEND_SHIFT) & 3;
         p.deathbomb = 0;
         p.state_timer.set(15);
         assert!(!p.dying_update(&mut anm, &mut None, sys));
@@ -1806,7 +1806,7 @@ mod tests {
     // 09 §6.2: the game-over branch returns false, so the same frame runs no respawn update (no clear rectangle).
     #[test]
     fn dying_game_over_no_respawn() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, mut anm) = ready();
         p.deathbomb = 0;
@@ -1824,7 +1824,7 @@ mod tests {
     // 09 §9.2: the third time orb only inside the bullet-and-card branch.
     #[test]
     fn graze_orbs() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, _) = ready();
         let mut rng = AnmManager::default();
@@ -1846,7 +1846,7 @@ mod tests {
 
     #[test]
     fn deathbomb_window_and_death() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, mut anm) = ready();
         p.stats.bombs = 3.0;
@@ -1894,7 +1894,7 @@ mod tests {
     // 09 §6.1: card doubling without a boss test; GameFlags bit 10 only with bombs ≥ 1.
     #[test]
     fn spell_death_freeze_flag() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let mut rng = AnmManager::default();
         let (mut p, _) = ready();
@@ -1908,41 +1908,41 @@ mod tests {
         p.state = 0;
         p.stats.bombs = 1.0;
         p.die(&mut rng, sys);
-        assert_eq!((p.deathbomb, *sys.flags), (12, gamemgr::F_DEATH));
+        assert_eq!((p.deathbomb, *sys.flags), (12, gamemanager::F_DEATH));
         assert!(p.freeze_bullets(*sys.flags));
         *sys.flags = 0;
     }
 
     #[test]
     fn freeze_byte_pauses_auras_and_skips_calc() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         sys.fx.clear();
         let (mut p, mut anm) = ready();
-        let aura = crate::core::effect::FIXED_BASE + crate::core::effect::FIX_GAUGE;
+        let aura = crate::effect::FIXED_BASE + crate::effect::FIX_GAUGE;
         sys.fx.spawn_fixed(
             &mut anm,
             sys.rng,
             25,
             p.pos,
-            crate::core::effect::FIX_GAUGE,
+            crate::effect::FIX_GAUGE,
             0xFFFF_FFFF,
         );
-        let paused = |fx: &Effects| fx.peek(aura, |e| e.vm.flags & anmvm::F_PAUSED != 0);
+        let paused = |fx: &Effects| fx.peek(aura, |e| e.vm.flags & spriteengine::F_PAUSED != 0);
         *sys.timer_pause = 1;
         let (pos, t) = (p.pos, p.state_timer.cur);
-        p.step(&mut anm, &input(input::LEFT), sys);
+        p.step(&mut anm, &input(unsorted::LEFT), sys);
         assert!(paused(sys.fx));
         assert_eq!((p.pos, p.state_timer.cur, p.frames), (pos, t, 0));
         *sys.timer_pause = 0;
-        p.step(&mut anm, &input(input::LEFT), sys);
+        p.step(&mut anm, &input(unsorted::LEFT), sys);
         assert!(!paused(sys.fx) && p.pos[0] < pos[0] && p.frames == 1);
         sys.fx.clear();
     }
 
     #[test]
     fn spell_practice_timers() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, mut anm) = ready();
         *sys.flags = F_SPELL_PRACTICE;
@@ -1981,9 +1981,9 @@ mod tests {
 
     #[test]
     fn death_ring_lifecycle() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
-        let ring = crate::core::effect::FIXED_BASE + crate::core::effect::FIX_DEATH;
+        let ring = crate::effect::FIXED_BASE + crate::effect::FIX_DEATH;
         let active = |fx: &Effects| fx.peek(ring, |e| e.active);
         sys.fx.clear();
         let (mut p, mut anm) = ready();
@@ -2006,7 +2006,7 @@ mod tests {
 
     #[test]
     fn deathbomb_saves() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, mut anm) = ready();
         p.shot_type = 2;
@@ -2015,7 +2015,7 @@ mod tests {
         let mut rng = AnmManager::default();
         p.die(&mut rng, sys);
         p.step(&mut anm, &input(0), sys);
-        p.step(&mut anm, &input(input::BOMB), sys);
+        p.step(&mut anm, &input(unsorted::BOMB), sys);
         assert_eq!(
             (p.state, p.bombing, p.bomb.index, p.stats.bombs, p.bomb.used),
             (3, true, 3, 0.0, 2)
@@ -2025,7 +2025,7 @@ mod tests {
 
     #[test]
     fn power_and_lives_rules() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, mut anm) = ready();
         p.stats.lives = 0.0;

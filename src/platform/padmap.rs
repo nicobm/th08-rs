@@ -3,7 +3,7 @@
 //! Linux joystick buttons are translated to the virtual DirectInput button indexes stored in the
 //! original `th08.cfg` pad fields, so the in-game Key Config and ShotSlow work as in the original.
 
-use crate::core::input::PadState;
+use crate::unsorted::PadState;
 
 // Canonical physical button bits of the Linux reader: 0–15 = button order (South, East, West, North, LB,
 // RB, LT, RT, Select, Start, L3, R3, D-pad up / down / left / right).
@@ -50,13 +50,13 @@ pub fn map(phys: u32, axis: [i32; 2], semantic: bool) -> PadState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::input::*;
+    use crate::unsorted::*;
 
     #[test]
     fn xbox_layout_maps_buttons_and_dpad() {
         let bits = |phys, axis| {
             let pad = map(phys, axis, true);
-            crate::core::input::joystick_bits(&crate::core::config::Config::default(), &pad, &mut 0)
+            crate::unsorted::joystick_bits(&crate::core::config::Config::default(), &pad, &mut 0)
         };
         let b = |code| 1u32 << code;
         assert_eq!(bits(b(0), [0, 0]), SHOT); // A
@@ -79,7 +79,7 @@ mod tests {
             ..Default::default()
         };
         let mut c = 0;
-        let word = crate::core::input::joystick_bits(&cfg, &pad, &mut c);
+        let word = crate::unsorted::joystick_bits(&cfg, &pad, &mut c);
         assert_eq!(word, SHOT | FOCUS | UP);
     }
 }

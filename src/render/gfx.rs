@@ -175,7 +175,7 @@ pub struct Gfx {
     log_fog: Option<LogFog>,
     pub persistent: bool,
     // `ResCmd::Text` rasteriser (10 §6), made with `font` at the first text command.
-    text: Option<crate::render::text::Raster>,
+    text: Option<crate::textsurface::Raster>,
     font: Option<String>,
     // Verification harness (`TH08_FAST_FRAMES`): execute draw/resource commands but skip swapchain acquire/present
     // and GPU rendering on non-captured frames; captures still render offscreen.
@@ -1782,7 +1782,7 @@ impl Gfx {
         let font = self.font.as_deref();
         let raster = self
             .text
-            .get_or_insert_with(|| crate::render::text::Raster::new(font));
+            .get_or_insert_with(|| crate::textsurface::Raster::new(font));
         let s = t.text.decode();
         let rgba = raster.render_outline(&s, t.color, t.w as usize, t.size as usize, t.x, t.outline);
         self.do_write_texture(t.dst, 0, t.y, t.w, t.size, &rgba);

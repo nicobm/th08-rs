@@ -1,8 +1,8 @@
 //! Recorded sessions of the original: polls, events, meta and start files, the trace row format and the frame loop.
 
 use std::path::{Path, PathBuf};
-use crate::core::game::Ctx;
-use crate::core::task::Flow;
+use crate::app::Ctx;
+use crate::chain::task::Flow;
 use crate::core::trace::{Row, Sched, sample};
 
 // `polls.txt`: `poll present scene src mask` per Input_Poll call; the mask by poll index.
@@ -210,7 +210,7 @@ impl Recording {
             parse_polls(&t).ok_or_else(|| anyhow::anyhow!("bad polls.txt"))?
         } else {
             let t = std::fs::read_to_string(dir.join("input.txt"))?;
-            crate::core::input::parse_script(&t).ok_or_else(|| anyhow::anyhow!("bad input.txt"))?
+            crate::unsorted::parse_script(&t).ok_or_else(|| anyhow::anyhow!("bad input.txt"))?
         };
         let meta = std::fs::read_to_string(dir.join("meta.txt")).unwrap_or_default();
         let noclip = meta.lines().any(|l| l.trim() == "noclip: 1");
@@ -257,7 +257,7 @@ impl Recording {
         }
         // The session's saves (replays the menus list again).
         ctx.w.game.persist = true;
-        ctx.w.rng = crate::core::rng::Rng::seeded(self.seed as u16);
+        ctx.w.rng = crate::rng::Rng::seeded(self.seed as u16);
         ctx.w.overlays.set_frame_counter(self.sched.ascii_offset);
         ctx.w.game.sched = Some(self.sched.clone());
         ctx.w.game.noclip = self.noclip;

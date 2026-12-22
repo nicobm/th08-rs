@@ -1,9 +1,9 @@
 //! ECL native functions, op 136 once / op 137 every POST; `arg` = instr +0x10 (07 §12).
 
 use crate::enemyscript::Exec;
-use crate::core::anmvm::wrap_add;
-use crate::core::bullet::{MAX_BULLETS, Warp};
-use crate::core::enemy::{A_KEEP_OFFSCREEN, B_PAUSED, MAX_ENEMIES, Thread, V_FLT0, V_INT0, V_INT1};
+use crate::spriteengine::wrap_add;
+use crate::bullet::{MAX_BULLETS, Warp};
+use crate::enemy::{A_KEEP_OFFSCREEN, B_PAUSED, MAX_ENEMIES, Thread, V_FLT0, V_INT0, V_INT1};
 use crate::core::fmath;
 use crate::core::types::TWO_PI;
 use std::f32::consts::PI;
@@ -31,8 +31,8 @@ impl Exec<'_> {
             2 => self.bounce(t),
             3 | 6 | 20 => self.spell_mask_fx(n),
             5 => {
-                self.sys.fx.free(crate::core::effect::FIXED_BASE + 9);
-                self.sys.fx.free(crate::core::effect::FIXED_BASE + 10);
+                self.sys.fx.free(crate::effect::FIXED_BASE + 9);
+                self.sys.fx.free(crate::effect::FIXED_BASE + 10);
                 self.m.g.g_4e4b60 = 2;
             }
             8 => self.familiar_ring(t),
@@ -79,14 +79,14 @@ impl Exec<'_> {
             }
             22 => {
                 // 07 §11.1 bit 10: Spell_ShowNameOnly passes face −1 (sprite 1): no portrait, no cut-in.
-                self.sys.gui.push(crate::core::gui::Req::BossShow {
+                self.sys.gui.push(crate::spellcard::Req::BossShow {
                     face: -1,
-                    name: crate::core::builtin::Builtin::Resurrection.txt(),
+                    name: crate::out::builtin::Builtin::Resurrection.txt(),
                     card: -1,
                     name_only: true,
                 });
             }
-            23 => self.sys.gui.push(crate::core::gui::Req::BossHide),
+            23 => self.sys.gui.push(crate::spellcard::Req::BossHide),
             // Bullet warp.
             4 => self.warp(&Warp::native4()),
             7 => self.warp(&Warp::native7()),
@@ -149,7 +149,7 @@ impl Exec<'_> {
             .spawn_fixed(self.anm, self.sys.rng, kind, pos, 10, 0xFFFF_FFFF);
         let anm = &mut *self.anm;
         self.sys.fx.get(i, |e| {
-            anm.set_script(self.sys.rng, &mut e.vm, crate::core::effect::SCRIPT_SLOT, extra);
+            anm.set_script(self.sys.rng, &mut e.vm, crate::effect::SCRIPT_SLOT, extra);
         });
     }
 

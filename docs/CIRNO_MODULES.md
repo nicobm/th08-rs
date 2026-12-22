@@ -8,13 +8,12 @@ same order as declared in `src/lib.rs`.
 Migration rules:
 
 - Reuse the existing Rust implementation; do not rewrite behavior from scratch.
-- Move one unit at a time into `src/<unit>.rs`; keep the legacy module path working as a re-export until all
-  callers are updated and parity tests pass.
+- Keep each unit at `src/<unit>.rs`; do not keep legacy module-path aliases after migrating its callers.
 - Function names in migrated units follow the Cirno-Labs C++ names in Rust snake_case (`GetRandomU16` →
   `get_random_u16`); type/struct names keep the reference spelling (`Rng`, `MainMenu`, `SpriteEngine`).
 - Keep `cargo test`, `cargo clippy --all-targets -- -D warnings`, the release build and both ledgers passing after
   every migrated unit.
-- The translation ledger snapshot (`tools/port-ledger/cxx-authored.csv`) still uses the earlier N0zoM1z0 inventory;
+- The translation ledger snapshot (`tools/port-ledger/cxx-authored.csv`) is still the legacy module inventory;
   its rows will be re-derived from Cirno-Labs once the unit migration is ready.
 
 | # | Cirno-Labs unit | Current Rust implementation | Status |
@@ -40,7 +39,7 @@ Migration rules:
 | 19 | `enemyscriptpattern.cpp` | `src/enemyscriptpattern.rs` + `src/enemyscriptpattern/` | **migrated** |
 | 20 | `file.cpp` | `src/file.rs` (parser cursor + Host replacement) | **migrated** |
 | 21 | `filemodes.cpp` | data-only original unit | no runtime code |
-| 22 | `gamemanager.cpp` | `src/gamemanager.rs`, `core::game` | **migrated** |
+| 22 | `gamemanager.cpp` | `src/gamemanager.rs`, `src/app.rs` | **migrated** |
 | 23 | `gui.cpp` | `src/gui.rs`, `src/gui/msg.rs`, `core::emit::hud` | **migrated** |
 | 24 | `item.cpp` | `src/item.rs`, `core::emit::stage` | **migrated** |
 | 25 | `log.cpp` | `crashlog` | facade |
@@ -58,7 +57,7 @@ Migration rules:
 | 37 | `rng.cpp` | `src/rng.rs` | **migrated** |
 | 38 | `scoredat.cpp` | `src/scoredat.rs` | **migrated** |
 | 39 | `screeneffect.cpp` | `src/screeneffect.rs` | **migrated** |
-| 40 | `sound.cpp` | `src/sound.rs`, `audio::audio`, `audio::bgm` | **migrated** |
+| 40 | `sound.cpp` | `src/sound.rs`, `src/dsutil.rs`, `src/midi.rs` | **migrated** |
 | 41 | `spellcard.cpp` | `src/spellcard.rs`, `core::emit::gui` | **migrated** |
 | 42 | `spritedraw.cpp` | `src/spritedraw.rs`, `render::gfx` | **migrated** |
 | 43 | `spriteengine.cpp` | `src/spriteengine.rs`, `src/spritedraw.rs` | **migrated** |
@@ -68,5 +67,5 @@ Migration rules:
 | 47 | `unsorted18d7f68.cpp` | data-only original unit | no runtime code |
 | 48 | `unsorted43efef.cpp` | `render::gfx` | replacement facade |
 | 49 | `unsorted4418c0.cpp` | `src/unsorted4418c0.rs`, `platform` | **migrated** |
-| 50 | `unsorted445453.cpp` | `src/unsorted445453.rs`; `core::game`, `core::config`, `settings` split pending | **migrated** (split pending) |
+| 50 | `unsorted445453.cpp` | `src/unsorted445453.rs`; `src/app.rs`, `core::config`, `settings` split pending | **migrated** (split pending) |
 | 51 | `utils.cpp` | `core::types`, `core::fmath` | facade |

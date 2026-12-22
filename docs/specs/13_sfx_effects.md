@@ -156,7 +156,7 @@ call, so its time-0 run (`AnmFile_StartScript`) already advances the VM clock by
 **at the spawn**, and inits that scale by game speed (`EffInit_Spark` 0x425D70: v and a × g_GameSpeed; §2.6a) use the
 same value. The next VM run is the next `EffectMgr_Calc` (same frame for spawners before calc prio 13, next frame for
 `BulletMgr_Calc` prio 14, e.g. graze sparks type 8). When the speed changes between the spawn frame and that calc
-(ECL slow-down start/end, 07), the free frame depends on this: gensokyou udBu09 4A card 221, graze spark (type 8,
+(ECL slow-down start/end, 07), the free frame depends on this: replay udBu09 4A card 221, graze spark (type 8,
 script 40, life 30) spawned at speed 0.25 in frame 8191, speed 1 in 8192 → clock 0.25 + 1 + …, freed at frame 8302;
 starting the script at the 8192 calc instead (clock 1 + 1 + …) frees it at 8299, and the ECL op-140 effect of frame
 8303 then finds the ring full (no spawn, −8 RNG).
@@ -177,7 +177,7 @@ and +0x357 = 0 → not updated (still drawn). Bit 10 is read **live** from GameF
 RE-Q66), not from a copy taken at the end of `Player_Calc`: a spell-card death in the enemy calc (prio 11:
 `Enemy_ContactTest` → `Player_HitTestNoBomb`, or the laser tests of ECL natives 9 / 11 / 25 → `Player_LaserTest`)
 sets bit 10 before `EffectMgr_Calc` (prio 13), so that frame's effect update, `AnmVm_Run` and age tick are already
-skipped (gensokyou udVn17 present 27576: the op-128 orbit stars hold from the hit frame on; one extra update leaves
+skipped (replay udVn17 present 27576: the op-128 orbit stars hold from the hit frame on; one extra update leaves
 every live effect VM one frame ahead — rotation / alpha — for the rest of its life). A hit in `BulletMgr_Calc`
 (prio 14) freezes the effects from the next frame. Else: update fn (if any) → 0 frees; then `AnmVm_Run` → script
 finished frees; else age ticks. Survivors are linked (in slot order) into a draw list unless type = 0x40:
@@ -207,7 +207,7 @@ Vertex z (VERIFIED 0x427450, RE-Q32, RE-Q66): plain ring = 0 + centre z (the pol
 includes z), ellipse and wavy ring := 0 after the add; rhw 1. The centre is the spawn position, so a plain ring
 spawned at the player position carries the player z: 0.49 from `Player_Load`, 0.2 after a respawn (09 §6). Seen on
 the Yukari boundary rings (14 §2.13, silentselene 54214 present 6277 z 0.49, 7251 / 17112 z 0.2) and in YmYy
-(gensokyou udM401: strips at z 0.49 and 0.2); every other ring strip in the dl3 logs has z 0. Not the 0.07 of the
+(replay udM401: strips at z 0.49 and 0.2); every other ring strip in the dl3 logs has z 0. Not the 0.07 of the
 list-A/E sprites.
 - +0x32C (VM pos.y) = 0 → plain ring: outer r + w, inner r − w.
 - else if +0x334 = 0 → rotated **ellipse**: vertex = rotate((cos θ·(r ± w), sin θ·(a ± w)), +0x330) with
@@ -318,7 +318,7 @@ normalise is the D3DX SSE normalise (05 §10 "Vector normalise"), and the facing
 by `Stage_Calc` with the same routine, not a fresh normalisation of +0x63A0. The dot (`Vec3_Dot` 0x40B540, ECX = the
 stored facing, EDX = d) is x87 at 24-bit precision in the order **(x·x' + y·y') + z·z'** (disasm 0x40B552–0x40B570:
 x product, + y product, + z product), stored to f32, then compared with f32 0.94 (0x4B4988, `fcomp dword`; freed
-when dot < 0.94). VERIFIED RE-Q59 (corrects the order (z·z' + y·y') + x·x' written by RE-Q52): gensokyou udOa25
+when dot < 0.94). VERIFIED RE-Q59 (corrects the order (z·z' + y·y') + x·x' written by RE-Q52): replay udOa25
 stage 2 frame 14071, ring slot 176 type 51 age 127, d = (0x3EC704B9, 0x3F451123, 0x3F019BF1), facing
 (0x3D9A5339, 0x3F40E808, 0x3F272F7E): (x + y) + z = 0x3F70A3D6 < 0.94 → freed (the original's ring dump);
 (z + y) + x = 0x3F70A3D7 = f32 0.94 → kept one more frame, and that frame's graze spark finds no free ring slot.

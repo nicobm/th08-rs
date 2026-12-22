@@ -7,7 +7,7 @@
 //! Cirno-Labs/th08 `src/bomb_remilia.cpp` unit: Remilia bombs.
 
 use crate::bomb::*;
-use crate::core::player::Player;
+use crate::player::Player;
 
 impl Player {
     // 14 §2.9 / §2.10 Remilia 0x40EE10 / 0x40F570: the bats are the 4 options (anchors moved).

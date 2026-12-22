@@ -1,8 +1,8 @@
 //! ECL variable ops and interpolation slots (07 §5.6, §6, §7 ops 6–39, 86/87, 166, 169).
 
 use crate::enemyscript::{Exec, ease, var_f, var_i};
-use crate::core::anmvm::{self, wrap_add};
-use crate::core::enemy::{Interp, Thread};
+use crate::spriteengine::{self, wrap_add};
+use crate::enemy::{Interp, Thread};
 use crate::core::fmath;
 use std::f32::consts::PI;
 use crate::enemyscript::{Arg, Arith, Dst, Ins, VarOp};
@@ -200,7 +200,7 @@ impl Exec<'_> {
             .position(|s| s.active && s.target == target)
             .or_else(|| slots.iter().position(|s| !s.active));
         if let Some(s) = s {
-            let mut elapsed = anmvm::Timer::default();
+            let mut elapsed = spriteengine::Timer::default();
             elapsed.set(0);
             slots[s] = Interp {
                 active: true,

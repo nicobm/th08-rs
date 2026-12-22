@@ -6,13 +6,13 @@
 
 //! Supervisor g_Supervisor 0x17CE758 (11 §7): scene switches, input poll, boot / loading screens; calc 0, draw step 0/2/16.
 
-use crate::core::anmvm::AnmVm;
-use crate::core::chain::Node;
+use crate::spriteengine::AnmVm;
+use crate::chain::Node;
 use crate::core::coreconfig::{CoreConfig, Ending};
-use crate::core::drawlist::TexId;
-use crate::core::game::Ctx;
-use crate::core::gamemgr::{self, Game, GameManager};
-use crate::core::task::{self, Chain, Ret, Task};
+use crate::out::drawlist::TexId;
+use crate::app::Ctx;
+use crate::gamemanager::{self, Game, GameManager};
+use crate::chain::task::{self, Chain, Ret, Task};
 use crate::core::types::SceneId;
 use anyhow::{Context, Result};
 
@@ -38,7 +38,7 @@ pub struct Supervisor {
     fps_text: String,
     fps_frames: u32,
     // Queue entries the prio-0 loading prompt drained this frame (12 §1), drawn by the emit.
-    pub(crate) prompt: Vec<crate::core::ascii::Text>,
+    pub(crate) prompt: Vec<crate::ascii::Text>,
 }
 
 // The boot and menu-load holds end when the loader threads finish (Supervisor_Calc returns 1 until then; MainMenu
@@ -54,7 +54,7 @@ pub fn register(ctx: &mut Ctx) -> Result<()> {
             .core
             .input
             .clone()
-            .and_then(|v| crate::core::input::load_script(&v, &mut *ctx.host)),
+            .and_then(|v| crate::unsorted::load_script(&v, &mut *ctx.host)),
         frame: 0,
         scene_task: None,
         logo: None,
@@ -104,11 +104,11 @@ pub fn setup_ending(g: &mut Game, s: &CoreConfig, e: &Ending) {
             g.stats.clock = 12;
         }
         'c' => {
-            g.flags = gamemgr::F_ENDING_OK;
+            g.flags = gamemanager::F_ENDING_OK;
             g.stage = 7;
         }
         _ => {
-            g.flags = gamemgr::F_ENDING_OK;
+            g.flags = gamemanager::F_ENDING_OK;
             g.stage = 6;
         }
     }
@@ -120,10 +120,10 @@ pub fn setup_ending(g: &mut Game, s: &CoreConfig, e: &Ending) {
 pub enum Scene {
     #[default]
     None,
-    Menu(Box<crate::core::menu::MainMenu>),
-    Result(Box<crate::core::result::ResultScreen>),
-    Ending(Box<crate::core::ending::Ending>),
-    MusicRoom(Box<crate::core::musicroom::MusicRoom>),
+    Menu(Box<crate::mainmenu::MainMenu>),
+    Result(Box<crate::resultscreen::ResultScreen>),
+    Ending(Box<crate::ending::Ending>),
+    MusicRoom(Box<crate::musicscreen::MusicRoom>),
 }
 
 // One call on whichever scene object is set; `$none` without one.
@@ -255,7 +255,7 @@ impl Supervisor {
             self.fps_frames = 0;
             return;
         }
-        if !g.replay() || g.flags & gamemgr::F_RUNNING == 0 {
+        if !g.replay() || g.flags & gamemanager::F_RUNNING == 0 {
             return;
         }
         self.fps_frames += 1;
@@ -271,7 +271,7 @@ impl Supervisor {
         if g.loading != 0
             || g.scene != SceneId::Game
             || !g.replay()
-            || g.flags & gamemgr::F_RUNNING == 0
+            || g.flags & gamemanager::F_RUNNING == 0
         {
             return;
         }
@@ -282,7 +282,7 @@ impl Supervisor {
         };
         ctx.w
             .ascii
-            .push(crate::core::ascii::Text::new(384.0, 448.0, self.fps_text.clone()).argb(c));
+            .push(crate::ascii::Text::new(384.0, 448.0, self.fps_text.clone()).argb(c));
         ctx.w.ascii.color = [255; 4];
     }
 
@@ -323,7 +323,7 @@ impl Supervisor {
         }
         // Title fade (13 §3 "Title fade"): linked at once from the Supervisor calc (prio 0), so its first calc precedes
         // its first draw (alphas 255, 251, …).
-        crate::core::effect::screen_now(ctx, 0, 70, 0x00FF_FFFF, 0, 0, 0x15);
+        crate::screeneffect::screen_now(ctx, 0, 70, 0x00FF_FFFF, 0, 0, 0x15);
         // Loading_End releases a loading darken overlay (13 §3 type 5); only the menu load after a game has one.
         ctx.w.effects.release_loading_overlay();
         for vm in &mut self.boot_vms {
@@ -360,7 +360,7 @@ impl Supervisor {
             }
             self.start_vms(ctx, [500.0, 440.0]);
             self.capture_req = true;
-            crate::core::effect::loading_overlay(ctx);
+            crate::screeneffect::loading_overlay(ctx);
             MENU_LOAD
         } else {
             self.begin_loading(ctx)?;
@@ -372,7 +372,7 @@ impl Supervisor {
     // The menu's extra draw node for its title surface (menu::SURFACE_PRIO).
     fn menu_surface(&mut self, ctx: &mut Ctx) -> Result<()> {
         if let Some(t) = &self.scene_task {
-            let p = crate::core::menu::SURFACE_PRIO;
+            let p = crate::mainmenu::SURFACE_PRIO;
             task::add(ctx, Chain::Draw, p, p as u8, *t)?;
         }
         Ok(())
@@ -402,7 +402,7 @@ impl Supervisor {
         self.scene_task = Some(gm);
         // Attract demos always start from the main menu.
         let from_menu =
-            ctx.w.game.previous == SceneId::Menu || ctx.w.game.flags & gamemgr::F_DEMO != 0;
+            ctx.w.game.previous == SceneId::Menu || ctx.w.game.flags & gamemanager::F_DEMO != 0;
         if let Some(t) = self.logo.take() {
             ctx.rec.free_texture(t);
         }
@@ -417,7 +417,7 @@ impl Supervisor {
         self.stage_load = true;
         self.capture_req = true;
         if from_menu {
-            crate::core::effect::loading_overlay(ctx);
+            crate::screeneffect::loading_overlay(ctx);
         }
         Ok(())
     }
@@ -459,8 +459,8 @@ impl Supervisor {
                 self.set_scene(
                     ctx,
                     Scene::Ending(Box::default()),
-                    crate::core::ending::CALC_PRIO,
-                    crate::core::ending::DRAW_PRIO,
+                    crate::ending::CALC_PRIO,
+                    crate::ending::DRAW_PRIO,
                 )?;
             }
             (SceneId::Boot, _) | (_, SceneId::Menu) => {
@@ -469,9 +469,9 @@ impl Supervisor {
                 }
                 self.drop_scene(ctx);
                 if matches!(cur, SceneId::Game | SceneId::Result) {
-                    crate::core::replay::finish(ctx);
+                    crate::replay::finish(ctx);
                 }
-                crate::core::replay::end_playback(&mut ctx.w.game);
+                crate::replay::end_playback(&mut ctx.w.game);
                 self.open_menu(ctx, cur)?;
             }
             (SceneId::Menu, SceneId::Game) => {
@@ -499,9 +499,9 @@ impl Supervisor {
                 let mode = u8::from(req == SceneId::Result);
                 self.set_scene(
                     ctx,
-                    Scene::Result(Box::new(crate::core::result::ResultScreen::new(mode))),
-                    crate::core::result::CALC_PRIO,
-                    crate::core::result::DRAW_PRIO,
+                    Scene::Result(Box::new(crate::resultscreen::ResultScreen::new(mode))),
+                    crate::resultscreen::CALC_PRIO,
+                    crate::resultscreen::DRAW_PRIO,
                 )?;
             }
             (_, SceneId::MusicRoom) => {
@@ -509,15 +509,15 @@ impl Supervisor {
                 self.set_scene(
                     ctx,
                     Scene::MusicRoom(Box::default()),
-                    crate::core::musicroom::CALC_PRIO,
-                    crate::core::musicroom::DRAW_PRIO,
+                    crate::musicscreen::CALC_PRIO,
+                    crate::musicscreen::DRAW_PRIO,
                 )?;
             }
             // 2 → 7: like 2 → 1 (also releases managed textures in the original).
             (_, SceneId::ReplayEnd) => {
                 self.drop_scene(ctx);
-                crate::core::replay::finish(ctx);
-                crate::core::replay::end_playback(&mut ctx.w.game);
+                crate::replay::finish(ctx);
+                crate::replay::end_playback(&mut ctx.w.game);
                 self.open_menu(ctx, cur)?;
             }
             // 2 → 12 is never requested.
@@ -538,8 +538,8 @@ impl Supervisor {
         self.set_scene(
             ctx,
             Scene::Menu(Box::default()),
-            crate::core::menu::CALC_PRIO,
-            crate::core::menu::DRAW_PRIO,
+            crate::mainmenu::CALC_PRIO,
+            crate::mainmenu::DRAW_PRIO,
         )?;
         self.menu_surface(ctx)?;
         self.menu_loading(ctx, cur)
@@ -548,14 +548,14 @@ impl Supervisor {
     // 2 → 10: a full exit and a fresh start.
     fn retry(&mut self, ctx: &mut Ctx) -> Result<()> {
         self.drop_scene(ctx);
-        crate::core::replay::finish(ctx);
+        crate::replay::finish(ctx);
         let g = &mut ctx.w.game;
         if !g.practice() && g.difficulty < 4 {
             g.stage = 0;
         }
         g.fresh_start = true;
         g.retrying = true;
-        g.stats = crate::core::player::Stats::default();
+        g.stats = crate::player::Stats::default();
         self.start_game(ctx)?;
         ctx.w.game.requested = SceneId::Game;
         Ok(())
@@ -574,7 +574,7 @@ impl Supervisor {
             // Boot loading screen (12 §1): th08logo.jpg full screen + nowloading.anm scripts 0–2 at (500, 440).
             self.begin_loading(ctx)?;
             let st = ctx.core.clone();
-            crate::core::ascii::AsciiManager::register(ctx)?;
+            crate::ascii::AsciiManager::register(ctx)?;
             // Debug `TH08_REPLAY=<file | demoN>`: starts that replay; `TH08_REPLAY_SPEED=<0–2>`.
             if let Some(v) = &st.replay {
                 let bytes = match v.strip_prefix("demo") {
@@ -584,10 +584,10 @@ impl Supervisor {
                         .read_path(v)
                         .with_context(|| format!("TH08_REPLAY={v}"))?,
                 };
-                let r = crate::core::replay::parse(&bytes, ctx.w.game.ver_list.get())?;
+                let r = crate::replay::parse(&bytes, ctx.w.game.ver_list.get())?;
                 ctx.w.game.replay_speed = st.replay_speed;
                 let demo = v.strip_prefix("demo").and_then(|n| n.parse().ok());
-                crate::core::replay::start_playback(&mut ctx.w.game, r, None, demo);
+                crate::replay::start_playback(&mut ctx.w.game, r, None, demo);
             } else if let Some(e) = &st.ending {
                 setup_ending(&mut ctx.w.game, &st, e);
             } else if let Some(index) = st.stage {
@@ -720,7 +720,7 @@ impl Supervisor {
         match tag {
             0 => {
                 self.prompt =
-                    crate::core::ascii::loading_prompt(&mut ctx.w.ascii, &mut ctx.w.game.load_prompt);
+                    crate::ascii::loading_prompt(&mut ctx.w.ascii, &mut ctx.w.game.load_prompt);
             }
             16 => self.replay_fps_draw(ctx),
             _ => {}

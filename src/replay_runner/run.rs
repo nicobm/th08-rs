@@ -2,9 +2,9 @@
 
 use crate::replay_runner::session::{Recording, format_row};
 use crate::core::assets::{BoxFuture, DataSource, Source};
-use crate::core::game::{AudioOut, Ctx, Io};
+use crate::app::{AudioOut, Ctx, Io};
 use crate::core::host::{Host, LocalTime, MAX_PLAYERS, RawInput};
-use crate::core::task::Flow;
+use crate::chain::task::Flow;
 use crate::core::trace::Row;
 
 // Game directory, file names matched without case.
@@ -65,7 +65,7 @@ impl AudioOut for NoAudio {
     fn midi_available(&mut self) -> bool {
         false
     }
-    fn exec(&mut self, _: crate::core::sound::SoundCmd) {}
+    fn exec(&mut self, _: crate::sound::SoundCmd) {}
     fn ensure_started(&mut self) {}
 }
 
@@ -141,7 +141,7 @@ fn block_on<F: std::future::Future>(f: F) -> F::Output {
 // A context over the game directory with default core settings and no saves of its own.
 pub fn load(game: std::path::PathBuf) -> anyhow::Result<Ctx> {
     let io = Io {
-        renderer: Box::new(crate::core::drawlist::NullRenderer),
+        renderer: Box::new(crate::out::drawlist::NullRenderer),
         audio: Box::new(NoAudio),
         host: Box::<ReplayHost>::default(),
         drawlog: None,
@@ -243,13 +243,13 @@ pub fn demo(
     n: u8,
     mut sink: impl FnMut(&Row) -> std::io::Result<()>,
 ) -> anyhow::Result<()> {
-    let r = crate::core::replay::parse(
+    let r = crate::replay::parse(
         &ctx.archive.read(&format!("demorpy{n}.rpy"))?,
         ctx.w.game.ver_list.get(),
     )?;
     ctx.w.game.replay_ff = false;
     anyhow::ensure!(
-        crate::core::replay::start_playback(&mut ctx.w.game, r, None, Some(n)),
+        crate::replay::start_playback(&mut ctx.w.game, r, None, Some(n)),
         "demo has no stage"
     );
     let rng_base = ctx.w.rng.total;
@@ -263,7 +263,7 @@ pub fn demo(
             row[..22].copy_from_slice(&crate::core::trace::demo_sample(ctx, rng_base));
             sink(&row)?;
         }
-        if ctx.w.game.flags & crate::core::gamemgr::F_DEMO == 0 {
+        if ctx.w.game.flags & crate::gamemanager::F_DEMO == 0 {
             break;
         }
     }

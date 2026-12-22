@@ -7,16 +7,16 @@ described only by the specs in [`specs/`](specs/).
 
 The repository is one Cargo package (`th08`): a library crate in `src/lib.rs`, the game entry point in `src/bin/`,
 and the tool binaries in `tools/bin/` with their support libraries and integration tests in `tools/`. The game
-implementation is being migrated to the crate-root `src/*.rs` units in the exact order of the
-[Cirno-Labs/th08](https://github.com/Cirno-Labs/th08) `src/*.cpp` reference ([CIRNO_MODULES.md](CIRNO_MODULES.md));
-legacy module paths remain re-exports while each unit is migrated. The port layers keep the former workspace split:
+implementation is organized in the crate-root `src/*.rs` units in the exact order of the
+[Cirno-Labs/th08](https://github.com/Cirno-Labs/th08) `src/*.cpp` reference ([CIRNO_MODULES.md](CIRNO_MODULES.md)).
+The port layers keep the former workspace split:
 
 ```
 root src/<cirno-unit>.rs ──► out ──► render
 (game logic and parsers)      (wgpu)
         │
         ├─► core (engine/runtime, emits, fmath)
-        ├─► audio (dsutil/midi backend replacements)
+        ├─► dsutil/midi (audio backend replacements)
         └─► platform / unsorted4418c0 (Wayland window and host)
 ```
 
@@ -25,10 +25,9 @@ root src/<cirno-unit>.rs ──► out ──► render
 | Module | Owns | Does not touch |
 |---|---|---|
 | root `src/*.rs` units | Cirno-Labs `src/*.cpp` units: game logic, parsers and writers of the original files (archive, ANM, ECL, STD, MSG, replay, score.dat…); bytes in, structs out | IO, `unsafe` |
-| `src/out` | output types both sides write: `Recorder`, `DrawCmd` / `ResCmd` / `TextCmd`, `TexId`s, the draw log format (`drawfmt`), built-in `Builtin` tables; `src/core` re-exports them under `core::*` | game state |
+| `src/out` | output types both sides write: `Recorder`, `DrawCmd` / `ResCmd` / `TextCmd`, `TexId`s, the draw log format (`drawfmt`), built-in `Builtin` tables | game state |
 | `src/core` | engine/runtime state: `World`, `Ctx`, `Host`/`CoreConfig`/asset traits, the emit dispatcher (`core/emit`), `fmath`, `task`, tests/traces | window, GPU, sound device, file system, clocks, threads |
 | `src/render` | `Gfx`: executes the `DrawCmd` / `ResCmd` lists on wgpu | game state |
-| `src/audio` | aliases to root `dsutil`/`midi`; executes `SoundCmd`s on pure-Rust `oxisound-core` + `oxisound-pulse`; WAV BGM from `thbgm.dat`, MIDI sequencer and synth | game state |
 | `src/replay_runner` | sessions and demos played on `core` alone (`ReplayHost`, no render / audio), per-row trace hashes | — |
 | `tools/lib` | trace, draw-log and comparison helpers behind the tool binaries | — |
 | app modules in `src/` | winit window and event loop (`src/unsorted4418c0.rs`), direct startup & rootless installer, settings, `Host` implementation, data sources, pacer and input | logic |
@@ -41,7 +40,7 @@ root src/<cirno-unit>.rs ──► out ──► render
    Ledger runs only, `TH08_FAST_FRAMES=1` drops the wall-clock wait (and the hidden `TH08_HEADLESS` window stays
    invisible without fullscreen); normal launches keep the visible Wayland/fullscreen window and 60 Hz pacing.
 2. `Ctx::calc` runs the calc chain over `World`: input comes only through `Host::poll_input`, then Sound_Update
-   queues `SoundCmd`s, which `AudioOut` (`src/audio`) executes in order. Nothing is read back from audio.
+   queues `SoundCmd`s, which `AudioOut` (`src/dsutil.rs`) executes in order. Nothing is read back from audio.
 3. `Ctx::draw` runs the draw chain: each draw node's draw-phase step updates logic state that the original changes
    while drawing, then its emit (`src/core/emit/`) reads a read-only `View` of the `World` and records
    `DrawCmd`s / `ResCmd`s into the `Recorder`.

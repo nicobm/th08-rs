@@ -6,7 +6,7 @@
 
 //! ANM script VM `AnmVm_Run` 0x45EA00: timers, variables, opcodes, per-frame POST (05 §1–§8).
 
-use crate::core::anmmgr::AnmManager;
+use crate::spritedraw::AnmManager;
 use crate::core::types::D3dColor;
 use crate::spritedraw::{
     AnmOff, Arg, Arith, Cmp, FlowOp, Ins, InterpOp, MathFn, Op, SpriteOp, VarOp, signature,
@@ -650,7 +650,7 @@ impl AnmVm {
     }
 
     // AnmVm_Run 0x45EA00: runs every instruction with time ≤ clock, then POST; returns true when finished.
-    pub fn run(&mut self, anm: &mut AnmManager, rng: &mut crate::core::rng::Rng) -> bool {
+    pub fn run(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng) -> bool {
         let Some(mut ip) = self.ip else { return true };
         if self.has(VmFlags::PAUSED) {
             return false;
@@ -710,7 +710,7 @@ impl AnmVm {
     fn exec_op(
         &mut self,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         ip: AnmOff,
         op: Op,
         clk: Clock,
@@ -1024,7 +1024,7 @@ impl AnmVm {
     }
 
     // Variable ops 37–66; the destination is arg 0 of the instruction at `ip`.
-    fn ops_var(&mut self, anm: &mut AnmManager, rng: &mut crate::core::rng::Rng, ip: AnmOff, op: VarOp) {
+    fn ops_var(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng, ip: AnmOff, op: VarOp) {
         match op {
             // Odd ops 37–57.
             VarOp::Arith {
@@ -1267,7 +1267,7 @@ mod tests {
     }
 
     fn vm_with(script: Vec<u8>) -> (AnmManager, AnmVm) {
-        let mut rng = crate::core::rng::Rng::default();
+        let mut rng = crate::rng::Rng::default();
         let mut anm = AnmManager::default();
         let chunk = crate::spritedraw::Chunk {
             name: "t".into(),
@@ -1286,7 +1286,7 @@ mod tests {
             }],
             has_texture: false,
         };
-        anm.insert(0, "t", vec![chunk], |_| crate::core::drawlist::TexId(0));
+        anm.insert(0, "t", vec![chunk], |_| crate::out::drawlist::TexId(0));
         let mut vm = AnmVm::default();
         anm.set_script(&mut rng, &mut vm, 0, 0);
         (anm, vm)
@@ -1308,7 +1308,7 @@ mod tests {
 
     #[test]
     fn timing_interp_and_interrupts() {
-        let mut rng = crate::core::rng::Rng::default();
+        let mut rng = crate::rng::Rng::default();
         let mut s = Vec::new();
         s.extend(ins(3, 0, 0, &[0]));
         s.extend(ins(34, 0, 0, &[4, 0, 100]));
@@ -1348,7 +1348,7 @@ mod tests {
 
     #[test]
     fn loop_and_wait() {
-        let mut rng = crate::core::rng::Rng::default();
+        let mut rng = crate::rng::Rng::default();
         let mut s = Vec::new();
         s.extend(ins(37, 0, 1, &[10008, 3]));
         let body = s.len() as u32;
@@ -1377,7 +1377,7 @@ mod tests {
 
     #[test]
     fn all_game_opcodes_handled() {
-        let mut rng = crate::core::rng::Rng::default();
+        let mut rng = crate::rng::Rng::default();
         let Some(ar) = crate::core::testdata::archive() else {
             return;
         };
@@ -1415,7 +1415,7 @@ mod tests {
             }
             let mut anm = AnmManager::default();
             let total = chunks.iter().map(|c| c.scripts.len()).sum::<usize>();
-            anm.insert(0, n, chunks, |_| crate::core::drawlist::TexId(0));
+            anm.insert(0, n, chunks, |_| crate::out::drawlist::TexId(0));
             for k in 0..total {
                 let mut vm = AnmVm::default();
                 anm.set_script(&mut rng, &mut vm, 0, k);
@@ -1472,7 +1472,7 @@ mod tests {
     // wrap(start + (end − start)·t) per axis (§6 step 2, wrap §6.3) and sets bit 2; the end lands `dur` frames on.
     #[test]
     fn op35_rotation_time() {
-        let mut rng = crate::core::rng::Rng::default();
+        let mut rng = crate::rng::Rng::default();
         let mut s = Vec::new();
         s.extend(ins(12, 0, 0, &[f(0.5), f(-1.0), f(3.0)]));
         s.extend(ins(35, 1, 0, &[4, 0x104, f(1.5), f(-1.0), f(4.0)]));
@@ -1520,7 +1520,7 @@ mod tests {
     // arrived runs again (here an iadd due this very frame, and a wait_interrupt that yields again).
     #[test]
     fn op89_return_interrupt() {
-        let mut rng = crate::core::rng::Rng::default();
+        let mut rng = crate::rng::Rng::default();
         let mut s = Vec::new();
         s.extend(ins(0, 0, 0, &[]));
         let at = s.len() as u32;

@@ -1,9 +1,9 @@
 //! ECL laser ops: laser blocks and edits of the enemy's laser slots (07 §7 ops 114–121, 154, 167, 170–172; §9.4).
 
 use crate::enemyscript::{Exec, add3, at};
-use crate::core::anmvm::{self, wrap_add};
-use crate::core::bullet::{Laser, LaserDesc};
-use crate::core::enemy::{Thread, V_INT1};
+use crate::spriteengine::{self, wrap_add};
+use crate::bullet::{Laser, LaserDesc};
+use crate::enemy::{Thread, V_INT1};
 use crate::core::types::{LaserIdx, angle_from};
 use crate::enemyscript::{Arg, Ins, LaserBlock, LaserOp};
 
@@ -40,7 +40,7 @@ impl Exec<'_> {
                 self.with_laser(k, |l, _| {
                     if l.state < 2 {
                         l.state = 2;
-                        l.timer = anmvm::Timer::default();
+                        l.timer = spriteengine::Timer::default();
                     }
                 });
             }

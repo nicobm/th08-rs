@@ -6,16 +6,16 @@
 
 //! Main menu `MainMenu_Register` 0x47146D (12 §2), calc and draw step: top menu, difficulty / character select, options.
 
-use crate::core::anmvm::{self, AnmVm};
-use crate::core::ascii::{int, lo16, short, uidx};
-use crate::core::builtin::Builtin;
+use crate::spriteengine::{self, AnmVm};
+use crate::ascii::{int, lo16, short, uidx};
+use crate::out::builtin::Builtin;
 use crate::core::config::Config;
-use crate::core::drawlist::{TexId, TextCmd};
-use crate::core::game::Ctx;
-use crate::core::gamemgr::{self, F_DEMO, F_PRACTICE, F_REPLAY, F_SPELL_PRACTICE};
-use crate::core::input::{BOMB, DOWN, ENTER, Input, LEFT, PAUSE, RIGHT, SHOT, UP};
-use crate::core::sound;
-use crate::core::task::{Chain, Ret};
+use crate::out::drawlist::{TexId, TextCmd};
+use crate::app::Ctx;
+use crate::gamemanager::{self, F_DEMO, F_PRACTICE, F_REPLAY, F_SPELL_PRACTICE};
+use crate::unsorted::{BOMB, DOWN, ENTER, Input, LEFT, PAUSE, RIGHT, SHOT, UP};
+use crate::sound;
+use crate::chain::task::{Chain, Ret};
 use crate::core::types::{SceneId, lo8};
 use crate::core::world::World;
 
@@ -97,7 +97,7 @@ pub(crate) const CHAR_VMS: [[i32; 4]; 12] = [
 
 // Final-route notice sprite for the cursor team (MainMenu_CharacterDraw 0x47052D, 12 §2.4 table, first match);
 // 0x80 = 6B (stage index 7) cleared, 0x40 = 6A.
-fn final_notice(g: &gamemgr::Game, c: usize, d: usize) -> Option<i32> {
+fn final_notice(g: &gamemanager::Game, c: usize, d: usize) -> Option<i32> {
     let (nc, any) = (&g.clear_nc[c % 12], &g.clear_any[c % 12]);
     let d = d.min(4);
     if nc[d] & 0x80 != 0 {
@@ -217,37 +217,37 @@ fn centred_x(s: &[u8]) -> f32 {
 }
 
 // 0x43C15F: a no-continue Final B clear on E–L. `unlock` = the port's TH08_UNLOCK (`CoreConfig::unlock`).
-fn team_final_b(g: &gamemgr::Game, unlock: bool, t: usize) -> bool {
+fn team_final_b(g: &gamemanager::Game, unlock: bool, t: usize) -> bool {
     unlock || t >= 4 || g.clear_nc[t].iter().take(4).any(|m| m & 0x4000 != 0)
 }
 
 // 0x43C23B: a Final A clear on E–L.
-pub(crate) fn team_final_a(g: &gamemgr::Game, unlock: bool, t: usize) -> bool {
+pub(crate) fn team_final_a(g: &gamemanager::Game, unlock: bool, t: usize) -> bool {
     unlock || t >= 4 || g.clear_any[t].iter().take(4).any(|m| m & 0x8000 != 0)
 }
 
 // Extra character select (screen 13) offers only shots whose team passes 0x43C15F (12 §2.4).
-fn extra_unlocked(g: &gamemgr::Game, unlock: bool, shot: usize) -> bool {
+fn extra_unlocked(g: &gamemanager::Game, unlock: bool, shot: usize) -> bool {
     team_final_b(g, unlock, shot % 12)
 }
 
 // 0x43C1E9: Extra unlocked (GM flags bit 15).
-fn extra_any(g: &gamemgr::Game, unlock: bool) -> bool {
+fn extra_any(g: &gamemanager::Game, unlock: bool) -> bool {
     (0..4).any(|t| team_final_b(g, unlock, t))
 }
 
 // 0x447D04: all teams → the 8 solo shots are selectable (flags bit 17).
-pub(crate) fn extra_all(g: &gamemgr::Game, unlock: bool) -> bool {
+pub(crate) fn extra_all(g: &gamemanager::Game, unlock: bool) -> bool {
     (0..4).all(|t| team_final_b(g, unlock, t))
 }
 
 // 0x43C2C5: some team has a Final A clear (flags bit 16), gating top-menu item 2.
-fn spell_practice_unlocked(g: &gamemgr::Game, unlock: bool) -> bool {
+fn spell_practice_unlocked(g: &gamemanager::Game, unlock: bool) -> bool {
     (0..4).any(|t| team_final_a(g, unlock, t))
 }
 
 // PLST total plays (block 6 [0], 0x164CED0); option lives max 4 / 5 / 6 below 30 / 60 plays (15 §1.3).
-fn play_count(g: &gamemgr::Game, unlock: bool) -> u32 {
+fn play_count(g: &gamemanager::Game, unlock: bool) -> u32 {
     if unlock {
         60
     } else {
@@ -255,7 +255,7 @@ fn play_count(g: &gamemgr::Game, unlock: bool) -> u32 {
     }
 }
 
-fn lives_max(g: &gamemgr::Game, unlock: bool) -> i32 {
+fn lives_max(g: &gamemanager::Game, unlock: bool) -> i32 {
     match play_count(g, unlock) {
         ..30 => 4,
         30..60 => 5,
@@ -314,8 +314,8 @@ pub struct MainMenu {
     pub(crate) last_button: i16,
     // Practice stages available on screen 11 (12 §2.5).
     pub(crate) stages: [bool; 8],
-    pub(crate) replays: Vec<(String, crate::core::replay::Replay)>,
-    pub(crate) lists: crate::core::menulist::Lists,
+    pub(crate) replays: Vec<(String, crate::replay::Replay)>,
+    pub(crate) lists: crate::mainmenu::menulist::Lists,
 }
 
 impl MainMenu {
@@ -344,7 +344,7 @@ impl MainMenu {
             last_button: -1,
             stages: [false; 8],
             replays: Vec::new(),
-            lists: crate::core::menulist::Lists::default(),
+            lists: crate::mainmenu::menulist::Lists::default(),
         }
     }
 
@@ -677,11 +677,11 @@ impl MainMenu {
             .archive
             .read(&format!("demorpy{n}.rpy"))
             .map_err(anyhow::Error::from)
-            .and_then(|b| Ok(crate::core::replay::parse(&b, ctx.w.game.ver_list.get())?));
+            .and_then(|b| Ok(crate::replay::parse(&b, ctx.w.game.ver_list.get())?));
         match r {
             Ok(r) => {
                 let g = &mut ctx.w.game;
-                if crate::core::replay::start_playback(g, r, None, Some(n)) {
+                if crate::replay::start_playback(g, r, None, Some(n)) {
                     // flags | 8 | 2 keeps the other bits, then bit 14 cleared; 0x164D0BD := 0.
                     g.flags = (flags | F_REPLAY | F_DEMO) & !F_SPELL_PRACTICE;
                     g.replay_speed = 0;
@@ -741,7 +741,7 @@ impl MainMenu {
             return;
         }
         let store =
-            |g: &mut gamemgr::Game, c: i32| g.cfg.difficulty = lo8(if extra { 4 + c } else { c });
+            |g: &mut gamemanager::Game, c: i32| g.cfg.difficulty = lo8(if extra { 4 + c } else { c });
         if ctx.w.input.pressed(CONFIRM) {
             store(&mut ctx.w.game, self.cursor);
             ctx.w.sound.play(sound::OK);
@@ -770,7 +770,7 @@ impl MainMenu {
     pub(crate) fn char_vms(&mut self, c: i32, moved: bool) {
         if moved {
             for vm in &mut self.vms[111..=130] {
-                vm.flags |= anmvm::F_ENABLED;
+                vm.flags |= spriteengine::F_ENABLED;
                 vm.pending_interrupt = 8;
             }
         }
@@ -783,7 +783,7 @@ impl MainMenu {
         for (k, &v) in row.iter().enumerate().skip(from) {
             if v >= 0 {
                 let vm = &mut self.vms[uidx(v)];
-                vm.flags |= anmvm::F_ENABLED;
+                vm.flags |= spriteengine::F_ENABLED;
                 vm.pending_interrupt = if k == 3 { 23 } else { 9 };
             }
         }
@@ -792,7 +792,7 @@ impl MainMenu {
     // Screens 11 / 16: portraits disabled with 8, then the row without the description (entry 0).
     pub(crate) fn char_vms_list(&mut self, c: i32) {
         for vm in &mut self.vms[111..=130] {
-            vm.flags &= !anmvm::F_ENABLED;
+            vm.flags &= !spriteengine::F_ENABLED;
             vm.pending_interrupt = 8;
         }
         self.char_row(c, 1);
@@ -1141,7 +1141,7 @@ impl MainMenu {
             for (k, d) in [v / 10, v % 10].into_iter().enumerate() {
                 let i = VM_KEY_DIGITS + 2 * r + k;
                 let vm = &mut self.vms[i];
-                vm.set_flag(anmvm::F_ENABLED, v >= 0);
+                vm.set_flag(spriteengine::F_ENABLED, v >= 0);
                 if v >= 0 && self.base[i] >= 0 {
                     vm.set_sprite(&ctx.w.anm, self.base[i] + 2 * d);
                 }
@@ -1172,7 +1172,7 @@ impl MainMenu {
         let plays = play_count(&ctx.w.game, ctx.core.unlock);
         for (vm, need) in [(25, 30), (26, 60)] {
             if plays < need {
-                self.vms[vm].set_flag(anmvm::F_VISIBLE, false);
+                self.vms[vm].set_flag(spriteengine::F_VISIBLE, false);
             }
         }
         for (first, item, v) in [(32usize, 3, cfg.bgm_volume), (36, 4, cfg.se_volume)] {
@@ -1196,7 +1196,7 @@ impl MainMenu {
                     );
                 }
                 let hidden = k == 0 && v < 100 || k == 1 && v < 10;
-                vm.set_flag(anmvm::F_VISIBLE, !hidden && vm.color[anmvm::A] > 0);
+                vm.set_flag(spriteengine::F_VISIBLE, !hidden && vm.color[spriteengine::A] > 0);
             }
             self.highlight(ctx, first + 3, self.cursor == item);
         }
@@ -1228,13 +1228,13 @@ impl MainMenu {
         ctx.w.anm.load(
             &mut ctx.rec,
             &ctx.archive,
-            crate::core::menulist::RT_SLOT,
+            crate::mainmenu::menulist::RT_SLOT,
             "resulttext.anm",
         )?;
         // MainMenu_OnRegister → Ascii_InitVms (popup slots + small/special cursors, 13 §4).
         ctx.w.overlays.popups.clear();
         // MainMenu_OnRegister → Ascii_SetupGaugeVms; hidden in the menu, redone at StageStart (12 §5.9).
-        let l = crate::core::player::GaugeLimits::default();
+        let l = crate::player::GaugeLimits::default();
         ctx.w
             .overlays
             .gauge_setup(&mut ctx.w.anm, &mut ctx.w.rng, l.min, l.max);
@@ -1264,7 +1264,7 @@ impl MainMenu {
             }
             g.flags = g.flags & !(7 << 15) | bits;
         }
-        crate::core::menulist::compute_last_word_unlocks(&mut ctx.w.game);
+        crate::mainmenu::menulist::compute_last_word_unlocks(&mut ctx.w.game);
         // The 14 description VMs start script 9 (fade-in by itself); the loader ends with +0xC2BC := VM 0 (12 §2.2).
         self.desc = (0..DESC_VMS)
             .map(|i| {
@@ -1317,7 +1317,7 @@ impl MainMenu {
             ctx.rec.free_texture(t);
         }
         ctx.w.anm.unload(&mut ctx.rec, ANM_SLOT);
-        ctx.w.anm.unload(&mut ctx.rec, crate::core::menulist::RT_SLOT);
+        ctx.w.anm.unload(&mut ctx.rec, crate::mainmenu::menulist::RT_SLOT);
         // The draw node can outlive a calc node removed by return 0 (00 §3.1); it then draws nothing.
         self.vms.clear();
         self.desc_cur = None;
@@ -1418,7 +1418,7 @@ impl MainMenu {
             vm.init();
             vm.anm_slot = short(ANM_SLOT);
             vm.set_sprite(&ctx.w.anm, spr);
-            vm.flags |= anmvm::F_ANCHOR_X | anmvm::F_ANCHOR_Y;
+            vm.flags |= spriteengine::F_ANCHOR_X | spriteengine::F_ANCHOR_Y;
             vm.pos = [400.0, 170.0, 0.0];
         }
         Ret::Next
@@ -1468,7 +1468,7 @@ fn assign_key(keys: &mut [i16; 9], row: usize, b: i16) {
 }
 
 // Loader thread 0x470E10 (00 §3.2): title music unless music is off or the previous scene was 5 (result screen).
-fn title_music(g: &gamemgr::Game) -> bool {
+fn title_music(g: &gamemanager::Game) -> bool {
     g.cfg.music != 0 && g.previous != SceneId::ResultMenu
 }
 
@@ -1484,7 +1484,7 @@ fn run_vms(m: &mut MainMenu, ctx: &mut Ctx) {
 
 // Cursor on the difficulty screen: config +0x21, Extra values → Normal (12 §2.3).
 // The top menu's > 3 → 2 store is dead; the difficulty entry's > 3 → 1 counts (12 §2.2 item 0, §2.3).
-fn last_difficulty(g: &gamemgr::Game) -> i32 {
+fn last_difficulty(g: &gamemanager::Game) -> i32 {
     match i32::from(g.cfg.difficulty) {
         d if d > 3 => 1,
         d => d,
@@ -1508,9 +1508,9 @@ mod tests {
     };
     use crate::core::types::SceneId;
 
-    use crate::core::gamemgr::{self, Game};
+    use crate::gamemanager::{self, Game};
 
-    fn ctx() -> Option<crate::core::game::Ctx> {
+    fn ctx() -> Option<crate::app::Ctx> {
         crate::core::testdata::ctx(crate::core::coreconfig::CoreConfig::default())
     }
 
@@ -1539,7 +1539,7 @@ mod tests {
     // switches to screen 7 and clears it; a demo clears bit 3 at register and stays on the top menu.
     #[test]
     fn back_from_replay() {
-        use crate::core::task::Chain;
+        use crate::chain::task::Chain;
         let Some(mut c) = ctx() else {
             return;
         };
@@ -1547,13 +1547,13 @@ mod tests {
             c.w.game.previous = SceneId::Game;
             c.w.game.difficulty = 4;
             c.w.game.shot = 5;
-            let f = gamemgr::F_REPLAY
-                | gamemgr::F_SPELL_PRACTICE
-                | if demo { gamemgr::F_DEMO } else { 0 };
+            let f = gamemanager::F_REPLAY
+                | gamemanager::F_SPELL_PRACTICE
+                | if demo { gamemanager::F_DEMO } else { 0 };
             c.w.game.flags = f;
             let mut m = super::MainMenu::new();
             m.on_register(&mut c, Chain::Calc, 0).unwrap();
-            let kept = if demo { 0 } else { gamemgr::F_REPLAY };
+            let kept = if demo { 0 } else { gamemanager::F_REPLAY };
             assert_eq!(c.w.game.flags & 0xFFFF, kept);
             assert_eq!((m.screen, m.cursor, c.w.game.shot), (super::TOP, 1, 0));
             m.top(&mut c);
@@ -1567,13 +1567,13 @@ mod tests {
     // entry block sets bit 14 again for +0x6C == 2 and switches to 15 (8 for plain practice).
     #[test]
     fn back_from_practice() {
-        use crate::core::task::Chain;
+        use crate::chain::task::Chain;
         let Some(mut c) = ctx() else {
             return;
         };
         for spell in [false, true] {
             c.w.game.previous = SceneId::Result;
-            let f = gamemgr::F_PRACTICE | if spell { gamemgr::F_SPELL_PRACTICE } else { 0 };
+            let f = gamemanager::F_PRACTICE | if spell { gamemanager::F_SPELL_PRACTICE } else { 0 };
             c.w.game.flags = f;
             let mut m = super::MainMenu::new();
             m.on_register(&mut c, Chain::Calc, 0).unwrap();
@@ -1629,7 +1629,7 @@ mod tests {
     // later. Only 179 < t < 5980 and a masked word unlike the frozen previous one count.
     #[test]
     fn info_loop_press() {
-        use crate::core::input::{BOMB, ENTER, SHOT, UP};
+        use crate::unsorted::{BOMB, ENTER, SHOT, UP};
         assert_eq!(info_step(179, SHOT, 0), (180, false));
         assert_eq!(info_step(180, SHOT, 0), (INFO_FADE_OUT + 1, true));
         assert_eq!(info_step(500, ENTER | UP, 0), (5981, true));
@@ -1640,7 +1640,7 @@ mod tests {
         assert_eq!(info_step(5979, SHOT, 0), (5981, true));
         assert_eq!(info_step(5980, SHOT, 0), (5981, false));
     }
-    use crate::core::input::{Input, LEFT, RIGHT};
+    use crate::unsorted::{Input, LEFT, RIGHT};
 
     // 15 §1.3: rows in screen order (Skip 4th); assigning swaps with every row holding the button.
     #[test]

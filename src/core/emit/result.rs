@@ -1,9 +1,9 @@
 //! Result screen emit (16 §2.4).
 
-use crate::core::anmvm::{self, AnmVm, table_index};
-use crate::core::drawlist::{FULLSCREEN, Recorder};
-use crate::core::game::View;
-use crate::core::result::{ResultScreen, State, VM_ANCHOR};
+use crate::spriteengine::{self, AnmVm, table_index};
+use crate::out::drawlist::{FULLSCREEN, Recorder};
+use crate::app::View;
+use crate::resultscreen::{ResultScreen, State, VM_ANCHOR};
 
 // Result_Draw 0x4586B4: surface, VMs at pos + pos_offset, card list, play lines, save dialogue VMs.
 pub fn result(r: &ResultScreen, ctx: &View, rec: &mut Recorder, _: u8) {
@@ -46,7 +46,7 @@ fn cards(r: &ResultScreen, ctx: &View, rec: &mut Recorder) {
     for (i, _, x, y) in r.card_layout() {
         let mut bar = r.bar.clone();
         bar.scale = [2.375, 1.0];
-        bar.flags |= anmvm::F_SCALE_DIRTY;
+        bar.flags |= spriteengine::F_SCALE_DIRTY;
         emit_at(ctx, rec, &bar, x + 320.0, y + 16.0);
         emit_at(ctx, rec, &r.text_vms[table_index(i)], x + 78.0, y);
     }

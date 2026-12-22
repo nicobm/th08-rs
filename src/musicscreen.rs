@@ -6,14 +6,14 @@
 
 //! Music room `MusicRoom_Register` 0x449254, scene 8 (16 §5.1–§5.3): musiccmt.txt list, heard flags, track selection, draw step.
 
-use crate::core::anmvm::{self, AnmVm};
-use crate::core::ascii::Text;
-use crate::core::builtin::Builtin;
-use crate::core::drawlist::{TexId, TextCmd};
-use crate::core::game::Ctx;
-use crate::core::input::{BOMB, DOWN, ENTER, KEY_R, PAUSE, SHOT, SKIP, UP};
-use crate::core::task::{Chain, Ret};
-use crate::core::text::Text as Txt;
+use crate::spriteengine::{self, AnmVm};
+use crate::ascii::Text;
+use crate::out::builtin::Builtin;
+use crate::out::drawlist::{TexId, TextCmd};
+use crate::app::Ctx;
+use crate::unsorted::{BOMB, DOWN, ENTER, KEY_R, PAUSE, SHOT, SKIP, UP};
+use crate::chain::task::{Chain, Ret};
+use crate::textsurface::Text as Txt;
 use crate::core::types::D3dColor;
 
 use crate::textsurface::SjisString;
@@ -90,7 +90,7 @@ fn cursor_down(cursor: i32, top: i32, n: i32) -> (i32, i32) {
 }
 
 // Multi-bit edge of the music-room key masks (16 §5.3): (cur & m) ≠ 0 and ≠ (prev & m).
-fn mask_edge(inp: &crate::core::input::Input, m: u16) -> bool {
+fn mask_edge(inp: &crate::unsorted::Input, m: u16) -> bool {
     inp.held & m != 0 && inp.held & m != inp.prev & m
 }
 
@@ -143,7 +143,7 @@ fn render_vm(ctx: &mut Ctx, vm: &mut AnmVm, s: Txt, colour: u32, mode: i32) {
         edge: tx + sp.w,
         outline: mode,
     });
-    vm.flags |= anmvm::F_VISIBLE;
+    vm.flags |= spriteengine::F_VISIBLE;
 }
 
 // The 0x6A28-byte music-room object at 0x17CF4C8 (structs.md). Zeroed at register: every VM is inert until
@@ -212,7 +212,7 @@ impl MusicRoom {
     // music mode 1/2 and not in replay playback or demo. The Supervisor flag 13 `Bgm_StreamStart` restart is part of
     // `play_bgm`, which always restarts the stream.
     fn play(&mut self, ctx: &mut Ctx) {
-        let Some(e) = self.entries.get(anmvm::table_index(self.playing)) else {
+        let Some(e) = self.entries.get(spriteengine::table_index(self.playing)) else {
             return;
         };
         ctx.w.bgm.play_bgm(&String::from_utf8_lossy(&e.file));
@@ -224,10 +224,10 @@ impl MusicRoom {
     // Comment line k = 0..6 (16 §5.3 state 1 step 3): AnmFile_SetScript(text.anm 10 + k), interrupt 1; empty →
     // flag bit 1 cleared and nothing rendered, else bit 1 set and rendered.
     fn reveal(&mut self, ctx: &mut Ctx, k: usize) {
-        let Some(e) = self.entries.get(anmvm::table_index(self.cursor)) else {
+        let Some(e) = self.entries.get(spriteengine::table_index(self.cursor)) else {
             return;
         };
-        let c = anmvm::table_index(self.cursor);
+        let c = spriteengine::table_index(self.cursor);
         let s = comment_text(e, self.heard[c], self.cursor == self.playing, k);
         let vm = &mut self.comments[k];
         ctx.w
@@ -235,9 +235,9 @@ impl MusicRoom {
             .file_set_script(&mut ctx.w.rng, vm, 0, COMMENT_SCRIPT + k);
         vm.pending_interrupt = 1;
         if s.raw.is_empty() {
-            vm.flags &= !anmvm::F_ENABLED;
+            vm.flags &= !spriteengine::F_ENABLED;
         } else {
-            vm.flags |= anmvm::F_ENABLED;
+            vm.flags |= spriteengine::F_ENABLED;
             render_vm(ctx, vm, s, COMMENT_COLOUR, COMMENT_MODE);
         }
     }
@@ -272,13 +272,13 @@ impl MusicRoom {
         // Reveal at sub-frames 10, 12, …, 22; the sub-frame is always even here.
         let sf = self.sub_frame;
         if sf < 30 && (10..=22).contains(&sf) && sf % 2 == 0 {
-            self.reveal(ctx, anmvm::table_index(sf - 10) / 2);
+            self.reveal(ctx, spriteengine::table_index(sf - 10) / 2);
         }
         if mask_edge(&inp, SHOT | ENTER) {
             self.playing = self.cursor;
             self.play(ctx);
             self.sub_frame = 0;
-            let c = anmvm::table_index(self.cursor);
+            let c = spriteengine::table_index(self.cursor);
             if let Some(e) = self.entries.get(c) {
                 // Comment line 0 (`No.N <title>`) of the entry, as the comment it is (16 §5.3 step 4).
                 let s = comment_text(e, true, true, 0);
@@ -333,7 +333,7 @@ impl MusicRoom {
             ctx.w
                 .anm
                 .file_set_script(&mut ctx.w.rng, &mut vm, ANM_SLOT, i + 1);
-            vm.flags |= anmvm::F_ANCHOR_X | anmvm::F_ANCHOR_Y;
+            vm.flags |= spriteengine::F_ANCHOR_X | spriteengine::F_ANCHOR_Y;
             vm.pos = [93.0, (18 * (int(i) + 1) + 104 - 20) as f32, 0.0];
             let (s, c, m) = row_text(&self.entries[i], self.heard[i]);
             render_vm(ctx, &mut vm, s, c, m);
@@ -385,14 +385,14 @@ impl MusicRoom {
         if self.removed {
             return Ret::Remove;
         }
-        let prep = |anm: &crate::core::anmmgr::AnmManager, vm: &mut AnmVm| {
+        let prep = |anm: &crate::spritedraw::AnmManager, vm: &mut AnmVm| {
             let mode = vm.draw_mode;
             anm.prepare(vm, mode);
         };
         prep(&ctx.w.anm, &mut self.bg);
         for i in self.top..self.row_end() {
             let y = Self::row_y(self.top, i);
-            let vm = &mut self.rows[anmvm::table_index(i)];
+            let vm = &mut self.rows[spriteengine::table_index(i)];
             let argb = vm_argb(vm);
             vm.pos = [93.0, y, 0.0];
             prep(&ctx.w.anm, vm);
@@ -555,7 +555,7 @@ mod tests {
 
     #[test]
     fn key_edges_and_colours() {
-        let inp = |held, prev| crate::core::input::Input {
+        let inp = |held, prev| crate::unsorted::Input {
             held,
             prev,
             ..Default::default()

@@ -75,11 +75,11 @@ fn parse_args() -> anyhow::Result<Args> {
 }
 
 // Headless game context with the session's start state; run metadata beside trace.txt.
-fn load_ctx(s: &Session, a: &Args) -> anyhow::Result<th08::core::game::Ctx> {
+fn load_ctx(s: &Session, a: &Args) -> anyhow::Result<th08::app::Ctx> {
     let tdir = th08::settings::test_game_dir().ok_or_else(|| anyhow::anyhow!("set TH08_DIR"))?;
     let gfx = pollster::block_on(th08::render::gfx::Gfx::headless())?;
     let src = th08::sources::native(tdir);
-    let mut ctx = pollster::block_on(th08::core::game::Ctx::load_with(
+    let mut ctx = pollster::block_on(th08::app::Ctx::load_with(
         src.clone(),
         th08::settings::get().tool_io(gfx, &src),
         th08::settings::get().core(),
@@ -202,7 +202,7 @@ fn main() -> anyhow::Result<()> {
         h.finish()?;
     }
     if let Some(log) = &ctx.sound_log {
-        std::fs::write(out.join("sound.txt"), th08::core::sound::format_log(log))?;
+        std::fs::write(out.join("sound.txt"), th08::sound::format_log(log))?;
     }
     eprintln!(
         "ran {} menu-relative rows in {:.1} s",
@@ -280,7 +280,7 @@ fn report_draw(
     Ok(())
 }
 
-fn dump_items(ctx: &th08::core::game::Ctx, row: i64) {
+fn dump_items(ctx: &th08::app::Ctx, row: i64) {
     let Some(p) = ctx.w.player.as_deref() else {
         return;
     };
@@ -327,7 +327,7 @@ fn dump_items(ctx: &th08::core::game::Ctx, row: i64) {
                     x.life,
                     x.orb_acc
                 );
-                if x.flags & th08::core::enemy::A_BOSS != 0 {
+                if x.flags & th08::enemy::A_BOSS != 0 {
                     println!(
                         "    boss dep {} max {} hud {} thr {:?} tsub {:?} tmo {} tmosub {} dsub {} tim {} dmgt {} flb {:x} bon {}",
                         x.main.depth,

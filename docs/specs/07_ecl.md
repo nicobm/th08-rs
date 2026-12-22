@@ -265,7 +265,7 @@ after all contexts: Enemy_UpdateMoveMode (§8), Enemy_AutoFireAndDirAnim (§9.3)
 - **Exact time match**: an instruction only runs on the frame the clock equals its time. Jumps set the clock
   to the target time explicitly. An instruction whose time is already past is never reached (the sub stalls).
 - Threads created this frame by the main context run in the same frame (they are visited after main).
-- **Game speed is read live** (VERIFIED RE-Q31, `Timer_Tick` 0x406640 → Supervisor helper 0x447421 reads g_GameSpeed 0x17CE8E0 at each call): `ctx.wait.Decrement`, `ctx.clock.Decrement` and `ctx.clock.Tick` use the game speed current at that moment, so a native 18 (game speed := 1/arg) executed earlier in the same `Ecl_Run` already slows this frame's clock tick; the same holds for every later game-speed read of that enemy's update — `Enemy_Move` (step 4) and the step-7 tick of the boss timer e+0x2E14 (which the timeout test of §10.2 compares) use g_GameSpeed as it is at that call, not a value sampled at the start of the update (VERIFIED RE-Q54: gensokyou Bi01 frame 26280, the slowdown starts in that frame's `Ecl_Run` and e+0x2E14 stays 4530; with a pre-sampled speed the card times out one frame early at 29099) (fullrun_noclip row 120058: ecldata7 sub44 `native 18, 4` at time 0 → clock 0.25 after that frame, its time-1 `effect_dir` runs 4 frames later, not on the next).
+- **Game speed is read live** (VERIFIED RE-Q31, `Timer_Tick` 0x406640 → Supervisor helper 0x447421 reads g_GameSpeed 0x17CE8E0 at each call): `ctx.wait.Decrement`, `ctx.clock.Decrement` and `ctx.clock.Tick` use the game speed current at that moment, so a native 18 (game speed := 1/arg) executed earlier in the same `Ecl_Run` already slows this frame's clock tick; the same holds for every later game-speed read of that enemy's update — `Enemy_Move` (step 4) and the step-7 tick of the boss timer e+0x2E14 (which the timeout test of §10.2 compares) use g_GameSpeed as it is at that call, not a value sampled at the start of the update (VERIFIED RE-Q54: replay Bi01 frame 26280, the slowdown starts in that frame's `Ecl_Run` and e+0x2E14 stays 4530; with a pre-sampled speed the card times out one frame early at 29099) (fullrun_noclip row 120058: ecldata7 sub44 `native 18, 4` at time 0 → clock 0.25 after that frame, its time-1 `effect_dir` runs 4 frames later, not on the next).
 
 ### 5.3 Clock
 `Timer` semantics as in 05_anm_vm.md §2 (game-speed aware Tick/Decrement).
@@ -614,7 +614,7 @@ Steps 2–5 write **in place** into the enemy's descriptor e+0x2E24 (origin, typ
 +0x1F8, +0x1FA := 0, flags, colour): after a fire it holds the rank-adjusted values. A filtered-out instruction leaves
 the descriptor untouched (origin included). Op 109 re-fires that stored state without any of steps 1–4 (§7 row 109;
 VERIFIED 0x422720, RE-Q55).
-The order matters when several fields read random variables (each read draws). Data: gensokyou Bi01 stage 6A frame
+The order matters when several fields read random variables (each read draws). Data: replay Bi01 stage 6A frame
 7227 — an enemy inside its 32-px no-fire radius reads no `$rand` argument in the original (silentselene 51842,
 80412 moved too).
 

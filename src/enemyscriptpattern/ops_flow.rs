@@ -1,7 +1,7 @@
 //! ECL control flow: wait, jumps, calls, returns, threads, interrupts, natives (07 §5.2–§5.5, §7).
 
 use crate::enemyscript::{Exec, Flow, at, at_mut};
-use crate::core::enemy::{A_NO_PUSH, Thread, V_ARGI};
+use crate::enemy::{A_NO_PUSH, Thread, V_ARGI};
 use std::cmp::Ordering::{Equal, Greater, Less};
 use crate::enemyscript::{Arg, Cmp, FlowOp, Ins};
 

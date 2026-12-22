@@ -6,12 +6,12 @@
 
 //! ASCII manager 0x4CCE20 calc / draw step: string queue, popups, gauge, markers, pause / continue (12 §2.9, §3–§5; 13 §4).
 
-use crate::core::anmvm::{self, AnmVm};
-use crate::core::drawlist::Recorder;
-use crate::core::game::Ctx;
-use crate::core::gamemgr::{self, Game};
-use crate::core::input::{self, Input};
-use crate::core::task::{self, Chain, Ret, Task};
+use crate::spriteengine::{self, AnmVm};
+use crate::out::drawlist::Recorder;
+use crate::app::Ctx;
+use crate::gamemanager::{self, Game};
+use crate::unsorted::{self, Input};
+use crate::chain::task::{self, Chain, Ret, Task};
 use crate::core::types::{SceneId, lo8};
 use anyhow::Result;
 
@@ -180,7 +180,7 @@ pub fn loading_prompt(q: &mut Queue, state: &mut u32) -> Vec<Text> {
     let Some(a) = prompt_step(state) else {
         return Vec::new();
     };
-    q.color[anmvm::A] = a;
+    q.color[spriteengine::A] = a;
     let t = q.text(288.0, 454.0, "Press Shot Button").scale(0.5);
     q.push(t);
     q.take(None)
@@ -226,7 +226,7 @@ pub struct Popup {
     // D3DCOLOR 0xAARRGGBB; only RGB is used, the alpha byte is replaced by the distance fade.
     pub colour: u32,
     // Timer ticked at game speed (13 §4); every test reads the integer cur.
-    pub age: anmvm::Timer,
+    pub age: spriteengine::Timer,
 }
 
 // Large popup (13 §4): glyphs LSB first, pos in screen coordinates, scale copied from the manager at spawn.
@@ -236,7 +236,7 @@ pub struct LargePopup {
     pub pos: [f32; 2],
     pub colour: u32,
     pub scale: f32,
-    pub age: anmvm::Timer,
+    pub age: spriteengine::Timer,
 }
 
 // Popup arrays at Ascii +0xB4DC (small) and +0x15304 (large) with their round-robin cursors (+0x8298 for large).
@@ -297,7 +297,7 @@ impl Overlays {
                 digits: digits(value),
                 pos: [pos[0] + 32.0, pos[1] + 16.0],
                 colour,
-                age: anmvm::Timer::default(),
+                age: spriteengine::Timer::default(),
             });
         }
     }
@@ -312,7 +312,7 @@ impl Overlays {
                 digits: digits(value),
                 pos: [pos[0] + 32.0, pos[1] + 16.0],
                 colour,
-                age: anmvm::Timer::default(),
+                age: spriteengine::Timer::default(),
             });
         }
     }
@@ -344,7 +344,7 @@ impl Overlays {
                 pos: [pos[0] + 32.0, pos[1] + 16.0],
                 colour,
                 scale,
-                age: anmvm::Timer::default(),
+                age: spriteengine::Timer::default(),
             });
         }
     }
@@ -368,8 +368,8 @@ impl Overlays {
     }
 }
 
-fn timer_at(v: i32) -> anmvm::Timer {
-    let mut t = anmvm::Timer::default();
+fn timer_at(v: i32) -> spriteengine::Timer {
+    let mut t = spriteengine::Timer::default();
     t.set(v);
     t
 }
@@ -477,17 +477,17 @@ pub(crate) fn darkness_rects(p: [f32; 2], r: f32, s: [f32; 2]) -> Vec<[f32; 4]> 
 // Step: the script set (runs the VM, RNG) and the VM writes; no draw precedes them that reads state.
 fn darkness_step(
     d: &mut Darkness,
-    anm: &mut crate::core::anmmgr::AnmManager,
-    rng: &mut crate::core::rng::Rng,
+    anm: &mut crate::spritedraw::AnmManager,
+    rng: &mut crate::rng::Rng,
     player: [f32; 3],
 ) {
     if d.alpha <= 0 {
         return;
     }
-    anm.file_set_script(rng, &mut d.vm, crate::core::effect::SCRIPT_SLOT, 105);
+    anm.file_set_script(rng, &mut d.vm, crate::effect::SCRIPT_SLOT, 105);
     d.vm.scale = [d.radius / 63.0; 2];
     d.vm.pos = [player[0] + 32.0, player[1] + 16.0, player[2]];
-    d.vm.color[anmvm::A] = lo8(d.alpha);
+    d.vm.color[spriteengine::A] = lo8(d.alpha);
 }
 
 // Human/youkai gauge readout VMs (12 §5.9): bar, 人, 妖, marker, glyph stamp.
@@ -523,8 +523,8 @@ impl Overlays {
     // The restart of +0x1520 (script 9) is skipped: that VM is run but never drawn (12 §5.9 step 1).
     pub fn gauge_setup(
         &mut self,
-        anm: &mut crate::core::anmmgr::AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        anm: &mut crate::spritedraw::AnmManager,
+        rng: &mut crate::rng::Rng,
         min: i32,
         max: i32,
     ) {
@@ -584,7 +584,7 @@ impl Overlays {
 }
 
 // Run every frame by Ascii_Calc, also while paused (12 §5.9, §5.10).
-fn gauge_calc(g: &mut Gauge, anm: &mut crate::core::anmmgr::AnmManager, rng: &mut crate::core::rng::Rng) {
+fn gauge_calc(g: &mut Gauge, anm: &mut crate::spritedraw::AnmManager, rng: &mut crate::rng::Rng) {
     {
         g.vms
             .iter_mut()
@@ -630,7 +630,7 @@ impl Overlays {
 // Tail of Ascii_DrawStrings (prio 20, full-screen viewport, 12 §5.10); the colour is rewritten every frame.
 // Step: sprite and colour of every marker in range (persistent VM writes).
 // `player`: the running game's player (`ctx.w.player`), none outside a game.
-fn markers_step(g: &mut Gauge, player: Option<&crate::core::player::Player>) {
+fn markers_step(g: &mut Gauge, player: Option<&crate::player::Player>) {
     let px = player.map_or(0.0, |p| p.pos[0]);
     let frame = g.frame;
     for k in 0..g.markers.len() {
@@ -651,7 +651,7 @@ fn markers_step(g: &mut Gauge, player: Option<&crate::core::player::Player>) {
             _ => plain,
         };
         set_rgb(m, argb);
-        m.color[anmvm::A] = (argb >> 24) as u8;
+        m.color[spriteengine::A] = (argb >> 24) as u8;
     }
 }
 
@@ -679,9 +679,9 @@ pub(crate) struct GaugeDraw {
 // Step: G3 x, G0 colour, and G4's sprite / pos / scale / colour as the last glyph left them.
 fn gauge_step(
     g: &mut Gauge,
-    anm: &crate::core::anmmgr::AnmManager,
-    player: Option<&crate::core::player::Player>,
-    fallback: &crate::core::player::Stats,
+    anm: &crate::spritedraw::AnmManager,
+    player: Option<&crate::player::Player>,
+    fallback: &crate::player::Stats,
 ) -> Option<GaugeDraw> {
     if g.vms.len() < 5 || !g.vms[G_BAR].visible() {
         return None;
@@ -733,7 +733,7 @@ fn gauge_step(
 
 // G4's glyph sequence: percent text, then the stamps; `each` sees each glyph (a no-op in the step, a draw in the emit).
 pub(crate) fn gauge_glyphs(
-    anm: &crate::core::anmmgr::AnmManager,
+    anm: &crate::spritedraw::AnmManager,
     vm: &mut AnmVm,
     d: &GaugeDraw,
     mut each: impl FnMut(&AnmVm),
@@ -753,7 +753,7 @@ pub(crate) fn gauge_glyphs(
 // 11 '.', 12 '-'), decimals at 0.8×, the integer part centred around x = at[0]. `each` sees the VM after each
 // glyph's writes: a draw-phase step passes a no-op, an emit draws (on a copy: every field read is rewritten per glyph).
 pub fn percent_glyphs(
-    anm: &crate::core::anmmgr::AnmManager,
+    anm: &crate::spritedraw::AnmManager,
     vm: &mut AnmVm,
     value: i32,
     at: [f32; 3],
@@ -802,15 +802,15 @@ pub fn percent_glyphs(
 
 // Sets R, G, B of the VM colour from 0x..RRGGBB; alpha is untouched.
 pub(crate) fn set_rgb(vm: &mut AnmVm, argb: u32) {
-    vm.color[anmvm::R] = (argb >> 16) as u8;
-    vm.color[anmvm::G] = (argb >> 8) as u8;
-    vm.color[anmvm::B] = argb as u8;
+    vm.color[spriteengine::R] = (argb >> 16) as u8;
+    vm.color[spriteengine::G] = (argb >> 8) as u8;
+    vm.color[spriteengine::B] = argb as u8;
 }
 
 // Whole-dword store into VM +0x1F0, alpha included (12 §3, §4).
 fn set_argb(vm: &mut AnmVm, argb: u32) {
     set_rgb(vm, argb);
-    vm.color[anmvm::A] = (argb >> 24) as u8;
+    vm.color[spriteengine::A] = (argb >> 24) as u8;
 }
 
 // Pause menu (12 §3); VM i runs ascii.anm script 12 + i.
@@ -828,13 +828,13 @@ pub(crate) struct PauseMenu {
 // What the pause and continue menus touch each calc (12 §3, §4): ANM, RNG, game state, this frame's input, music,
 // sound queue and the running game's HUD (Hud_StageTransition on the retry paths).
 pub(crate) struct MenuEnv<'a> {
-    pub anm: &'a mut crate::core::anmmgr::AnmManager,
-    pub rng: &'a mut crate::core::rng::Rng,
+    pub anm: &'a mut crate::spritedraw::AnmManager,
+    pub rng: &'a mut crate::rng::Rng,
     pub g: &'a mut Game,
     pub inp: &'a Input,
-    pub bgm: &'a mut crate::core::sound::Bgm,
-    pub sound: &'a mut crate::core::sound::Queue,
-    pub hud: Option<&'a mut crate::core::hud::Hud>,
+    pub bgm: &'a mut crate::sound::Bgm,
+    pub sound: &'a mut crate::sound::Queue,
+    pub hud: Option<&'a mut crate::gui::Hud>,
 }
 
 const P_TITLE: usize = 0;
@@ -874,7 +874,7 @@ impl PauseMenu {
     // Shortcut targets: interrupt 2 to every VM with flag bit 0 (visible) set (12 §3).
     fn visible(&self) -> Vec<usize> {
         (0..10)
-            .filter(|&k| self.vms[k].flags & anmvm::F_VISIBLE != 0)
+            .filter(|&k| self.vms[k].flags & spriteengine::F_VISIBLE != 0)
             .collect()
     }
 
@@ -901,10 +901,10 @@ impl PauseMenu {
                 })
                 .collect();
             if !g.practice() {
-                self.vms[P_PRACTICE].flags &= !anmvm::F_VISIBLE;
+                self.vms[P_PRACTICE].flags &= !spriteengine::F_VISIBLE;
             }
             if g.game_slow() == 0 {
-                self.vms[P_SLOW].flags &= !anmvm::F_VISIBLE;
+                self.vms[P_SLOW].flags &= !spriteengine::F_VISIBLE;
             }
             self.shown = [false; 10];
             start_capture(ctx_anm, rng, &mut self.cap_vm);
@@ -925,22 +925,22 @@ impl PauseMenu {
         }
         self.write_colours();
         let pressed = |b: u16| self.frame >= 4 && inp.pressed(b);
-        let confirm = pressed(input::SHOT | input::ENTER);
-        let (up, down) = (pressed(input::UP), pressed(input::DOWN));
+        let confirm = pressed(unsorted::SHOT | unsorted::ENTER);
+        let (up, down) = (pressed(unsorted::UP), pressed(unsorted::DOWN));
         if matches!(self.state, 1..=3 | 5..=8) {
             if up || down {
-                sound.play(crate::core::sound::PLST);
+                sound.play(crate::sound::PLST);
             } else if confirm {
-                sound.play(crate::core::sound::OK);
+                sound.play(crate::sound::OK);
             }
             // Shortcut keys ESC / Q / R (R not in replay) (12 §3).
-            if inp.pressed(input::PAUSE) {
+            if inp.pressed(unsorted::PAUSE) {
                 self.close(self.visible(), true);
                 self.goto(4);
-            } else if inp.pressed(input::KEY_Q) {
+            } else if inp.pressed(unsorted::KEY_Q) {
                 self.close(self.visible(), false);
                 self.goto(9);
-            } else if inp.pressed(input::KEY_R) && !replay {
+            } else if inp.pressed(unsorted::KEY_R) && !replay {
                 self.close(self.visible(), false);
                 self.goto(10);
             }
@@ -1107,7 +1107,7 @@ pub(crate) fn difficulty_sprite(g: &Game) -> i32 {
 }
 
 // Capture VM: capture.anm script 0 (sprite 0, scale 3 × 3.5 = 384×448), then pos := (32, 16, 0) (12 §3).
-fn start_capture(anm: &mut crate::core::anmmgr::AnmManager, rng: &mut crate::core::rng::Rng, vm: &mut AnmVm) {
+fn start_capture(anm: &mut crate::spritedraw::AnmManager, rng: &mut crate::rng::Rng, vm: &mut AnmVm) {
     *vm = AnmVm::default();
     anm.set_script(rng, vm, CAPTURE_SLOT, 0);
     vm.pos = [32.0, 16.0, 0.0];
@@ -1116,7 +1116,7 @@ fn start_capture(anm: &mut crate::core::anmmgr::AnmManager, rng: &mut crate::cor
 // AnmManager_QueueCapture 0x406A30 (12 §3): playfield (32, 16, 384, 448) into slot 3 entry 0 at the VM's sprite rect
 // (u0, v0 in texture pixels, width, height, truncated). The port copies at once from the last presented frame, so no
 // request is ever pending and the "close at once" failure path cannot happen.
-pub fn apply_capture(anm: &crate::core::anmmgr::AnmManager, rec: &mut Recorder, vm: &AnmVm) {
+pub fn apply_capture(anm: &crate::spritedraw::AnmManager, rec: &mut Recorder, vm: &AnmVm) {
     if let Some(sp) = anm.sprite(
         CAPTURE_SLOT,
         usize::from(vm.sprite_index.max(0).cast_unsigned()),
@@ -1129,7 +1129,7 @@ pub fn apply_capture(anm: &crate::core::anmmgr::AnmManager, rec: &mut Recorder, 
     clippy::cast_sign_loss,
     reason = "ftol of the sprite rect (12 §3), as the original"
 )]
-fn capture_into(rec: &mut Recorder, sp: &crate::core::anmmgr::SlotSprite) {
+fn capture_into(rec: &mut Recorder, sp: &crate::spritedraw::SlotSprite) {
     let t = rec.texture(sp.tex);
     let to = [
         (sp.uv[0] * t.width as f32) as u32,
@@ -1141,7 +1141,7 @@ fn capture_into(rec: &mut Recorder, sp: &crate::core::anmmgr::SlotSprite) {
 
 // AnmManager_QueueCapture 0x406A30 (12 §3): stores the request only if none is pending (else −1); the destination is
 // the VM's sprite rect at queue time. Applied by `apply_pending_captures` after the next Present.
-pub fn queue_capture(anm: &mut crate::core::anmmgr::AnmManager, vm: &AnmVm) -> i32 {
+pub fn queue_capture(anm: &mut crate::spritedraw::AnmManager, vm: &AnmVm) -> i32 {
     if anm.capture_req.is_some() {
         return -1;
     }
@@ -1157,9 +1157,9 @@ pub fn queue_capture(anm: &mut crate::core::anmmgr::AnmManager, vm: &AnmVm) -> i
 
 // Hud_StageTransition on the registered game's HUD (pause / continue retry paths, 12 §3).
 fn stage_transition(
-    hud: Option<&mut crate::core::hud::Hud>,
-    anm: &mut crate::core::anmmgr::AnmManager,
-    rng: &mut crate::core::rng::Rng,
+    hud: Option<&mut crate::gui::Hud>,
+    anm: &mut crate::spritedraw::AnmManager,
+    rng: &mut crate::rng::Rng,
 ) {
     if let Some(h) = hud {
         h.stage_transition(anm, rng);
@@ -1167,7 +1167,7 @@ fn stage_transition(
 }
 
 // AnmManager_ApplyPendingCaptures 0x443B60 (12 §3): right after Present, the playfield (32, 16, 384, 448) is copied.
-pub fn apply_pending_captures(anm: &mut crate::core::anmmgr::AnmManager, rec: &mut Recorder) {
+pub fn apply_pending_captures(anm: &mut crate::spritedraw::AnmManager, rec: &mut Recorder) {
     if let Some(sp) = anm.capture_req.take() {
         capture_into(rec, &sp);
     }
@@ -1202,9 +1202,9 @@ impl ContinueMenu {
     fn update(
         &mut self,
         e: MenuEnv,
-        panel: &mut crate::core::hud::Panel,
+        panel: &mut crate::gui::Panel,
         now: u64,
-        enemies: Option<&crate::core::enemy::EnemyManager>,
+        enemies: Option<&crate::enemy::EnemyManager>,
     ) -> bool {
         let MenuEnv {
             anm: ctx_anm,
@@ -1232,7 +1232,7 @@ impl ContinueMenu {
                 return true;
             }
             if g.difficulty < 4 && !g.spell_practice() && (g.clock > 10 || g.stage % 9 == 7) {
-                g.flags &= !gamemgr::F_ENDING_OK;
+                g.flags &= !gamemanager::F_ENDING_OK;
                 early_exit(g, SceneId::Ending);
                 return true;
             }
@@ -1253,7 +1253,7 @@ impl ContinueMenu {
                     vm
                 })
                 .collect();
-            ctx_anm.set_script(rng, &mut self.clock_vm, crate::core::hud::TIMES_SLOT, 1);
+            ctx_anm.set_script(rng, &mut self.clock_vm, crate::gui::TIMES_SLOT, 1);
             self.clock_vm.set_sprite(ctx_anm, g.clock.clamp(0, 15));
             start_capture(ctx_anm, rng, &mut self.cap_vm);
             // Queued, copied after this frame's Present (12 §3 capture timing, §4).
@@ -1279,12 +1279,12 @@ impl ContinueMenu {
         }
         match self.phase {
             0 if ready => {
-                if inp.pressed(input::UP) || inp.pressed(input::DOWN) {
+                if inp.pressed(unsorted::UP) || inp.pressed(unsorted::DOWN) {
                     self.yes = !self.yes;
-                    sound.play(crate::core::sound::PLST);
+                    sound.play(crate::sound::PLST);
                 }
-                if inp.pressed(input::SHOT | input::ENTER) {
-                    sound.play(crate::core::sound::OK);
+                if inp.pressed(unsorted::SHOT | unsorted::ENTER) {
+                    sound.play(crate::sound::OK);
                     if self.yes && (g.difficulty >= 4 || g.spell_practice()) {
                         // "Yes" in spell practice / Extra acts in the press call (12 §4): `Music_Stop`, or for a
                         // non-restarting card "UnPause" + `Bgm_StartFadeInFromDip(1.0)`; scene 11, Hud_StageTransition,
@@ -1314,7 +1314,7 @@ impl ContinueMenu {
                 // "No" at P+20 (12 §4 "Confirm timing"): game_over := 0, scene 6, the 4 VMs hidden, displayed
                 // score := score; GameMgr_Calc then runs one more gameplay frame (11 §4.2).
                 for vm in self.vms.iter_mut().chain([&mut self.clock_vm]) {
-                    vm.flags &= !crate::core::anmvm::F_VISIBLE;
+                    vm.flags &= !crate::spriteengine::F_VISIBLE;
                 }
                 early_exit(g, SceneId::Result);
                 self.open = false;
@@ -1375,7 +1375,7 @@ impl AsciiManager {
 
     pub fn register(ctx: &mut Ctx) -> Result<()> {
         ctx.w.ascii_mgr = Some(Box::default());
-        let t = crate::core::chain::Node::Ascii;
+        let t = crate::chain::Node::Ascii;
         task::add(ctx, Chain::Calc, CALC_PRIO, 0, t)?;
         task::add(ctx, Chain::Draw, DRAW_LOW_PRIO, 0, t)?;
         task::add(ctx, Chain::Draw, DRAW_HIGH_PRIO, 1, t)?;
@@ -1433,7 +1433,7 @@ impl AsciiManager {
             ctx.w
                 .anm
                 .load(&mut ctx.rec, &ctx.archive, CAPTURE_SLOT, "capture.anm")?;
-            let l = crate::core::player::GaugeLimits::default();
+            let l = crate::player::GaugeLimits::default();
             ctx.w
                 .overlays
                 .gauge_setup(&mut ctx.w.anm, &mut ctx.w.rng, l.min, l.max);
@@ -1486,7 +1486,7 @@ impl AsciiManager {
             self.cont.open = false;
             self.pause.state = 0;
             // Ascii_Calc 0x402200 (calc prio 1) reads GameFlags bit 10 live, not the end-of-Player_Calc mirror (13 §4).
-            if ctx.w.game.flags & crate::core::gamemgr::F_DEATH == 0 {
+            if ctx.w.game.flags & crate::gamemanager::F_DEATH == 0 {
                 popups_calc(&mut ctx.w.overlays.popups, ctx.w.anm.speed);
             }
         }
@@ -1552,9 +1552,9 @@ mod tests {
     // 12 §4: whole-dword colours (alpha 0xFF) written before the input test, so a cursor move shows a frame later.
     #[test]
     fn continue_menu_colours_before_input() {
-        let mut rng = crate::core::rng::Rng::default();
-        let mut anm = crate::core::anmmgr::AnmManager::default();
-        let mut bgm = crate::core::sound::Bgm::default();
+        let mut rng = crate::rng::Rng::default();
+        let mut anm = crate::spritedraw::AnmManager::default();
+        let mut bgm = crate::sound::Bgm::default();
         let mut g = Game::default();
         g.game_over = 1;
         let mut m = ContinueMenu::default();
@@ -1576,7 +1576,7 @@ mod tests {
             &mut rng,
             &mut g,
             &mut bgm,
-            &press(input::UP),
+            &press(unsorted::UP),
         );
         assert!(m.yes);
         assert_eq!(m.vms[2].color, [0x80, 0x80, 0xFF, 0xFF]);
@@ -1595,17 +1595,17 @@ mod tests {
     // state 0 and the state-2 body in that one call, so after it the menu counts frame 1 with the cursor on "No".
     #[test]
     fn continue_menu_opens_next_calc() {
-        let mut rng = crate::core::rng::Rng::default();
-        let mut anm = crate::core::anmmgr::AnmManager::default();
+        let mut rng = crate::rng::Rng::default();
+        let mut anm = crate::spritedraw::AnmManager::default();
         let mut g = Game::default();
-        let mut p = crate::core::player::Player {
+        let mut p = crate::player::Player {
             game_over: true,
-            ..crate::core::player::Player::default()
+            ..crate::player::Player::default()
         };
         p.store_game_over(&mut g);
         assert!(g.game_over == 1 && !p.game_over);
         let mut m = ContinueMenu::default();
-        let mut bgm = crate::core::sound::Bgm::default();
+        let mut bgm = crate::sound::Bgm::default();
         cont(
             &mut m,
             &mut anm,
@@ -1622,14 +1622,14 @@ mod tests {
     // 11 §4.2 / 15 §2.9: the replay early exit clears game_over, requests scene 7, opens nothing, adds no play time.
     #[test]
     fn continue_menu_replay_early_exit() {
-        let mut rng = crate::core::rng::Rng::default();
-        let mut anm = crate::core::anmmgr::AnmManager::default();
+        let mut rng = crate::rng::Rng::default();
+        let mut anm = crate::spritedraw::AnmManager::default();
         let mut g = Game::default();
-        g.flags |= gamemgr::F_REPLAY;
+        g.flags |= gamemanager::F_REPLAY;
         g.game_over = 1;
         g.mark_play_time(0);
         let mut m = ContinueMenu::default();
-        let mut bgm = crate::core::sound::Bgm::default();
+        let mut bgm = crate::sound::Bgm::default();
         cont(
             &mut m,
             &mut anm,
@@ -1645,10 +1645,10 @@ mod tests {
     // One ContinueMenu calc with a throwaway sound queue and panel, no HUD / enemies, time 0.
     fn cont(
         m: &mut ContinueMenu,
-        anm: &mut crate::core::anmmgr::AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        anm: &mut crate::spritedraw::AnmManager,
+        rng: &mut crate::rng::Rng,
         g: &mut Game,
-        bgm: &mut crate::core::sound::Bgm,
+        bgm: &mut crate::sound::Bgm,
         inp: &Input,
     ) -> bool {
         let e = MenuEnv {
@@ -1657,19 +1657,19 @@ mod tests {
             g,
             inp,
             bgm,
-            sound: &mut crate::core::sound::Queue::default(),
+            sound: &mut crate::sound::Queue::default(),
             hud: None,
         };
-        m.update(e, &mut crate::core::hud::Panel::default(), 0, None)
+        m.update(e, &mut crate::gui::Panel::default(), 0, None)
     }
 
     // One PauseMenu calc with a throwaway sound queue and host, no HUD.
     fn pause(
         m: &mut PauseMenu,
-        anm: &mut crate::core::anmmgr::AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        anm: &mut crate::spritedraw::AnmManager,
+        rng: &mut crate::rng::Rng,
         g: &mut Game,
-        bgm: &mut crate::core::sound::Bgm,
+        bgm: &mut crate::sound::Bgm,
         inp: &Input,
     ) {
         let e = MenuEnv {
@@ -1678,7 +1678,7 @@ mod tests {
             g,
             inp,
             bgm,
-            sound: &mut crate::core::sound::Queue::default(),
+            sound: &mut crate::sound::Queue::default(),
             hud: None,
         };
         m.update(e, &mut crate::core::host::MemHost::default());
@@ -1695,9 +1695,9 @@ mod tests {
     // clears game_over and sets displayed score := score in the call 20 frames after the press.
     #[test]
     fn continue_menu_confirm_timing() {
-        let mut rng = crate::core::rng::Rng::default();
-        let mut anm = crate::core::anmmgr::AnmManager::default();
-        let mut bgm = crate::core::sound::Bgm::default();
+        let mut rng = crate::rng::Rng::default();
+        let mut anm = crate::spritedraw::AnmManager::default();
+        let mut bgm = crate::sound::Bgm::default();
         let mut g = Game::default();
         g.difficulty = 4;
         g.game_over = 1;
@@ -1718,7 +1718,7 @@ mod tests {
             &mut rng,
             &mut g,
             &mut bgm,
-            &press(input::UP),
+            &press(unsorted::UP),
         );
         assert!(m.yes);
         let frame = m.frame;
@@ -1728,7 +1728,7 @@ mod tests {
             &mut rng,
             &mut g,
             &mut bgm,
-            &press(input::SHOT),
+            &press(unsorted::SHOT),
         );
         assert_eq!((g.game_over, g.requested), (0, SceneId::Reload));
         assert!(!m.open && m.frame == frame);
@@ -1753,7 +1753,7 @@ mod tests {
             &mut rng,
             &mut g,
             &mut bgm,
-            &press(input::SHOT),
+            &press(unsorted::SHOT),
         );
         for _ in 0..19 {
             cont(
@@ -1782,11 +1782,11 @@ mod tests {
     // VMs 0–3 and 1 to the capture VM in that call; "yes" sends interrupt 2 to VMs 4–6 only; states 4/9/10 send none.
     #[test]
     fn pause_menu_interrupts() {
-        let mut rng = crate::core::rng::Rng::default();
-        let mut anm = crate::core::anmmgr::AnmManager::default();
-        let mut bgm = crate::core::sound::Bgm::default();
+        let mut rng = crate::rng::Rng::default();
+        let mut anm = crate::spritedraw::AnmManager::default();
+        let mut bgm = crate::sound::Bgm::default();
         let mut g = Game::default();
-        g.flags |= gamemgr::F_REPLAY;
+        g.flags |= gamemanager::F_REPLAY;
         g.paused = 1;
         let mut m = PauseMenu::default();
         let ints = |m: &PauseMenu| {
@@ -1820,7 +1820,7 @@ mod tests {
             &mut rng,
             &mut g,
             &mut bgm,
-            &press(input::SHOT),
+            &press(unsorted::SHOT),
         );
         assert_eq!(m.state, 4);
         assert_eq!(ints(&m), [2, 2, 2, 2, 0, 0, 0, 0, 0, 0]);
@@ -1848,7 +1848,7 @@ mod tests {
             &mut rng,
             &mut g,
             &mut bgm,
-            &press(input::SHOT),
+            &press(unsorted::SHOT),
         );
         assert_eq!(m.state, 9);
         assert_eq!(ints(&m), [0, 0, 0, 0, 2, 2, 2, 0, 0, 0]);

@@ -1,8 +1,8 @@
 //! Emit dispatcher: records each draw node's draw commands from a read-only `View`.
 
-use crate::core::chain::Node;
-use crate::core::drawlist::{FULLSCREEN, Recorder};
-use crate::core::game::View;
+use crate::chain::Node;
+use crate::out::drawlist::{FULLSCREEN, Recorder};
+use crate::app::View;
 
 pub mod anm;
 pub mod ascii;
@@ -49,7 +49,7 @@ impl Emit {
         };
         rec.set_viewport(FULLSCREEN);
         rec.image(tex, 0.0, 0.0);
-        if let Some(a) = crate::core::menu::info_fade_alpha(v.w.info.drawn) {
+        if let Some(a) = crate::mainmenu::info_fade_alpha(v.w.info.drawn) {
             rec.rect(0.0, 0.0, 639.0, 479.0, [0, 0, 0, a]);
         }
     }

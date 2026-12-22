@@ -26,7 +26,7 @@ fn main() -> anyhow::Result<()> {
     let dir = th08::settings::test_game_dir().ok_or_else(|| anyhow::anyhow!("set TH08_DIR"))?;
     let gfx = pollster::block_on(th08::render::gfx::Gfx::headless())?;
     let src = th08::sources::native(dir);
-    let mut ctx = pollster::block_on(th08::core::game::Ctx::load_with(
+    let mut ctx = pollster::block_on(th08::app::Ctx::load_with(
         src.clone(),
         th08::settings::get().tool_io(gfx, &src),
         th08::settings::get().core(),
@@ -63,7 +63,7 @@ fn main() -> anyhow::Result<()> {
     };
     match args[1].as_str() {
         "menu" => {
-            let script = th08::core::input::load_script(&args[2], &mut *ctx.host)
+            let script = th08::unsorted::load_script(&args[2], &mut *ctx.host)
                 .ok_or_else(|| anyhow::anyhow!("bad input script {}", args[2]))?;
             let clr = args.get(3).is_some_and(|a| a == "clr");
             let name = if clr {

@@ -6,10 +6,10 @@
 
 //! Screen effects (`ScreenEffect_Register` 0x45B8B0): types, calc/draw nodes and node registration.
 
-use crate::core::anmmgr::AnmManager;
-use crate::core::anmvm::Timer;
-use crate::core::game::Ctx;
-use crate::core::task::{self, Chain, Ret, Task};
+use crate::spritedraw::AnmManager;
+use crate::spriteengine::Timer;
+use crate::app::Ctx;
+use crate::chain::task::{self, Chain, Ret, Task};
 use crate::effect::Effects;
 use anyhow::Result;
 
@@ -144,7 +144,7 @@ fn link(ctx: &mut Ctx, s: ScreenEffect) {
 
 fn link_slot(ctx: &mut Ctx, slot: usize) {
     let prio = ctx.w.effects.screen_fx[slot].map_or(0, |s| s.prio);
-    let t = crate::core::chain::Node::Screen { slot };
+    let t = crate::chain::Node::Screen { slot };
     if task::add(ctx, Chain::Calc, SCREEN_CALC_PRIO, 0, t).is_ok() {
         let _ = task::add(ctx, Chain::Draw, prio, 0, t);
     }
@@ -177,7 +177,7 @@ impl Effects {
         &mut self,
         slot: usize,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         env: ScreenEnv,
     ) -> Ret {
         let Some(mut s) = self.screen_fx[slot] else {
@@ -241,7 +241,7 @@ impl ScreenEffect {
     }
 
     // Offsets x then y, each one of {0, +a, −a} by Rng_Range(3): 2 RNG draws per frame.
-    fn shake(anm: &mut AnmManager, rng: &mut crate::core::rng::Rng, a: f32) {
+    fn shake(anm: &mut AnmManager, rng: &mut crate::rng::Rng, a: f32) {
         let mut pick = || match rng.get_random_u32_in_range(3) {
             0 => 0.0,
             1 => a,
@@ -254,7 +254,7 @@ impl ScreenEffect {
 
     // Shakes 1 / 7 hold (no tick, no RNG) while GameFlags bit 10 or the freeze byte 0x160F534 is set; both read live.
     pub(crate) fn frozen(flags: u32, timer_pause: i32) -> bool {
-        flags & crate::core::gamemgr::F_DEATH != 0 || timer_pause != 0
+        flags & crate::gamemanager::F_DEATH != 0 || timer_pause != 0
     }
 }
 
@@ -263,7 +263,7 @@ impl ScreenEffect {
     pub(crate) fn step(
         &mut self,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         env: ScreenEnv,
         loading_release: &mut bool,
     ) -> Ret {

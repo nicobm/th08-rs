@@ -6,15 +6,14 @@
 
 //! Game manager GM 0x160F508: stage start, GameMgr_Calc flow, rank, routing, scene state (11 §2–§7).
 
-use crate::core::bullet::BulletManager;
-use crate::core::chain::Node;
-use crate::core::enemy::EnemyManager;
-use crate::core::game::Ctx;
-pub use crate::core::game;
-use crate::core::hud::Hud;
-use crate::core::player::{Player, Stats};
-use crate::core::stage::Stage;
-use crate::core::task::{self, Chain, Ret, Task};
+use crate::bullet::BulletManager;
+use crate::chain::Node;
+use crate::enemy::EnemyManager;
+use crate::app::Ctx;
+use crate::gui::Hud;
+use crate::player::{Player, Stats};
+use crate::stage::Stage;
+use crate::chain::task::{self, Chain, Ret, Task};
 use crate::core::types::{Difficulty, SceneId};
 use anyhow::Result;
 use crate::practicebgm::get_practice_bgm_restarts;
@@ -200,15 +199,15 @@ pub struct Game {
     // Clear masks per shot (12 = union) and difficulty: no-continue / any (15 CLRD).
     pub clear_nc: [[u16; 5]; 13],
     pub clear_any: [[u16; 5]; 13],
-    pub score: crate::core::scoredat::ScoreDat,
+    pub score: crate::scoredat::ScoreDat,
     // Port: write score.dat, th08.cfg, score.txt and replays; off for tool runs and cheats.
     pub persist: bool,
-    catk_backup: Option<Vec<crate::core::scoredat::Catk>>,
+    catk_backup: Option<Vec<crate::scoredat::Catk>>,
     // Supervisor_UpdateRunTime / UpdatePlayTime marks (15 §2.9), in `Host::ticks_ms`.
     run_clock: Option<u64>,
     pub play_clock: Option<u64>,
     // Supervisor+0x360: the boot-loaded version list (15 §2.10).
-    pub ver_list: crate::core::scoredat::VerList,
+    pub ver_list: crate::scoredat::VerList,
     pub retrying: bool,
     // GM +0x3DBB4 demo index (3 at boot, 11 §4 step 6), +0x3DBB8 demo frame counter, +0x3DBAA shot bias.
     pub demo: u8,
@@ -216,7 +215,7 @@ pub struct Game {
     pub demo_shot_bias: u8,
     // 0x164D0BD playback speed setting (1 = slowdown reproduction, 15 §3.3).
     pub replay_speed: u8,
-    pub rpy: Option<crate::core::replay::Replay>,
+    pub rpy: Option<crate::replay::Replay>,
     pub replay_ff: bool,
     pub dialogue_skippable: bool,
     // fps_now u8 0x17CE8F0 (15 §3.2): 0 at boot, carried across scenes and games; red flag 0x17CEA94.
@@ -280,12 +279,12 @@ impl Default for Game {
             stats: Stats::default(),
             clear_nc: [[1; 5]; 13],
             clear_any: [[1; 5]; 13],
-            score: crate::core::scoredat::ScoreDat::default(),
+            score: crate::scoredat::ScoreDat::default(),
             persist: false,
             catk_backup: None,
             run_clock: None,
             play_clock: None,
-            ver_list: crate::core::scoredat::VerList::default(),
+            ver_list: crate::scoredat::VerList::default(),
             retrying: false,
             demo: 3,
             demo_frame: 0,
@@ -310,7 +309,7 @@ impl Default for Game {
             sched: None,
             trace_menu: None,
             trace_result: None,
-            rec_cards: vec![0; crate::core::scoredat::CARDS],
+            rec_cards: vec![0; crate::scoredat::CARDS],
             lsnm_found: false,
             loading_req: false,
         }
@@ -410,7 +409,7 @@ impl Game {
             && self
                 .rpy
                 .as_ref()
-                .is_some_and(crate::core::replay::Replay::practice)
+                .is_some_and(crate::replay::Replay::practice)
     }
 
     pub fn request(&mut self, scene: SceneId) {
@@ -442,9 +441,9 @@ impl Game {
             Some(Err(e)) => {
                 log::warn!("score.dat: {e:#}; starting from defaults");
                 ok = false;
-                crate::core::scoredat::ScoreDat::default()
+                crate::scoredat::ScoreDat::default()
             }
-            None => crate::core::scoredat::ScoreDat::default(),
+            None => crate::scoredat::ScoreDat::default(),
         };
         for (i, c) in self.score.clrd.iter().enumerate() {
             self.clear_nc[i] = c.nc;
@@ -457,7 +456,7 @@ impl Game {
     // ScoreDat_Save (Result removal): 2 RNG draws. `flush` = Result mode 2 (slow mode drops this run's card credit).
     pub fn save_score(
         &mut self,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         flush: bool,
         host: &mut dyn crate::core::host::Host,
     ) -> Vec<u8> {
@@ -491,7 +490,7 @@ impl Game {
     // Supervisor_UpdateRunTime (15 §2.9): PLST run time += time since the last update.
     pub fn update_run_time(&mut self, now: u64) {
         if let Some(t) = self.run_clock.replace(now) {
-            crate::core::scoredat::Plst::add_time(&mut self.score.plst.run_time, now.saturating_sub(t));
+            crate::scoredat::Plst::add_time(&mut self.score.plst.run_time, now.saturating_sub(t));
         }
     }
 
@@ -526,7 +525,7 @@ impl Game {
     // PLST plays: block [plays] and [1 + shot] (fresh starts and continues).
     pub fn count_play(&mut self) {
         if self.counts_plays() {
-            self.play_counter(crate::core::scoredat::PL_PLAYS);
+            self.play_counter(crate::scoredat::PL_PLAYS);
             self.play_counter(1 + self.shot as usize % 12);
         }
     }
@@ -549,7 +548,7 @@ impl Game {
     // Supervisor_UpdatePlayTime (15 §2.9): adds the time since the mark, then clears it.
     pub fn add_play_time(&mut self, now: u64) {
         if let Some(t) = self.play_clock.take() {
-            crate::core::scoredat::Plst::add_time(&mut self.score.plst.play_time, now.saturating_sub(t));
+            crate::scoredat::Plst::add_time(&mut self.score.plst.play_time, now.saturating_sub(t));
         }
     }
 
@@ -674,7 +673,7 @@ pub struct GameManager {
     // Port-only: the stage-clear frame has run (11 §4 step 1 loading := 1 with no loader behind it).
     cleared: bool,
     // The replay object (15 §3.1) registered by StageStart, reached by its `ReplayTask` nodes.
-    pub replay: Option<crate::core::replay::ReplayState>,
+    pub replay: Option<crate::replay::ReplayState>,
 }
 
 impl GameManager {
@@ -702,7 +701,7 @@ impl GameManager {
 
     // Test: a GM as GameManager_Register leaves it, with a replay object.
     #[cfg(test)]
-    pub(crate) fn for_test(replay: crate::core::replay::ReplayState) -> Self {
+    pub(crate) fn for_test(replay: crate::replay::ReplayState) -> Self {
         GameManager {
             tasks: Vec::new(),
             gauge_at: None,
@@ -735,7 +734,7 @@ impl GameManager {
         t.extend(
             self.replay
                 .iter()
-                .flat_map(crate::core::replay::ReplayState::trace),
+                .flat_map(crate::replay::ReplayState::trace),
         );
         t
     }
@@ -787,15 +786,15 @@ impl GameManager {
         }
         st.power = 0.0;
         Stats::checksum(rng);
-        g.rec_cards = vec![0; crate::core::scoredat::CARDS];
+        g.rec_cards = vec![0; crate::scoredat::CARDS];
         (st.score10, st.score_disp, st.score_step) = (0, 0, 0);
         st.hiscore = 100_000;
         st.continues = 0;
         st.graze_total = 0;
         st.point_items2 = 0;
-        st.max_point = crate::core::player::MAX_POINT[d];
+        st.max_point = crate::player::MAX_POINT[d];
         st.extends = 0;
-        st.next_extend = crate::core::item::next_extend(diff as i32, 0);
+        st.next_extend = crate::item::next_extend(diff as i32, 0);
         // GameMgr_LoadScoreData: flush (Result mode 2), CATK stamp, hiscore, practice play count, CATK backup.
         g.save_score(rng, true, &mut *ctx.host);
         g.score.stamp_catk();
@@ -844,7 +843,7 @@ impl GameManager {
         if ctx.w.game.replay() {
             ctx.w.game.rank.init(d);
             let p = crate::pl!(ctx.w);
-            crate::core::replay::play_stage_load(&mut ctx.w.game, &mut p.stats, &mut ctx.w.rng)?;
+            crate::replay::play_stage_load(&mut ctx.w.game, &mut p.stats, &mut ctx.w.rng)?;
             Stats::checksum_restored(&mut ctx.w.rng);
         }
         let g = &mut ctx.w.game;
@@ -867,15 +866,15 @@ impl GameManager {
             crate::stg!(ctx.w).fast_forward = 0;
             crate::em!(ctx.w).fast_forward = 0;
         }
-        let effects = crate::core::effect::EffectTask::register(ctx)?;
+        let effects = crate::effect::EffectTask::register(ctx)?;
         let hud = Hud::register(ctx, hud_fresh)?;
-        let gui = crate::core::gui::Gui::register(ctx)?;
+        let gui = crate::spellcard::Gui::register(ctx)?;
         spell_background_base(ctx);
         if fresh && !ctx.w.game.replay() {
             ctx.w.game.rpy = None;
         }
         let st = crate::pl!(ctx.w).stats.clone();
-        let (replay_t, replay) = crate::core::replay::register(ctx, ctx.w.game.replay(), &st)?;
+        let (replay_t, replay) = crate::replay::register(ctx, ctx.w.game.replay(), &st)?;
         self.replay = Some(replay);
         if !ctx.w.game.reload_same {
             load_stage_bgm(ctx);
@@ -937,10 +936,10 @@ impl GameManager {
         if fresh && g.counts_plays() {
             g.count_play();
             if g.retrying {
-                g.play_counter(crate::core::scoredat::PL_RETRIES);
+                g.play_counter(crate::scoredat::PL_RETRIES);
             }
             if g.practice() {
-                g.play_counter(crate::core::scoredat::PL_PRACTICE);
+                g.play_counter(crate::scoredat::PL_PRACTICE);
             }
         }
         g.retrying = false;
@@ -972,7 +971,7 @@ impl GameManager {
         s.time_threshold = if ctx.w.game.spell_practice() {
             0
         } else {
-            crate::core::player::TIME_THR
+            crate::player::TIME_THR
                 .get(stage % 9)
                 .map_or(10, |r| r[d.min(3)])
         };
@@ -1008,7 +1007,7 @@ impl GameManager {
                 } else if g.diff() == Difficulty::Extra {
                     g.clear_nc[shot][4] |= 0x8000;
                     g.clear_any[12][4] |= 0x8000;
-                    g.play_counter(crate::core::scoredat::PL_CLEARS);
+                    g.play_counter(crate::scoredat::PL_CLEARS);
                     g.insert_flags(GameFlags::ENDING_OK);
                     g.next_scene_after = Some(SceneId::Result);
                     return Some(Ret::StopFrame);
@@ -1065,7 +1064,7 @@ impl GameManager {
             st.continues += 1;
             if g.counts_plays() {
                 g.count_play();
-                g.play_counter(crate::core::scoredat::PL_CONTINUES);
+                g.play_counter(crate::scoredat::PL_CONTINUES);
             }
             st.score10 = i64::from(st.continues);
             st.score_disp = st.score10;
@@ -1177,7 +1176,7 @@ impl GameManager {
         let confirm = ctx
             .w
             .input
-            .pressed(crate::core::input::SHOT | crate::core::input::ENTER);
+            .pressed(crate::unsorted::SHOT | crate::unsorted::ENTER);
         let r = Self::stage_end(&mut ctx.w.game, &mut crate::pl!(ctx.w).stats, confirm);
         // Clear frame with no next_scene_after (stage 1–5 advance, replay next stage): Hud_StageTransition (11 §4 step 1).
         if cleared
@@ -1216,7 +1215,7 @@ impl GameManager {
             .w
             .msg
             .as_deref()
-            .is_some_and(crate::core::msg::Dialogue::active);
+            .is_some_and(crate::gui::msg::Dialogue::active);
         let g = &mut ctx.w.game;
         // Step 5 (0x43A24A): replay "slowdown reproduction" (15 §3.3) runs a frame only on a pattern of the recorded
         // fps, never while dialogue is active; a skipped frame leaves gm+0x2D as it is.
@@ -1230,7 +1229,7 @@ impl GameManager {
             return Ret::StopFrame;
         }
         // GameMgr_Calc's own z clear (11 §3.1), the previous frame left the viewport full-screen.
-        ctx.rec.set_viewport(crate::core::drawlist::FULLSCREEN);
+        ctx.rec.set_viewport(crate::out::drawlist::FULLSCREEN);
         // Its ignored colour argument is the stage fog colour g_Stage+0xAF4 (0xFF000000 before the first fog op).
         let arg = ctx
             .w
@@ -1347,13 +1346,13 @@ impl GameManager {
             && g.game_over == 0
             && !g.has(GameFlags::DEMO)
             && g.slow_skip == 0
-            && ctx.w.input.pressed(crate::core::input::PAUSE)
+            && ctx.w.input.pressed(crate::unsorted::PAUSE)
         {
             g.set_paused(Paused::Open);
             // HSCR +0x7C pauses (GM+0x3DAA8++, 15 §2.3).
             crate::pl!(ctx.w).stats.rec.pauses += 1;
             g.add_play_time(ctx.host.ticks_ms());
-            ctx.w.sound.play(crate::core::sound::PAUSE);
+            ctx.w.sound.play(crate::sound::PAUSE);
             ctx.w.bgm.pause_bgm(true);
             let s = ctx.w.rng.state;
             Stats::checksum(&mut ctx.w.rng);
@@ -1372,7 +1371,7 @@ impl GameManager {
         }
         if g.demo_frame == fade {
             ctx.w.bgm.fade_bgm(3.0, ctx.w.anm.speed);
-            crate::core::effect::screen_now(ctx, 2, end - fade, 0, 0, 0, 0x15);
+            crate::screeneffect::screen_now(ctx, 2, end - fade, 0, 0, 0, 0x15);
         }
         let g = &mut ctx.w.game;
         if g.demo_frame >= end {

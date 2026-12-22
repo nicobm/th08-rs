@@ -359,7 +359,7 @@ changed** on game over (VERIFIED 0x44CBF0, RE-Q24).
 returns 1 **only** in the lives > 0 branch; the game-over branch (and every other path) returns 0. `Player_Calc` runs
 `Player_RespawnUpdate` in the same frame only when the dying update returned 1 (or the player was already in state 1).
 So on the game-over frame the player is in state 1 with the values above, but no `Player_RespawnUpdate` runs: +0xE2A70
-stays 0, so `Player_UpdateInvuln` adds **no** respawn cancel rectangle that frame and the bullets keep flying (gensokyou
+stays 0, so `Player_UpdateInvuln` adds **no** respawn cancel rectangle that frame and the bullets keep flying (replay
 udLR08 present 25756, the last gameplay frame of a game-over replay: the original still draws the 564 bullets normally).
 The respawn update runs from the next `Player_Calc` that reaches it (after a continue).
 

@@ -6,7 +6,7 @@
 
 //! Replays (15 §3, 11 §6): playback and recording; the .rpy codec is `crate::replay`.
 
-use crate::core::gamemgr::GameFlags;
+use crate::gamemanager::GameFlags;
 use crate::core::types::{Difficulty, lo8};
 use anyhow::{Result, bail};
 
@@ -67,11 +67,11 @@ pub struct ReplayState {
 }
 
 pub fn register(
-    ctx: &mut crate::core::game::Ctx,
+    ctx: &mut crate::app::Ctx,
     play: bool,
-    st: &crate::core::player::Stats,
-) -> anyhow::Result<(crate::core::chain::Node, ReplayState)> {
-    use crate::core::task::{self, Chain};
+    st: &crate::player::Stats,
+) -> anyhow::Result<(crate::chain::Node, ReplayState)> {
+    use crate::chain::task::{self, Chain};
     // Replay_Register 0x451F90 sets g_Input and g_InputPrev to 0.
     ctx.w.input.game = [0; crate::core::host::MAX_PLAYERS];
     ctx.w.input.game_prev = [0; crate::core::host::MAX_PLAYERS];
@@ -80,7 +80,7 @@ pub fn register(
     if !play || debug {
         rt.frame_hook(&mut ctx.w.rng);
     }
-    let t = crate::core::chain::Node::Replay;
+    let t = crate::chain::Node::Replay;
     if play {
         task::add(ctx, Chain::Calc, PLAY_PRIO, TAG_MAIN, t)?;
         task::add(ctx, Chain::Calc, FF_PRIO, TAG_FF, t)?;
@@ -107,7 +107,7 @@ const fn lo32(v: i64) -> u32 {
     clippy::cast_sign_loss,
     reason = "f32 power / lives / bombs → byte by ftol (float→int stays `as`)"
 )]
-pub(crate) fn record_stage_start(g: &mut crate::core::gamemgr::Game, st: &crate::core::player::Stats) {
+pub(crate) fn record_stage_start(g: &mut crate::gamemanager::Game, st: &crate::player::Stats) {
     let stage = g.stage % 9;
     if g.rpy.is_none() {
         let mut r = new_recording(g.shot, g.difficulty, g.game_flags(), g.card, &g.cfg_bytes());
@@ -145,7 +145,7 @@ pub(crate) fn record_stage_start(g: &mut crate::core::gamemgr::Game, st: &crate:
 
 // Info +0x11C at record start: 2 if the shot passes 0x43C15F (a no-continue Final B clear on E–L, or shot ≥ 4),
 // else 1 if it passes 0x43C23B (a Final A clear on E–L), else 0 (15 §2.4). Read back as the route byte (10 §4).
-fn clear_status(g: &crate::core::gamemgr::Game) -> u8 {
+fn clear_status(g: &crate::gamemanager::Game) -> u8 {
     let t = g.shot as usize % 12;
     if t >= 4 || g.clear_nc[t][..4].iter().any(|m| m & 0x4000 != 0) {
         2
@@ -177,7 +177,7 @@ fn new_recording(shot: u8, diff: i32, flags: GameFlags, card: i16, cfg: &[u8; 60
 // Replay start from the menu (15 §3.8) or the title demo (12 §2.2): header values, flags, scene 2.
 // Flags become replay (| demo), keeping only the unlock bits 15–17 (15 §2.2: playback keeps them).
 pub fn start_playback(
-    g: &mut crate::core::gamemgr::Game,
+    g: &mut crate::gamemanager::Game,
     r: Replay,
     stage: Option<usize>,
     demo: Option<u8>,
@@ -212,7 +212,7 @@ pub fn start_playback(
 
 // Back to the menu after playback: the replay record is dropped (port bookkeeping). GameFlags are left alone: bit 3
 // survives the 2 → 7 / 2 → 1 switch, `MainMenu_OnRegister` clears bits 0, 1, 14 and (demos only) 3 (12 §2.2).
-pub fn end_playback(g: &mut crate::core::gamemgr::Game) {
+pub fn end_playback(g: &mut crate::gamemanager::Game) {
     g.rpy = None;
 }
 
@@ -220,9 +220,9 @@ pub fn end_playback(g: &mut crate::core::gamemgr::Game) {
 // the score comes from the last present record of a lower stage (kept as is when there is none).
 // SetLives and SetPower each consume RNG before Rng_SetState(seed) (11 §1.3), hence the order below.
 pub fn play_stage_load(
-    g: &mut crate::core::gamemgr::Game,
-    st: &mut crate::core::player::Stats,
-    rng: &mut crate::core::rng::Rng,
+    g: &mut crate::gamemanager::Game,
+    st: &mut crate::player::Stats,
+    rng: &mut crate::rng::Rng,
 ) -> Result<()> {
     let stage = g.stage % 9;
     let Some(r) = g.rpy.as_ref() else {
@@ -240,7 +240,7 @@ pub fn play_stage_load(
     st.score_step = 0;
     g.rank.rank = i32::from(rec.rank);
     st.lives = f32::from(rec.lives);
-    crate::core::player::Stats::checksum(rng);
+    crate::player::Stats::checksum(rng);
     st.bombs = f32::from(rec.bombs);
     st.set_power(f32::from(rec.power), rng);
     st.graze_total = rec.graze.cast_signed();
@@ -258,7 +258,7 @@ pub fn play_stage_load(
 
 // Scene change out of the game or the result (port): a recording the result dialogue did not save is dropped.
 // Tool switch `TH08_REPLAY_SAVE=<1–15>` saves it to that slot with the LSNM name instead.
-pub fn finish(ctx: &mut crate::core::game::Ctx) {
+pub fn finish(ctx: &mut crate::app::Ctx) {
     match ctx.core.replay_save {
         Some(slot) => {
             let mut name = [0; 8];
@@ -273,7 +273,7 @@ pub fn finish(ctx: &mut crate::core::game::Ctx) {
 }
 
 // Replay_Finish("./replay/th8_%.2d.rpy", slot) 0x4531F0 (15 §3.6), called by Result state 13 (16 §2.6).
-pub fn save(ctx: &mut crate::core::game::Ctx, slot: usize, name: &[u8; 8]) -> bool {
+pub fn save(ctx: &mut crate::app::Ctx, slot: usize, name: &[u8; 8]) -> bool {
     let now = ctx.host.local_time();
     let Some(bytes) = build_save(&mut ctx.w.game, name, &mut ctx.w.rng, now) else {
         return false;
@@ -290,9 +290,9 @@ pub fn save(ctx: &mut crate::core::game::Ctx, slot: usize, name: &[u8; 8]) -> bo
 // 15 §3.6: skip tests, then step 1 (date, name, score, slowdown, card name), steps 2–5 (`Replay::encode`) and the
 // USER section (15 §3.5). None = nothing to write. `now` = the host's local time (date and プレイ時刻).
 pub fn build_save(
-    g: &mut crate::core::gamemgr::Game,
+    g: &mut crate::gamemanager::Game,
     name: &[u8; 8],
-    rng: &mut crate::core::rng::Rng,
+    rng: &mut crate::rng::Rng,
     now: crate::core::host::LocalTime,
 ) -> Option<Vec<u8>> {
     let mut r = take_recording(g, now)?;
@@ -312,7 +312,7 @@ pub fn build_save(
     let id = r.spell_id();
     if id >= 0 {
         // 48 bytes of the in-memory CATK[id] +0x10 (step 1).
-        let c = &g.score.catk[usize::from(id.cast_unsigned()) % crate::core::scoredat::CARDS].name;
+        let c = &g.score.catk[usize::from(id.cast_unsigned()) % crate::scoredat::CARDS].name;
         r.info[0x7E - HEADER..0xAE - HEADER].copy_from_slice(c);
     }
     r.user = user_section(&user_lines(g, &r, slow, now));
@@ -322,7 +322,7 @@ pub fn build_save(
 // USER lines `key\tvalue` (15 §3.5): キャラ名 table 0x4C7F4C with its U+3000 padding, 難易度 table 0x4C7F30,
 // 最終ステージ table 0x4C7FAC (0x453CD1, "Clear" from stage 9 on or with flags bit 4).
 fn user_lines(
-    g: &crate::core::gamemgr::Game,
+    g: &crate::gamemanager::Game,
     r: &Replay,
     slow: f32,
     now: crate::core::host::LocalTime,
@@ -363,7 +363,7 @@ fn user_lines(
         ("プレイ時刻", now.datetime()),
         (
             "キャラ名",
-            crate::core::builtin::Builtin::Shot(r.shot() % 12).text().into(),
+            crate::out::builtin::Builtin::Shot(r.shot() % 12).text().into(),
         ),
         ("スコア", format!("{}0", r.score())),
         ("難易度", DIFF[r.difficulty().min(4) as usize].into()),
@@ -395,7 +395,7 @@ pub fn user_section(lines: &[(&str, String)]) -> Vec<u8> {
     out
 }
 
-pub fn take_recording(g: &mut crate::core::gamemgr::Game, now: crate::core::host::LocalTime) -> Option<Replay> {
+pub fn take_recording(g: &mut crate::gamemanager::Game, now: crate::core::host::LocalTime) -> Option<Replay> {
     if g.replay() {
         return None;
     }
@@ -419,7 +419,7 @@ pub fn take_recording(g: &mut crate::core::gamemgr::Game, now: crate::core::host
 }
 
 // The boss test 0x42F1F0 used by fast playback.
-fn boss_active(enemies: Option<&crate::core::enemy::EnemyManager>) -> bool {
+fn boss_active(enemies: Option<&crate::enemy::EnemyManager>) -> bool {
     enemies.is_some_and(|e| e.bosses.iter().any(Option::is_some))
 }
 
@@ -484,8 +484,8 @@ impl ReplayState {
     // the end of frame n − 1.
     pub(crate) fn record_game(
         &mut self,
-        g: &mut crate::core::gamemgr::Game,
-        i: &mut crate::core::input::Input,
+        g: &mut crate::gamemanager::Game,
+        i: &mut crate::unsorted::Input,
     ) {
         if !g.has(GameFlags::RUNNING) {
             return;
@@ -527,7 +527,7 @@ impl ReplayState {
 
     // Replay_FrameHook 0x4522A0 (11 §1.4): +0xD8 := RNG state, RNG call counter := 0. Nothing reads either; the
     // statistics word +0xDA and GM+0x3DB98 it also clears are never read either and not kept.
-    pub(crate) fn frame_hook(&mut self, rng: &mut crate::core::rng::Rng) {
+    pub(crate) fn frame_hook(&mut self, rng: &mut crate::rng::Rng) {
         self.rng_snap = rng.state;
         rng.counter = 0;
     }
@@ -535,7 +535,7 @@ impl ReplayState {
     // Replay_PlayCalc 0x452550 (15 §3.3): input substitution and the key-repeat emulation; not during the clear bonus.
     // The first word read is the dummy 0, matching the one-frame latency of recording.
     // Replay_PlayCalcDebug 0x4526C0 (15 §3.1) is the same with the input read through cursor +0x78 in 6-byte steps.
-    pub(crate) fn play(&mut self, g: &mut crate::core::gamemgr::Game, i: &mut crate::core::input::Input) {
+    pub(crate) fn play(&mut self, g: &mut crate::gamemanager::Game, i: &mut crate::unsorted::Input) {
         // The slow byte is +0x25 of the gameplay config copy `*(GM+4)`.
         if !g.has(GameFlags::RUNNING) || g.game_slow() != 0 || g.has(GameFlags::CLEAR_PANEL) {
             return;
@@ -580,9 +580,9 @@ impl ReplayState {
 // Chain nodes of `GameManager.replay` (calc prio PLAY / FF / RECORD / HOOK): stateless forwarder.
 pub struct ReplayTask;
 
-impl crate::core::task::Task<crate::core::game::Ctx> for ReplayTask {
-    fn calc(&mut self, ctx: &mut crate::core::game::Ctx, tag: u8) -> crate::core::task::Ret {
-        use crate::core::task::Ret;
+impl crate::chain::task::Task<crate::app::Ctx> for ReplayTask {
+    fn calc(&mut self, ctx: &mut crate::app::Ctx, tag: u8) -> crate::chain::task::Ret {
+        use crate::chain::task::Ret;
         let r = ctx.w.gm.as_deref_mut().and_then(|g| g.replay.as_mut());
         let r = r.expect("no replay object");
         match (r.play, tag) {
@@ -1054,9 +1054,9 @@ mod tests {
     // 12 §2.2: the switch back to the menu keeps every GameFlags bit (bit 3 is cleared by the menu).
     #[test]
     fn end_playback_keeps_flags() {
-        let mut g = crate::core::gamemgr::Game::default();
+        let mut g = crate::gamemanager::Game::default();
         let f =
-            crate::core::gamemgr::F_REPLAY | crate::core::gamemgr::F_SPELL_PRACTICE | crate::core::gamemgr::F_DEMO;
+            crate::gamemanager::F_REPLAY | crate::gamemanager::F_SPELL_PRACTICE | crate::gamemanager::F_DEMO;
         g.flags = f;
         end_playback(&mut g);
         assert_eq!((g.flags, g.rpy.is_none()), (f, true));
@@ -1077,7 +1077,7 @@ mod tests {
             debug: false,
             rng_snap: 0,
         };
-        let mut rng = crate::core::rng::Rng::seeded(0x1234);
+        let mut rng = crate::rng::Rng::seeded(0x1234);
         rng.get_random_u32();
         let s = rng.state;
         t.frame_hook(&mut rng);
@@ -1108,8 +1108,8 @@ mod tests {
     // 15 §3.2: a stage start sets +0 := score only on the highest recorded stage below it.
     #[test]
     fn stage_start_scores_previous_record() {
-        let mut g = crate::core::gamemgr::Game::default();
-        let mut st = crate::core::player::Stats::default();
+        let mut g = crate::gamemanager::Game::default();
+        let mut st = crate::player::Stats::default();
         let mut r = Replay::default();
         r.stages[0] = Some(StageRecord {
             score: 11,
@@ -1153,9 +1153,9 @@ mod tests {
     // 11 §3.4: all 60 config bytes go over the gameplay copy unclamped; the Supervisor config is untouched.
     #[test]
     fn stage_load_copies_config() {
-        let mut g = crate::core::gamemgr::Game::default();
-        let mut st = crate::core::player::Stats::default();
-        let mut rng = crate::core::rng::Rng::default();
+        let mut g = crate::gamemanager::Game::default();
+        let mut st = crate::player::Stats::default();
+        let mut rng = crate::rng::Rng::default();
         let mut r = Replay::default();
         r.stages[0] = Some(StageRecord::default());
         let cfg: Vec<u8> = (0..60u8).map(|i| i.wrapping_mul(37) ^ 0xA5).collect();
@@ -1171,7 +1171,7 @@ mod tests {
     // 15 §3.8: a spell-practice replay starts with bit 14 and bit 3, bit 0 clear.
     #[test]
     fn spell_practice_playback_flags() {
-        use crate::core::gamemgr::*;
+        use crate::gamemanager::*;
         let mut g = Game::default();
         g.flags = F_PRACTICE;
         let mut r = Replay::default();
@@ -1189,11 +1189,11 @@ mod tests {
     // 15 §3.5 / §3.6: a saved replay parses back with the same header fields, USER section appended.
     #[test]
     fn save_parses_back() {
-        let mut g = crate::core::gamemgr::Game::default();
+        let mut g = crate::gamemanager::Game::default();
         g.shot = 3;
         g.difficulty = 2;
         g.clear_nc[3][1] |= 0x4000;
-        let st = crate::core::player::Stats {
+        let st = crate::player::Stats {
             d0b0: 7,
             ..Default::default()
         };
@@ -1209,7 +1209,7 @@ mod tests {
             minute: 34,
             second: 56,
         };
-        let f = build_save(&mut g, b"TESTER  ", &mut crate::core::rng::Rng::seeded(5), now).unwrap();
+        let f = build_save(&mut g, b"TESTER  ", &mut crate::rng::Rng::seeded(5), now).unwrap();
         assert!(g.rpy.is_none());
         let r = parse(&f, None).unwrap();
         assert_eq!((r.shot(), r.difficulty()), (3, 2));
@@ -1246,17 +1246,17 @@ mod tests {
     // skips the save.
     #[test]
     fn save_card_name_and_skips() {
-        use crate::core::gamemgr::*;
+        use crate::gamemanager::*;
         let mut g = Game::default();
         g.flags = F_PRACTICE | F_SPELL_PRACTICE;
         g.card = 5;
         g.score.catk[5].name[..4].copy_from_slice(b"Card");
-        record_stage_start(&mut g, &crate::core::player::Stats::default());
+        record_stage_start(&mut g, &crate::player::Stats::default());
         let r = parse(
             &build_save(
                 &mut g,
                 b"A       ",
-                &mut crate::core::rng::Rng::default(),
+                &mut crate::rng::Rng::default(),
                 crate::core::host::LocalTime::default(),
             )
             .unwrap(),
@@ -1267,13 +1267,13 @@ mod tests {
         assert!(crate::textsurface::decode(&r.user).contains("カード名\tNo.  6 Card\r\n"));
 
         let mut g = Game::default();
-        record_stage_start(&mut g, &crate::core::player::Stats::default());
+        record_stage_start(&mut g, &crate::player::Stats::default());
         g.cfg.slow ^= 1;
         assert!(
             build_save(
                 &mut g,
                 b"A       ",
-                &mut crate::core::rng::Rng::default(),
+                &mut crate::rng::Rng::default(),
                 crate::core::host::LocalTime::default()
             )
             .is_none()
@@ -1281,13 +1281,13 @@ mod tests {
 
         let mut g = Game::default();
         g.difficulty = 4;
-        record_stage_start(&mut g, &crate::core::player::Stats::default());
+        record_stage_start(&mut g, &crate::player::Stats::default());
         g.rpy.as_mut().unwrap().info[0xD9 - HEADER] = 1;
         assert!(
             build_save(
                 &mut g,
                 b"A       ",
-                &mut crate::core::rng::Rng::default(),
+                &mut crate::rng::Rng::default(),
                 crate::core::host::LocalTime::default()
             )
             .is_none()
@@ -1324,9 +1324,9 @@ mod tests {
     // 15 §3.5: キャラ名 keeps its U+3000 padding, as in demo 0's USER text; stage ≥ 9 prints "Clear".
     #[test]
     fn user_chara_padding() {
-        let mut g = crate::core::gamemgr::Game::default();
+        let mut g = crate::gamemanager::Game::default();
         g.stage = 9;
-        record_stage_start(&mut g, &crate::core::player::Stats::default());
+        record_stage_start(&mut g, &crate::player::Stats::default());
         let r = g.rpy.clone().unwrap();
         let l = user_lines(&g, &r, 0.0, crate::core::host::LocalTime::default());
         assert_eq!(l[2], ("キャラ名", "霊夢＆紫　　　　".into()));
@@ -1334,19 +1334,19 @@ mod tests {
         let Some(ar) = crate::core::testdata::archive() else {
             return;
         };
-        let ver = ar.read(crate::core::scoredat::VER_LIST_NAME).unwrap();
+        let ver = ar.read(crate::scoredat::VER_LIST_NAME).unwrap();
         let d = parse(&ar.read("demorpy0.rpy").unwrap(), Some(&ver)).unwrap();
         let text = crate::textsurface::decode(&d.user);
-        let want = crate::core::builtin::Builtin::Shot(d.shot() % 12).text();
+        let want = crate::out::builtin::Builtin::Shot(d.shot() % 12).text();
         assert!(text.contains(&format!("キャラ名\t{want}\r\n")), "{text}");
     }
 
     // 15 §3.2: fps sample 0 is the carried fps_now (0 after boot), later samples 60; the next stage carries 60.
     #[test]
     fn fps_sample0_carried() {
-        let mut g = crate::core::gamemgr::Game::default();
+        let mut g = crate::gamemanager::Game::default();
         assert_eq!(g.replay_fps, 0);
-        record_stage_start(&mut g, &crate::core::player::Stats::default());
+        record_stage_start(&mut g, &crate::player::Stats::default());
         let mut t = ReplayState {
             play: false,
             stage: 0,
@@ -1358,8 +1358,8 @@ mod tests {
             debug: false,
             rng_snap: 0,
         };
-        g.flags = crate::core::gamemgr::F_RUNNING;
-        let mut input = crate::core::input::Input::default();
+        g.flags = crate::gamemanager::F_RUNNING;
+        let mut input = crate::unsorted::Input::default();
         for _ in 0..61 {
             t.record_game(&mut g, &mut input);
         }
@@ -1374,7 +1374,7 @@ fn dump_demos() {
     let Some(ar) = crate::core::testdata::archive() else {
         return;
     };
-    let ver = ar.read(crate::core::scoredat::VER_LIST_NAME).ok();
+    let ver = ar.read(crate::scoredat::VER_LIST_NAME).ok();
     for n in 0..4 {
         let r = parse(
             &ar.read(&format!("demorpy{n}.rpy")).unwrap(),

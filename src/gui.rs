@@ -6,15 +6,15 @@
 
 //! HUD g_Hud 0x160F428 (Hud_Calc / Hud_Draw step): side panel, boss UI, popups, clear panel, dialogue host (12 §5, 10).
 
-use crate::core::anmmgr::AnmManager;
-use crate::core::anmvm::{self, AnmVm, table_index};
-use crate::core::ascii::Text;
-use crate::core::drawlist::{Recorder, TexId, TextCmd};
-use crate::core::enemy::EnemyManager;
-use crate::core::game::Ctx;
-use crate::core::gamemgr::{self, Game};
-use crate::core::player::{Player, Popup, Stats};
-use crate::core::task::{self, Chain, Ret, Task};
+use crate::spritedraw::AnmManager;
+use crate::spriteengine::{self, AnmVm, table_index};
+use crate::ascii::Text;
+use crate::out::drawlist::{Recorder, TexId, TextCmd};
+use crate::enemy::EnemyManager;
+use crate::app::Ctx;
+use crate::gamemanager::{self, Game};
+use crate::player::{Player, Popup, Stats};
+use crate::chain::task::{self, Chain, Ret, Task};
 use crate::core::types::lo8;
 use crate::core::world::World;
 
@@ -97,14 +97,14 @@ const POPUP_SPELL_VALUE: u32 = 0xFFFF_8080;
 struct ActivePopup {
     kind: Popup,
     // Timer impl+0x22DA0 / +0x22DC0 / +0x22DE0, ticked at game speed (12 §5.5).
-    t: anmvm::Timer,
+    t: spriteengine::Timer,
     x: f32,
 }
 
 impl ActivePopup {
     // The show call: x := 416, t := 0.
     fn show(kind: Popup) -> Self {
-        let mut t = anmvm::Timer::default();
+        let mut t = spriteengine::Timer::default();
         t.set(0);
         Self { kind, t, x: 416.0 }
     }
@@ -242,7 +242,7 @@ pub struct Kept {
 
 // FUN_00437d87 HUD cover (06 §10.2): impl+0x398C ≥ 0 and VM impl+0x3778 waits for an interrupt (flag bit 14).
 fn hud_cover(load_vm: &AnmVm) -> bool {
-    load_vm.script_index >= 0 && load_vm.flags & anmvm::F_WAIT_INT != 0
+    load_vm.script_index >= 0 && load_vm.flags & spriteengine::F_WAIT_INT != 0
 }
 
 // HUD +0x04 lives / bombs dirty fields and the full-repaint counter 0x17CE8CC (12 §5.3). The port repaints the panel
@@ -292,7 +292,7 @@ impl Panel {
 
 // Hud_Load continuing branch (12 §5.1a): tile (r, c) = capture.anm script 3 + ((r + c) & 1), I4 (+0x120) := r + 2c,
 // pos (32c − 0.5 + 16, 32r − 0.5 + 16, 0), uv offset (32c/512, 32r/512).
-fn stage_start_tiles(anm: &mut AnmManager, rng: &mut crate::core::rng::Rng) -> Vec<AnmVm> {
+fn stage_start_tiles(anm: &mut AnmManager, rng: &mut crate::rng::Rng) -> Vec<AnmVm> {
     let mut tiles = Vec::with_capacity(168);
     for r in 0..14u8 {
         for c in 0..12u8 {
@@ -300,7 +300,7 @@ fn stage_start_tiles(anm: &mut AnmManager, rng: &mut crate::core::rng::Rng) -> V
             anm.set_script(
                 rng,
                 &mut vm,
-                crate::core::ascii::CAPTURE_SLOT,
+                crate::ascii::CAPTURE_SLOT,
                 3 + usize::from((r + c) & 1),
             );
             vm.ivars[4] = i32::from(r + 2 * c);
@@ -314,10 +314,10 @@ fn stage_start_tiles(anm: &mut AnmManager, rng: &mut crate::core::rng::Rng) -> V
 }
 
 impl Hud {
-    pub fn register(ctx: &mut Ctx, fresh: bool) -> Result<crate::core::chain::Node> {
+    pub fn register(ctx: &mut Ctx, fresh: bool) -> Result<crate::chain::Node> {
         ctx.w.msg = Some(Box::new(Dialogue::default()));
         ctx.w.hud = Some(Box::new(Hud::new(fresh)));
-        let t = crate::core::chain::Node::Hud;
+        let t = crate::chain::Node::Hud;
         task::add(ctx, Chain::Calc, CALC_PRIO, 0, t)?;
         task::add(ctx, Chain::Draw, DRAW_PRIO, 0, t)?;
         Ok(t)
@@ -388,9 +388,9 @@ impl Hud {
 
     // Hud_StageTransition 0x438F58 (12 §3, §5.7): VM impl+0x3CC0 := capture.anm script 1, then a playfield capture into
     // its sprite rect (the return value is ignored); overwrites the op-9 image that the next stage's tiles show.
-    pub fn stage_transition(&mut self, anm: &mut AnmManager, rng: &mut crate::core::rng::Rng) {
-        anm.file_set_script(rng, &mut self.cap_vm, crate::core::ascii::CAPTURE_SLOT, 1);
-        crate::core::ascii::queue_capture(anm, &self.cap_vm);
+    pub fn stage_transition(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng) {
+        anm.file_set_script(rng, &mut self.cap_vm, crate::ascii::CAPTURE_SLOT, 1);
+        crate::ascii::queue_capture(anm, &self.cap_vm);
     }
 
     // Hud_Load + Gui_LoadFaces 0x414590 + Msg_Load 0x439710 (10 §1); no msg file in spell practice.
@@ -502,7 +502,7 @@ impl Hud {
             anm.set_script(
                 &mut ctx.w.rng,
                 &mut self.cap_vm,
-                crate::core::ascii::CAPTURE_SLOT,
+                crate::ascii::CAPTURE_SLOT,
                 1,
             );
             self.cap_vm.sprite_index = 1;
@@ -519,17 +519,17 @@ impl Hud {
             anm.set_script(
                 &mut ctx.w.rng,
                 &mut self.label_vm,
-                crate::core::ascii::ANM_SLOT,
+                crate::ascii::ANM_SLOT,
                 0x1A,
             );
             anm.set_script(
                 &mut ctx.w.rng,
                 &mut self.diff_vm,
-                crate::core::ascii::ANM_SLOT,
+                crate::ascii::ANM_SLOT,
                 0x19,
             );
             self.diff_vm
-                .set_sprite(anm, crate::core::ascii::difficulty_sprite(g));
+                .set_sprite(anm, crate::ascii::difficulty_sprite(g));
         }
     }
 
@@ -553,7 +553,7 @@ impl Hud {
             .collect();
         // Hud_Load 0x4390D6: the night-clock VM starts hidden with alpha 0 (12 §5.7).
         self.night_vm = AnmVm::default();
-        self.night_vm.color[anmvm::A] = 0;
+        self.night_vm.color[spriteengine::A] = 0;
         // Clock sprite = clock counter stats+0x28 as it is now (12 §5.1a): the live player stats, since the
         // game-manager copy was taken at the stage start. The clamp is a port guard.
         anm.set_script(&mut ctx.w.rng, &mut self.start_clock_vm, TIMES_SLOT, 0);
@@ -628,7 +628,7 @@ impl Hud {
                     vm.set_sprite(&ctx.w.anm, n + 3);
                     let slot = table_index(n);
                     ctx.w.bgm.play_slot(slot);
-                    let track = crate::core::gamemgr::STAGE_TRACKS[ctx.w.game.stage % 9]
+                    let track = crate::gamemanager::STAGE_TRACKS[ctx.w.game.stage % 9]
                         .get(slot)
                         .copied()
                         .flatten();
@@ -663,18 +663,18 @@ impl Hud {
             crate::pl!(ctx.w).stats.score10
         );
         let g = &mut ctx.w.game;
-        g.flags |= gamemgr::F_CLEAR_PANEL;
+        g.flags |= gamemanager::F_CLEAR_PANEL;
         let stage = g.stage % 9;
         let p = crate::pl!(ctx.w);
         let shot = p.shot_type;
-        let adv = gamemgr::clock_advance(stage, p.stats.time, p.stats.time_threshold);
+        let adv = gamemanager::clock_advance(stage, p.stats.time, p.stats.time_threshold);
         // Stage-clear VM impl+0x212C8 (10 §9): stages 1–5 restart ascii.anm script 3 with sprite 0x80 + clock advance;
         // 6A/6B/Ex only clear its ip; interrupt 1 in every case.
         if stage < 6 {
             ctx.w.anm.set_script(
                 &mut ctx.w.rng,
                 &mut self.clear_vm,
-                crate::core::ascii::ANM_SLOT,
+                crate::ascii::ANM_SLOT,
                 3,
             );
             self.clear_vm.set_sprite(&ctx.w.anm, 0x80 + adv);
@@ -689,15 +689,15 @@ impl Hud {
             anm.set_script(
                 &mut ctx.w.rng,
                 &mut self.cap_vm,
-                crate::core::ascii::CAPTURE_SLOT,
+                crate::ascii::CAPTURE_SLOT,
                 1,
             );
             self.ghosts = (0..8)
                 .map(|k| {
                     let mut vm = AnmVm::default();
-                    anm.set_script(&mut ctx.w.rng, &mut vm, crate::core::ascii::CAPTURE_SLOT, 2);
+                    anm.set_script(&mut ctx.w.rng, &mut vm, crate::ascii::CAPTURE_SLOT, 2);
                     vm.ivars[4] = 4 * k + 3;
-                    vm.color[anmvm::A] = lo8(64 - 2 * k);
+                    vm.color[spriteengine::A] = lo8(64 - 2 * k);
                     vm
                 })
                 .collect();
@@ -717,7 +717,7 @@ impl Hud {
             if matches!(shot, 3 | 10 | 11) && st.bombs < 3.0 {
                 st.add_bombs(1.0, rng);
                 ctx.w.panel.mark_bombs(2);
-                ctx.w.sound.play(crate::core::sound::CARDGET);
+                ctx.w.sound.play(crate::sound::CARDGET);
             }
         }
         self.clear = Some(ClearPanel {
@@ -777,11 +777,11 @@ impl Hud {
     }
 
     // Clear trigger and clock animation (12 §5.6); `None` before op 9 stands for `shown` = 0.
-    fn clear_calc(&mut self, g: &mut Game, inp: &crate::core::input::Input) {
+    fn clear_calc(&mut self, g: &mut Game, inp: &crate::unsorted::Input) {
         let Some(c) = &mut self.clear else { return };
         if c.step(
             g.end_state(),
-            inp.down(crate::core::input::SHOT | crate::core::input::SKIP),
+            inp.down(crate::unsorted::SHOT | crate::unsorted::SKIP),
         ) {
             g.set_end_state(2);
         }
@@ -793,7 +793,7 @@ impl Hud {
         self.bar_target = target;
         let label = &mut self.front[12];
         // W: L's wait-for-interrupt flag as left by its run of the previous frame (L runs after this step).
-        let waiting = label.flags & anmvm::F_WAIT_INT != 0;
+        let waiting = label.flags & spriteengine::F_WAIT_INT != 0;
         (self.bar_state, self.bar_alpha, self.bar_disp) = bar_step(
             req,
             waiting,
@@ -855,9 +855,9 @@ impl Hud {
         // Sound on a change of the raw value: v < 3 se_timeout2 (0x26), else v < 10 se_timeout (0x1D).
         if self.timer_last != raw {
             if v < 3 {
-                ctx.w.sound.play(crate::core::sound::TIMEOUT2);
+                ctx.w.sound.play(crate::sound::TIMEOUT2);
             } else if v < 10 {
-                ctx.w.sound.play(crate::core::sound::TIMEOUT);
+                ctx.w.sound.play(crate::sound::TIMEOUT);
             }
         }
         self.timer_last = raw;
@@ -1097,7 +1097,7 @@ impl Hud {
         // AnmManager_ApplyPendingCaptures runs right after the Present that follows op 9's calc (12 §3); the port
         // copies from that presented frame at the next calc.
         if std::mem::take(&mut self.capture_pending) {
-            crate::core::ascii::apply_capture(&ctx.w.anm, &mut ctx.rec, &self.cap_vm);
+            crate::ascii::apply_capture(&ctx.w.anm, &mut ctx.rec, &self.cap_vm);
         }
         let inp = ctx.w.input.game_view();
         self.ecl_requests(ctx);
@@ -1114,7 +1114,7 @@ impl Hud {
         self.clear_calc(&mut ctx.w.game, &inp);
         self.msg_run(ctx, &inp);
         // Step 3: SKIP held raises 0x17CE8CC to 8 (12 §5.1b).
-        if inp.down(crate::core::input::SKIP) && ctx.w.panel.repaint < 8 {
+        if inp.down(crate::unsorted::SKIP) && ctx.w.panel.repaint < 8 {
             ctx.w.panel.set_repaint(8);
         }
         crate::stg!(ctx.w).hud_cover = hud_cover(&self.load_vm);
@@ -1136,7 +1136,7 @@ impl Hud {
                         .set_script(&mut ctx.w.rng, &mut self.night_vm, TIMES_SLOT, 2);
                     self.night_vm.set_sprite(&ctx.w.anm, clock.clamp(0, 15));
                 }
-                180 => self.night_vm.color[anmvm::A] = 0,
+                180 => self.night_vm.color[spriteengine::A] = 0,
                 // ECL op 148: progress counter 0x164D30C += 1800 (10 §8.3, end panel 16 §2.5).
                 148 => crate::pl!(ctx.w).stats.rec.progress += 1800,
                 181 => {
@@ -1158,7 +1158,7 @@ impl Hud {
             }
         }
         // The clock VM ticks only while stage-title VM 0 has alpha ≠ 0, never in spell practice (12 §5.1).
-        let title_on = self.title.first().is_some_and(|v| v.color[anmvm::A] != 0);
+        let title_on = self.title.first().is_some_and(|v| v.color[spriteengine::A] != 0);
         if self.start_clock_vm.script.is_some() && title_on && !ctx.w.game.spell_practice() {
             self.start_clock_vm.run(anm, &mut ctx.w.rng);
         }
@@ -1197,9 +1197,9 @@ impl Hud {
     // Player-overlap fade of the night clock (12 §5.7): while alpha ≠ 0, −4 down to 0x40 with the player at
     // x ≥ 64, y < 128, else +4 up to 0xFF (≥ 0xFC snaps to 0xFF).
     fn night_fade(&mut self, p: [f32; 3]) {
-        let a = self.night_vm.color[anmvm::A];
+        let a = self.night_vm.color[spriteengine::A];
         if a != 0 {
-            self.night_vm.color[anmvm::A] = if p[0] >= 64.0 && p[1] < 128.0 {
+            self.night_vm.color[spriteengine::A] = if p[0] >= 64.0 && p[1] < 128.0 {
                 if a > 0x40 { (a - 4).max(0x40) } else { a }
             } else if a >= 0xFC {
                 0xFF
@@ -1211,7 +1211,7 @@ impl Hud {
 
     // Msg_Run (10 §5), including op 9, then its playfield side effects, the item attraction, the text renders and
     // the dialogue events.
-    fn msg_run(&mut self, ctx: &mut Ctx, inp: &crate::core::input::Input) {
+    fn msg_run(&mut self, ctx: &mut Ctx, inp: &crate::unsorted::Input) {
         let dying = crate::pl!(ctx.w).state == 2;
         // No dialogue = nothing collected, no events, no side effects.
         let (collect, events, side) = if let Some(d) = ctx.w.msg.as_deref_mut() {
@@ -1256,12 +1256,12 @@ impl Hud {
 }
 
 // One clear-panel line at the pen x (12 §5.6).
-fn clear_line(q: &mut crate::core::ascii::Queue, y: f32, s: String, col: u32) {
+fn clear_line(q: &mut crate::ascii::Queue, y: f32, s: String, col: u32) {
     q.push(Text::new(CLEAR_X, y, s).argb(col));
 }
 
 // Clear panel title, the four score rows and the two percentage rows; returns the pen y (12 §5.6).
-fn clear_scores(q: &mut crate::core::ascii::Queue, c: &ClearPanel, st: &Stats) -> f32 {
+fn clear_scores(q: &mut crate::ascii::Queue, c: &ClearPanel, st: &Stats) -> f32 {
     let mut y = CLEAR_Y;
     let title = if c.stage < 6 {
         "Stage Clear"
@@ -1313,7 +1313,7 @@ fn clear_scores(q: &mut crate::core::ascii::Queue, c: &ClearPanel, st: &Stats) -
 }
 
 // Stages 6A / 6B / Ex outside practice: lives and bombs rows, in 6B the last time and night bonus (12 §5.6).
-fn clear_final(q: &mut crate::core::ascii::Queue, c: &ClearPanel, st: &Stats, mut y: f32) -> f32 {
+fn clear_final(q: &mut crate::ascii::Queue, c: &ClearPanel, st: &Stats, mut y: f32) -> f32 {
     let (lv, bm) = (
         (st.lives as i32).wrapping_mul(2_500_000),
         (st.bombs as i32).wrapping_mul(500_000),
@@ -1341,7 +1341,7 @@ fn clear_final(q: &mut crate::core::ascii::Queue, c: &ClearPanel, st: &Stats, mu
 }
 
 // Rank line, the lives-option penalty line and the total (12 §5.6).
-fn clear_rank(q: &mut crate::core::ascii::Queue, g: &Game, total: i32, mut y: f32) -> f32 {
+fn clear_rank(q: &mut crate::ascii::Queue, g: &Game, total: i32, mut y: f32) -> f32 {
     y += CLEAR_GAP;
     let rank = RANK_TEXT
         .get(table_index(g.difficulty))
@@ -1369,7 +1369,7 @@ fn clear_rank(q: &mut crate::core::ascii::Queue, g: &Game, total: i32, mut y: f3
 
 // Stages 1–5: night clock before >> after (12 §5.6). Prefix "PM" while minutes/60 < 12, else "AM"; hours
 // (minutes/60) % 12.
-fn clear_clock(q: &mut crate::core::ascii::Queue, c: &ClearPanel, mut y: f32) {
+fn clear_clock(q: &mut crate::ascii::Queue, c: &ClearPanel, mut y: f32) {
     let clock = |m: i32| {
         format!(
             "{}{:2}:{:02}",
@@ -1478,7 +1478,7 @@ fn fmt_02d(v: i32) -> String {
 }
 
 // Hud_SetStageNamePlate 0x438046 (12 §5.2 table); None = no call (the plate keeps its old picture, quirk).
-fn stage_plate(stage: usize, g: &crate::core::gamemgr::Game) -> Option<usize> {
+fn stage_plate(stage: usize, g: &crate::gamemanager::Game) -> Option<usize> {
     let sp = g.spell_practice();
     Some(match stage {
         1 => 0x11,
@@ -1503,7 +1503,7 @@ fn stage_plate(stage: usize, g: &crate::core::gamemgr::Game) -> Option<usize> {
 #[expect(clippy::disallowed_methods, reason = "draw only")]
 pub fn set_boss_plate(anm: &AnmManager, rec: &mut Recorder, n: usize) {
     if let (Some(&src), Some(&dst)) = (anm.sprite(FRONT_SLOT, n), anm.sprite(FRONT_SLOT, 10)) {
-        let px = |s: &crate::core::anmmgr::SlotSprite, rec: &Recorder| {
+        let px = |s: &crate::spritedraw::SlotSprite, rec: &Recorder| {
             let t = rec.texture(s.tex);
             [
                 (s.uv[0] * t.width as f32).round() as u32,
@@ -1522,7 +1522,7 @@ pub fn set_boss_plate(anm: &AnmManager, rec: &mut Recorder, n: usize) {
 }
 
 // Msg_Start's route byte during playback (GM flag bit 3): replay header byte +0x11C (10 §4 step 3).
-fn replay_route(g: &crate::core::gamemgr::Game) -> Option<u8> {
+fn replay_route(g: &crate::gamemanager::Game) -> Option<u8> {
     if g.replay() {
         g.rpy
             .as_ref()
@@ -1562,14 +1562,14 @@ mod tests {
     // 10 §4 step 3: the route byte +0x11C is offered only during replay playback.
     #[test]
     fn replay_route_from_header() {
-        let mut g = crate::core::gamemgr::Game::default();
-        let mut r = crate::core::replay::Replay::default();
+        let mut g = crate::gamemanager::Game::default();
+        let mut r = crate::replay::Replay::default();
         r.info[0x11C - 0x68] = 2;
         g.rpy = Some(r);
         let f = g.flags;
-        g.flags = f & !crate::core::gamemgr::F_REPLAY;
+        g.flags = f & !crate::gamemanager::F_REPLAY;
         assert_eq!(replay_route(&g), None);
-        g.flags = f | crate::core::gamemgr::F_REPLAY;
+        g.flags = f | crate::gamemanager::F_REPLAY;
         assert_eq!(replay_route(&g), Some(2));
         g.flags = f;
     }
@@ -1641,11 +1641,11 @@ mod tests {
     #[test]
     fn hud_cover_condition() {
         let mut vm = AnmVm::default();
-        vm.flags |= anmvm::F_WAIT_INT;
+        vm.flags |= spriteengine::F_WAIT_INT;
         assert!(!hud_cover(&vm));
         vm.script_index = 0;
         assert!(hud_cover(&vm));
-        vm.flags &= !anmvm::F_WAIT_INT;
+        vm.flags &= !spriteengine::F_WAIT_INT;
         assert!(!hud_cover(&vm));
     }
 
@@ -1681,7 +1681,7 @@ mod tests {
     // 12 §5.1a: 14 × 12 tiles, I4 = r + 2c, pos (32c + 15.5, 32r + 15.5), uv offset (32c/512, 32r/512).
     #[test]
     fn stage_start_tile_layout() {
-        let mut rng = crate::core::rng::Rng::default();
+        let mut rng = crate::rng::Rng::default();
         let tiles = stage_start_tiles(&mut AnmManager::default(), &mut rng);
         assert_eq!(tiles.len(), 168);
         let t = &tiles[13 * 12 + 11];

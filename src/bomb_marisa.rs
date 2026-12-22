@@ -7,7 +7,7 @@
 //! Cirno-Labs/th08 `src/bomb_marisa.cpp` unit: Marisa bombs.
 
 use crate::bomb::*;
-use crate::core::player::Player;
+use crate::player::Player;
 
 impl Player {
     // 14 §2.5 / §2.6 Marisa 0x40E3B0 / 0x40E780: five beam VMs in object 0's memory.
@@ -81,7 +81,7 @@ impl Player {
                 x.vm.interp_scale_from(30, 1, [a, 0.0], [b, 0.0]);
             } else {
                 x.vm.scale = [64.0, 0.0];
-                x.vm.flags |= anmvm::F_SCALE_DIRTY;
+                x.vm.flags |= spriteengine::F_SCALE_DIRTY;
             }
             x.vm.interp_alpha_from(30, 3, 255, 0);
             x.vm.interp_color_from(30, 0, RGB_WHITE.0, RGB_RED.0);

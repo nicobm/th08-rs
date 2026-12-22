@@ -1,6 +1,6 @@
 //! Trace sampling of the port's state: session / demo rows, the recorded loader schedule and per-pass chain hooks.
 
-use crate::core::game::Ctx;
+use crate::app::Ctx;
 use std::collections::VecDeque;
 
 pub type Row = [i64; 36];
@@ -68,7 +68,7 @@ pub fn sample(ctx: &mut Ctx, present: i64, poll: i64, scene_frame: i64) -> Row {
     r[34] = i64::from(g2.loading);
     // The probe's demo columns hold only in scene 2 with flags bit 1: a demo start leaves its call's row at −1 / 0.
     let in_demo =
-        g2.scene == crate::core::types::SceneId::Game && g2.has(crate::core::gamemgr::GameFlags::DEMO);
+        g2.scene == crate::core::types::SceneId::Game && g2.has(crate::gamemanager::GameFlags::DEMO);
     r[35] = if in_demo { i64::from(g2.demo) } else { -1 };
     if !in_demo {
         r[1] = 0;
@@ -113,7 +113,7 @@ pub fn demo_sample(ctx: &Ctx, rng_base: u32) -> [i64; 22] {
         row[17] = col(e
             .enemies
             .iter()
-            .filter(|x| x.flags & crate::core::enemy::A_ALIVE != 0)
+            .filter(|x| x.flags & crate::enemy::A_ALIVE != 0)
             .count());
         row[19] = i64::from(e.g.spell.is_some());
         row[20] = e

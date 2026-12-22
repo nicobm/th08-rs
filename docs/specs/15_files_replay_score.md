@@ -733,7 +733,7 @@ fast playback during skippable dialogue, `frame % 3 ≠ 2` restarts, and only on
 Outside bit 2, or with bit 9 set, neither test is made (return 1).
 Each restart is a full extra calc pass (00 §3, VERIFIED RE-Q51): `Supervisor_Calc` runs again and polls input again,
 `Replay_PlayCalc` reads the next input word and the GM runs the next gameplay frame. Nothing is drawn between passes.
-Example (gensokyou udAr02, skippable dialogue): presents 5170–5172 run gameplay frames 4963–4964, 4965–4967,
+Example (replay udAr02, skippable dialogue): presents 5170–5172 run gameplay frames 4963–4964, 4965–4967,
 4968–4969 (2, 3, 2 passes).
 
 The HUD shows the playback fps in yellow (0xFFFFFFD0), or red (0xFFFF4040) when the flag is set.

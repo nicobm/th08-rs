@@ -7,7 +7,6 @@
 //! Sound manager (13 §1, 02 §4–§5): SE queue flushed by `Sound_Update` 0x45D790 and the `Music_*` / `Bgm_*` BGM state.
 
 
-pub use crate::audio::audio;
 
 
 // Sound effect ids (13 §1.1).

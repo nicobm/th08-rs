@@ -1,12 +1,12 @@
 //! Main-menu list screen emits: spell practice pies and percent glyphs, card list, replay card name (16 §6.4).
 
-use crate::core::anmvm::AnmVm;
-use crate::core::ascii::{percent_glyphs, uidx};
-use crate::core::drawlist::{Blend, Recorder, Vertex};
+use crate::spriteengine::AnmVm;
+use crate::ascii::{percent_glyphs, uidx};
+use crate::out::drawlist::{Blend, Recorder, Vertex};
 use crate::core::fmath;
-use crate::core::game::View;
-use crate::core::menu::MainMenu;
-use crate::core::menulist::{PERCENTS, pct};
+use crate::app::View;
+use crate::mainmenu::MainMenu;
+use crate::mainmenu::menulist::{PERCENTS, pct};
 
 // Emit of 0x46F5CB: scratch 0, scratch 1 / 2, then pies and percent glyphs interleaved (16 §6.4 steps 1, 4, 6).
 pub fn spell_char(m: &MainMenu, ctx: &View, rec: &mut Recorder) {

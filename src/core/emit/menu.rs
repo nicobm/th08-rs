@@ -1,9 +1,9 @@
 //! Main menu emit (12 §2.2, §2.4).
 
-use crate::core::drawlist::{FULLSCREEN, Recorder};
+use crate::out::drawlist::{FULLSCREEN, Recorder};
 use crate::core::emit::menulist;
-use crate::core::game::View;
-use crate::core::menu::{MainMenu, REPLAY, SPELL_CARD, SPELL_PRACTICE, SURFACE_PRIO};
+use crate::app::View;
+use crate::mainmenu::{MainMenu, REPLAY, SPELL_CARD, SPELL_PRACTICE, SURFACE_PRIO};
 
 // MainMenu_Draw 0x47087F: surface 0 at its own prio, else the VMs, the current description VM, the list screens and
 // the Final-route notice.

@@ -17,7 +17,7 @@ fn main() -> anyhow::Result<()> {
     let dir = th08::settings::test_game_dir().ok_or_else(|| anyhow::anyhow!("set TH08_DIR"))?;
     let gfx = pollster::block_on(th08::render::gfx::Gfx::headless())?;
     let src = th08::sources::native(dir);
-    let mut ctx = pollster::block_on(th08::core::game::Ctx::load_with(
+    let mut ctx = pollster::block_on(th08::app::Ctx::load_with(
         src.clone(),
         th08::settings::get().tool_io(gfx, &src),
         th08::settings::get().core(),
@@ -31,12 +31,12 @@ fn main() -> anyhow::Result<()> {
         return Ok(());
     }
     let rows = parse_trace(&trace);
-    let r = th08::core::replay::parse(
+    let r = th08::replay::parse(
         &ctx.archive.read(&format!("demorpy{n}.rpy"))?,
         ctx.w.game.ver_list.get(),
     )?;
     ctx.w.game.replay_ff = false;
-    th08::core::replay::start_playback(&mut ctx.w.game, r, None, Some(n));
+    th08::replay::start_playback(&mut ctx.w.game, r, None, Some(n));
     let (a, b) = range.unwrap_or((0, 0));
     let mut base = 0;
     let mut started = false;
@@ -129,7 +129,7 @@ fn print_rng_calls(calls: Vec<String>) {
 }
 
 // `TH08_BDUMP`: enemies, then the player and items (`TH08_IDUMP`) or the bullets.
-fn dump_frame(ctx: &th08::core::game::Ctx) {
+fn dump_frame(ctx: &th08::app::Ctx) {
     if let Some(em) = ctx.w.enemies.as_deref() {
         for (i, x) in em.enemies.iter().enumerate() {
             if x.alive() {

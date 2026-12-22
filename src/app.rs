@@ -6,11 +6,11 @@
 
 //! Global engine state and the per-frame calc / draw halves of `Frame_Run` 0x441E70 (00 §2).
 
-use crate::core::anmmgr::AnmManager;
+use crate::spritedraw::AnmManager;
 use crate::core::assets::Source;
 use crate::core::content::LogicView;
-use crate::core::drawlist::{FULLSCREEN, Recorder, Renderer};
-use crate::core::task::{self, Chain, Flow, TaskCtx, Tasks};
+use crate::out::drawlist::{FULLSCREEN, Recorder, Renderer};
+use crate::chain::task::{self, Chain, Flow, TaskCtx, Tasks};
 use crate::core::types::SceneId;
 use anyhow::Context as _;
 
@@ -28,7 +28,7 @@ pub struct Ctx {
     // Sound device (app / tool side, `AudioOut`); logic only queues `SoundCmd`s.
     pub audio: Box<dyn AudioOut>,
     // Test / tool: every executed `SoundCmd` with its calc frame (`session --sound-log`).
-    pub sound_log: Option<Vec<(u64, crate::core::sound::SoundCmd)>>,
+    pub sound_log: Option<Vec<(u64, crate::sound::SoundCmd)>>,
     // Debug: `TH08_SE_LOG` logs each frame's flushed SE ids.
     pub se_log: bool,
     // Port debug / start-up switches (`Settings::core`), passed in by the app or tool.
@@ -36,7 +36,7 @@ pub struct Ctx {
     // Input polls, clocks and save storage (`host::Host`), supplied by the app or tool; no other platform access in logic.
     pub host: Box<dyn crate::core::host::Host>,
     // Debug draw log writer (drawfmt.rs), passed in by the app / tool (`Io::drawlog`) or `log_to_memory`.
-    pub drawlog: Option<crate::core::drawfmt::Writer>,
+    pub drawlog: Option<crate::out::drawfmt::Writer>,
     // Emit switch: off = draw-phase steps only, no draw command recorded (`set_emit`).
     emit: bool,
 }
@@ -55,7 +55,7 @@ pub trait AudioOut {
     // `sound::Bgm::midi_ready` (port): asked once at load, after `load`.
     fn midi_available(&mut self) -> bool;
     // One command, in the original's call order.
-    fn exec(&mut self, c: crate::core::sound::SoundCmd);
+    fn exec(&mut self, c: crate::sound::SoundCmd);
     // Opens the output stream on first start.
     fn ensure_started(&mut self);
 }
@@ -66,28 +66,28 @@ pub struct Io {
     pub audio: Box<dyn AudioOut>,
     pub host: Box<dyn crate::core::host::Host>,
     // Draw log writer (None = off); `Ctx::load_with` enables the renderer's log when present.
-    pub drawlog: Option<crate::core::drawfmt::Writer>,
+    pub drawlog: Option<crate::out::drawfmt::Writer>,
 }
 
 // Disjoint borrows of the `Ctx` state that stage subsystems without a `Ctx` read and write mid-frame: SE queue,
 // effects, GM flags, rank, overlays, HUD fields, bomb areas, freeze / load bytes, g_Gui queue, g_Rng, dialogue, and
 // player / bullets / stage, each None while its own calc (bullets: also the player's) holds it. Built by `sys!`.
 pub struct Sys<'a> {
-    pub sound: &'a mut crate::core::sound::Queue,
-    pub fx: &'a mut crate::core::effect::Effects,
+    pub sound: &'a mut crate::sound::Queue,
+    pub fx: &'a mut crate::effect::Effects,
     pub flags: &'a mut u32,
-    pub rank: &'a mut crate::core::gamemgr::Rank,
-    pub ov: &'a mut crate::core::ascii::Overlays,
-    pub panel: &'a mut crate::core::hud::Panel,
-    pub areas: &'a mut crate::core::bomb::AreaQueue,
+    pub rank: &'a mut crate::gamemanager::Rank,
+    pub ov: &'a mut crate::ascii::Overlays,
+    pub panel: &'a mut crate::gui::Panel,
+    pub areas: &'a mut crate::bomb::AreaQueue,
     pub timer_pause: &'a mut i32,
     pub load_frames: &'a mut i32,
-    pub gui: &'a mut crate::core::gui::Queue,
-    pub rng: &'a mut crate::core::rng::Rng,
-    pub player: Option<&'a mut crate::core::player::Player>,
-    pub bullets: Option<&'a mut crate::core::bullet::BulletManager>,
-    pub stage: Option<&'a mut crate::core::stage::Stage>,
-    pub msg: Option<&'a mut crate::core::msg::Dialogue>,
+    pub gui: &'a mut crate::spellcard::Queue,
+    pub rng: &'a mut crate::rng::Rng,
+    pub player: Option<&'a mut crate::player::Player>,
+    pub bullets: Option<&'a mut crate::bullet::BulletManager>,
+    pub stage: Option<&'a mut crate::stage::Stage>,
+    pub msg: Option<&'a mut crate::gui::msg::Dialogue>,
 }
 
 impl Sys<'_> {
@@ -114,7 +114,7 @@ impl Sys<'_> {
     // The player lent out of `sys` for a call that takes both (the original passes the player and reads globals).
     pub fn with_player<R>(
         &mut self,
-        f: impl FnOnce(&mut crate::core::player::Player, &mut Self) -> R,
+        f: impl FnOnce(&mut crate::player::Player, &mut Self) -> R,
     ) -> R {
         let p = self.player.take().expect("no player in this Sys");
         let r = f(p, self);
@@ -125,7 +125,7 @@ impl Sys<'_> {
     // The bullet manager lent out of `sys` for a call on it that also takes `sys`.
     pub fn with_bullets<R>(
         &mut self,
-        f: impl FnOnce(&mut crate::core::bullet::BulletManager, &mut Self) -> R,
+        f: impl FnOnce(&mut crate::bullet::BulletManager, &mut Self) -> R,
     ) -> R {
         let b = self.bullets.take().expect("no bullet manager in this Sys");
         let r = f(b, self);
@@ -177,7 +177,7 @@ macro_rules! sys {
         $crate::sys!($c; $p; $b; $c.stage.as_deref_mut())
     };
     ($c:expr; $p:expr; $b:expr; $s:expr) => {
-        $crate::core::game::Sys {
+        $crate::app::Sys {
             sound: &mut $c.sound,
             fx: &mut $c.effects,
             flags: &mut $c.game.flags,
@@ -201,27 +201,27 @@ macro_rules! sys {
 #[cfg(test)]
 #[derive(Clone, Default)]
 pub struct TestSys {
-    pub sound: crate::core::sound::Queue,
-    pub effects: crate::core::effect::Effects,
+    pub sound: crate::sound::Queue,
+    pub effects: crate::effect::Effects,
     pub game: TestGame,
-    pub overlays: crate::core::ascii::Overlays,
-    pub panel: crate::core::hud::Panel,
-    pub bomb_areas: crate::core::bomb::AreaQueue,
+    pub overlays: crate::ascii::Overlays,
+    pub panel: crate::gui::Panel,
+    pub bomb_areas: crate::bomb::AreaQueue,
     pub timer_pause: i32,
     pub load_frames: i32,
-    pub gui_queue: crate::core::gui::Queue,
-    pub rng: crate::core::rng::Rng,
-    pub player: Option<Box<crate::core::player::Player>>,
-    pub bullets: Option<Box<crate::core::bullet::BulletManager>>,
-    pub stage: Option<Box<crate::core::stage::Stage>>,
-    pub msg: Option<Box<crate::core::msg::Dialogue>>,
+    pub gui_queue: crate::spellcard::Queue,
+    pub rng: crate::rng::Rng,
+    pub player: Option<Box<crate::player::Player>>,
+    pub bullets: Option<Box<crate::bullet::BulletManager>>,
+    pub stage: Option<Box<crate::stage::Stage>>,
+    pub msg: Option<Box<crate::gui::msg::Dialogue>>,
 }
 
 #[cfg(test)]
 #[derive(Clone, Default)]
 pub struct TestGame {
     pub flags: u32,
-    pub rank: crate::core::gamemgr::Rank,
+    pub rank: crate::gamemanager::Rank,
 }
 
 #[cfg(test)]
@@ -232,12 +232,12 @@ impl TestSys {
 
     // With a default player whose difficulty the test's enemy manager wrote (EnemyMgr_Ctor, `EnemyManager::new`).
     pub fn with_player(difficulty: i32) -> Self {
-        let mut p = crate::core::player::Player::default();
+        let mut p = crate::player::Player::default();
         p.stats.difficulty = difficulty;
         // An empty bullet manager (no etama.anm), built with its own RNG so the test's RNG is untouched.
-        let b = crate::core::bullet::BulletManager::new(
-            &mut crate::core::anmmgr::AnmManager::default(),
-            &mut crate::core::rng::Rng::default(),
+        let b = crate::bullet::BulletManager::new(
+            &mut crate::spritedraw::AnmManager::default(),
+            &mut crate::rng::Rng::default(),
         );
         TestSys {
             player: Some(Box::new(p)),
@@ -248,12 +248,12 @@ impl TestSys {
 }
 
 impl TaskCtx for Ctx {
-    type Node = crate::core::chain::Node;
-    fn tasks(&mut self) -> &mut Tasks<crate::core::chain::Node> {
+    type Node = crate::chain::Node;
+    fn tasks(&mut self) -> &mut Tasks<crate::chain::Node> {
         &mut self.w.tasks
     }
     // The recorder leaves the context for the emit, so the emit can take a read-only view.
-    fn emit_node(&mut self, node: crate::core::chain::Node, tag: u8) {
+    fn emit_node(&mut self, node: crate::chain::Node, tag: u8) {
         if !self.emit {
             return;
         }
@@ -263,7 +263,7 @@ impl TaskCtx for Ctx {
     }
     fn on_restart(&mut self) {
         // ScreenEffect_Register links at once: the restarted pass already runs effects queued in this one (13 §3).
-        crate::core::effect::register_pending(self);
+        crate::screeneffect::register_pending(self);
         crate::core::trace::on_restart(self);
     }
 }
@@ -303,9 +303,9 @@ impl Ctx {
         crate::core::assets::yield_now().await;
         // Supervisor_OnRegister 0x4461A0: the exe-check version list, archive only; missing fails start-up (15 §2.10).
         let ver = archive
-            .read(crate::core::scoredat::VER_LIST_NAME)
+            .read(crate::scoredat::VER_LIST_NAME)
             .context("error : データのバージョンが違います")?;
-        let mut bgm = crate::core::sound::Bgm::new(&archive.read("thbgm.fmt")?);
+        let mut bgm = crate::sound::Bgm::new(&archive.read("thbgm.fmt")?);
         audio.load(archive.present());
         bgm.midi_ready = audio.midi_available();
         crate::core::assets::yield_now().await;
@@ -347,14 +347,14 @@ impl Ctx {
         if ctx.drawlog.is_some() {
             ctx.renderer.enable_log();
         }
-        ctx.w.rng = crate::core::rng::Rng::boot(ctx.core.seed, ctx.host.boot_clock_ms());
+        ctx.w.rng = crate::rng::Rng::boot(ctx.core.seed, ctx.host.boot_clock_ms());
         if persist {
             // The port's own save first; else import the original's score.dat (read-only).
             // The whole file is loaded once; equivalent to the original's boot PLST take (15 §2.2, INFERRED).
             let own = ctx.host.read("score.dat");
             let from_host = own.is_some();
             if let Some(f) = &own {
-                crate::core::scoredat::backup_score(&mut *ctx.host, f);
+                crate::scoredat::backup_score(&mut *ctx.host, f);
             }
             let file = match own {
                 Some(f) => Some(f),
@@ -380,7 +380,7 @@ impl Ctx {
         }
         // Debug: `TH08_CLRD` overrides clear masks.
         ctx.w.game.debug_clear_masks(ctx.core.clrd.as_deref());
-        crate::core::supervisor::register(&mut ctx)?;
+        crate::unsorted445453::register(&mut ctx)?;
         Ok(ctx)
     }
 
@@ -391,7 +391,7 @@ impl Ctx {
     // Frame_Run first half (00 §2): AnmManager begin-frame, calc chain, Sound_Update.
     pub fn calc(&mut self) -> Flow {
         self.w.anm.begin_frame();
-        if self.w.info.active() && crate::core::menu::InfoNotices::calc(self) {
+        if self.w.info.active() && crate::mainmenu::InfoNotices::calc(self) {
             // Info_Show's own loop: input, Sound_Update, no chains.
             self.sound_update();
             self.w.frame += 1;
@@ -401,7 +401,7 @@ impl Ctx {
         self.sound_update();
         // Port: ScreenEffect_Register (13 §3) links its nodes at once; effects queued by calc nodes after prio 3 are linked
         // here (their first calc is the next frame either way); callers below prio 3 use `effect::screen_now`.
-        crate::core::effect::register_pending(self);
+        crate::screeneffect::register_pending(self);
         self.w.frame += 1;
         f
     }
@@ -423,7 +423,7 @@ impl Ctx {
         }
         for (id, pan) in played {
             let vol = crate::core::config::volume_curve(
-                i32::from(crate::core::sound::TABLE[id.cast_unsigned() as usize].1),
+                i32::from(crate::sound::TABLE[id.cast_unsigned() as usize].1),
                 cfg.se_volume,
             );
             self.w.bgm.play_se(id.cast_unsigned() as usize, pan, vol);
@@ -449,7 +449,7 @@ impl Ctx {
         if f == Flow::Continue {
             self.draw();
             self.present();
-            crate::core::ascii::apply_pending_captures(&mut self.w.anm, &mut self.rec);
+            crate::ascii::apply_pending_captures(&mut self.w.anm, &mut self.rec);
         }
         f
     }
@@ -521,7 +521,7 @@ impl Ctx {
     pub fn set_windowed(&mut self, windowed: bool) {
         let v = u8::from(windowed);
         self.w.game.cfg.windowed = v;
-        if let crate::core::supervisor::Scene::Menu(m) = &mut self.w.scene {
+        if let crate::unsorted445453::Scene::Menu(m) = &mut self.w.scene {
             m.snapshot.windowed = v;
         }
     }
@@ -537,7 +537,7 @@ impl Ctx {
             .save_score(&mut self.w.rng, true, &mut *self.host);
         task::clear(self);
         // The chain teardown released every task object (00 §2).
-        self.w.scene = crate::core::supervisor::Scene::default();
+        self.w.scene = crate::unsorted445453::Scene::default();
         self.w.ascii_mgr = None;
         self.sound_update();
         self.w.bgm.stop_bgm();
@@ -545,19 +545,19 @@ impl Ctx {
         // Supervisor teardown 0x446D06, mode 2: the init.mid reset (02 §5).
         self.w.bgm.midi_reset();
         self.flush_sound();
-        for slot in 0..crate::core::anmmgr::SLOTS {
+        for slot in 0..crate::spritedraw::SLOTS {
             self.w.anm.unload(&mut self.rec, slot);
         }
         // New ANM manager; g_GameSpeed := 1.0 (step 5; the port keeps it in the manager). Step 6: g_Rng state :=
         // (u16) timeGetTime(), the call counter +4 is kept (11 §1); AsciiManager_Load zeroes the ASCII object.
-        self.w.rng.state = crate::core::rng::Rng::boot(self.core.seed, self.host.boot_clock_ms()).state;
+        self.w.rng.state = crate::rng::Rng::boot(self.core.seed, self.host.boot_clock_ms()).state;
         // Supervisor flag 0x20 survives: the Supervisor object is not re-constructed (00 §2).
         let restore = self.w.anm.slowdown_restore;
         self.w.anm = AnmManager::default();
         self.w.anm.speed = 1.0;
         self.w.anm.slowdown_restore = restore;
-        self.w.info = crate::core::menu::InfoNotices::default();
-        self.w.ascii = crate::core::ascii::Queue::default();
+        self.w.info = crate::mainmenu::InfoNotices::default();
+        self.w.ascii = crate::ascii::Queue::default();
         self.w.skip_counter = crate::core::world::SKIP_START;
         self.w.init_presents = 2;
         let now = self.host.ticks_ms();
@@ -566,7 +566,7 @@ impl Ctx {
         // boot request of Supervisor_Init; +0x160 stays until the boot → menu switch writes it.
         self.w.game.scene = SceneId::Boot;
         self.w.game.requested = SceneId::Boot;
-        crate::core::supervisor::register(self)
+        crate::unsorted445453::register(self)
     }
 
     // Debug tool. TH08_DRAWLOG: one F record per presented frame, sampled after the draw.
@@ -579,7 +579,7 @@ impl Ctx {
             0
         };
         let demo = g
-            .has(crate::core::gamemgr::GameFlags::DEMO)
+            .has(crate::gamemanager::GameFlags::DEMO)
             .then_some((g.demo, g.demo_frame));
 
         let input = if g.scene == SceneId::Game {
@@ -600,7 +600,7 @@ impl Ctx {
 
     // Starts an in-memory draw log (tests and tools).
     pub fn log_to_memory(&mut self) {
-        self.drawlog = Some(crate::core::drawfmt::Writer::memory());
+        self.drawlog = Some(crate::out::drawfmt::Writer::memory());
         self.renderer.enable_log();
     }
 
@@ -645,7 +645,7 @@ mod tests {
                 .insert(format!("backup/score_{slot}.250101.bak"), vec![u8::try_from(slot).unwrap()]);
         }
         host.files.insert("backup/keep.bak".into(), b"keep".to_vec());
-        crate::core::scoredat::backup_score(&mut host, b"new");
+        crate::scoredat::backup_score(&mut host, b"new");
         assert_eq!(host.files["backup/score_1.261220.bak"], b"new");
         for slot in 2..=5 {
             assert_eq!(
@@ -694,7 +694,7 @@ mod tests {
         };
         host.files.insert("score.dat".into(), vec![0xAB; 64]);
         let io = super::Io {
-            renderer: Box::new(crate::core::drawlist::NullRenderer),
+            renderer: Box::new(crate::out::drawlist::NullRenderer),
             audio: Box::new(crate::core::testdata::NullAudio),
             host: Box::new(host),
             drawlog: None,
@@ -729,7 +729,7 @@ mod tests {
     // 13 §3: a screen effect queued in a fast-forward pass is linked before the restarted pass.
     #[test]
     fn restart_links_pending_screen_effects() {
-        use crate::core::task::TaskCtx;
+        use crate::chain::task::TaskCtx;
         let Some(mut c) = ctx() else {
             return;
         };

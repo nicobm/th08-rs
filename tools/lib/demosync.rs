@@ -1,6 +1,6 @@
 //! Demo sync check: plays demorpyN in the port and compares each gameplay frame with its ground-truth trace.
 
-use crate::core::game::Ctx;
+use crate::app::Ctx;
 
 pub const FIELDS: [&str; 22] = [
     "frame",
@@ -98,13 +98,13 @@ const CHECKED: [usize; 21] = [
 // Runs demo `n` from a freshly loaded context and compares it with `trace`.
 pub fn run(ctx: &mut Ctx, n: u8, trace: &str) -> anyhow::Result<Report> {
     let rows = parse_trace(trace);
-    let r = crate::core::replay::parse(
+    let r = crate::replay::parse(
         &ctx.archive.read(&format!("demorpy{n}.rpy"))?,
         ctx.w.game.ver_list.get(),
     )?;
     ctx.w.game.replay_ff = false;
     anyhow::ensure!(
-        crate::core::replay::start_playback(&mut ctx.w.game, r, None, Some(n)),
+        crate::replay::start_playback(&mut ctx.w.game, r, None, Some(n)),
         "demo has no stage"
     );
     let mut rng_base = 0;
@@ -118,13 +118,13 @@ pub fn run(ctx: &mut Ctx, n: u8, trace: &str) -> anyhow::Result<Report> {
             rng_base = ctx.w.rng.total;
             rng_before = ctx.w.rng.state;
         }
-        if ctx.calc() != crate::core::task::Flow::Continue {
+        if ctx.calc() != crate::chain::task::Flow::Continue {
             break;
         }
         if ctx.w.game.demo_frame > before {
             out.push(crate::core::trace::demo_sample(ctx, rng_base));
         }
-        if ctx.w.game.flags & crate::core::gamemgr::F_DEMO == 0 {
+        if ctx.w.game.flags & crate::gamemanager::F_DEMO == 0 {
             break;
         }
     }
@@ -162,7 +162,7 @@ mod tests {
     // Frames each demo must stay in sync for (raise as divergences get fixed).
     const MIN_SYNC: [usize; 4] = [6120, 4920, 5040, 7020];
 
-    fn state(ctx: &crate::core::game::Ctx) -> [i64; 22] {
+    fn state(ctx: &crate::app::Ctx) -> [i64; 22] {
         let mut s = crate::core::trace::demo_sample(ctx, 0);
         s[1] = 0;
         s[4] = 0;
@@ -183,7 +183,7 @@ mod tests {
             return;
         };
         let src = crate::sources::native(dir.clone());
-        let mut ctx = pollster::block_on(crate::core::game::Ctx::load_with(
+        let mut ctx = pollster::block_on(crate::app::Ctx::load_with(
             src.clone(),
             crate::settings::get().tool_io(gfx, &src),
             crate::settings::get().core(),
@@ -211,11 +211,11 @@ mod tests {
             }
         }
         let mut r = ctx.w.game.rpy.clone().unwrap();
-        let mut rng = crate::core::rng::Rng::seeded(1);
-        let r = crate::core::replay::parse(&r.encode(&mut rng), ctx.w.game.ver_list.get()).unwrap();
+        let mut rng = crate::rng::Rng::seeded(1);
+        let r = crate::replay::parse(&r.encode(&mut rng), ctx.w.game.ver_list.get()).unwrap();
         let gfx = pollster::block_on(crate::render::gfx::Gfx::headless()).unwrap();
         let src = crate::sources::native(dir);
-        let mut ctx = pollster::block_on(crate::core::game::Ctx::load_with(
+        let mut ctx = pollster::block_on(crate::app::Ctx::load_with(
             src.clone(),
             crate::settings::get().tool_io(gfx, &src),
             crate::settings::get().core(),
@@ -223,7 +223,7 @@ mod tests {
         ))
         .unwrap();
         ctx.w.game.replay_ff = false;
-        assert!(crate::core::replay::start_playback(
+        assert!(crate::replay::start_playback(
             &mut ctx.w.game,
             r,
             None,
@@ -277,7 +277,7 @@ mod tests {
                 None => pollster::block_on(crate::render::gfx::Gfx::headless()).unwrap(),
             };
             let src = crate::sources::native(dir.clone());
-            let mut ctx = pollster::block_on(crate::core::game::Ctx::load_with(
+            let mut ctx = pollster::block_on(crate::app::Ctx::load_with(
                 src.clone(),
                 crate::settings::get().tool_io(g, &src),
                 crate::settings::get().core(),

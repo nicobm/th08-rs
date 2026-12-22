@@ -1,6 +1,6 @@
 //! Host interface: the core's only way to platform input, clocks and save storage (app, tools, `MemHost`).
 
-use crate::core::input::PadState;
+use crate::unsorted::PadState;
 
 // Per-frame input is a per-player array; vanilla th08 is single-player and reads `[0]`.
 pub const MAX_PLAYERS: usize = 2;

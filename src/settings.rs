@@ -119,7 +119,7 @@ impl Settings {
         s.soundfont = env("TH08_SOUNDFONT").map(PathBuf::from);
         s.seed = env_parse("TH08_SEED");
         if let Some(v) = env("TH08_STAGE") {
-            match crate::core::stage::parse_stage_arg(&v) {
+            match crate::stage::parse_stage_arg(&v) {
                 Some(index) => s.stage = Some(index),
                 None => log::warn!("TH08_STAGE={v}: unknown stage; ignored"),
             }
@@ -255,8 +255,8 @@ impl Settings {
     }
 
     // Audio output (`soundfont` and the platform's soundfont dirs).
-    pub fn audio(&self) -> crate::audio::audio::AudioConfig {
-        crate::audio::audio::AudioConfig {
+    pub fn audio(&self) -> crate::dsutil::AudioConfig {
+        crate::dsutil::AudioConfig {
             soundfont: self.soundfont.clone(),
             soundfont_dirs: self.soundfont_dirs.clone(),
         }
@@ -266,13 +266,13 @@ impl Settings {
     // (its SoundFont probe sets `midi_ready` as in the game), `tool_host`, no draw log.
     pub fn tool_io(
         &self,
-        renderer: impl crate::core::drawlist::Renderer + 'static,
+        renderer: impl crate::out::drawlist::Renderer + 'static,
         source: &crate::core::assets::Source,
-    ) -> crate::core::game::Io {
-        let renderer: Box<dyn crate::core::drawlist::Renderer> = Box::new(renderer);
-        crate::core::game::Io {
+    ) -> crate::app::Io {
+        let renderer: Box<dyn crate::out::drawlist::Renderer> = Box::new(renderer);
+        crate::app::Io {
             renderer,
-            audio: Box::new(crate::audio::audio::Audio::new(source.clone(), self.audio())),
+            audio: Box::new(crate::dsutil::Audio::new(source.clone(), self.audio())),
             host: self.tool_host(),
             drawlog: None,
         }

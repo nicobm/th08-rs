@@ -14,7 +14,7 @@ pub use imp::*;
 #[cfg(test)]
 mod imp {
     use crate::core::assets::{BoxFuture, DataSource, Source};
-    use crate::core::game::{AudioOut, Ctx, Io};
+    use crate::app::{AudioOut, Ctx, Io};
     use std::path::PathBuf;
     use crate::archive::Archive;
 
@@ -101,7 +101,7 @@ mod imp {
         fn midi_available(&mut self) -> bool {
             false
         }
-        fn exec(&mut self, _: crate::core::sound::SoundCmd) {}
+        fn exec(&mut self, _: crate::sound::SoundCmd) {}
         fn ensure_started(&mut self) {}
     }
 
@@ -123,7 +123,7 @@ mod imp {
         host: Box<dyn crate::core::host::Host>,
     ) -> Option<Ctx> {
         let io = Io {
-            renderer: Box::new(crate::core::drawlist::NullRenderer),
+            renderer: Box::new(crate::out::drawlist::NullRenderer),
             audio: Box::new(NullAudio),
             host,
             drawlog: None,

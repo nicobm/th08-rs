@@ -13,7 +13,7 @@ rules as target/drawgroups_dl3).
 | 07 §10.1 step 5 | the main VM runs with colour := e+0x2E20, and e+0x2E20 := colour afterwards: the colour reached by the enemy's script survives every later script start (dir animation, ECL anm ops reset it to white) | `EnemyMgr_Calc` 0x42C660; silentselene 77236 present 39707 (Extra boss after the last word, alpha 0x80 kept), probe `TH08_SCANVM` (VM colour = e+0x2E20 = 0x80FFFFFF after the restart) |
 | 12 §5.5 (`Hud_ShowBonus`) | both callers show the bonus (and add the score) only when CancelBonus + KillAll ≠ 0 | `EnemyMgr_Calc` death switch / `Spell_End` 0x4161B0; silentselene 54440 present 22953 (port restarted the " BONUS" slide with 0) |
 | 12 §5.10 (ASCII frame counter +0x8284) | slow boots: boot calc passes after the ASCII manager's registration on the boot thread do call `Ascii_Calc`; the counter is then ahead of the menu frame by `asciicalc − poll` of the first `loader gauge` event (30 / 31 / 34 / 34 / 2 in 5 dl3 recordings) | events.txt of all 36 recordings vs the marker-blink group (exactly the 5 with offset ≥ 2) |
-| 13 §2.3 (`EffectMgr_Calc`) | bit 10 is read live per slot; a spell-card death in the enemy calc (contact test, native laser tests) freezes the effects already in that frame | 0x427BF0; gensokyou udVn17 present 27576 (orbit stars), udM401 20974 (option sparkles) |
+| 13 §2.3 (`EffectMgr_Calc`) | bit 10 is read live per slot; a spell-card death in the enemy calc (contact test, native laser tests) freezes the effects already in that frame | 0x427BF0; replay udVn17 present 27576 (orbit stars), udM401 20974 (option sparkles) |
 | 13 §2.5 (ring vertex z) | plain ring z = centre z = the spawn position z; rings at the player position carry the player z (0.49, 0.2 after a respawn) — the old "centre z is 0 for every spawner" was wrong | `EffDraw_Ring` 0x427450; silentselene 54214 presents 6277 (0.49), 7251 / 17112 (0.2) |
 | 13 §3 (screen effects) | every alpha / amplitude formula uses `Timer_GetF` (cur + frac); range tests use cur; type 3 row rewritten (alpha 0 at the end, 0x18B8A2C test) | 0x45B160, 0x45B760, 0x45BC90, 0x45B800, 0x45BDC0, 0x45BF10; silentselene 77236 present 39707 (flash at game speed 0.25) |
 | 14 §2.13 (Yukari boundary) | the spawn writes its colour after `AnmFile_SetScript`, so slot 4 (the init's type-0x23 re-spawn, colour 0xFFFFFFFF, no second script start) is drawn white; slots 5–7 get the colours of scripts 0x59–0x5B | `Effect_SpawnFixed(Param)` 0x425870 / 0x4259E0, `EffInit_YukariBoundary` 0x411720, `EffInit_YukariLSBoundary` 0x411A80; 54214 present 6300 |
@@ -39,7 +39,7 @@ alpha, drawdiff pairs them crosswise (54214 26224); the 0.9-scaled HUD message g
 skipped); face_st08 / face_st08m (RE-Q65 I, skipped).
 
 ## Q2 — the three worst recordings
-- gensokyou udVn17 (76.1 %): first difference present 240 = gauge loader race (12 §5.9, skipped); then cause A at 27576
+- replay udVn17 (76.1 %): first difference present 240 = gauge loader race (12 §5.9, skipped); then cause A at 27576
   (orbit stars + rings for the rest of the stage; 27847 → 31838 identical frames with A alone), then star precision.
 - silentselene 53191 (78.0 %): 18326 glyph snap tie (precision); the big groups are A (orbit stars), D (flash) and H
   (boss alpha 49794–50033).
@@ -61,19 +61,19 @@ distinct (texture, rect, kind, fields) groups over all recordings, as in all_gro
 
 | recording | identical: dl3 base (97bae01) | IMPL144 (3a51a8d) | after (f) | groups base / 144 / f | trace |
 |---|---|---|---|---|---|
-| gensokyou_th8_uda212 | 87024 / 93106 (93.47 %) | 89684 / 93106 (96.32 %) | 91786 / 93125 (98.56 %) | 2450 / 2291 / 41 | T= |
-| gensokyou_th8_udDK13 | 99466 / 106399 (93.48 %) | 103866 / 106399 (97.62 %) | 104182 / 106426 (97.89 %) | 242 / 123 / 117 | T= |
-| gensokyou_th8_udfl24 | 97666 / 105320 (92.73 %) | 101930 / 105320 (96.78 %) | 103152 / 105336 (97.93 %) | 405 / 191 / 54 | T= |
-| gensokyou_th8_udLR08 | 24540 / 25760 (95.26 %) | 25600 / 25760 (99.38 %) | 25735 / 25788 (99.79 %) | 794 / 782 / 9 | T= |
-| gensokyou_th8_udM401 | 80655 / 87485 (92.19 %) | 82842 / 87485 (94.69 %) | 86192 / 87531 (98.47 %) | 430 / 231 / 87 | T= |
-| gensokyou_th8_udMn38 | 88851 / 95304 (93.23 %) | 93952 / 95304 (98.58 %) | 94172 / 95341 (98.77 %) | 240 / 86 / 59 | T= |
-| gensokyou_th8_udRo09 | 103731 / 115971 (89.45 %) | 105922 / 115971 (91.33 %) | 112010 / 116018 (96.55 %) | 437 / 77 / 48 | T= |
-| gensokyou_th8_udS728 | 40152 / 46620 (86.13 %) | 41872 / 46620 (89.82 %) | 42200 / 46633 (90.49 %) | 157 / 22 / 14 | T= |
-| gensokyou_th8_udSs12 | 89802 / 99503 (90.25 %) | 92685 / 99503 (93.15 %) | 98181 / 99532 (98.64 %) | 551 / 226 / 80 | T= |
-| gensokyou_th8_udTh03 | 95173 / 103115 (92.30 %) | 98630 / 103115 (95.65 %) | 102258 / 103133 (99.15 %) | 637 / 361 / 71 | T= |
-| gensokyou_th8_udTn06 | 92206 / 101026 (91.27 %) | 95346 / 101026 (94.38 %) | 99688 / 101054 (98.65 %) | 2464 / 2304 / 32 | T= |
-| gensokyou_th8_udVn17 | 26761 / 35158 (76.12 %) | 27878 / 35158 (79.29 %) | 31863 / 35183 (90.56 %) | 206 / 120 / 24 | T= |
-| gensokyou_th8_udZZ06 | 38560 / 45564 (84.63 %) | 40207 / 45564 (88.24 %) | 40508 / 45577 (88.88 %) | 152 / 18 / 10 | T= |
+| replay_uda212 | 87024 / 93106 (93.47 %) | 89684 / 93106 (96.32 %) | 91786 / 93125 (98.56 %) | 2450 / 2291 / 41 | T= |
+| replay_udDK13 | 99466 / 106399 (93.48 %) | 103866 / 106399 (97.62 %) | 104182 / 106426 (97.89 %) | 242 / 123 / 117 | T= |
+| replay_udfl24 | 97666 / 105320 (92.73 %) | 101930 / 105320 (96.78 %) | 103152 / 105336 (97.93 %) | 405 / 191 / 54 | T= |
+| replay_udLR08 | 24540 / 25760 (95.26 %) | 25600 / 25760 (99.38 %) | 25735 / 25788 (99.79 %) | 794 / 782 / 9 | T= |
+| replay_udM401 | 80655 / 87485 (92.19 %) | 82842 / 87485 (94.69 %) | 86192 / 87531 (98.47 %) | 430 / 231 / 87 | T= |
+| replay_udMn38 | 88851 / 95304 (93.23 %) | 93952 / 95304 (98.58 %) | 94172 / 95341 (98.77 %) | 240 / 86 / 59 | T= |
+| replay_udRo09 | 103731 / 115971 (89.45 %) | 105922 / 115971 (91.33 %) | 112010 / 116018 (96.55 %) | 437 / 77 / 48 | T= |
+| replay_udS728 | 40152 / 46620 (86.13 %) | 41872 / 46620 (89.82 %) | 42200 / 46633 (90.49 %) | 157 / 22 / 14 | T= |
+| replay_udSs12 | 89802 / 99503 (90.25 %) | 92685 / 99503 (93.15 %) | 98181 / 99532 (98.64 %) | 551 / 226 / 80 | T= |
+| replay_udTh03 | 95173 / 103115 (92.30 %) | 98630 / 103115 (95.65 %) | 102258 / 103133 (99.15 %) | 637 / 361 / 71 | T= |
+| replay_udTn06 | 92206 / 101026 (91.27 %) | 95346 / 101026 (94.38 %) | 99688 / 101054 (98.65 %) | 2464 / 2304 / 32 | T= |
+| replay_udVn17 | 26761 / 35158 (76.12 %) | 27878 / 35158 (79.29 %) | 31863 / 35183 (90.56 %) | 206 / 120 / 24 | T= |
+| replay_udZZ06 | 38560 / 45564 (84.63 %) | 40207 / 45564 (88.24 %) | 40508 / 45577 (88.88 %) | 152 / 18 / 10 | T= |
 | silentselene_50559 | 110771 / 123222 (89.90 %) | 116325 / 123222 (94.40 %) | 116702 / 123239 (94.70 %) | 370 / 68 / 46 | T= |
 | silentselene_50587 | 39626 / 44109 (89.84 %) | 41322 / 44109 (93.68 %) | 41699 / 44123 (94.51 %) | 160 / 24 / 16 | T= |
 | silentselene_51100 | 108589 / 118800 (91.40 %) | 112500 / 118800 (94.70 %) | 116557 / 118816 (98.10 %) | 467 / 236 / 91 | T= |

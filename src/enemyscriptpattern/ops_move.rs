@@ -1,8 +1,8 @@
 //! ECL movement ops: position, polar / interpolated / orbit modes, clamp, boxes (07 §7 ops 63–78, 82, 178; §8).
 
 use crate::enemyscript::Exec;
-use crate::core::anmvm::wrap_add;
-use crate::core::enemy::{A_CLAMP, A_MIRROR, Thread};
+use crate::spriteengine::wrap_add;
+use crate::enemy::{A_CLAMP, A_MIRROR, Thread};
 use crate::core::types::angle_from;
 use std::f32::consts::PI;
 use crate::enemyscript::MoveOp;

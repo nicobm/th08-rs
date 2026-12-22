@@ -6,12 +6,12 @@
 
 //! Stage background g_Stage 0x4E4030: .std script VM, 3D camera, fog, layers, spell background, draw step (06, 13 §5).
 
-use crate::core::anmmgr::{AnmManager, Fog};
-use crate::core::anmvm::{self, AnmVm, Timer};
+use crate::spritedraw::{AnmManager, Fog};
+use crate::spriteengine::{self, AnmVm, Timer};
 
-use crate::core::drawlist::{PLAYFIELD, Rect, Vertex};
-use crate::core::game::{Ctx, Sys};
-use crate::core::task::{self, Chain, Ret, Task};
+use crate::out::drawlist::{PLAYFIELD, Rect, Vertex};
+use crate::app::{Ctx, Sys};
+use crate::chain::task::{self, Chain, Ret, Task};
 use crate::core::types::lo8;
 use anyhow::Result;
 use std::f32::consts::PI;
@@ -352,12 +352,12 @@ pub(crate) enum Item {
     // DrawCustomQuad: `vm` gives blend and z-write.
     Ribbon {
         vm: AnmVm,
-        tex: crate::core::drawlist::TexId,
+        tex: crate::out::drawlist::TexId,
         v: [Vertex; 4],
     },
     // Stage 6B ring, effect slot.
     Ring(usize),
-    Background(crate::core::effect::BgDraw),
+    Background(crate::effect::BgDraw),
     // Spell mask frame (07 §12.1): inner / outer half sizes, ring centre.
     MaskFrame {
         a: f32,
@@ -424,7 +424,7 @@ impl Stage {
 
     // Stage_Load steps 1, 3 and 4 (files already loaded).
     // The overlay VM (step 4) is started before the quad scripts (step 3): no script draws RNG, order is moot.
-    pub fn start(&mut self, anm: &mut AnmManager, rng: &mut crate::core::rng::Rng) {
+    pub fn start(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng) {
         anm.set_script(rng, &mut self.overlay, OVERLAY_SLOT, OVERLAY_SCRIPT);
         self.overlay.pending_interrupt = 2;
         self.overlay_mode = 0;
@@ -443,7 +443,7 @@ impl Stage {
     }
 
     // Stage_Register: the stage becomes `ctx.w.stage` (replacing the last one) plus its four nodes.
-    pub fn register(ctx: &mut Ctx, index: usize) -> Result<crate::core::chain::Node> {
+    pub fn register(ctx: &mut Ctx, index: usize) -> Result<crate::chain::Node> {
         let (std_name, bg) = files(index, ctx.w.game.spell_practice());
         let std = parse(&ctx.archive.read(&std_name)?)?;
         ctx.w.anm.load(&mut ctx.rec, &ctx.archive, ANM_SLOT, &bg)?;
@@ -452,7 +452,7 @@ impl Stage {
         st.fast_forward = ctx.core.stage_frame;
         st.start(&mut ctx.w.anm, &mut ctx.w.rng);
         ctx.w.stage = Some(Box::new(st));
-        let t = crate::core::chain::Node::Stage;
+        let t = crate::chain::Node::Stage;
         task::add(ctx, Chain::Calc, CALC_PRIO, 0, t)?;
         task::add(ctx, Chain::Draw, DRAW_LOW_PRIO, 0, t)?;
         task::add(ctx, Chain::Draw, DRAW_HIGH_PRIO, 1, t)?;
@@ -462,7 +462,7 @@ impl Stage {
     }
 
     // Ops 29 / 30 / 34: start a script on VM A / B / C, or disable it (sprite index −1).
-    fn bg_vm(&mut self, anm: &mut AnmManager, rng: &mut crate::core::rng::Rng, which: u8, script: i32) {
+    fn bg_vm(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng, which: u8, script: i32) {
         let vm = match which {
             0 => &mut self.vm_a,
             1 => &mut self.vm_b,
@@ -684,7 +684,7 @@ impl Stage {
     }
 
     // Stage_UpdateObjects: the overlay VM follows the player mode byte (human blue, youkai white).
-    fn update_objects(&mut self, anm: &mut AnmManager, rng: &mut crate::core::rng::Rng, mode: u8) {
+    fn update_objects(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng, mode: u8) {
         if (mode != 0) != (self.overlay_mode != 0) {
             self.overlay_mode = u8::from(mode != 0);
             self.overlay.pending_interrupt = if mode != 0 { 1 } else { 2 };
@@ -714,7 +714,7 @@ impl Stage {
             if let Some(last) = obj.quads.last() {
                 let vm = &mut self.vms[last.vm];
                 if vm.tag == 1 {
-                    vm.flags |= anmvm::F_COLOR2;
+                    vm.flags |= spriteengine::F_COLOR2;
                     vm.color2 = std::array::from_fn(|k| {
                         ((u32::from(vm.color[k]) * u32::from(overlay[k])) / 256) as u8
                     });
@@ -771,7 +771,7 @@ impl Stage {
             }
         }
         // Port-only hand-off: camera and overlay colour for the effect manager.
-        sys.fx.view = crate::core::effect::View {
+        sys.fx.view = crate::effect::View {
             cam: Some(self.cam.camera(PLAYFIELD)),
             pos: self.cam.v[POS],
             eye: self.cam.eye(),
@@ -829,19 +829,19 @@ impl Stage {
 
     // Every 3rd frame, from frame 700 (from frame 0 in spell practice, GameFlags bit 14), while +0xB24 < 2.
     fn sparkle_due(&self, flags: u32) -> bool {
-        let practice = flags & crate::core::gamemgr::F_SPELL_PRACTICE != 0;
+        let practice = flags & crate::gamemanager::F_SPELL_PRACTICE != 0;
         self.frame.is_multiple_of(3) && (self.frame > 699 || practice) && self.spell_state < 2
     }
 
     // Stage_StartSpellBg 0x415CE0: spell VMs run scripts first..first+count of the slot-9 file.
-    pub fn start_spell_bg(&mut self, anm: &mut AnmManager, rng: &mut crate::core::rng::Rng) {
+    pub fn start_spell_bg(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng) {
         self.spell_state = 1;
         self.spell_frames = 0;
         self.spell_mask = false;
         self.spell_vms = (0..self.spell_count)
             .map(|i| {
                 let mut vm = AnmVm::default();
-                anm.set_script(rng, &mut vm, crate::core::effect::BG_SLOT, self.spell_first + i);
+                anm.set_script(rng, &mut vm, crate::effect::BG_SLOT, self.spell_first + i);
                 vm
             })
             .collect();
@@ -852,11 +852,11 @@ impl Stage {
     fn spell_mask_step(
         &mut self,
         anm: &AnmManager,
-        fx: &crate::core::effect::Effects,
+        fx: &crate::effect::Effects,
         out: &mut Vec<Item>,
     ) {
-        let ra = fx.peek(crate::core::effect::FIXED_BASE + 9, |e| (e.vm.pos[0], e.pos));
-        let rb = fx.peek(crate::core::effect::FIXED_BASE + 10, |e| e.vm.pos[0]);
+        let ra = fx.peek(crate::effect::FIXED_BASE + 9, |e| (e.vm.pos[0], e.pos));
+        let rb = fx.peek(crate::effect::FIXED_BASE + 10, |e| e.vm.pos[0]);
         let ((a, c), b) = (ra, rb);
         out.push(Item::MaskFrame {
             a: a * std::f32::consts::FRAC_1_SQRT_2,
@@ -873,7 +873,7 @@ impl Stage {
             vm.scale = [-1.5, -1.75];
             vm.pos = [416.0, 464.0, 0.7];
             vm.color = grey;
-            vm.flags |= anmvm::F_SCALE_DIRTY;
+            vm.flags |= spriteengine::F_SCALE_DIRTY;
             anm.prepare(vm, 2);
             out.push(Item::Vm {
                 vm: vm.clone(),
@@ -883,13 +883,13 @@ impl Stage {
             vm.scale = [1.5, 1.75];
             vm.pos = [32.0, 16.0, 0.5];
             vm.color = col;
-            vm.flags |= anmvm::F_SCALE_DIRTY;
+            vm.flags |= spriteengine::F_SCALE_DIRTY;
         }
         // Step 5: VM 1 with rotation z negated at z 0.6.
         if let Some(vm) = self.spell_vms.get_mut(1) {
             let col = vm.color;
             vm.rotation[2] = -vm.rotation[2];
-            vm.flags |= anmvm::F_ROT_DIRTY;
+            vm.flags |= spriteengine::F_ROT_DIRTY;
             vm.color = grey;
             anm.prepare(vm, 2);
             out.push(Item::Vm {
@@ -898,7 +898,7 @@ impl Stage {
                 z: 0.6,
             });
             vm.rotation[2] = -vm.rotation[2];
-            vm.flags |= anmvm::F_ROT_DIRTY;
+            vm.flags |= spriteengine::F_ROT_DIRTY;
             vm.color = col;
         }
         out.push(Item::DepthTest(false));
@@ -1111,7 +1111,7 @@ impl View<'_> {
         w: f32,
         out: &mut Vec<Item>,
     ) {
-        use anmvm::*;
+        use spriteengine::*;
         let base = vm.color;
         for (p, k) in [(a, 0), (b, 2)] {
             for s in &mut slots[k..k + 2] {
@@ -1205,7 +1205,7 @@ impl Stage {
     // Tag 0 = Stage_DrawLow, tag 1 = Stage_DrawHigh, tag 2 = DrawHigh's last writes (tint off, stage-camera reset): its
     // draws read the tint, so tag 2, linked right after tag 1 at the same prio, runs after tag 1's emit and before any
     // other draw node. Not implemented: DrawLow step 2 (+0xB2C clear).
-    pub fn draw_step(&mut self, anm: &mut AnmManager, fx: &mut crate::core::effect::Effects, tag: u8) {
+    pub fn draw_step(&mut self, anm: &mut AnmManager, fx: &mut crate::effect::Effects, tag: u8) {
         if tag == 2 {
             self.sparkle_on = false;
             // +0x646C: the tint stays on while a bomb drew last frame.
@@ -1613,7 +1613,7 @@ pub fn parse(b: &[u8]) -> StdResult<Std> {
 // View / projection matrices: Camera_Set2D (05 §9), the default and stage cameras (00 §1, 06 §10.1), ANM world matrix.
 // Trig on `fmath` (05 §10).
 
-use crate::core::drawlist::{SCREEN_H, SCREEN_W};
+use crate::out::drawlist::{SCREEN_H, SCREEN_W};
 use crate::core::fmath::{sin_cos_f, tan_f};
 
 
@@ -1875,7 +1875,7 @@ mod tests {
 
     #[test]
     fn camera_interpolation_and_jump() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let mut st = synthetic(vec![
             rec(0, 5, fl([0.0, 0.0, 0.0])),
@@ -1939,7 +1939,7 @@ mod tests {
     // the colour; request 2 (script 12) restores the pos interpolation slot 0 and the colour.
     #[test]
     fn stage_6b_ring_requests() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let mut st = synthetic(vec![rec(-1, 0, [0; 3])]);
         st.index = 7;
@@ -1947,7 +1947,7 @@ mod tests {
         st.section_request = 3;
         st.step(&mut anm, sys);
         let i = st.ring_6b.unwrap();
-        assert_eq!(i, crate::core::effect::FIXED_BASE + 12);
+        assert_eq!(i, crate::effect::FIXED_BASE + 12);
         sys.fx
             .peek(i, |e| assert_eq!((e.active, e.kind), (true, 0x40)));
         // The spawn frame does not look at the request.
@@ -1977,7 +1977,7 @@ mod tests {
 
     #[test]
     fn halt_and_section_request() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let mut st = synthetic(vec![
             rec(0, 3, [0; 3]),
@@ -2001,7 +2001,7 @@ mod tests {
 
     #[test]
     fn fog_interpolates() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let mut st = synthetic(vec![
             rec(0, 2, [4, 0, 0]),
@@ -2028,7 +2028,7 @@ mod tests {
 
     #[test]
     fn frozen_bullets_skip_calc() {
-        let mut ts = crate::core::game::TestSys::with_player(0);
+        let mut ts = crate::app::TestSys::with_player(0);
         let sys = &mut ts.sys();
         let mut st = synthetic(vec![rec(0, 13, [7, 0, 0]), rec(-1, 0, [0; 3])]);
         crate::pl!(sys).set_freeze_bullets(sys.flags, true);
@@ -2044,7 +2044,7 @@ mod tests {
 
     #[test]
     fn sparkle_frames() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let mut st = synthetic(vec![rec(-1, 0, [0; 3])]);
         let due = Stage::sparkle_due;
@@ -2054,7 +2054,7 @@ mod tests {
         assert!(due(&st, *sys.flags));
         st.frame = 703;
         assert!(!due(&st, *sys.flags));
-        *sys.flags = crate::core::gamemgr::F_SPELL_PRACTICE;
+        *sys.flags = crate::gamemanager::F_SPELL_PRACTICE;
         st.frame = 0;
         assert!(due(&st, *sys.flags));
         st.frame = 1;
@@ -2109,7 +2109,7 @@ mod tests {
 
     #[test]
     fn all_std_scripts_run() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let Some(ar) = crate::core::testdata::archive() else {
             return;
@@ -2122,7 +2122,7 @@ mod tests {
                 ANM_SLOT,
                 &bg,
                 crate::spritedraw::parse(&ar.read(&bg).unwrap()).unwrap(),
-                |_| crate::core::drawlist::TexId(0),
+                |_| crate::out::drawlist::TexId(0),
             );
             let mut st = Stage::new(index, std);
             st.start(&mut anm, sys.rng);
@@ -2145,7 +2145,7 @@ mod tests {
 #[cfg(test)]
 mod camera_tests {
     use super::*;
-    use crate::core::drawlist::{FULLSCREEN, PLAYFIELD};
+    use crate::out::drawlist::{FULLSCREEN, PLAYFIELD};
 
     #[test]
     fn default_camera_maps_z0_to_pixels() {

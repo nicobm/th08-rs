@@ -276,7 +276,7 @@ pub fn run<C: TaskCtx>(ctx: &mut C, chain: Chain) -> Flow {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::drawlist::Recorder;
+    use crate::out::drawlist::Recorder;
 
     #[derive(Default)]
     struct T {
@@ -404,7 +404,7 @@ mod tests {
     // the same steps and records nothing.
     #[test]
     fn draw_step_then_emit() {
-        use crate::core::drawlist::DrawCmd;
+        use crate::out::drawlist::DrawCmd;
         let mut c = T {
             rec: Some(Recorder::new()),
             ..T::default()

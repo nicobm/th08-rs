@@ -6,12 +6,12 @@
 
 //! Item manager 0x1653648: spawn, per-frame calc, collection, draw step (08 §8).
 
-use crate::core::anmmgr::AnmManager;
-use crate::core::anmvm::{self, AnmVm, Timer};
-use crate::core::bullet::ANM_SLOT;
-use crate::core::effect::Effects;
-use crate::core::game::Sys;
-use crate::core::player::{Player, Popup, Stats};
+use crate::spritedraw::AnmManager;
+use crate::spriteengine::{self, AnmVm, Timer};
+use crate::bullet::ANM_SLOT;
+use crate::effect::Effects;
+use crate::app::Sys;
+use crate::player::{Player, Popup, Stats};
 use crate::core::types::{ItemIdx, ShotType, angle_from, lo8};
 
 // 2096 slots × 0x2E4.
@@ -90,7 +90,7 @@ impl Default for ItemManager {
 
 // Mode-1 cancel of all bullets to items (full power), run by the bullet manager.
 type Cancel<'a> =
-    dyn FnMut(&mut ItemManager, &mut AnmManager, &mut crate::core::rng::Rng, &mut Player) + 'a;
+    dyn FnMut(&mut ItemManager, &mut AnmManager, &mut crate::rng::Rng, &mut Player) + 'a;
 
 // Index from an i32: the value of `as usize` for ≥ 0; a negative one is out of every table.
 fn uidx(v: i32) -> usize {
@@ -164,7 +164,7 @@ impl ItemManager {
     pub fn spawn(
         &mut self,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         player: &Player,
         pos: [f32; 3],
         kind: i32,
@@ -231,7 +231,7 @@ impl ItemManager {
             uidx(0x3D + i32::from(kind.cast_signed())),
         );
         it.vm.color = [0xFF; 4];
-        it.vm.flags |= anmvm::F_ZWRITE_OFF;
+        it.vm.flags |= spriteengine::F_ZWRITE_OFF;
         self.items[i] = it;
         self.order.push(iidx(i));
         Some(iidx(i))
@@ -241,7 +241,7 @@ impl ItemManager {
     fn convert_power_items(
         &mut self,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         except: ItemIdx,
         fx: &mut Effects,
     ) {
@@ -257,7 +257,7 @@ impl ItemManager {
             fx.spawn(anm, rng, 0, p, 1, 0xFFFF_FFFF);
             let mut vm = std::mem::take(&mut it.vm);
             anm.set_script(rng, &mut vm, ANM_SLOT, 0x45);
-            vm.flags |= anmvm::F_ZWRITE_OFF;
+            vm.flags |= spriteengine::F_ZWRITE_OFF;
             it.vm = vm;
         }
     }
@@ -304,7 +304,7 @@ impl ItemManager {
                     if power_level(st.power) == level {
                         popup(10, POPUP_NORMAL);
                     } else {
-                        sys.sound.play(crate::core::sound::POWERUP);
+                        sys.sound.play(crate::sound::POWERUP);
                         popup(-1, POPUP_POWER);
                     }
                 }
@@ -351,7 +351,7 @@ impl ItemManager {
                 if st.power < 128.0 {
                     cancel(self, anm, sys.rng, p);
                     p.stats.popups.push(Popup::Message(1, 0));
-                    sys.sound.play(crate::core::sound::POWERUP);
+                    sys.sound.play(crate::sound::POWERUP);
                     popup(-1, POPUP_POWER);
                     self.convert_power_items(anm, sys.rng, idx, sys.fx);
                 }
@@ -411,7 +411,7 @@ impl ItemManager {
         anm: &mut AnmManager,
         p: &mut Player,
         spell: bool,
-        mut cancel: impl FnMut(&mut ItemManager, &mut AnmManager, &mut crate::core::rng::Rng, &mut Player),
+        mut cancel: impl FnMut(&mut ItemManager, &mut AnmManager, &mut crate::rng::Rng, &mut Player),
         sys: &mut Sys,
     ) {
         let gs = anm.speed;
@@ -525,11 +525,11 @@ impl ItemManager {
                 // The handler (and its cancel to items) runs while the item still occupies its slot.
                 self.collect(ix, anm, p, spell, &mut cancel, sys);
                 // One sound per calc after the loop: 0x2C once any max-value item was collected, else 0x15.
-                if sound != Some(crate::core::sound::ITEM1) {
+                if sound != Some(crate::sound::ITEM1) {
                     sound = Some(if self.items[i].max_flag {
-                        crate::core::sound::ITEM1
+                        crate::sound::ITEM1
                     } else {
-                        crate::core::sound::ITEM0
+                        crate::sound::ITEM0
                     });
                 }
                 self.items[i].alive = false;
@@ -569,9 +569,9 @@ impl ItemManager {
                     it.vm
                         .set_sprite(anm, 0xB6 + i32::from(it.kind.cast_signed()));
                     it.shown = false;
-                    it.vm.flags |= anmvm::F_ZWRITE_OFF;
+                    it.vm.flags |= spriteengine::F_ZWRITE_OFF;
                 }
-                it.vm.color[anmvm::A] = lo8((255 - ((8.0 - y) * 255.0 / 128.0) as i32).max(64));
+                it.vm.color[spriteengine::A] = lo8((255 - ((8.0 - y) * 255.0 / 128.0) as i32).max(64));
                 it.vm.pos = [it.pos[0] + 32.0, 8.0 + 16.0, 0.0];
             } else {
                 if !it.shown {
@@ -579,7 +579,7 @@ impl ItemManager {
                         .set_sprite(anm, 0xAC + i32::from(it.kind.cast_signed()));
                     it.shown = true;
                     it.vm.color = [0xFF; 4];
-                    it.vm.flags |= anmvm::F_ZWRITE_OFF;
+                    it.vm.flags |= spriteengine::F_ZWRITE_OFF;
                 }
                 it.vm.pos = [it.pos[0] + 32.0, y + 16.0, 0.0];
             }
@@ -632,7 +632,7 @@ mod tests {
     // The full-power cancel runs while the collected item still occupies its slot.
     #[test]
     fn collected_item_occupied_during_cancel() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let mut anm = AnmManager::default();
         let mut p = Player::default();
@@ -661,7 +661,7 @@ mod tests {
     // Type −1 takes a slot as byte 0xFF; its collection changes nothing but frees the slot.
     #[test]
     fn negative_type_spawned() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let mut anm = AnmManager::default();
         let mut p = Player::default();

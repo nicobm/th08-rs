@@ -7,7 +7,7 @@
 //! Cirno-Labs/th08 `src/bomb_yuyuko.cpp` unit: Yuyuko bombs.
 
 use crate::bomb::*;
-use crate::core::player::Player;
+use crate::player::Player;
 use std::f32::consts::*;
 
 impl Player {
@@ -62,7 +62,7 @@ impl Player {
                 let c = self.cancel_circle(xy(p), 64.0, 0.0, 500, 6);
                 let o = &mut self.bomb.objs[k];
                 Self::obj_script(anm, sys.rng, o, 0x14);
-                o.angle = anmvm::wrap_add(k as f32 * PI / 8.0 + base, 0.0);
+                o.angle = spriteengine::wrap_add(k as f32 * PI / 8.0 + base, 0.0);
                 (o.centre, o.pos, o.state) = (p, p, ObjState::Active);
                 o.v = [0.0, 8.0, 0.0];
                 (o.darea, o.carea) = (Some(d), Some(c));
@@ -81,7 +81,7 @@ impl Player {
                 continue;
             }
             o.v[0] += o.v[1];
-            o.angle = anmvm::wrap_add(o.angle, o.f8);
+            o.angle = spriteengine::wrap_add(o.angle, o.f8);
             let prev = o.pos;
             let d = polar(o.angle, o.v[0]);
             o.pos = [o.centre[0] + d[0], o.centre[1] + d[1], 0.0];

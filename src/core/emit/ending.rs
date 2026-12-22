@@ -1,8 +1,8 @@
 //! Ending emit (16 §1.5).
 
-use crate::core::drawlist::Recorder;
-use crate::core::ending::Ending;
-use crate::core::game::View;
+use crate::out::drawlist::Recorder;
+use crate::ending::Ending;
+use crate::app::View;
 
 // Draw 0x4298F0: picture, 15 VMs, fade overlay.
 #[expect(clippy::disallowed_methods, reason = "draw only")]
@@ -10,7 +10,7 @@ pub fn ending(e: &Ending, ctx: &View, rec: &mut Recorder, _: u8) {
     if e.done {
         return;
     }
-    rec.set_viewport(crate::core::drawlist::FULLSCREEN);
+    rec.set_viewport(crate::out::drawlist::FULLSCREEN);
     if let Some(t) = e.picture {
         // The float source offset is truncated (ftol) to whole pixels (16 §1.5).
         #[expect(

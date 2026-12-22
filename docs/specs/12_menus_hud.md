@@ -138,7 +138,7 @@ Screen dispatch (0x467399):
 | 17 | 0x46BBC0 | spell practice: card list |
 
 **Handlers that return 0 — the menu is not drawn in that frame** (VERIFIED `MainMenu_Calc` 0x467399, on-remove 0x471662,
-draw logs golden present 686, gensokyou udg342 present 126, RE-Q60). `MainMenu_Calc` runs `RunRange` and the description
+draw logs golden present 686, replay udg342 present 126, RE-Q60). `MainMenu_Calc` runs `RunRange` and the description
 VM after the handler whatever it returned, then returns the handler's value. A 0 removes the menu calc node (00 §3); its
 on-remove callback 0x471662 releases anm slots 0x14 and 0x16 and surface 0, **removes the draw node** (prio 3), frees the
 VM array and the object. So in the frame of the return nothing of the menu is drawn — no surface copy, no VMs, no
@@ -1321,7 +1321,7 @@ from its own boot registration is 13 ahead (13 mod 4 = 1: the mode-3 blink one f
 than usual the boot calc passes after the registration do call `Ascii_Calc` and the counter runs ahead of the menu
 frame number by that many passes — host timing, not replay data. The session probe records the counter at the first
 gauge setup (`loader gauge poll B … asciicalc C`, data/drawlog/README): offset = C − B. dl3 recordings: offset 0 or −1
-(the same-frame setup race) when the boot took ≤ 32 calc passes; 30 / 31 / 34 / 34 / 2 for gensokyou udM401 (45 boot
+(the same-frame setup race) when the boot took ≤ 32 calc passes; 30 / 31 / 34 / 34 / 2 for replay udM401 (45 boot
 calcs), udRo09 (46), silentselene 52279 (49), 78684 (48), 80415 (20) — exactly the five recordings whose marker blink
 (mode 2, % 8) is out of phase with a port counting from the menu (VERIFIED RE-Q66). A session comparison must start the
 port's counter at that offset; a live port has no such offset (the visible effect is only the blink phase).

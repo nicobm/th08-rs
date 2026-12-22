@@ -6,13 +6,13 @@
 
 //! Bullet manager 0xF54E90: templates, patterns, ex commands, lasers, cancels, draw step (08 §1–§7, 07 §9).
 
-use crate::core::anmmgr::AnmManager;
-use crate::core::anmvm::{self, AnmVm, Timer};
+use crate::spritedraw::AnmManager;
+use crate::spriteengine::{self, AnmVm, Timer};
 use crate::core::fmath::{self, polar, sin_cos_f};
-use crate::core::game::{Ctx, Sys};
-use crate::core::item::ItemManager;
-use crate::core::player::{GrazeEnv, Player};
-use crate::core::task::{self, Chain, Ret, Task};
+use crate::app::{Ctx, Sys};
+use crate::item::ItemManager;
+use crate::player::{GrazeEnv, Player};
+use crate::chain::task::{self, Chain, Ret, Task};
 use crate::core::types::{BulletIdx, LaserIdx, angle_from};
 use anyhow::Result;
 use std::f32::consts::PI;
@@ -514,7 +514,7 @@ pub struct BulletManager {
 
 impl BulletManager {
     // BulletManager_Load 0x433070: one template per type with its 5 VMs (etama.anm in ANM_SLOT).
-    pub fn new(anm: &mut AnmManager, rng: &mut crate::core::rng::Rng) -> Self {
+    pub fn new(anm: &mut AnmManager, rng: &mut crate::rng::Rng) -> Self {
         let templates = (0..TYPES)
             .map(|t| {
                 let s = MAIN_SCRIPTS[t];
@@ -522,7 +522,7 @@ impl BulletManager {
                 let vms = [s, e[0], e[1], e[2], e[3]].map(|sc| {
                     let mut vm = AnmVm::default();
                     anm.set_script(rng, &mut vm, ANM_SLOT, sc);
-                    vm.flags |= anmvm::F_ZWRITE_OFF;
+                    vm.flags |= spriteengine::F_ZWRITE_OFF;
                     vm
                 });
                 let h = vms[0].sprite_h;
@@ -560,12 +560,12 @@ impl BulletManager {
     }
 
     // BulletManager_Register: the manager becomes `ctx.w.bullets` (replacing the last stage's) plus its two nodes.
-    pub fn register(ctx: &mut Ctx) -> Result<crate::core::chain::Node> {
+    pub fn register(ctx: &mut Ctx) -> Result<crate::chain::Node> {
         ctx.w
             .anm
             .load(&mut ctx.rec, &ctx.archive, ANM_SLOT, "etama.anm")?;
         ctx.w.bullets = Some(Box::new(BulletManager::new(&mut ctx.w.anm, &mut ctx.w.rng)));
-        let t = crate::core::chain::Node::Bullets;
+        let t = crate::chain::Node::Bullets;
         task::add(ctx, Chain::Calc, CALC_PRIO, 0, t)?;
         task::add(ctx, Chain::Draw, DRAW_PRIO, 0, t)?;
         Ok(t)
@@ -606,7 +606,7 @@ impl BulletManager {
 
     // Speed and angle of bullet (i, j). RNG: mode 6 one Float, 7 one, 8 angle first then speed.
     fn pattern_angle(
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         d: &BulletDesc,
         i: i32,
         j: i32,
@@ -703,7 +703,7 @@ impl BulletManager {
         b.intangible = false;
         b.warp_cooldown = 0;
         b.speed = speed;
-        b.angle = anmvm::wrap_add(angle, 0.0);
+        b.angle = spriteengine::wrap_add(angle, 0.0);
         b.pos = [d.origin[0], d.origin[1], 0.1];
         // Velocity from the unwrapped pattern angle; only the stored angle is wrapped (f32 last bits).
         b.vel = polar(angle, speed * gs);
@@ -815,7 +815,7 @@ impl BulletManager {
         s: ExCmd,
         k: i32,
         gs: f32,
-        sound: &mut crate::core::sound::Queue,
+        sound: &mut crate::sound::Queue,
     ) {
         match cmd {
             BulletFlags::SPEEDUP => {
@@ -956,7 +956,7 @@ impl BulletManager {
             if st.ang_timer.cur >= st.ang_dur {
                 b.active.remove(BulletFlags::ANGULAR);
             } else {
-                b.angle = anmvm::wrap_add(b.angle, gs * st.dangle);
+                b.angle = spriteengine::wrap_add(b.angle, gs * st.dangle);
                 b.speed += gs * st.dspeed;
                 b.vel = polar(b.angle, gs * b.speed);
             }
@@ -983,7 +983,7 @@ impl BulletManager {
                 b.angle = match bit {
                     BulletFlags::REDIRECT_REL => b.angle + st.redir_a,
                     BulletFlags::REDIRECT_ABS => st.redir_a,
-                    _ => anmvm::wrap_add(angle_from(b.pos, ppos) + st.redir_a, 0.0),
+                    _ => spriteengine::wrap_add(angle_from(b.pos, ppos) + st.redir_a, 0.0),
                 };
                 b.speed = st.new_speed;
                 st.redir_timer = Timer::default();
@@ -997,7 +997,7 @@ impl BulletManager {
             ex_sound(b.ex_sfx, sys.sound);
             let [x, y, _] = b.pos;
             if x < 0.0 || x >= 384.0 {
-                b.angle = anmvm::wrap_add(-b.angle - PI, 0.0);
+                b.angle = spriteengine::wrap_add(-b.angle - PI, 0.0);
             }
             if y < 0.0 || (y >= 448.0 && b.active.contains(BulletFlags::BOUNCE)) {
                 b.angle = -b.angle;
@@ -1043,7 +1043,7 @@ impl BulletManager {
     fn bomb_drop(
         items: &mut ItemManager,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         p: &Player,
         pos: [f32; 3],
     ) {
@@ -1221,7 +1221,7 @@ impl BulletManager {
     pub fn spawn_laser(
         &mut self,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         d: &LaserDesc,
         ppos: [f32; 3],
     ) -> Option<LaserIdx> {
@@ -1273,7 +1273,7 @@ impl BulletManager {
             0x92 + at(&COLOR_SMALL, i32::from(d.colour)).unwrap_or(0),
         );
         l.emitter.flags =
-            (l.emitter.flags & !(3 << anmvm::F_BLEND_SHIFT)) | (1 << anmvm::F_BLEND_SHIFT);
+            (l.emitter.flags & !(3 << spriteengine::F_BLEND_SHIFT)) | (1 << spriteengine::F_BLEND_SHIFT);
         if l.state == 1 {
             l.cur_width = l.width;
         }
@@ -1304,14 +1304,14 @@ impl BulletManager {
         if l.body.sprite_w != 0.0 && l.body.sprite_h != 0.0 {
             l.body.scale = [l.width / l.body.sprite_w, len / l.body.sprite_h];
         }
-        l.body.rotation[2] = anmvm::wrap_add(l.angle, PI / 2.0);
-        l.body.flags |= anmvm::F_ROT_DIRTY | anmvm::F_SCALE_DIRTY;
+        l.body.rotation[2] = spriteengine::wrap_add(l.angle, PI / 2.0);
+        l.body.flags |= spriteengine::F_ROT_DIRTY | spriteengine::F_SCALE_DIRTY;
         if l.state == 0 {
             // Step 4: formulas from Timer_GetF in f32 per operation (05 §10), tests on the integer cur.
             let t = l.timer.cur;
             let tf = l.timer.getf();
             if l.flags.contains(LaserFlags::ALPHA_FADE) {
-                l.body.color[anmvm::A] = if l.startup > 0 {
+                l.body.color[spriteengine::A] = if l.startup > 0 {
                     laser_alpha(tf, l.startup)
                 } else {
                     255
@@ -1353,7 +1353,7 @@ impl BulletManager {
             let tf = l.timer.getf();
             // Quirk kept (step 6): the fade-out alpha divides by `startup`, not `fade`.
             if l.flags.contains(LaserFlags::ALPHA_FADE) {
-                l.body.color[anmvm::A] = if l.startup > 0 {
+                l.body.color[spriteengine::A] = if l.startup > 0 {
                     laser_alpha(tf, l.startup)
                 } else {
                     255
@@ -1392,7 +1392,7 @@ impl BulletManager {
     fn cancel_lasers(
         &mut self,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         p: &Player,
         mode: i32,
         items: bool,
@@ -1437,7 +1437,7 @@ impl BulletManager {
     pub fn cancel_all(
         &mut self,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         p: &mut Player,
         mode: i32,
     ) {
@@ -1469,7 +1469,7 @@ impl BulletManager {
     fn cancel_drop(
         items: &mut ItemManager,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         p: &Player,
         pos: [f32; 3],
     ) {
@@ -1510,9 +1510,9 @@ impl BulletManager {
                 pos,
                 v,
                 if v >= max_value {
-                    crate::core::item::POPUP_MAX
+                    crate::item::POPUP_MAX
                 } else {
-                    crate::core::item::POPUP_NORMAL
+                    crate::item::POPUP_NORMAL
                 },
             );
             sum += v;
@@ -1527,7 +1527,7 @@ impl BulletManager {
     pub fn cancel_radius(
         &mut self,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         p: &Player,
         c: [f32; 3],
         r: f32,
@@ -1574,7 +1574,7 @@ impl BulletManager {
             };
             b.pos[0] = (p[0] - w.c[0]) * a / d + w.c[0];
             b.pos[1] = (p[1] - w.c[1]) * a / d + w.c[1];
-            b.angle = anmvm::wrap_add(b.angle, PI);
+            b.angle = spriteengine::wrap_add(b.angle, PI);
         }
     }
 
@@ -1618,7 +1618,7 @@ impl BulletManager {
     ) {
         let gs = anm.speed;
         let set_blend = |vm: &mut AnmVm, b: u32| {
-            vm.flags = (vm.flags & !(3 << anmvm::F_BLEND_SHIFT)) | (b << anmvm::F_BLEND_SHIFT);
+            vm.flags = (vm.flags & !(3 << spriteengine::F_BLEND_SHIFT)) | (b << spriteengine::F_BLEND_SHIFT);
         };
         for b in &mut self.bullets[..MAX_BULLETS] {
             if b.free() || b.flags & mask == 0 {
@@ -1633,7 +1633,7 @@ impl BulletManager {
                     set_blend(vm, 1);
                     b.intangible = true;
                     if native14 {
-                        vm.color[anmvm::A] = 0;
+                        vm.color[spriteengine::A] = 0;
                         b.vel = polar(b.angle, speed * gs);
                     } else {
                         b.vel = polar(angle, speed * gs);
@@ -1641,7 +1641,7 @@ impl BulletManager {
                 }
                 0 if native14 => {
                     vm.tag = 2;
-                    vm.color[anmvm::A] = 0;
+                    vm.color[spriteengine::A] = 0;
                     vm.interp_alpha(15, 0, 255);
                 }
                 _ => {
@@ -1722,7 +1722,7 @@ impl BulletManager {
                 }
                 l.emitter.scale = [sc, sc];
                 l.emitter.color = l.body.color;
-                l.emitter.color[anmvm::A] = 255;
+                l.emitter.color[spriteengine::A] = 255;
                 l.emitter.pos = [
                     l.origin[0] + c * l.tail + 32.0,
                     l.origin[1] + s * l.tail + 16.0,
@@ -1763,10 +1763,10 @@ impl BulletManager {
                 // Bullet_Draw: z 0.05, RGB white keeping alpha, rotation only for tagged VMs.
                 vm.pos = [b.pos[0] + 32.0, b.pos[1] + 16.0, 0.05];
                 if vm.tag != 0 {
-                    let r = anmvm::wrap_add(b.angle, PI / 2.0);
+                    let r = spriteengine::wrap_add(b.angle, PI / 2.0);
                     if vm.rotation[2] != r {
                         vm.rotation[2] = r;
-                        vm.flags |= anmvm::F_ROT_DIRTY;
+                        vm.flags |= spriteengine::F_ROT_DIRTY;
                     }
                 }
                 vm.color[..3].fill(255);
@@ -1826,7 +1826,7 @@ fn laser_alpha(tf: f32, startup: i32) -> u8 {
 }
 
 // Ex-command "sfx": Sound_Play(ex sfx) when ≥ 0.
-fn ex_sound(id: i32, sound: &mut crate::core::sound::Queue) {
+fn ex_sound(id: i32, sound: &mut crate::sound::Queue) {
     if id >= 0 {
         sound.play(id);
     }
@@ -1835,12 +1835,12 @@ fn ex_sound(id: i32, sound: &mut crate::core::sound::Queue) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::item;
-    use crate::core::player::Player;
+    use crate::item;
+    use crate::player::Player;
 
     // A manager and a player far off the playfield (no graze / hit); tests lend the player to their `Sys`.
     fn mgr() -> (AnmManager, BulletManager, Player) {
-        let mut rng = crate::core::rng::Rng::default();
+        let mut rng = crate::rng::Rng::default();
         let mut anm = AnmManager::default();
         let mut p = Player {
             pos: [-1000.0, -1000.0, 0.0],
@@ -1892,7 +1892,7 @@ mod tests {
     // 07 §9.3 ops 96/100: aim is added before a1, left to right.
     #[test]
     fn pattern_angle_add_order() {
-        let mut rng = crate::core::rng::Rng::default();
+        let mut rng = crate::rng::Rng::default();
         let (aim, a1, a2) = (2.345_678_9_f32, 0.123_456_f32, 0.0711f32);
         let mut d = BulletDesc {
             aim_mode: 0,
@@ -1932,7 +1932,7 @@ mod tests {
 
     #[test]
     fn ring_pattern_and_visit_order() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut anm, mut b, mut pl) = mgr();
         sys.player = Some(&mut pl);
@@ -1949,7 +1949,7 @@ mod tests {
         assert_eq!(a.len(), 4);
         for (got, want) in a.iter().zip([0.0, PI / 2.0, PI, -PI / 2.0]) {
             assert!(
-                (anmvm::wrap_add(got - want, 0.0)).abs() < 1e-5,
+                (spriteengine::wrap_add(got - want, 0.0)).abs() < 1e-5,
                 "{got} vs {want}"
             );
         }
@@ -1965,7 +1965,7 @@ mod tests {
     // Natives 28 / 29 (07 §12): velocities × 1/arg, the sprite saved in +0x218, then both restored.
     #[test]
     fn slow_down_and_restore() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut anm, mut b, mut pl) = mgr();
         sys.player = Some(&mut pl);
@@ -1980,7 +1980,7 @@ mod tests {
 
     #[test]
     fn speed_up_command() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut anm, mut b, mut pl) = mgr();
         sys.player = Some(&mut pl);
@@ -2006,7 +2006,7 @@ mod tests {
 
     #[test]
     fn accel_command() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut anm, mut b, mut pl) = mgr();
         sys.player = Some(&mut pl);
@@ -2039,7 +2039,7 @@ mod tests {
 
     #[test]
     fn angular_command() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut anm, mut b, mut pl) = mgr();
         sys.player = Some(&mut pl);
@@ -2059,7 +2059,7 @@ mod tests {
 
     #[test]
     fn redirect_commands() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut anm, mut b, mut pl) = mgr();
         sys.player = Some(&mut pl);
@@ -2093,7 +2093,7 @@ mod tests {
 
     #[test]
     fn bounce_and_wrap() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut anm, mut b, mut pl) = mgr();
         sys.player = Some(&mut pl);
@@ -2129,7 +2129,7 @@ mod tests {
 
     #[test]
     fn chaining_and_flag_gating() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut anm, mut b, mut pl) = mgr();
         sys.player = Some(&mut pl);
@@ -2163,7 +2163,7 @@ mod tests {
 
     #[test]
     fn sub_pattern_command() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut anm, mut b, mut pl) = mgr();
         sys.player = Some(&mut pl);
@@ -2192,7 +2192,7 @@ mod tests {
 
     #[test]
     fn offscreen_rules() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut anm, mut b, mut pl) = mgr();
         sys.player = Some(&mut pl);
@@ -2215,7 +2215,7 @@ mod tests {
 
     #[test]
     fn cancel_to_items() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut anm, mut b, mut pl) = mgr();
         sys.player = Some(&mut pl);
@@ -2285,7 +2285,7 @@ mod tests {
     // whole slot including the off-screen counter.
     #[test]
     fn cancel_all_raw_item_and_zeroed_slot() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut anm, mut b, mut pl) = mgr();
         sys.player = Some(&mut pl);
@@ -2307,7 +2307,7 @@ mod tests {
     // 08 §6.3 step 4: at speed 0.5 the startup width follows cur + frac every frame; the test is on cur.
     #[test]
     fn laser_startup_width_uses_timer_getf() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let l = LaserDesc {
             fixed: true,
@@ -2339,7 +2339,7 @@ mod tests {
 
     #[test]
     fn cancel_bonus_flag4_laser() {
-        let mut rng = crate::core::rng::Rng::default();
+        let mut rng = crate::rng::Rng::default();
         let l = LaserDesc {
             fixed: true,
             head: 40.0,
@@ -2365,7 +2365,7 @@ mod tests {
             .spawn_laser(&mut anm, &mut rng, &l, [0.0; 3])
             .unwrap()
             .idx();
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         b.cancel_bonus(&mut anm, &mut pl, 2030, true, &mut ts.sys());
         assert_eq!(b.lasers[k].state, 2);
         let xs: Vec<f32> = b.items.live().map(|i| i.pos[0]).collect();
@@ -2376,7 +2376,7 @@ mod tests {
     // 08 §3.2: vel = polar(unwrapped a); the stored angle is wrapped.
     #[test]
     fn place_velocity_unwrapped_angle() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut anm, mut b, mut pl) = mgr();
         sys.player = Some(&mut pl);
@@ -2384,7 +2384,7 @@ mod tests {
         let i = spawn(&mut anm, &mut b, &desc(a, 3.0, 0, &[]), sys);
         let x = &b.bullets[i];
         assert_eq!(x.vel, polar(a, 3.0 * anm.speed));
-        assert_eq!(x.angle, anmvm::wrap_add(a, 0.0));
+        assert_eq!(x.angle, spriteengine::wrap_add(a, 0.0));
         assert!(x.angle < PI);
     }
 
@@ -2399,7 +2399,7 @@ mod tests {
     // 05 §2: +0x218 at spawn is the template's base sprite, not the coloured one.
     #[test]
     fn saved_sprite_is_base() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut anm, mut b, mut pl) = mgr();
         sys.player = Some(&mut pl);
@@ -2414,7 +2414,7 @@ mod tests {
 
     #[test]
     fn laser_lifecycle() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut anm, mut b, mut pl) = mgr();
         sys.player = Some(&mut pl);
@@ -2455,7 +2455,7 @@ mod tests {
 
     #[test]
     fn items_spawn_and_collect() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut anm, mut b, mut pl) = mgr();
         sys.player = Some(&mut pl);
@@ -2530,7 +2530,7 @@ mod tests {
     // 08 §6.3 through Player_LaserTest (09 §6.1): laser box c ± s/2 with f32 edges; touching overlaps.
     #[test]
     fn laser_hits_through_player_laser_test() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut anm, _, _) = mgr();
         let mut p = Player {

@@ -6,7 +6,7 @@ pub mod padmap;
 
 use crate::core::host::{Host, LocalTime, MAX_PLAYERS, RawInput, Words};
 #[cfg(test)]
-use crate::core::input::*;
+use crate::unsorted::*;
 use winit::keyboard::KeyCode;
 
 // Word bits of key `k` under the fixed table.
@@ -280,7 +280,7 @@ impl Host for AppHost {
         let (mut pad, start) = self.joystick.poll();
         if start && !self.pad_can_pause {
             pad.buttons &= !(1 << 4);
-            r.keys[0] |= crate::core::input::ENTER;
+            r.keys[0] |= crate::unsorted::ENTER;
         }
         r.pads[0] = pad;
         r
@@ -401,7 +401,7 @@ impl Host for ToolHost {
 }
 
 // Tools and tests: the `ToolHost` of a context loaded with `Settings::tool_host`.
-pub fn tool_host(ctx: &mut crate::core::game::Ctx) -> &mut ToolHost {
+pub fn tool_host(ctx: &mut crate::app::Ctx) -> &mut ToolHost {
     ctx.host_as().expect("not a ToolHost")
 }
 

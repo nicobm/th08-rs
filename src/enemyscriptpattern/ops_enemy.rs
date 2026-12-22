@@ -1,8 +1,8 @@
 //! ECL enemy-state ops: ANM scripts, flags, child spawns, items, effects, HUD requests (07 §7, §9.3, §10.5).
 
 use crate::enemyscript::{Exec, add3, lo8, lo16};
-use crate::core::anmvm::{self, AnmVm};
-use crate::core::enemy::{
+use crate::spriteengine::{self, AnmVm};
+use crate::enemy::{
     A_CANCEL_BONUS, A_CHAIN_KILLED, A_CONTACT, A_FOLLOW, A_HIDDEN, A_KEEP_OFFSCREEN, A_LOSES_LIFE,
     A_MODE_REACT, A_NO_PUSH, A_SHOT_HIT, A_YOUKAI, B_CANNOT_DIE, B_STAGE_ANM, MAX_ENEMIES, Thread,
 };
@@ -11,7 +11,7 @@ use crate::enemyscript::{Arg, EnemyOp, SpawnKind};
 
 // Effect VM colour2 flag (bit 17) := `on` (ops 80/81, aura).
 fn set_color2(vm: &mut AnmVm, on: bool) {
-    vm.flags = (vm.flags & !anmvm::F_COLOR2) | if on { anmvm::F_COLOR2 } else { 0 };
+    vm.flags = (vm.flags & !spriteengine::F_COLOR2) | if on { spriteengine::F_COLOR2 } else { 0 };
 }
 
 impl Exec<'_> {
@@ -134,7 +134,7 @@ impl Exec<'_> {
             EnemyOp::GF54cec(n) => self.m.g.g_f54cec = self.ai(t, n),
             EnemyOp::AnmRotZ(a) => {
                 self.e.vm.rotation[2] = self.af(t, a);
-                self.e.vm.flags |= anmvm::F_ROT_DIRTY;
+                self.e.vm.flags |= spriteengine::F_ROT_DIRTY;
             }
             EnemyOp::FlagA30(b) => {
                 let v = self.ai(t, b) != 0;
@@ -156,7 +156,7 @@ impl Exec<'_> {
             EnemyOp::Extend181 => {
                 let p = crate::pl!(self.sys);
                 if p.stats.clock < 12 {
-                    self.sys.sound.play(crate::core::sound::OK_CLOCK);
+                    self.sys.sound.play(crate::sound::OK_CLOCK);
                     p.stats.clock += 1;
                     self.m.g.hud_requests.push(181);
                 }
@@ -213,7 +213,7 @@ impl Exec<'_> {
             .sys
             .fx
             .spawn(self.anm, self.sys.rng, 13, self.e.pos, 1, 0xFF60_60D0);
-        if i != crate::core::effect::NONE {
+        if i != crate::effect::NONE {
             self.sys.fx.get(i, |x| x.dir = axis);
             self.e.fx_attached.push(i);
         }
@@ -314,7 +314,7 @@ impl Exec<'_> {
             } else {
                 self.spawn_block(t, op);
             }
-            self.sys.sound.play_at(crate::core::sound::OPTION, self.e.pos[0]);
+            self.sys.sound.play_at(crate::sound::OPTION, self.e.pos[0]);
         } else if self.e.life > 0 {
             // Ops 93/94: nothing at all while the spawner's life ≤ 0, before any argument read.
             self.spawn_block(t, op);
@@ -401,7 +401,7 @@ impl Exec<'_> {
         }
         c.flags &= !A_CONTACT;
         // Aura 0x20 only if it has none yet, at pos (op 92: final pos); interrupt 1 human / 2 youkai.
-        if c.fx_aura == crate::core::effect::NONE {
+        if c.fx_aura == crate::effect::NONE {
             let at = if follow { c.final_pos } else { c.pos };
             let contact = c.flags & A_CONTACT != 0;
             let odd = c.slot & 1 != 0;

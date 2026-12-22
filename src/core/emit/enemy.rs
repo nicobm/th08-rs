@@ -1,12 +1,12 @@
 //! Enemy draw emit: trail copies / ring strip and the main / sub VMs per layer (07 §10.6).
 
-use crate::core::anmmgr::{AnmManager, Tint};
-use crate::core::anmvm::{self, table_index};
-use crate::core::bullet::FROZEN_TINT;
-use crate::core::drawlist::{PLAYFIELD, Recorder};
-use crate::core::enemy::{Enemy, EnemyManager, trail_mid};
-use crate::core::game::View;
-use crate::core::player::Player;
+use crate::spritedraw::{AnmManager, Tint};
+use crate::spriteengine::{self, table_index};
+use crate::bullet::FROZEN_TINT;
+use crate::out::drawlist::{PLAYFIELD, Recorder};
+use crate::enemy::{Enemy, EnemyManager, trail_mid};
+use crate::app::View;
+use crate::player::Player;
 use crate::core::types::lo8;
 
 pub fn node(ctx: &View, rec: &mut Recorder, tag: u8) {
@@ -52,7 +52,7 @@ fn draw_trail(anm: &AnmManager, rec: &mut Recorder, e: &Enemy, tint: Option<Tint
     let b = e.trail[3].max(1);
     let ring = e.trail_ring;
     let used = |i: i32| ring[table_index(i)].pos[0] >= -990.0;
-    let a = i32::from(e.vm.color[anmvm::A]);
+    let a = i32::from(e.vm.color[spriteengine::A]);
     if f & 8 == 0 {
         let mut vm = e.vm.clone();
         for c in EnemyManager::trail_copies(e) {

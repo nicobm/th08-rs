@@ -1,11 +1,11 @@
 //! Player draw emit: shots, options, the sprite and the bomb draw functions (09 §1, 14 §2–§5).
 
-use crate::core::anmmgr::{AnmManager, Tint};
-use crate::core::anmvm::{self, AnmVm};
-use crate::core::bomb::{OBJS, ObjState, RGB_RED, RGB_WHITE};
-use crate::core::drawlist::{PLAYFIELD, Recorder};
-use crate::core::game::View;
-use crate::core::player::Player;
+use crate::spritedraw::{AnmManager, Tint};
+use crate::spriteengine::{self, AnmVm};
+use crate::bomb::{OBJS, ObjState, RGB_RED, RGB_WHITE};
+use crate::out::drawlist::{PLAYFIELD, Recorder};
+use crate::app::View;
+use crate::player::Player;
 use crate::core::types::{D3dColor, lo8};
 
 pub fn node(ctx: &View, rec: &mut Recorder, tag: u8) {
@@ -61,7 +61,7 @@ fn bullets(p: &Player, anm: &AnmManager, rec: &mut Recorder, state: u8, tint: Op
         // The step left the trail's last pos / red in the VM: rebuild the main draw's state on a copy.
         let mut vm = b.vm.clone();
         vm.pos = [b.pos[0] + 32.0, b.pos[1] + 16.0, 0.0];
-        (vm.color[anmvm::R], vm.color[anmvm::G], vm.color[anmvm::B]) =
+        (vm.color[spriteengine::R], vm.color[spriteengine::G], vm.color[spriteengine::B]) =
             (b.main_rgb[0], b.main_rgb[1], b.main_rgb[2]);
         emit(rec, &vm, 2, 0.4);
         Player::trail_points(&mut vm, b, youkai_max, |vm, z| emit(rec, vm, 2, z));

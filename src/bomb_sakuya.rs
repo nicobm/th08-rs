@@ -7,7 +7,7 @@
 //! Cirno-Labs/th08 `src/bomb_sakuya.cpp` unit: Sakuya bombs.
 
 use crate::bomb::*;
-use crate::core::player::Player;
+use crate::player::Player;
 use std::f32::consts::*;
 
 impl Player {
@@ -46,7 +46,7 @@ impl Player {
                     return;
                 }
                 let angle = if ls {
-                    anmvm::wrap_add(k as f32 * TAU / 64.0 - PI, 0.0)
+                    spriteengine::wrap_add(k as f32 * TAU / 64.0 - PI, 0.0)
                 } else {
                     k as f32 * TAU / 96.0 - PI
                 };

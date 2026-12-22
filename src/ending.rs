@@ -6,13 +6,13 @@
 
 //! Ending object and `.end` script interpreter (16 §1.2–§1.7): Ending_Register 0x4296A0, calc prio 5, draw step prio 4.
 
-use crate::core::anmvm::{self, AnmVm};
-use crate::core::drawlist::{TexId, TextCmd};
-use crate::core::game::Ctx;
-use crate::core::gamemgr::{self, F_ENDING_OK};
-use crate::core::input::{ENTER, SHOT, SKIP};
-use crate::core::task::{Chain, Ret};
-use crate::core::text::Text;
+use crate::spriteengine::{self, AnmVm};
+use crate::out::drawlist::{TexId, TextCmd};
+use crate::app::Ctx;
+use crate::gamemanager::{self, F_ENDING_OK};
+use crate::unsorted::{ENTER, SHOT, SKIP};
+use crate::chain::task::{Chain, Ret};
+use crate::textsurface::Text;
 use crate::core::world::World;
 use anyhow::Result;
 
@@ -76,7 +76,7 @@ pub fn team(shot: u8) -> usize {
 }
 
 // Script file for the current game (16 §1.2 step 5): `end0Na` bad, `end0Nb` good 6A, `end0Nc` good 6B.
-pub fn script_name(g: &gamemgr::Game) -> String {
+pub fn script_name(g: &gamemanager::Game) -> String {
     let k = if g.flags & F_ENDING_OK == 0 {
         'a'
     } else if g.stage % 9 == 7 {
@@ -93,12 +93,12 @@ fn base_name(s: &str) -> &str {
 }
 
 // 0x43C1E9: some team 0..3 has a no-continue Final B clear on E–L (15 §2.4).
-fn extra_unlocked(g: &gamemgr::Game) -> bool {
+fn extra_unlocked(g: &gamemanager::Game) -> bool {
     (0..4).any(|t| g.clear_nc[t][..4].iter().any(|m| m & 0x4000 != 0))
 }
 
 // 0x43C2C5: some team 0..3 has a Final A clear on E–L (15 §2.4).
-fn any_final_a(g: &gamemgr::Game) -> bool {
+fn any_final_a(g: &gamemanager::Game) -> bool {
     (0..4).any(|t| g.clear_any[t][..4].iter().any(|m| m & 0x8000 != 0))
 }
 
@@ -171,7 +171,7 @@ impl Ending {
     }
 
     // Ending_Init step 3: clear records by ending type (15 §2.4).
-    fn update_clear_records(&mut self, g: &mut gamemgr::Game) {
+    fn update_clear_records(&mut self, g: &mut gamemanager::Game) {
         let shot = g.shot as usize % 12;
         if g.flags & F_ENDING_OK == 0 {
             // CLRD[shot]+0x20 is read and cleared (never written nonzero by the game itself).
@@ -182,7 +182,7 @@ impl Ending {
         }
         let final_b = g.stage % 9 == 7;
         let bit: u16 = if final_b { 0x4000 } else { 0x8000 };
-        g.play_counter(crate::core::scoredat::PL_CLEARS);
+        g.play_counter(crate::scoredat::PL_CLEARS);
         // "Already unlocked before this run", tested before this ending's bits are set.
         self.skip_next = if final_b {
             extra_unlocked(g)
@@ -312,12 +312,12 @@ impl Ending {
                     let vm = self.script.int_arg();
                     let script = self.script.int_arg();
                     let sprite = self.script.int_arg();
-                    if let Some(v) = self.vms.get_mut(anmvm::table_index(vm.max(0))) {
+                    if let Some(v) = self.vms.get_mut(spriteengine::table_index(vm.max(0))) {
                         ctx.w.anm.set_script(
                             &mut ctx.w.rng,
                             v,
                             STAFF_SLOT,
-                            anmvm::table_index(script.max(0)),
+                            spriteengine::table_index(script.max(0)),
                         );
                         v.set_sprite(&ctx.w.anm, sprite);
                     }
@@ -456,7 +456,7 @@ fn render_vm(ctx: &mut Ctx, vm: &mut AnmVm, s: Text, rgb: [u8; 3]) {
         edge: sp.uv[0] * t.width as f32 + sp.w,
         outline: -1,
     });
-    vm.flags |= anmvm::F_VISIBLE;
+    vm.flags |= spriteengine::F_VISIBLE;
 }
 
 impl Ending {
@@ -666,7 +666,7 @@ mod tests {
 
     #[test]
     fn file_choice() {
-        let mut g = gamemgr::Game::default();
+        let mut g = gamemanager::Game::default();
         for (shot, t) in [(0, 0), (3, 3), (4, 0), (5, 0), (7, 1), (9, 2), (11, 3)] {
             assert_eq!(team(shot), t);
         }

@@ -4,7 +4,7 @@ Code: decompile of th08.exe (`FuncChain_RunCalc` 0x43CA50, `Replay_FastForward` 
 0x404890, `GameMgr_Calc` 0x439BC7, `MainMenu_OnRegister` 0x470A6C, `MainMenu_Top` 0x4674E0, `ShotUpd_AliceLaser`
 0x450840); probe `re/probe/session.inc` (row per pass at 0x43CA65, `ff` = pass). Byte/decompile search: only
 `Replay_FastForward` returns 6. Traces used only to locate: pilot sessions th08_ext_replays/ref/*.
-Runs (re/work/runs/q51/): `normal_Tt16` (run_rpy.sh --normal, 60 fps re-record of gensokyou udTt16);
+Runs (re/work/runs/q51/): `normal_Tt16` (run_rpy.sh --normal, 60 fps re-record of replay udTt16);
 `orig_52104` (TH08_SCAN polls 680–700) and `orig_52104b` (672–681, stopped after the window); scratch port copy
 `portcopy` (snapshot of src incl. IMPL117 WIP A–C, built with target/re51; src/ untouched) → `base`, `fix1`…`fix5`.
 

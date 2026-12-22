@@ -5,14 +5,14 @@
 )]
 
 //! Player bullets, shot functions, options and the player laser; their draw steps (09 §4–§5, 14 §3–§5).
-use crate::core::anmmgr::AnmManager;
-use crate::core::anmvm::{self, AnmVm, Timer};
+use crate::spritedraw::AnmManager;
+use crate::spriteengine::{self, AnmVm, Timer};
 use crate::core::fmath;
-use crate::core::game::Sys;
-use crate::core::gamemgr::F_13;
-use crate::core::input;
-use crate::core::item::ItemManager;
-use crate::core::player::{ANM_SLOT, Player};
+use crate::app::Sys;
+use crate::gamemanager::F_13;
+use crate::unsorted;
+use crate::item::ItemManager;
+use crate::player::{ANM_SLOT, Player};
 use crate::core::types::{Angle, ShotType, lo8};
 use std::f32::consts::{FRAC_PI_2, PI};
 
@@ -238,7 +238,7 @@ fn yukari_calc(o: &mut Opt, env: &OptEnv, aimed: &mut Option<usize>) {
             }
             _ => {}
         }
-        o.vm.flags |= anmvm::F_SCALE_DIRTY;
+        o.vm.flags |= spriteengine::F_SCALE_DIRTY;
     } else {
         // Sub 3 attack: chase the aimed enemy's final pos + (0, 32), y ≥ 32, whenever the
         // pointer is set; then the exit test, so the option still moves on the exit frame.
@@ -391,7 +391,7 @@ impl Player {
     }
 
     // Calc-fn init per kind: script, start position / anchor, orbit, facing.
-    fn init_option(&mut self, anm: &mut AnmManager, rng: &mut crate::core::rng::Rng, k: usize) {
+    fn init_option(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng, k: usize) {
         let p = self.pos;
         let trail = self.trail[15];
         let bombing = self.bombing;
@@ -537,7 +537,7 @@ impl Player {
     }
 
     // Shot timer (0x451500): fires on frames where the timer value changed; t > 19 → −1.
-    pub fn update_shot_timer(&mut self, anm: &mut AnmManager, inp: &input::Input, sys: &mut Sys) {
+    pub fn update_shot_timer(&mut self, anm: &mut AnmManager, inp: &unsorted::Input, sys: &mut Sys) {
         let special = self.bombing && self.bomb.index == 4;
         if self.frames >= 20 && self.shot_timer.cur >= 0 && !special {
             let t = self.shot_timer.cur;
@@ -554,7 +554,7 @@ impl Player {
                 self.shot_timer.set(-1);
             }
         }
-        if inp.down(input::SHOT) && self.shot_timer.cur < 0 && !self.env.dialogue {
+        if inp.down(unsorted::SHOT) && self.shot_timer.cur < 0 && !self.env.dialogue {
             self.shot_timer.set(0);
         }
         if matches!(self.state, 1 | 2) {
@@ -630,7 +630,7 @@ impl Player {
         };
         b.timer.set(0);
         anm.set_script(sys.rng, &mut b.vm, ANM_SLOT, uidx((e.script + 10).max(0)));
-        b.vm.flags |= anmvm::F_ZWRITE_OFF;
+        b.vm.flags |= spriteengine::F_ZWRITE_OFF;
         self.bullets[slot] = b;
     }
 
@@ -675,7 +675,7 @@ impl Player {
                 if self.aimed.is_some() {
                     let a = self.aimed_base;
                     let p = self.bullets[slot].pos;
-                    let ang = anmvm::wrap_add(
+                    let ang = spriteengine::wrap_add(
                         fmath::atan2_f(a[1] - p[1], a[0] - p[0]),
                         e.angle + FRAC_PI_2,
                     );
@@ -839,9 +839,9 @@ impl Player {
         b.size[1] = 448.0;
         let c = if white { [0xFF; 3] } else { [0xFF, 0xD0, 0xB0] };
         (
-            b.vm.color[anmvm::R],
-            b.vm.color[anmvm::G],
-            b.vm.color[anmvm::B],
+            b.vm.color[spriteengine::R],
+            b.vm.color[spriteengine::G],
+            b.vm.color[spriteengine::B],
         ) = (c[0], c[1], c[2]);
         false
     }
@@ -989,7 +989,7 @@ impl Player {
                     && let Some(items) = items.as_deref_mut()
                 {
                     let p = self.bullets[i].pos;
-                    items.spawn(anm, sys.rng, self, p, i32::from(crate::core::item::TIME_ORB), 0);
+                    items.spawn(anm, sys.rng, self, p, i32::from(crate::item::TIME_ORB), 0);
                 }
             }
             let b = &mut self.bullets[i];
@@ -1052,13 +1052,13 @@ impl Player {
         {
             if b.vm.tag != 0 && b.vm.rotation[2] != b.angle.0 {
                 b.vm.rotation[2] = b.angle.0;
-                b.vm.flags |= anmvm::F_ROT_DIRTY;
+                b.vm.flags |= spriteengine::F_ROT_DIRTY;
             }
             if b.red {
                 (
-                    b.vm.color[anmvm::R],
-                    b.vm.color[anmvm::G],
-                    b.vm.color[anmvm::B],
+                    b.vm.color[spriteengine::R],
+                    b.vm.color[spriteengine::G],
+                    b.vm.color[spriteengine::B],
                 ) = (0xFF, 0x40, 0x40);
             }
             b.vm.pos = [b.pos[0] + 32.0, b.pos[1] + 16.0, 0.0];
@@ -1069,9 +1069,9 @@ impl Player {
             }
             anm.prepare(&mut b.vm, 2);
             b.main_rgb = [
-                b.vm.color[anmvm::R],
-                b.vm.color[anmvm::G],
-                b.vm.color[anmvm::B],
+                b.vm.color[spriteengine::R],
+                b.vm.color[spriteengine::G],
+                b.vm.color[spriteengine::B],
             ];
             if b.draw == 1 {
                 let mut vm = std::mem::take(&mut b.vm);
@@ -1089,18 +1089,18 @@ impl Player {
         mut draw: impl FnMut(&AnmVm, f32),
     ) {
         let n = b.trail_n.max(1);
-        let alpha = vm.color[anmvm::A];
+        let alpha = vm.color[spriteengine::A];
         let a0 = i32::from(alpha) * 3 / 4;
         let mut c = 0;
         while c < 2 * n && c < 32 && b.trail[c.cast_unsigned() as usize][0] != -999.0 {
             let p = b.trail[c.cast_unsigned() as usize];
-            vm.color[anmvm::A] = if c == 0 {
+            vm.color[spriteengine::A] = if c == 0 {
                 alpha
             } else {
                 lo8((a0 - (a0 / 2) * c / n).clamp(0, 255))
             };
             if youkai_max {
-                (vm.color[anmvm::R], vm.color[anmvm::G], vm.color[anmvm::B]) = (0xFF, 0x40, 0x40);
+                (vm.color[spriteengine::R], vm.color[spriteengine::G], vm.color[spriteengine::B]) = (0xFF, 0x40, 0x40);
             }
             vm.pos = [p[0] + 32.0, p[1] + 16.0, p[2]];
             // VM pos z := trail[c].z, not the 0.4 of the main draw.
@@ -1108,7 +1108,7 @@ impl Player {
             c += 2;
         }
         // Only the alpha byte is restored: the youkai-max red stays in the VM colour.
-        vm.color[anmvm::A] = alpha;
+        vm.color[spriteengine::A] = alpha;
     }
 }
 
@@ -1384,7 +1384,7 @@ mod tests {
     // 14 §3.1: the animation test runs after the attack test on the entry sub-state and overwrites sub 3.
     #[test]
     fn yukari_animation_test_overrides_attack() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let mut anm = AnmManager::default();
         let mut p = Player::default();
@@ -1406,7 +1406,7 @@ mod tests {
     // 14 §3.1: sub 3 chases whenever the pointer is set, then exits; the exit frame still moves.
     #[test]
     fn yukari_sub3_moves_on_exit_frame() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let mut anm = AnmManager::default();
         let mut p = Player::default();
@@ -1441,7 +1441,7 @@ mod tests {
     // 09 §4.4: state 2 only sets the angle; the speed-up divides by the current |v|.
     #[test]
     fn homing_speed_up_only_in_state1_by_current_v() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let mut p = Player::default();
         p.targets[0] = [-999.0; 3];
@@ -1461,7 +1461,7 @@ mod tests {
     // 14 §3 0x44EA40: Alice created during a bomb keeps the zeroed pos.
     #[test]
     fn alice_init_while_bombing_stays_at_origin() {
-        let mut rng = crate::core::rng::Rng::default();
+        let mut rng = crate::rng::Rng::default();
         let mut anm = AnmManager::default();
         let mut p = Player {
             pos: [192.0, 400.0, 0.0],
@@ -1505,7 +1505,7 @@ mod tests {
     // 14 §4: laser init refuses while GameFlags bit 13 is set.
     #[test]
     fn laser_init_refused_with_bit13() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let mut anm = AnmManager::default();
         let mut p = Player::default();
@@ -1521,7 +1521,7 @@ mod tests {
     // 14 §4: the same entry from the other sht copy (solo focus change) ends the laser; no new laser that frame.
     #[test]
     fn laser_focus_change_restarts() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let mut anm = AnmManager::default();
         let mut p = Player::default();
@@ -1544,7 +1544,7 @@ mod tests {
     // 14 §4: laser update 5 ends the laser (interrupt 1, slot cleared, update removed) on bit 13.
     #[test]
     fn laser_update_ends_on_bit13() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let mut anm = AnmManager::default();
         let mut p = Player::default();
@@ -1594,13 +1594,13 @@ mod tests {
             scripts,
             has_texture: false,
         };
-        anm.insert(ANM_SLOT, "p", vec![chunk], |_| crate::core::drawlist::TexId(0));
+        anm.insert(ANM_SLOT, "p", vec![chunk], |_| crate::out::drawlist::TexId(0));
     }
 
     // 09 §4.5: entering state 2 keeps the VM pos and rotation z, z 0.1, flag 0x2000 only from the hit script.
     #[test]
     fn hit_restart_keeps_pos_and_does_not_reset_zwrite() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         for hit_zwrite in [false, true] {
             let mut anm = AnmManager::default();
@@ -1619,7 +1619,7 @@ mod tests {
             };
             p.spawn_bullet(&mut anm, 0, &e, sys);
             let b = &mut p.bullets[0];
-            assert_ne!(b.vm.flags & anmvm::F_ZWRITE_OFF, 0);
+            assert_ne!(b.vm.flags & spriteengine::F_ZWRITE_OFF, 0);
             b.vm.pos = [11.0, 22.0, 0.0];
             b.vm.rotation[2] = 1.25;
             let (mut acc, mut by_bomb) = (0, false);
@@ -1638,7 +1638,7 @@ mod tests {
             assert_eq!(b.vm.script_index, 11);
             assert_eq!(b.vm.pos, [11.0, 22.0, 0.0]);
             assert_eq!(b.vm.rotation[2], 1.25);
-            assert_eq!(b.vm.flags & anmvm::F_ZWRITE_OFF != 0, hit_zwrite);
+            assert_eq!(b.vm.flags & spriteengine::F_ZWRITE_OFF != 0, hit_zwrite);
             assert_eq!(
                 b.vel,
                 [polar(e.angle, 8.0)[0] / 8.0, polar(e.angle, 8.0)[1] / 8.0]
@@ -1650,7 +1650,7 @@ mod tests {
     // miss by rounding although |d| ≤ sum of halves; exactly touching edges hit.
     #[test]
     fn damage_uses_f32_box_edges() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let bx = 3.688_634_f32;
         for (ex, hit) in [(23.688_635_f32, false), (bx + 20.0, true)] {
@@ -1683,7 +1683,7 @@ mod tests {
     // 09 §2.1 init 1: Yukari's aimed shot targets e+0x2D34 (`aimed_base`), not the final pos.
     #[test]
     fn yukari_aim_uses_base_pos() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let mut anm = AnmManager::default();
         let mut p = Player {
@@ -1710,7 +1710,7 @@ mod tests {
     // 14 §3 "Orbit wrap": every orbit step wraps, so the angle stays in [−π, π].
     #[test]
     fn orbit_angle_wraps() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let mut anm = AnmManager::default();
         for kind in [OptKind::Yuyuko, OptKind::RemiliaSolo, OptKind::YoumuSolo] {

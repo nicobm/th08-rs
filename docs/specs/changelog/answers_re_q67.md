@@ -66,14 +66,14 @@ identical from the first main-menu row (all runs).
 
 | recording | 144 | b0 (RE-Q66) | after (g) | groups after |
 |---|---|---|---|---|
-| gensokyou_th8_udSr22 | 4916 / 7969 (61.69 %) | 4904 / 7988 | 7955 / 7988 (99.59 %) | 4 (menu after the game + 1 star) |
+| replay_udSr22 | 4916 / 7969 (61.69 %) | 4904 / 7988 | 7955 / 7988 (99.59 %) | 4 (menu after the game + 1 star) |
 | silentselene_51890 | 43827 / 54817 (79.95 %) | 44052 / 54835 | 44055 / 54835 (80.34 %) | 11 |
 | silentselene_53406 | 33702 / 41941 (80.36 %) | 38702 / 41960 | 38702 / 41960 (92.24 %) | 9 |
 | silentselene_53020 | 43356 / 52893 (81.97 %) | 43581 / 52911 | 43584 / 52911 (82.37 %) | 11 |
-| gensokyou_th8_udFa11 | 39478 / 46680 (84.57 %) | 39879 / 46698 | 39879 / 46698 (85.40 %) | 10 |
+| replay_udFa11 | 39478 / 46680 (84.57 %) | 39879 / 46698 | 39879 / 46698 (85.40 %) | 10 |
 | silentselene_50948 | 107497 / 123713 (86.89 %) | 121284 / 123731 | 121523 / 123731 (98.22 %) | 66 |
-| dl3 gensokyou_th8_udM401 (flash) | 82842 / 87485 (IMPL144) | 86192 / 87531 (q66 f) | 86543 / 87531 (run f) | |
-| dl3 gensokyou_th8_udSs12 (flash) | 92685 / 99503 (IMPL144) | 98181 / 99532 (q66 f) | 98751 / 99532 (run f) | |
+| dl3 replay_udM401 (flash) | 82842 / 87485 (IMPL144) | 86192 / 87531 (q66 f) | 86543 / 87531 (run f) | |
+| dl3 replay_udSs12 (flash) | 92685 / 99503 (IMPL144) | 98181 / 99532 (q66 f) | 98751 / 99532 (run f) | |
 | golden | 25375 / 25633 | — | 25344 / 25646 (run f; q66 scratch base 25333) | |
 
 51890 / 53020 / udFa11 stay low because of the orbit-star precision class (etama#1 [160,224], ≈ 10k frames each), skipped

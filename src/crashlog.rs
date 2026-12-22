@@ -216,7 +216,7 @@ mod tests {
         ));
         assert!(!filtered(
             log::Level::Error,
-            "th08::audio::audio",
+            "th08::dsutil",
             "Reactor error: Client disconnected"
         ));
     }

@@ -1,10 +1,10 @@
 //! Spell manager emit: name plates, cut-ins, streak strips and the bonus line (12 §5.8).
 
-use crate::core::anmmgr::Tint;
-use crate::core::anmvm::AnmVm;
-use crate::core::drawlist::{PLAYFIELD, Recorder};
-use crate::core::game::View;
-use crate::core::gui::Gui;
+use crate::spritedraw::Tint;
+use crate::spriteengine::AnmVm;
+use crate::out::drawlist::{PLAYFIELD, Recorder};
+use crate::app::View;
+use crate::spellcard::Gui;
 
 pub fn node(ctx: &View, rec: &mut Recorder, tag: u8) {
     if let Some(g) = ctx.w.gui.as_deref() {

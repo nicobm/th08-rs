@@ -1,8 +1,8 @@
 //! Window and message loop on winit (00 §1, §2: WinMain 0x4418C0, `Frame_Run` 0x441E70 pacing); plus debug run modes.
 
 use crate::core::assets::Source;
-use crate::core::game::Ctx;
-use crate::core::task::Flow;
+use crate::app::Ctx;
+use crate::chain::task::Flow;
 use crate::pacer::{Pacer, Tick};
 use crate::render::gfx::Gfx;
 use crate::settings::Settings;
@@ -73,16 +73,16 @@ async fn load(source: Source, gfx: Gfx, s: Settings) -> anyhow::Result<Box<Runni
     let font = {
         let f = s.font.clone();
         std::thread::spawn(move || {
-            crate::render::text::system_font(f.as_deref());
+            crate::textsurface::system_font(f.as_deref());
         })
     };
     crate::core::assets::yield_now().await;
-    let renderer: Box<dyn crate::core::drawlist::Renderer> = Box::new(gfx);
+    let renderer: Box<dyn crate::out::drawlist::Renderer> = Box::new(gfx);
     crate::core::assets::yield_now().await;
-    let device = crate::audio::audio::Audio::new(source.clone(), s.audio());
-    let audio: Box<dyn crate::core::game::AudioOut> = Box::new(device);
+    let device = crate::dsutil::Audio::new(source.clone(), s.audio());
+    let audio: Box<dyn crate::app::AudioOut> = Box::new(device);
     crate::core::assets::yield_now().await;
-    let io = crate::core::game::Io {
+    let io = crate::app::Io {
         renderer,
         audio,
         host: s.app_host(),
@@ -381,7 +381,7 @@ fn in_stage(r: &Running) -> bool {
 fn key_config_open(r: &Running) -> bool {
     matches!(
         &r.ctx.w.scene,
-        crate::core::supervisor::Scene::Menu(m) if m.key_config_open()
+        crate::unsorted445453::Scene::Menu(m) if m.key_config_open()
     )
 }
 
@@ -389,7 +389,7 @@ fn key_config_open(r: &Running) -> bool {
 // last save point). Tool `replay_save`: the recording is still written.
 fn close(r: &mut Running, el: &ActiveEventLoop) {
     if r.ctx.core.replay_save.is_some() && r.ctx.w.game.scene == crate::core::types::SceneId::Game {
-        crate::core::replay::finish(&mut r.ctx);
+        crate::replay::finish(&mut r.ctx);
     }
     close_save(r);
     el.exit();
@@ -440,7 +440,7 @@ fn frame(r: &mut Running, window: &Window) -> Frame {
         if r.settings.replay_save.is_some()
             && r.ctx.w.game.scene == crate::core::types::SceneId::Game
         {
-            crate::core::replay::finish(&mut r.ctx);
+            crate::replay::finish(&mut r.ctx);
         }
         let size = r.settings.shot_size;
         let (g, rec) = gfx_rec(&mut r.ctx);
@@ -451,9 +451,9 @@ fn frame(r: &mut Running, window: &Window) -> Frame {
     }
     r.ctx.present();
     pace_log(r, now);
-    crate::core::ascii::apply_pending_captures(&mut r.ctx.w.anm, &mut r.ctx.rec);
+    crate::ascii::apply_pending_captures(&mut r.ctx.w.anm, &mut r.ctx.rec);
     // Frame_Present 0x442060: Home/P (`TH_BUTTON_HOME`) saves the last presented frame.
-    if r.ctx.w.input.pressed(crate::core::input::KEY_HOME) {
+    if r.ctx.w.input.pressed(crate::unsorted::KEY_HOME) {
         save_snapshot(&mut r.ctx);
     }
     window.request_redraw();
@@ -621,7 +621,7 @@ fn gfx(ctx: &mut Ctx) -> &mut Gfx {
     gfx_rec(ctx).0
 }
 
-fn gfx_rec(ctx: &mut Ctx) -> (&mut Gfx, &mut crate::core::drawlist::Recorder) {
+fn gfx_rec(ctx: &mut Ctx) -> (&mut Gfx, &mut crate::out::drawlist::Recorder) {
     let g = ctx
         .renderer
         .as_any_mut()
@@ -631,14 +631,14 @@ fn gfx_rec(ctx: &mut Ctx) -> (&mut Gfx, &mut crate::core::drawlist::Recorder) {
 }
 
 // `TH08_DRAWLOG` in the game: plain-text draw log.
-fn open_drawlog(v: &str) -> Option<crate::core::drawfmt::Writer> {
-    let (path, range) = crate::core::drawfmt::parse_spec(v);
+fn open_drawlog(v: &str) -> Option<crate::out::drawfmt::Writer> {
+    let (path, range) = crate::out::drawfmt::parse_spec(v);
     if path.ends_with(".xz") {
         log::error!("TH08_DRAWLOG={path}: .xz draw logs are not supported; use a plain-text path");
         return None;
     }
     match std::fs::File::create(path) {
-        Ok(f) => Some(crate::core::drawfmt::Writer::stream(
+        Ok(f) => Some(crate::out::drawfmt::Writer::stream(
             Box::new(std::io::BufWriter::new(f)),
             range,
         )),
@@ -659,7 +659,7 @@ mod tests {
         let src = crate::sources::native(dir);
         let base = crate::settings::get().clone();
         let load = |s: &Settings| {
-            let io = s.tool_io(crate::core::drawlist::NullRenderer, &src);
+            let io = s.tool_io(crate::out::drawlist::NullRenderer, &src);
             pollster::block_on(Ctx::load_with(src.clone(), io, s.core(), false)).unwrap()
         };
         let bytes = load(&base).archive.read("demorpy0.rpy").unwrap();
@@ -691,7 +691,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&saves);
         std::fs::create_dir_all(&saves).unwrap();
         s.save_dir = Some(saves.clone());
-        let mut io = s.tool_io(crate::core::drawlist::NullRenderer, &src);
+        let mut io = s.tool_io(crate::out::drawlist::NullRenderer, &src);
         io.host = s.app_host();
         let ctx = pollster::block_on(Ctx::load_with(src.clone(), io, s.core(), true)).unwrap();
         let r = Running {

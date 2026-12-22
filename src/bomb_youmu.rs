@@ -7,7 +7,7 @@
 //! Cirno-Labs/th08 `src/bomb_youmu.cpp` unit: Youmu bombs.
 
 use crate::bomb::*;
-use crate::core::player::Player;
+use crate::player::Player;
 
 impl Player {
     // 14 §2.11 / §2.12 Youmu 0x411B10 / 0x4123D0: dash down, slashes from the top, dash back.

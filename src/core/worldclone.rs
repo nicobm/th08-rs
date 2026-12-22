@@ -1,15 +1,15 @@
 //! World clone round trips: a `World` cloned mid-run (bare, menu `Ctx`, mid-stage demo) continues like the original.
-use crate::core::bullet::BulletManager;
-use crate::core::effect::ScreenEnv;
-use crate::core::enemy::EnemyManager;
-use crate::core::gamemgr::{Game, GameManager};
-use crate::core::gui::Gui;
-use crate::core::hud::Hud;
-use crate::core::input::{self, Input};
-use crate::core::msg::Dialogue;
-use crate::core::player::Player;
-use crate::core::replay::ReplayState;
-use crate::core::stage::Stage;
+use crate::bullet::BulletManager;
+use crate::screeneffect::ScreenEnv;
+use crate::enemy::EnemyManager;
+use crate::gamemanager::{Game, GameManager};
+use crate::spellcard::Gui;
+use crate::gui::Hud;
+use crate::unsorted::{self, Input};
+use crate::gui::msg::Dialogue;
+use crate::player::Player;
+use crate::replay::ReplayState;
+use crate::stage::Stage;
 use crate::core::world::World;
 use crate::stage::{Record, Std};
 
@@ -50,12 +50,12 @@ impl Run {
             deathbomb: 18,
             ..Player::default()
         };
-        p.stats.limits = crate::core::player::GaugeLimits::default();
+        p.stats.limits = crate::player::GaugeLimits::default();
         p.stats.power = 128.0;
         p.stats.bombs = 3.0;
         p.stats.lives = 2.0;
         p.state_timer.set(0);
-        let mut w = World::new(crate::core::sound::Bgm::default());
+        let mut w = World::new(crate::sound::Bgm::default());
         w.player = Some(Box::new(p));
         w.bullets = Some(Box::new(BulletManager::new(&mut w.anm, &mut w.rng)));
         w.stage = Some(Box::new(Stage::new(0, stage_std())));
@@ -68,8 +68,8 @@ impl Run {
         // As StageStart leaves the game for a recorded stage 1 (11 §3.1, 15 §3.2): flags bit 2, a new recording,
         // Replay_Register's frame hook.
         (w.game.shot, w.game.difficulty) = (2, 1);
-        w.game.flags |= crate::core::gamemgr::F_RUNNING;
-        crate::core::replay::record_stage_start(&mut w.game, &crate::pl!(w).stats);
+        w.game.flags |= crate::gamemanager::F_RUNNING;
+        crate::replay::record_stage_start(&mut w.game, &crate::pl!(w).stats);
         let mut rp = ReplayState::new(false, 0, false);
         rp.frame_hook(&mut w.rng);
         w.hud = Some(Box::new(Hud::new(true)));
@@ -91,20 +91,20 @@ impl Run {
     // screen effects (3, a type 7 + type 1 shake every 100 frames), replay hook (7), Stage (8), Player (9), EnemyMgr
     // (11, a spark burst every 40 frames), Gui (12), EffectMgr (13), BulletMgr (14), Hud (15), replay record (17).
     fn frame(&mut self, f: u32) {
-        let mut bits = input::SHOT;
+        let mut bits = unsorted::SHOT;
         bits |= if (f / 45).is_multiple_of(2) {
-            input::LEFT
+            unsorted::LEFT
         } else {
-            input::RIGHT
+            unsorted::RIGHT
         };
         if (f / 120) % 2 == 1 {
-            bits |= input::FOCUS;
+            bits |= unsorted::FOCUS;
         }
         if f % 30 < 8 {
-            bits |= input::UP;
+            bits |= unsorted::UP;
         }
         if f % 300 == 150 {
-            bits |= input::BOMB;
+            bits |= unsorted::BOMB;
         }
         let w = &mut self.w;
         w.input.raw = bits;
@@ -123,10 +123,10 @@ impl Run {
         self.screen.retain(|&slot| {
             self.screen_runs += 1;
             let r = fx.screen_calc(slot, &mut w.anm, &mut w.rng, env);
-            if r == crate::core::task::Ret::Remove {
+            if r == crate::chain::task::Ret::Remove {
                 fx.screen_fx[slot] = None;
             }
-            r != crate::core::task::Ret::Remove
+            r != crate::chain::task::Ret::Remove
         });
         let rp = w.gm.as_deref_mut().unwrap().replay.as_mut().unwrap();
         rp.frame_hook(&mut w.rng);
@@ -313,7 +313,7 @@ pub(crate) fn world_trace(w: &World) -> Vec<u64> {
         fx.screen_fx
             .iter()
             .flatten()
-            .flat_map(crate::core::effect::ScreenEffect::trace),
+            .flat_map(crate::screeneffect::ScreenEffect::trace),
     );
     if let Some(m) = w.enemies.as_deref() {
         t.extend([
@@ -338,11 +338,11 @@ pub(crate) fn world_trace(w: &World) -> Vec<u64> {
     t.extend(opt(w
         .supervisor
         .as_deref()
-        .map(crate::core::supervisor::Supervisor::trace)));
+        .map(crate::unsorted445453::Supervisor::trace)));
     t.extend(opt(w
         .ascii_mgr
         .as_deref()
-        .map(crate::core::ascii::AsciiManager::trace)));
+        .map(crate::ascii::AsciiManager::trace)));
     t.extend(w.scene.trace());
     t
 }
@@ -440,7 +440,7 @@ fn msg_ins(time: u16, op: u8, args: &[u8]) -> Vec<u8> {
 
 // A .msg file (10 §2) with entry 0: skippable on (op 13), a speaker line (op 3) and a 40-frame wait (op 4), a release
 // (op 6), a text line (op 16) and a 30-frame wait, then the end (op 0) at clock 20.
-fn msg_file() -> crate::core::msg::MsgFile {
+fn msg_file() -> crate::gui::msg::MsgFile {
     let text = |s: &[u8]| s.iter().chain(&[0]).map(|b| b ^ 0x77).collect::<Vec<u8>>();
     let mut data = 1u32.to_le_bytes().to_vec();
     data.extend(8u32.to_le_bytes());
@@ -457,7 +457,7 @@ fn msg_file() -> crate::core::msg::MsgFile {
     ] {
         data.extend(i);
     }
-    crate::core::msg::parse(data).unwrap()
+    crate::gui::msg::parse(data).unwrap()
 }
 
 // A .std script (06 §1.4, §4) without objects: fog fade (ops 2, 1), a 90-frame camera move (ops 6, 5), a halt
@@ -551,10 +551,10 @@ fn clone_continues_identically() {
     // The GM counted every frame and the replay object recorded each one after the dummy word, with fps samples.
     let rec = a.w.game.rpy.as_ref().unwrap().stages[0].clone().unwrap();
     assert_eq!((a.w.game.frame_counter, rec.inputs.len()), (900, 901));
-    assert!(rec.fps.len() == 31 && rec.inputs.iter().any(|&w| w & input::BOMB != 0));
+    assert!(rec.fps.len() == 31 && rec.inputs.iter().any(|&w| w & unsorted::BOMB != 0));
     // Playback reproduces the recorded words one frame late (the dummy first), also from a clone mid-playback.
     let mut game = a.w.game.clone();
-    game.flags |= crate::core::gamemgr::F_REPLAY;
+    game.flags |= crate::gamemanager::F_REPLAY;
     let mut pa = Playback {
         game,
         rp: ReplayState::new(true, 0, false),
@@ -581,12 +581,12 @@ mod scene {
     // device-state mirror and ANM texture cache, which shape the recorded draw commands.
     struct Snapshot {
         w: World,
-        rec_state: crate::core::drawlist::DeviceState,
-        rec_anm: crate::core::drawlist::AnmCache,
+        rec_state: crate::out::drawlist::DeviceState,
+        rec_anm: crate::out::drawlist::AnmCache,
     }
 
     impl Snapshot {
-        fn take(c: &crate::core::game::Ctx) -> Self {
+        fn take(c: &crate::app::Ctx) -> Self {
             Snapshot {
                 w: c.w.clone(),
                 rec_state: c.rec.state,
@@ -595,7 +595,7 @@ mod scene {
         }
 
         // The live World is dropped (its chain without on-remove) and the snapshot continues in its place.
-        fn put(self, c: &mut crate::core::game::Ctx) {
+        fn put(self, c: &mut crate::app::Ctx) {
             c.w = self.w;
             c.rec.state = self.rec_state;
             c.rec.anm = self.rec_anm;
@@ -607,17 +607,17 @@ mod scene {
     fn menu_keys(f: u32) -> u16 {
         let press = |at: u32| (at..at + 2).contains(&f);
         if press(120) || press(140) {
-            input::UP
+            unsorted::UP
         } else if press(160) {
-            input::SHOT
+            unsorted::SHOT
         } else if press(230) || press(250) {
-            input::DOWN
+            unsorted::DOWN
         } else if press(270) || press(290) {
-            input::RIGHT
+            unsorted::RIGHT
         } else if press(310) {
-            input::LEFT
+            unsorted::LEFT
         } else if press(340) || press(360) {
-            input::BOMB
+            unsorted::BOMB
         } else {
             0
         }
@@ -625,9 +625,9 @@ mod scene {
 
     // One Frame_Run with the scripted keys; the trace of the scene, Supervisor and ascii manager, the RNG and the
     // frame's draw commands.
-    fn ctx_frame(c: &mut crate::core::game::Ctx, f: u32) -> Vec<u64> {
+    fn ctx_frame(c: &mut crate::app::Ctx, f: u32) -> Vec<u64> {
         crate::core::testdata::mem_host(c).keys[0] = menu_keys(f);
-        assert_eq!(c.calc(), crate::core::task::Flow::Continue);
+        assert_eq!(c.calc(), crate::chain::task::Flow::Continue);
         c.draw();
         let mut t = c.w.scene.trace();
         t.extend(c.w.supervisor.as_deref().unwrap().trace());
@@ -641,7 +641,7 @@ mod scene {
             hash_dbg(&c.rec.draws),
         ]);
         c.present();
-        crate::core::ascii::apply_pending_captures(&mut c.w.anm, &mut c.rec);
+        crate::ascii::apply_pending_captures(&mut c.w.anm, &mut c.rec);
         t
     }
 
@@ -660,11 +660,11 @@ mod scene {
         for f in 0..CLONE_AT {
             ctx_frame(&mut c, f);
         }
-        assert!(matches!(c.w.scene, crate::core::supervisor::Scene::Menu(_)));
-        let nodes = |c: &crate::core::game::Ctx| {
+        assert!(matches!(c.w.scene, crate::unsorted445453::Scene::Menu(_)));
+        let nodes = |c: &crate::app::Ctx| {
             (
-                c.w.tasks.nodes(crate::core::task::Chain::Calc),
-                c.w.tasks.nodes(crate::core::task::Chain::Draw),
+                c.w.tasks.nodes(crate::chain::task::Chain::Calc),
+                c.w.tasks.nodes(crate::chain::task::Chain::Draw),
             )
         };
         let chain = nodes(&c);
@@ -678,7 +678,7 @@ mod scene {
         }
         // The chain is the same at both ends (no scene switch, no task left behind).
         assert_eq!(chain, nodes(&c));
-        assert!(chain.1.iter().any(|n| n.2 == crate::core::chain::Node::Scene));
+        assert!(chain.1.iter().any(|n| n.2 == crate::chain::Node::Scene));
         // The run did something worth cloning: the option screen was entered and left, the cursor moved.
         let screens: Vec<u64> = a.iter().map(|t| t[1]).collect();
         assert!(
@@ -700,7 +700,7 @@ mod scene {
 #[cfg(test)]
 mod stage {
     use super::*;
-    use crate::core::game::Ctx;
+    use crate::app::Ctx;
 
     const DEMO: u8 = 0;
     // Demo frame of the clone / save and the frames run on after it, all inside the demo's stage.
@@ -713,9 +713,9 @@ mod stage {
     fn demo_at() -> Option<Ctx> {
         let mut c = crate::core::testdata::ctx(crate::core::coreconfig::CoreConfig::default())?;
         let rpy = c.archive.read(&format!("demorpy{DEMO}.rpy")).unwrap();
-        let r = crate::core::replay::parse(&rpy, c.w.game.ver_list.get()).unwrap();
+        let r = crate::replay::parse(&rpy, c.w.game.ver_list.get()).unwrap();
         c.w.game.replay_ff = false;
-        assert!(crate::core::replay::start_playback(
+        assert!(crate::replay::start_playback(
             &mut c.w.game,
             r,
             None,
@@ -733,7 +733,7 @@ mod stage {
 
     // One Frame_Run; the World's trace, the session trace row, and the frame's draw and resource commands.
     fn step(c: &mut Ctx) -> Vec<u64> {
-        assert_eq!(c.calc(), crate::core::task::Flow::Continue);
+        assert_eq!(c.calc(), crate::chain::task::Flow::Continue);
         c.draw();
         let mut t = world_trace(&c.w);
         t.extend(crate::core::trace::sample(c, 0, 0, 0).map(i64::cast_unsigned));
@@ -744,7 +744,7 @@ mod stage {
             hash_dbg(&c.rec.res),
         ]);
         c.present();
-        crate::core::ascii::apply_pending_captures(&mut c.w.anm, &mut c.rec);
+        crate::ascii::apply_pending_captures(&mut c.w.anm, &mut c.rec);
         t
     }
 

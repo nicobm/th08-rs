@@ -1,9 +1,9 @@
 //! ANM emit half: DrawByMode, EmitQuad, Draw3DWorld and ring-strip / billboard draws over `&AnmManager` (05 §9).
 
-use crate::core::anmmgr::{AnmManager, Fog, SlotSprite, Tint, length3};
-use crate::core::anmvm::{self, AnmVm};
+use crate::spritedraw::{AnmManager, Fog, SlotSprite, Tint, length3};
+use crate::spriteengine::{self, AnmVm};
 use crate::stage::Camera;
-use crate::core::drawlist::{self, Blend, Recorder, Vertex};
+use crate::out::drawlist::{self, Blend, Recorder, Vertex};
 
 pub fn emit(anm: &AnmManager, rec: &mut Recorder, vm: &AnmVm) {
     emit_mode_z(anm, rec, vm, vm.draw_mode, vm.pos[2]);
@@ -15,7 +15,7 @@ pub fn emit_mode(anm: &AnmManager, rec: &mut Recorder, vm: &AnmVm, mode: i32) {
 
 // Colour or colour2 (bit 17), then the global tint; returns RGBA.
 fn vm_color(anm: &AnmManager, vm: &AnmVm) -> [u8; 4] {
-    use anmvm::*;
+    use spriteengine::*;
     let c = if vm.has(VmFlags::COLOR2) {
         vm.color2
     } else {
@@ -63,7 +63,7 @@ pub fn emit_3d_world(
     cam: &Camera,
     fog: Option<Fog>,
 ) {
-    use anmvm::*;
+    use spriteengine::*;
     let Some(spr) = anm.drawable(vm) else {
         return;
     };
@@ -142,7 +142,7 @@ pub fn draw_ring_strip(
     vm: &AnmVm,
     v: &[([f32; 2], [f32; 2], u8)],
 ) {
-    use anmvm::*;
+    use spriteengine::*;
     let Some(&spr) = anm.sprite(
         table_index(i32::from(vm.anm_slot)),
         table_index(i32::from(vm.sprite_index)),
@@ -189,7 +189,7 @@ pub fn emit_mode_z_at(
     z: f32,
     off: [f32; 2],
 ) {
-    use anmvm::*;
+    use spriteengine::*;
     let Some(spr) = anm.drawable(vm) else {
         return;
     };
@@ -304,7 +304,7 @@ fn emit_quad_at(
     snap: bool,
     off: [f32; 2],
 ) {
-    use anmvm::*;
+    use spriteengine::*;
     // AnmManager_EmitQuad 0x4628B0: global offset, optional snapping, then the D3D pixel centre (+0.5) for wgpu.
     let corners = corners.map(|[x, y]| {
         let (mut x, mut y) = (x + off[0], y + off[1]);
@@ -376,7 +376,7 @@ mod tests {
             scripts: Vec::new(),
             has_texture: false,
         };
-        anm.insert(0, "t", vec![chunk], |_| crate::core::drawlist::TexId(0));
+        anm.insert(0, "t", vec![chunk], |_| crate::out::drawlist::TexId(0));
         let mut vm = AnmVm::default();
         vm.init();
         vm.set_sprite(&anm, 0);
@@ -387,9 +387,9 @@ mod tests {
             (0x8060_6060, [1, 2, 3, 4], Some([200, 100, 50, 255])),
         ] {
             vm.color = color;
-            vm.flags &= !anmvm::F_COLOR2;
+            vm.flags &= !spriteengine::F_COLOR2;
             if let Some(c) = color2 {
-                (vm.color2, vm.flags) = (c, vm.flags | anmvm::F_COLOR2);
+                (vm.color2, vm.flags) = (c, vm.flags | spriteengine::F_COLOR2);
             }
             let mut global = Recorder::new();
             (anm.tint, anm.tint_on) = (tint, true);

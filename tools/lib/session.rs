@@ -186,7 +186,7 @@ mod native {
         }
 
         // Start state: private save dir with start/score.dat, th08.cfg, replays; boot seed; loader schedule.
-        pub fn start(&self, ctx: &mut crate::core::game::Ctx) -> anyhow::Result<()> {
+        pub fn start(&self, ctx: &mut crate::app::Ctx) -> anyhow::Result<()> {
             let files = self.rec.start(ctx)?;
             let save = crate::settings::temp_dir().join(format!(
                 "th08_session_{}_{:?}",
@@ -210,9 +210,9 @@ mod native {
         // pass) and returns false to stop; `draw` gets the draw-log text of every present.
         pub fn run(
             &self,
-            ctx: &mut crate::core::game::Ctx,
+            ctx: &mut crate::app::Ctx,
             to: usize,
-            row: impl FnMut(&Row, &crate::core::game::Ctx) -> bool,
+            row: impl FnMut(&Row, &crate::app::Ctx) -> bool,
             mut draw: Option<&mut dyn FnMut(String)>,
         ) {
             if draw.is_some() {
@@ -220,7 +220,7 @@ mod native {
             }
             // Debug `TH08_SESSION_RNG=<row>`: RNG call sites of that menu frame.
             let rng_row = crate::settings::get().session_rng;
-            let frame = |ctx: &mut crate::core::game::Ctx, poll: i64| {
+            let frame = |ctx: &mut crate::app::Ctx, poll: i64| {
                 // This frame's first poll (Supervisor_Calc or Info_Show) reads recorded poll `poll`; each restarted
                 // pass polls the next one.
                 crate::platform::tool_host(ctx).cursor = poll;
@@ -250,15 +250,15 @@ mod native {
             let k = c
                 .lines()
                 .filter(|l| {
-                    l.contains("th08::core::")
-                        && !l.contains("th08::core::rng::")
+                    l.contains("th08::")
+                        && !l.contains("th08::rng::")
                         && !l.contains("closure")
                 })
                 .map(|l| {
                     let l = l.trim();
                     l.split_once(": ")
                         .map_or(l, |x| x.1)
-                        .replace("th08::core::", "")
+                        .replace("th08::", "")
                 })
                 .take(5)
                 .collect::<Vec<_>>()

@@ -1,11 +1,11 @@
 //! Bullet manager emit: items, lasers, bullets by size class and effect list D (08 §1, §6.3, §8.6).
 
-use crate::core::anmmgr::{AnmManager, Tint};
-use crate::core::bullet::{BulletManager, FROZEN_TINT};
-use crate::core::drawlist::{PLAYFIELD, Recorder};
-use crate::core::game::View;
-use crate::core::item::ItemManager;
-use crate::core::player::Player;
+use crate::spritedraw::{AnmManager, Tint};
+use crate::bullet::{BulletManager, FROZEN_TINT};
+use crate::out::drawlist::{PLAYFIELD, Recorder};
+use crate::app::View;
+use crate::item::ItemManager;
+use crate::player::Player;
 
 pub fn node(ctx: &View, rec: &mut Recorder, _: u8) {
     let p = ctx.w.player.as_deref().expect("player");
@@ -17,7 +17,7 @@ fn manager(
     m: &BulletManager,
     anm: &AnmManager,
     rec: &mut Recorder,
-    fx: &crate::core::effect::Effects,
+    fx: &crate::effect::Effects,
     p: &Player,
     flags: u32,
 ) {

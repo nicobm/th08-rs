@@ -1,9 +1,9 @@
 //! Dialogue interpreter of the HUD (Msg_Load / Msg_Start / Msg_Run, msg*.dat) (10 §1–§5, §8).
 
-use crate::core::anmmgr::AnmManager;
-use crate::core::anmvm::{AnmVm, Timer};
-use crate::core::input::{self, Input};
-use crate::core::text::Text;
+use crate::spritedraw::AnmManager;
+use crate::spriteengine::{AnmVm, Timer};
+use crate::unsorted::{self, Input};
+use crate::textsurface::Text;
 use crate::core::types::{D3dColor, lo8};
 
 use crate::textsurface::SjisString;
@@ -352,7 +352,7 @@ impl Dialogue {
     fn render(
         &mut self,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         line: usize,
         s: Text,
         colour: [u8; 3],
@@ -402,7 +402,7 @@ impl Dialogue {
         &mut self,
         f: &MsgFile,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         inp: &Input,
         ins: Ins,
     ) -> Exec {
@@ -430,7 +430,7 @@ impl Dialogue {
     }
 
     // Portrait ops 1, 2, 5, 8, 15, 17.
-    fn exec_portrait(&mut self, anm: &mut AnmManager, rng: &mut crate::core::rng::Rng, op: &Op) {
+    fn exec_portrait(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng, op: &Op) {
         match *op {
             // Op 1. The pos_offset writes of ops 1/2 are omitted: they have no visible effect.
             Op::FaceScript { face, script } => {
@@ -484,7 +484,7 @@ impl Dialogue {
     }
 
     // Text ops 3, 13, 16, 18, 19, 20.
-    fn exec_text(&mut self, anm: &mut AnmManager, rng: &mut crate::core::rng::Rng, op: Op) {
+    fn exec_text(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng, op: Op) {
         match op {
             // Op 3.
             Op::TextLine {
@@ -530,7 +530,7 @@ impl Dialogue {
     fn text_on_line(
         &mut self,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         line: usize,
         s: Text,
     ) {
@@ -549,9 +549,9 @@ impl Dialogue {
             }
             // Op 4 wait: Skip advances at once; Shot after min_wait; else stall up to n frames, then time out.
             Op::Wait(n) => {
-                let skip = self.skippable && inp.down(input::SKIP);
+                let skip = self.skippable && inp.down(unsorted::SKIP);
                 if skip {
-                } else if inp.pressed(input::SHOT) && self.wait_count >= self.min_wait {
+                } else if inp.pressed(unsorted::SHOT) && self.wait_count >= self.min_wait {
                     self.new_box = true;
                     self.min_wait = 8;
                 } else if self.wait_count < n {
@@ -588,9 +588,9 @@ impl Dialogue {
             Op::Choice(n) => {
                 // Op 21 choice: ignores Skip; Shot needs wait_count ≥ 60; timeout keeps the current choice.
                 let old = self.choice;
-                if inp.pressed(input::UP) {
+                if inp.pressed(unsorted::UP) {
                     self.choice = 0;
-                } else if inp.pressed(input::DOWN) {
+                } else if inp.pressed(unsorted::DOWN) {
                     self.choice = 1;
                 }
                 if self.choice != old {
@@ -599,7 +599,7 @@ impl Dialogue {
                 let (on, off) = (usize::from(self.choice), 1 - usize::from(self.choice));
                 self.lines[on].color = [255; 4];
                 self.lines[off].color = argb(0xE060_6060);
-                if inp.pressed(input::SHOT) && self.wait_count >= 60 {
+                if inp.pressed(unsorted::SHOT) && self.wait_count >= 60 {
                     self.events.push(Event::Sfx(10));
                 } else if self.wait_count < n {
                     self.wait_count += 1;
@@ -624,7 +624,7 @@ impl Dialogue {
     pub fn run(
         &mut self,
         anm: &mut AnmManager,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         inp: &Input,
         dying: bool,
     ) -> bool {
@@ -634,7 +634,7 @@ impl Dialogue {
         if self.release_counter > 0 {
             self.release_counter -= 1;
         }
-        let skip = self.skippable && inp.down(input::SKIP);
+        let skip = self.skippable && inp.down(unsorted::SKIP);
         // Ctrl fast-forward: clock = time of the current instruction.
         if skip
             && let Some(i) = self
@@ -689,7 +689,7 @@ impl Dialogue {
                 vm.run(anm, rng);
             }
         }
-        if self.clock.cur < 60 && self.skippable && inp.down(input::SKIP) {
+        if self.clock.cur < 60 && self.skippable && inp.down(unsorted::SKIP) {
             self.clock.set(60);
         }
         !dying
@@ -1130,7 +1130,7 @@ mod tests {
     // Op 11: the game-clear trigger only in stage idx 6–8; elsewhere it only stalls like op 10.
     #[test]
     fn halt_final_trigger_by_stage() {
-        let mut rng = crate::core::rng::Rng::default();
+        let mut rng = crate::rng::Rng::default();
         let f = parse(vec![1, 0, 0, 0, 8, 0, 0, 0, 0, 0, 11, 0]).unwrap();
         let mut anm = AnmManager::default();
         for stage in 0..9 {
@@ -1151,7 +1151,7 @@ mod tests {
     // Op 16: no clamp, so the third line of a box goes to boss_card (line index 2).
     #[test]
     fn op16_third_line_on_boss_card() {
-        let mut rng = crate::core::rng::Rng::default();
+        let mut rng = crate::rng::Rng::default();
         let text = |c: u8| [0, 0, 16, 2, c ^ 0x77, 0x77];
         let mut data = vec![1, 0, 0, 0, 8, 0, 0, 0];
         for c in *b"abc" {
@@ -1176,7 +1176,7 @@ mod tests {
     // Wait: Shot advances only after min_wait frames; timeout after n; skip is instant.
     #[test]
     fn wait_and_release() {
-        let mut rng = crate::core::rng::Rng::default();
+        let mut rng = crate::rng::Rng::default();
         let Some(ar) = crate::core::testdata::archive() else {
             return;
         };
@@ -1202,7 +1202,7 @@ mod tests {
         assert!(frames > 1000);
         d.start(0);
         let skip = Input {
-            held: input::SKIP,
+            held: unsorted::SKIP,
             ..Input::default()
         };
         let mut n = 0;
@@ -1247,7 +1247,7 @@ mod tests {
     // the §5 skip rules), the entry stays running and, unlike op 11, no game-clear trigger in any stage.
     #[test]
     fn op10_halt_stalls_forever() {
-        let mut rng = crate::core::rng::Rng::default();
+        let mut rng = crate::rng::Rng::default();
         let mut anm = AnmManager::default();
         let data = vec![
             1, 0, 0, 0, 8, 0, 0, 0, 0, 0, 13, 4, 1, 0, 0, 0, 2, 0, 10, 0, 0, 0, 0, 0,
@@ -1265,7 +1265,7 @@ mod tests {
             }
             assert_eq!((d.clock.cur, d.ip), (2, MsgOff(16)));
             let skip = Input {
-                held: input::SKIP,
+                held: unsorted::SKIP,
                 ..Input::default()
             };
             for (inp, clock) in [

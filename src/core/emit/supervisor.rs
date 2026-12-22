@@ -1,8 +1,8 @@
 //! Supervisor and scene emits: loading screen and loading VMs; scene draw nodes forwarded per scene.
 
-use crate::core::drawlist::Recorder;
-use crate::core::game::View;
-use crate::core::supervisor::{Scene, Supervisor};
+use crate::out::drawlist::Recorder;
+use crate::app::View;
+use crate::unsorted445453::{Scene, Supervisor};
 
 pub fn node(ctx: &View, rec: &mut Recorder, tag: u8) {
     if let Some(s) = ctx.w.supervisor.as_deref() {
@@ -25,7 +25,7 @@ fn supervisor(s: &Supervisor, ctx: &View, rec: &mut Recorder, tag: u8) {
     match tag {
         0 => {
             if let Some(t) = s.logo {
-                rec.set_viewport(crate::core::drawlist::FULLSCREEN);
+                rec.set_viewport(crate::out::drawlist::FULLSCREEN);
                 rec.image(t, 0.0, 0.0);
             }
             // Then the "Press Shot Button" prompt with the whole queue (12 §1).

@@ -56,7 +56,6 @@ pub mod unsorted445453;
 pub mod utils;
 
 // Port layers and support modules.
-pub mod audio;
 pub mod core;
 pub mod crashlog;
 pub mod icon;

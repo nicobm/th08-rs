@@ -1,16 +1,16 @@
 //! Main-menu list screens (calc, draw step): practice stage (12 §2.5), spell practice (16 §6), replay (12 §2.8, 15 §3.8).
 
-use crate::core::anmvm::{self, AnmVm};
-use crate::core::ascii::{Text, int, percent_glyphs, short, uidx};
-use crate::core::builtin::Builtin;
-use crate::core::drawlist::TextCmd;
-use crate::core::game::Ctx;
-use crate::core::gamemgr::{F_PRACTICE, F_REPLAY, F_SPELL_PRACTICE};
-use crate::core::input::{DOWN, LEFT, RIGHT, UP};
-use crate::core::menu::{CANCEL, CONFIRM, MainMenu, Pending};
-use crate::core::scoredat::Catk;
-use crate::core::sound;
-use crate::core::text::{FmtArg, Text as Txt};
+use crate::spriteengine::{self, AnmVm};
+use crate::ascii::{Text, int, percent_glyphs, short, uidx};
+use crate::out::builtin::Builtin;
+use crate::out::drawlist::TextCmd;
+use crate::app::Ctx;
+use crate::gamemanager::{F_PRACTICE, F_REPLAY, F_SPELL_PRACTICE};
+use crate::unsorted::{DOWN, LEFT, RIGHT, UP};
+use crate::mainmenu::{CANCEL, CONFIRM, MainMenu, Pending};
+use crate::scoredat::Catk;
+use crate::sound;
+use crate::textsurface::{FmtArg, Text as Txt};
 use crate::core::types::{D3dColor, lo8};
 use crate::core::world::World;
 use crate::textsurface::SjisString;
@@ -164,7 +164,7 @@ fn is_last(id: usize) -> bool {
 
 // LastWord_ComputeUnlocks 0x46CBBB (15 §2.8 table, slot k = card 205 + k): sets FLSP slots to 0xCD + k, never clears them.
 // "Shots" count all 12 CLRD entries; captures/attempts use the all-shots index 12.
-pub fn compute_last_word_unlocks(g: &mut crate::core::gamemgr::Game) {
+pub fn compute_last_word_unlocks(g: &mut crate::gamemanager::Game) {
     let c = |id: usize| g.score.catk.get(id).cloned().unwrap_or_default();
     let prac = |id: usize| c(id).counters[PC][12] != 0;
     let captured = |id: usize| c(id).counters[SC][12] != 0 || prac(id);
@@ -287,7 +287,7 @@ fn scratch(w: &World, slot: usize, sprite: i32, centred: bool) -> AnmVm {
     vm.anm_slot = short(slot);
     vm.set_sprite(&w.anm, sprite);
     if !centred {
-        vm.flags |= anmvm::F_ANCHOR_X | anmvm::F_ANCHOR_Y;
+        vm.flags |= spriteengine::F_ANCHOR_X | spriteengine::F_ANCHOR_Y;
     }
     vm.color = [255; 4];
     vm
@@ -312,13 +312,13 @@ fn place(vm: &mut AnmVm, x: f32, y: f32) {
 }
 
 fn set_alpha(vm: &mut AnmVm, a: u8) {
-    vm.color[anmvm::A] = a;
+    vm.color[spriteengine::A] = a;
 }
 
 fn set_rgb(vm: &mut AnmVm, argb: u32) {
-    vm.color[anmvm::R] = (argb >> 16) as u8;
-    vm.color[anmvm::G] = (argb >> 8) as u8;
-    vm.color[anmvm::B] = argb as u8;
+    vm.color[spriteengine::R] = (argb >> 16) as u8;
+    vm.color[spriteengine::G] = (argb >> 8) as u8;
+    vm.color[spriteengine::B] = argb as u8;
 }
 
 // VM colour as D3DCOLOR 0xAARRGGBB (05 §2 byte order B, G, R, A).
@@ -359,7 +359,7 @@ pub(crate) fn render_strip(ctx: &mut Ctx, vm: &mut AnmVm, s: Txt) {
         edge: sp.uv[0] * t.width as f32 + sp.w,
         outline: 0,
     });
-    vm.flags |= anmvm::F_VISIBLE;
+    vm.flags |= spriteengine::F_VISIBLE;
 }
 
 impl MainMenu {
@@ -373,7 +373,7 @@ impl MainMenu {
             ctx.w.anm.set_script(
                 &mut ctx.w.rng,
                 &mut self.lists.glyph,
-                crate::core::ascii::ANM_SLOT,
+                crate::ascii::ANM_SLOT,
                 4,
             );
         }
@@ -438,7 +438,7 @@ impl MainMenu {
         } else if ctx.w.input.pressed(CANCEL) {
             ctx.w.sound.play(sound::CANCEL);
             // 11 → 9 returns 2: screen 9 runs in this frame (12 §2).
-            self.set_screen(crate::core::menu::CHAR_PRACTICE);
+            self.set_screen(crate::mainmenu::CHAR_PRACTICE);
             self.again = true;
         }
     }
@@ -475,11 +475,11 @@ impl MainMenu {
 
     // Screen 16 offers shots whose team has a Final A clear (Clear_TeamFinalA); solo shots always pass (16 §6.1).
     pub(crate) fn sp_shot_ok(w: &World, unlock: bool, s: i32) -> bool {
-        s >= 4 || crate::core::menu::team_final_a(&w.game, unlock, uidx(s))
+        s >= 4 || crate::mainmenu::team_final_a(&w.game, unlock, uidx(s))
     }
 
     pub(crate) fn spell_char(&mut self, ctx: &mut Ctx) {
-        let n = if crate::core::menu::extra_all(&ctx.w.game, ctx.core.unlock) {
+        let n = if crate::mainmenu::extra_all(&ctx.w.game, ctx.core.unlock) {
             12
         } else {
             4
@@ -496,7 +496,7 @@ impl MainMenu {
             self.lists.sp_row = int(ctx.w.game.stage.min(9));
             // +0x00 := 0 before Menu_SetScreen(17) (16 §6.1).
             self.lists.card = 0;
-            self.set_screen(crate::core::menu::SPELL_CARD);
+            self.set_screen(crate::mainmenu::SPELL_CARD);
             self.again = true;
             return;
         }
@@ -521,14 +521,14 @@ impl MainMenu {
             }
             self.cursor = c;
             self.prev_cursor = -1;
-            self.lists.scratch_for = crate::core::menu::SPELL_PRACTICE;
+            self.lists.scratch_for = crate::mainmenu::SPELL_PRACTICE;
             self.lists.scratch = vec![
                 scratch(&ctx.w, RT_SLOT, 2, false),
                 scratch(&ctx.w, RT_SLOT, 3, false),
-                scratch(&ctx.w, crate::core::menu::ANM_SLOT, 144, false),
+                scratch(&ctx.w, crate::mainmenu::ANM_SLOT, 144, false),
             ];
             // QUIRK (16 §6.4): the anchor bits go to the EA5C VM twice, so the pie frame stays centred.
-            self.lists.scratch[2].flags &= !(anmvm::F_ANCHOR_X | anmvm::F_ANCHOR_Y);
+            self.lists.scratch[2].flags &= !(spriteengine::F_ANCHOR_X | spriteengine::F_ANCHOR_Y);
             render_strip(ctx, &mut self.lists.scratch[0], Builtin::SpHeader.txt());
             render_strip(ctx, &mut self.lists.scratch[1], Builtin::SpPercent.txt());
             self.lists.pies = [0.0; 4];
@@ -582,7 +582,7 @@ impl MainMenu {
             ctx.w.game.stage = uidx(self.lists.sp_row);
             // +0x00 := 0 before Menu_SetScreen(17); 16 → 17 returns 2: screen 17 runs in this frame (16 §6.1).
             self.lists.card = 0;
-            self.set_screen(crate::core::menu::SPELL_CARD);
+            self.set_screen(crate::mainmenu::SPELL_CARD);
             self.again = true;
         } else if inp.pressed(CANCEL) {
             ctx.w.sound.play(sound::CANCEL);
@@ -592,7 +592,7 @@ impl MainMenu {
             // flags &= ~1 only with the switch to the top menu at P+20, after cursor := 2 (16 §6.1).
             self.pending = Some(Pending {
                 frames: 20,
-                screen: crate::core::menu::TOP,
+                screen: crate::mainmenu::TOP,
                 cursor: 2,
                 clear_flags: F_PRACTICE,
             });
@@ -733,7 +733,7 @@ impl MainMenu {
 
     // The draw follows the screen variable, so the press frame already draws this screen (VMs not created yet).
     pub(crate) fn spell_char_own(&self) -> bool {
-        self.lists.scratch_for == crate::core::menu::SPELL_PRACTICE && self.lists.scratch.len() >= 3
+        self.lists.scratch_for == crate::mainmenu::SPELL_PRACTICE && self.lists.scratch.len() >= 3
     }
 
     // ---- screen 17 (16 §6.2, §6.3, §6.5) ----
@@ -757,7 +757,7 @@ impl MainMenu {
     // The 15 row VMs (resulttext sprites 2..16) of the current page with their names (16 §6.5).
     fn card_rows(&mut self, ctx: &mut Ctx) {
         let (a, b) = self.card_ids();
-        self.lists.scratch_for = crate::core::menu::SPELL_CARD;
+        self.lists.scratch_for = crate::mainmenu::SPELL_CARD;
         self.lists.scratch = (0..15)
             .map(|j| scratch(&ctx.w, RT_SLOT, j + 2, false))
             .collect();
@@ -986,7 +986,7 @@ impl MainMenu {
             ctx.w.game.card = short(id);
             // +0x00 := g_StageIdx before Menu_SetScreen(16) (16 §6.2); 17 → 16 returns 2: screen 16 runs in this frame.
             self.lists.sp_row = int(ctx.w.game.stage.min(9));
-            self.set_screen(crate::core::menu::SPELL_PRACTICE);
+            self.set_screen(crate::mainmenu::SPELL_PRACTICE);
             self.again = true;
         }
     }
@@ -1047,13 +1047,13 @@ impl MainMenu {
     }
 
     pub(crate) fn spell_card_own(&self) -> bool {
-        self.lists.scratch_for == crate::core::menu::SPELL_CARD && self.lists.scratch.len() >= 15
+        self.lists.scratch_for == crate::mainmenu::SPELL_CARD && self.lists.scratch.len() >= 15
     }
 
     // ---- screen 7 (12 §2.8, 15 §3.8) ----
 
     // Listing (15 §3.8): slots th8_01..15, then up to 45 th8_ud????.rpy files; unreadable files are skipped.
-    fn load_replays(&mut self, ver: &crate::core::scoredat::VerList, host: &mut dyn crate::core::host::Host) {
+    fn load_replays(&mut self, ver: &crate::scoredat::VerList, host: &mut dyn crate::core::host::Host) {
         let mut names: Vec<String> = (1..=15).map(|i| format!("replay/th8_{i:02}.rpy")).collect();
         let mut ud: Vec<String> = host
             .list("replay/th8_ud")
@@ -1065,7 +1065,7 @@ impl MainMenu {
         self.replays = names
             .into_iter()
             .filter_map(|n| {
-                let r = crate::core::replay::parse(&host.read(&n)?, ver.get()).ok()?;
+                let r = crate::replay::parse(&host.read(&n)?, ver.get()).ok()?;
                 Some((n, r))
             })
             .collect();
@@ -1111,7 +1111,7 @@ impl MainMenu {
             self.load_replays(&ctx.w.game.ver_list, &mut *ctx.host);
             self.lists.rpy_sub = 1;
             self.lists.rpy_loaded = None;
-            if self.prev_screen == crate::core::menu::TOP {
+            if self.prev_screen == crate::mainmenu::TOP {
                 self.cursor = 0;
             }
             self.cursor = self.cursor.clamp(0, (int(self.replays.len()) - 1).max(0));
@@ -1134,7 +1134,7 @@ impl MainMenu {
     }
 
     // Sub-state 1, file list (15 §3.8); false = scene −1 (broken file).
-    fn replay_files(&mut self, ctx: &mut Ctx, n: i32, inp: &crate::core::input::Input) -> bool {
+    fn replay_files(&mut self, ctx: &mut Ctx, n: i32, inp: &crate::unsorted::Input) -> bool {
         if n > 0 {
             self.move_cursor(ctx, n, UP, DOWN, |_, _| true);
         }
@@ -1179,7 +1179,7 @@ impl MainMenu {
             // Replay leave: top menu (cursor 4) after 30 frames (12 §2).
             self.pending = Some(Pending {
                 frames: 30,
-                screen: crate::core::menu::TOP,
+                screen: crate::mainmenu::TOP,
                 cursor: 4,
                 clear_flags: 0,
             });
@@ -1188,7 +1188,7 @@ impl MainMenu {
     }
 
     // Sub-state 2, stage choice of the loaded file (15 §3.8).
-    fn replay_stages(&mut self, ctx: &mut Ctx, inp: &crate::core::input::Input) -> bool {
+    fn replay_stages(&mut self, ctx: &mut Ctx, inp: &crate::unsorted::Input) -> bool {
         let Some(i) = self.lists.rpy_loaded else {
             return true;
         };
@@ -1228,7 +1228,7 @@ impl MainMenu {
     }
 
     // Sub-state 3, playback speed (15 §3.8 Start).
-    fn replay_speed(&mut self, ctx: &mut Ctx, inp: &crate::core::input::Input) -> bool {
+    fn replay_speed(&mut self, ctx: &mut Ctx, inp: &crate::unsorted::Input) -> bool {
         let Some(i) = self.lists.rpy_loaded else {
             return true;
         };
@@ -1250,7 +1250,7 @@ impl MainMenu {
             // The loaded replay stays listed: this frame's draw still shows its detail rows.
             let r = self.replays[i].1.clone();
             let st = Some(self.lists.rpy_stage);
-            if crate::core::replay::start_playback(&mut ctx.w.game, r, st, None) {
+            if crate::replay::start_playback(&mut ctx.w.game, r, st, None) {
                 ctx.w.bgm.stop_bgm();
             }
             // Return 0: nothing of the menu is drawn in the confirm frame (15 §3.8 Start).
@@ -1410,7 +1410,7 @@ mod tests {
     // 15 §2.8 headless: Last Word FLSP unlock conditions and selectability; once set unlocks never clear.
     #[test]
     fn last_word_unlock_conditions() {
-        let mut w = crate::core::world::World::new(crate::core::sound::Bgm::default());
+        let mut w = crate::core::world::World::new(crate::sound::Bgm::default());
         assert!(!selectable(&w, 205));
         compute_last_word_unlocks(&mut w.game);
         assert_eq!(w.game.score.flsp[0], 0);
@@ -1438,14 +1438,14 @@ mod tests {
     // 12 §2.8: spell replays send VM 110 no interrupt, only alpha 0; normal replays send it 21.
     #[test]
     fn speed_plates_spell_replay() {
-        let mut m = crate::core::menu::MainMenu::new();
+        let mut m = crate::mainmenu::MainMenu::new();
         m.vms = (0..142).map(|_| AnmVm::default()).collect();
-        m.vms[110].color[anmvm::A] = 96;
+        m.vms[110].color[spriteengine::A] = 96;
         m.cursor = 1;
         m.rpy_speed_vms(true);
         let ints: Vec<_> = (108..111).map(|k| m.vms[k].pending_interrupt).collect();
         assert_eq!(ints, [21, 20, 0]);
-        assert_eq!(m.vms[110].color[anmvm::A], 0);
+        assert_eq!(m.vms[110].color[spriteengine::A], 0);
         m.rpy_speed_vms(false);
         assert_eq!(m.vms[110].pending_interrupt, 21);
     }

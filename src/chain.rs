@@ -6,7 +6,7 @@
 
 //! funcChain payload of the game (00 §3): one `Node` value per task object, dispatched to its stateless forwarder.
 
-use crate::core::game::Ctx;
+use crate::app::Ctx;
 pub mod task;
 
 use self::task::{Chain, Ret, Task};
@@ -36,19 +36,19 @@ impl Node {
     // The single dispatch: the forwarder of this node.
     fn with<R>(self, f: impl FnOnce(&mut dyn Task<Ctx>) -> R) -> R {
         match self {
-            Node::Supervisor => f(&mut crate::core::supervisor::SupervisorTask),
-            Node::Scene => f(&mut crate::core::supervisor::SceneTask),
-            Node::Ascii => f(&mut crate::core::ascii::AsciiTask),
-            Node::GameManager => f(&mut crate::core::gamemgr::GameManagerTask),
-            Node::Replay => f(&mut crate::core::replay::ReplayTask),
-            Node::Player => f(&mut crate::core::player::PlayerTask),
-            Node::Bullets => f(&mut crate::core::bullet::BulletTask),
-            Node::Enemies => f(&mut crate::core::enemy::EnemyTask),
-            Node::Stage => f(&mut crate::core::stage::StageTask),
-            Node::Hud => f(&mut crate::core::hud::HudTask),
-            Node::Gui => f(&mut crate::core::gui::GuiTask),
-            Node::Effects => f(&mut crate::core::effect::EffectTask),
-            Node::Screen { slot } => f(&mut crate::core::effect::ScreenTask { slot }),
+            Node::Supervisor => f(&mut crate::unsorted445453::SupervisorTask),
+            Node::Scene => f(&mut crate::unsorted445453::SceneTask),
+            Node::Ascii => f(&mut crate::ascii::AsciiTask),
+            Node::GameManager => f(&mut crate::gamemanager::GameManagerTask),
+            Node::Replay => f(&mut crate::replay::ReplayTask),
+            Node::Player => f(&mut crate::player::PlayerTask),
+            Node::Bullets => f(&mut crate::bullet::BulletTask),
+            Node::Enemies => f(&mut crate::enemy::EnemyTask),
+            Node::Stage => f(&mut crate::stage::StageTask),
+            Node::Hud => f(&mut crate::gui::HudTask),
+            Node::Gui => f(&mut crate::spellcard::GuiTask),
+            Node::Effects => f(&mut crate::effect::EffectTask),
+            Node::Screen { slot } => f(&mut crate::screeneffect::ScreenTask { slot }),
         }
     }
 }

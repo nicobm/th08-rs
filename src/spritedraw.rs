@@ -6,13 +6,13 @@
 
 //! ANM manager: file slots, script start, tint, DrawByMode / Draw3DWorld world-matrix prepare (03 §2.4; 05 §8–§9, §12; 06 §11.2).
 
-use crate::core::anmvm::{self, AnmVm, VmFlags};
+use crate::spriteengine::{self, AnmVm, VmFlags};
 use crate::core::content::LogicView;
 use crate::core::types::D3dColor;
 
 // Draws and texture uploads go to the core `Recorder`.
 use crate::stage::{Camera, Mat4};
-use crate::core::drawlist::{Recorder, TexId};
+use crate::out::drawlist::{Recorder, TexId};
 use anyhow::{Result, ensure};
 use std::sync::Arc;
 
@@ -105,7 +105,7 @@ impl Tint {
     // A copy that draws under this tint while the global tint is off: EmitQuad's colour (colour2 with bit 17, else
     // colour), tinted, goes into colour2 + bit 17, so the alpha-0 skip still tests the untinted primary colour.
     pub fn vm(self, vm: &AnmVm) -> AnmVm {
-        use anmvm::*;
+        use spriteengine::*;
         let c = if vm.has(VmFlags::COLOR2) {
             vm.color2
         } else {
@@ -245,7 +245,7 @@ impl AnmManager {
     // AnmManager_SetScript 0x40B910: pos and pos_offset are zeroed before the frame-0 run.
     pub fn set_script(
         &mut self,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         vm: &mut AnmVm,
         slot: usize,
         index: usize,
@@ -259,7 +259,7 @@ impl AnmManager {
     // AnmFile_SetScript 0x4069F0 (09 §4.5): like `set_script` but keeps the VM pos / pos offset.
     pub fn file_set_script(
         &mut self,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         vm: &mut AnmVm,
         slot: usize,
         index: usize,
@@ -271,7 +271,7 @@ impl AnmManager {
     // AnmFile_StartScript 0x45E580: a missing script zeroes the whole VM; otherwise init and run once (frame 0).
     pub fn start_script(
         &mut self,
-        rng: &mut crate::core::rng::Rng,
+        rng: &mut crate::rng::Rng,
         vm: &mut AnmVm,
         slot: usize,
         index: usize,
@@ -302,7 +302,7 @@ impl AnmManager {
 
     // Visible, enabled, primary alpha ≠ 0, has a sprite, and the sprite exists.
     pub(crate) fn drawable(&self, vm: &AnmVm) -> Option<SlotSprite> {
-        use anmvm::*;
+        use spriteengine::*;
         if !vm.vm_flags().contains(VmFlags::VISIBLE | VmFlags::ENABLED)
             || vm.color[A] == 0
             || !vm.has_sprite
@@ -318,7 +318,7 @@ impl AnmManager {
 
     // Mode-5 world matrix: base (w/256, h/256) × scale, then × RotX × RotY × RotZ (each only if ≠ 0).
     fn update_world_matrix(vm: &mut AnmVm) {
-        use anmvm::*;
+        use spriteengine::*;
         if vm.has(VmFlags::ROT_DIRTY | VmFlags::SCALE_DIRTY) && !vm.has(VmFlags::FREEZE_MATRIX) {
             let mut m = Mat4::scale(
                 vm.sprite_w / 256.0 * vm.scale[0],
@@ -1361,7 +1361,7 @@ mod tests {
         fn step(
             anm: &mut AnmManager,
             vms: &mut [AnmVm],
-            rng: &mut crate::core::rng::Rng,
+            rng: &mut crate::rng::Rng,
             frames: usize,
         ) -> String {
             let mut rec = Recorder::new();
@@ -1404,11 +1404,11 @@ mod tests {
             }
         }
         let mut anm = AnmManager::default();
-        let mut rng = crate::core::rng::Rng::seeded(0x1234);
+        let mut rng = crate::rng::Rng::seeded(0x1234);
         let mut vms = Vec::new();
         for (slot, (name, chunks)) in files.into_iter().enumerate() {
             let n = chunks.iter().map(|c| c.scripts.len()).sum::<usize>();
-            anm.insert(slot, &name, chunks, |_| crate::core::drawlist::TexId(slot as u32));
+            anm.insert(slot, &name, chunks, |_| crate::out::drawlist::TexId(slot as u32));
             for k in 0..n {
                 let mut vm = AnmVm::default();
                 anm.set_script(&mut rng, &mut vm, slot, k);

@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 use std::io::BufRead;
 use std::rc::Rc;
-use crate::core::drawfmt::{num, num_g};
+use crate::out::drawfmt::{num, num_g};
 
 // Per-frame sha256 of the `format_frame` text, `<present> <first 32 hex>` per line, so a
 // hash match means the draw log would match byte for byte.
@@ -1670,17 +1670,17 @@ impl<I: Iterator<Item = Frame>> DemoMerge<I> {
 // ---- headless runs of the port (tests, drawrun) ----
 
 // One calc + draw + present; returns the logged frame text.
-pub fn step(ctx: &mut crate::core::game::Ctx) -> Option<(crate::core::task::Flow, Vec<String>)> {
+pub fn step(ctx: &mut crate::app::Ctx) -> Option<(crate::chain::task::Flow, Vec<String>)> {
     let f = ctx.run_frame();
     let frames = ctx
         .drawlog
         .as_mut()
-        .map(crate::core::drawfmt::Writer::take_frames)?;
+        .map(crate::out::drawfmt::Writer::take_frames)?;
     Some((f, frames))
 }
 
 // Menu CLRD pokes of menu_clr: any-clear / no-continue masks of teams 0–2 on E–L.
-pub fn clr_pokes(g: &mut crate::core::gamemgr::Game) {
+pub fn clr_pokes(g: &mut crate::gamemanager::Game) {
     for (t, any, nc) in [(0, 0x41, 0x01), (1, 0x81, 0x81), (2, 0xC1, 0xC1)] {
         g.clear_any[t][..4].fill(any);
         g.clear_nc[t][..4].fill(nc);
@@ -1689,7 +1689,7 @@ pub fn clr_pokes(g: &mut crate::core::gamemgr::Game) {
 
 // Start state of a menu script: a private save directory, empty for menu_base /
 // menu_clr; menu_mopup1 adds its score.dat and the four attract demos as replay/th8_01..04.rpy.
-pub fn menu_start_state(ctx: &mut crate::core::game::Ctx, name: &str) -> anyhow::Result<()> {
+pub fn menu_start_state(ctx: &mut crate::app::Ctx, name: &str) -> anyhow::Result<()> {
     let dir = crate::settings::temp_dir().join(format!(
         "th08_{name}_{}_{:?}",
         std::process::id(),
@@ -1718,7 +1718,7 @@ pub fn menu_start_state(ctx: &mut crate::core::game::Ctx, name: &str) -> anyhow:
 
 // Replays a menu input script: script frame 1 = the port's first main-menu frame (boot frames get input 0).
 pub fn run_menu_script(
-    ctx: &mut crate::core::game::Ctx,
+    ctx: &mut crate::app::Ctx,
     script: &[u16],
     clr: bool,
     mut out: impl FnMut(String),
@@ -1740,7 +1740,7 @@ pub fn run_menu_script(
         if k > 0 || ctx.w.game.scene == crate::core::types::SceneId::Menu {
             k += 1;
         }
-        if flow != crate::core::task::Flow::Continue {
+        if flow != crate::chain::task::Flow::Continue {
             break;
         }
     }
@@ -1749,18 +1749,18 @@ pub fn run_menu_script(
 // Plays attract demo `n` from boot (no fast-forward) up to demo frame `last`.
 #[expect(clippy::cast_sign_loss, reason = "demo frames are ≥ 0")]
 pub fn run_demo(
-    ctx: &mut crate::core::game::Ctx,
+    ctx: &mut crate::app::Ctx,
     n: u8,
     last: i32,
     mut out: impl FnMut(String),
 ) -> anyhow::Result<()> {
-    let r = crate::core::replay::parse(
+    let r = crate::replay::parse(
         &ctx.archive.read(&format!("demorpy{n}.rpy"))?,
         ctx.w.game.ver_list.get(),
     )?;
     ctx.w.game.replay_ff = false;
     anyhow::ensure!(
-        crate::core::replay::start_playback(&mut ctx.w.game, r, None, Some(n)),
+        crate::replay::start_playback(&mut ctx.w.game, r, None, Some(n)),
         "demo has no stage"
     );
     ctx.log_to_memory();
@@ -1770,9 +1770,9 @@ pub fn run_demo(
             break;
         };
         frames.into_iter().for_each(&mut out);
-        let demo = ctx.w.game.flags & crate::core::gamemgr::F_DEMO != 0;
+        let demo = ctx.w.game.flags & crate::gamemanager::F_DEMO != 0;
         started |= demo;
-        if flow != crate::core::task::Flow::Continue
+        if flow != crate::chain::task::Flow::Continue
             || (started && !demo)
             || ctx.w.game.demo_frame > last
         {
@@ -1786,8 +1786,8 @@ pub fn run_demo(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::drawfmt::{Header, format_frame};
-    use crate::core::drawlist::{Blend, LogRec, LogTex, Rect, Vertex};
+    use crate::out::drawfmt::{Header, format_frame};
+    use crate::out::drawlist::{Blend, LogRec, LogTex, Rect, Vertex};
 
     // Fog: C %g, 6 significant digits.
     // Alpha-0 colours compare equal whatever their RGB; otherwise ±1 per channel.
@@ -2007,7 +2007,7 @@ mod tests {
         rot[1].pos[1] += 0.01;
         let quad = |v| LogRec::Quad {
             tex: tex.clone(),
-            id: crate::core::drawlist::TexId(3),
+            id: crate::out::drawlist::TexId(3),
             textured: true,
             blend: Blend::Add,
             test: false,

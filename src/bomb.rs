@@ -5,15 +5,15 @@
 )]
 
 //! Bombs: Player_UpdateBomb, Bomb_Start, the 16 bombs + dissolve spell, tint, draw step (09 §7, 14 §1–§2; areas 09 §8).
-pub(crate) use crate::core::anmmgr::AnmManager;
-pub(crate) use crate::core::anmvm::{self, AnmVm, Timer, table_index};
-pub(crate) use crate::core::builtin::Builtin;
-pub(crate) use crate::core::effect::{self, FxEnv, WHITE};
-pub(crate) use crate::core::game::Sys;
-pub(crate) use crate::core::gamemgr::{F_LAST_CAPTURED, F_LAST_SPELL, F_SPELL_PRACTICE};
-pub(crate) use crate::core::input;
-pub(crate) use crate::core::item::ItemManager;
-pub(crate) use crate::core::player::{ANM_SLOT, DISSOLVE_BEGIN, DISSOLVE_END, Player, Stats};
+pub(crate) use crate::spritedraw::AnmManager;
+pub(crate) use crate::spriteengine::{self, AnmVm, Timer, table_index};
+pub(crate) use crate::out::builtin::Builtin;
+pub(crate) use crate::effect::{self, FxEnv, WHITE};
+pub(crate) use crate::app::Sys;
+pub(crate) use crate::gamemanager::{F_LAST_CAPTURED, F_LAST_SPELL, F_SPELL_PRACTICE};
+pub(crate) use crate::unsorted;
+pub(crate) use crate::item::ItemManager;
+pub(crate) use crate::player::{ANM_SLOT, DISSOLVE_BEGIN, DISSOLVE_END, Player, Stats};
 pub(crate) use crate::core::types::{D3dColor, EffectIdx, lo8};
 use std::f32::consts::{FRAC_PI_2, PI};
 
@@ -656,7 +656,7 @@ impl Player {
     pub fn update_bomb(
         &mut self,
         anm: &mut AnmManager,
-        inp: &input::Input,
+        inp: &unsorted::Input,
         items: &mut Option<&mut ItemManager>,
         sys: &mut Sys,
     ) {
@@ -673,7 +673,7 @@ impl Player {
         }
         if !self.bombing {
             // A level test on the held bomb bit (no edge), so holding bomb chains bombs.
-            let start = inp.down(input::BOMB)
+            let start = inp.down(unsorted::BOMB)
                 && !self.env.dialogue
                 && self.deathbomb != 0
                 && self.stats.bombs >= 1.0
@@ -685,7 +685,7 @@ impl Player {
             }
             // Special mode: SE 0x29 only on a new press (the function's only edge test); +0xE2A7C kept (09 §1.1).
             if self.special(*sys.flags) || *sys.flags & F_SPELL_PRACTICE != 0 {
-                if inp.pressed(input::BOMB) {
+                if inp.pressed(unsorted::BOMB) {
                     sys.sound.play(0x29);
                 }
                 return;
@@ -708,7 +708,7 @@ impl Player {
             // +0xE2A7C is not cleared here (09 §1.1).
             self.speed_mult = [1.0; 2];
             self.bombing = false;
-            sys.gui.push(crate::core::gui::Req::PlayerHide);
+            sys.gui.push(crate::spellcard::Req::PlayerHide);
             if self.bomb.index == 4 {
                 *sys.flags &= !(F_LAST_SPELL | F_LAST_CAPTURED);
                 self.dissolve_req |= DISSOLVE_END;
@@ -733,7 +733,7 @@ impl Player {
         // In special mode (bits 7–8) the whole cost block is skipped: no unfreeze, bombs, counters or checksums.
         if !self.special(*sys.flags) {
             // Order: silhouette (VM bit 17) off, deathbomb ring ended, bullets unfrozen, AnmMgr_TintOff.
-            self.vm.flags &= !anmvm::F_COLOR2;
+            self.vm.flags &= !spriteengine::F_COLOR2;
             sys.fx.free(effect::FIXED_BASE + effect::FIX_DEATH);
             self.set_freeze_bullets(sys.flags, false);
             anm.tint_off();
@@ -787,7 +787,7 @@ impl Player {
         } else {
             i32::from(self.bomb.ch & 1)
         };
-        sys.gui.push(crate::core::gui::Req::PlayerShow {
+        sys.gui.push(crate::spellcard::Req::PlayerShow {
             face,
             name: spec.0,
             last: spec.3,
@@ -795,7 +795,7 @@ impl Player {
         self.bomb.duration = spec.1;
         self.state = 3;
         self.state_timer.set(spec.2);
-        crate::core::effect::invuln_ring(sys.fx, anm, sys.rng, self.pos, spec.2);
+        crate::effect::invuln_ring(sys.fx, anm, sys.rng, self.pos, spec.2);
         self.invuln_ring = true;
         self.bomb
             .objs
@@ -860,7 +860,7 @@ impl Player {
         b.adv && b.t == n
     }
 
-    pub(crate) fn obj_script(anm: &mut AnmManager, rng: &mut crate::core::rng::Rng, o: &mut BombObj, script: usize) {
+    pub(crate) fn obj_script(anm: &mut AnmManager, rng: &mut crate::rng::Rng, o: &mut BombObj, script: usize) {
         anm.set_script(rng, &mut o.vm, ANM_SLOT, script);
     }
 
@@ -887,7 +887,7 @@ impl Player {
     }
 
     // Runs an object's VM; true when its script has ended.
-    pub(crate) fn run_obj(anm: &mut AnmManager, rng: &mut crate::core::rng::Rng, o: &mut BombObj) -> bool {
+    pub(crate) fn run_obj(anm: &mut AnmManager, rng: &mut crate::rng::Rng, o: &mut BombObj) -> bool {
         o.vm.script.is_none() || o.vm.run(anm, rng)
     }
 
@@ -897,7 +897,7 @@ impl Player {
     }
 
     // Shared orb setup of Reimu's bombs.
-    fn reimu_orbs(&mut self, anm: &mut AnmManager, rng: &mut crate::core::rng::Rng) {
+    fn reimu_orbs(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng) {
         let p = self.pos;
         // Start angles are a running f32 sum (0x40C0F0 fld/fadd/fstp), not −π + i·π/8.
         let mut a = -PI;
@@ -956,7 +956,7 @@ impl Player {
                 .enumerate()
                 .filter(|(_, o)| o.state == ObjState::Active)
             {
-                o.angle = anmvm::wrap_add(o.angle, if i % 2 == 0 { -PI / 60.0 } else { PI / 60.0 });
+                o.angle = spriteengine::wrap_add(o.angle, if i % 2 == 0 { -PI / 60.0 } else { PI / 60.0 });
                 let prev = o.pos;
                 o.pos = [
                     o.centre[0] + sin_r(o.angle, o.f8),
@@ -1039,7 +1039,7 @@ impl Player {
             if o.state != ObjState::Active {
                 continue;
             }
-            o.angle = anmvm::wrap_add(o.angle, if i % 2 == 0 { -PI / 60.0 } else { PI / 60.0 });
+            o.angle = spriteengine::wrap_add(o.angle, if i % 2 == 0 { -PI / 60.0 } else { PI / 60.0 });
             o.pos = [
                 o.centre[0] + sin_r(o.angle, o.f8),
                 o.centre[1] + cos_r(o.angle, o.f8),
@@ -1118,7 +1118,7 @@ impl Player {
                 && o.vm.rotation[2] != a
             {
                 o.vm.rotation[2] = a;
-                o.vm.flags |= anmvm::F_ROT_DIRTY;
+                o.vm.flags |= spriteengine::F_ROT_DIRTY;
             }
             o.vm.pos = [
                 o.pos[0] + o.offset[0] + ORIGIN[0],
@@ -1223,7 +1223,7 @@ impl Player {
                     vm.pos = [p[0] + d[0] + ORIGIN[0], p[1] + d[1] + ORIGIN[1], 0.0];
                     if vm.rotation[2] != a {
                         vm.rotation[2] = a;
-                        vm.flags |= anmvm::F_ROT_DIRTY;
+                        vm.flags |= spriteengine::F_ROT_DIRTY;
                     }
                     anm.prepare(vm, 2);
                 }
@@ -1288,8 +1288,8 @@ mod tests {
         SPECS.iter().flatten().for_each(|s| round_trips(s.0.text()));
     }
 
-    fn press(bits: u16) -> input::Input {
-        let mut i = input::Input {
+    fn press(bits: u16) -> unsorted::Input {
+        let mut i = unsorted::Input {
             raw: bits,
             ..Default::default()
         };
@@ -1339,7 +1339,7 @@ mod tests {
     // Sakuya LS (1: 50, 4, 1) once at T = 0.
     #[test]
     fn sakuya_shakes() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, mut anm) = ready(8);
         p.bomb.ch = 4;
@@ -1357,7 +1357,7 @@ mod tests {
     // 14 §2.1: start angles are a running f32 sum; the ±π/60 spin wraps into [−π, π].
     #[test]
     fn reimu_orb_angles() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, mut anm) = ready(0);
         p.bomb.duration = 200;
@@ -1372,7 +1372,7 @@ mod tests {
         let mut differs = 0;
         for (i, obj) in p.bomb.objs.iter().take(16).enumerate() {
             let d = if i % 2 == 0 { -PI / 60.0 } else { PI / 60.0 };
-            assert_eq!(obj.angle, anmvm::wrap_add(a, d), "orb {i}");
+            assert_eq!(obj.angle, spriteengine::wrap_add(a, d), "orb {i}");
             differs += u32::from(a != -PI + i as f32 * PI / 8.0);
             a += PI / 8.0;
         }
@@ -1383,7 +1383,7 @@ mod tests {
     // 14 §2.3 / §2.4: Alice shakes (1: 24, 8, 0) at T = 90 and 150; Alice LS only at T = 180.
     #[test]
     fn alice_shakes() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, mut anm) = ready(7);
         p.bomb.ch = 3;
@@ -1402,13 +1402,13 @@ mod tests {
     // 09 §7: a normal-mode start clears the silhouette (VM bit 17) and the global tint; the end does not tint off.
     #[test]
     fn bomb_start_tint_off() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, mut anm) = ready(4);
-        p.vm.flags |= anmvm::F_COLOR2;
+        p.vm.flags |= spriteengine::F_COLOR2;
         anm.tint_on = true;
-        p.step(&mut anm, &press(input::BOMB), sys);
-        assert!(p.bombing && !anm.tint_on && p.vm.flags & anmvm::F_COLOR2 == 0);
+        p.step(&mut anm, &press(unsorted::BOMB), sys);
+        assert!(p.bombing && !anm.tint_on && p.vm.flags & spriteengine::F_COLOR2 == 0);
         anm.tint_on = true;
         for _ in 0..200 {
             p.step(&mut anm, &press(0), sys);
@@ -1419,7 +1419,7 @@ mod tests {
     // 14 §2 / §2.2: exact 64/15 and 128/15; the LS impact C circle reuses the freed slot and is moved to the orb.
     #[test]
     fn reimu_ls_impact_follow_write() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         assert_eq!(
             ((64.0f32 / 15.0).to_bits(), (128.0f32 / 15.0).to_bits()),
@@ -1448,10 +1448,10 @@ mod tests {
 
     #[test]
     fn reimu_bomb_lifecycle() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, mut anm) = ready(4);
-        p.step(&mut anm, &press(input::BOMB), sys);
+        p.step(&mut anm, &press(unsorted::BOMB), sys);
         assert!(p.bombing && p.bomb.duration == 200 && p.state == 3);
         assert_eq!(
             p.bomb.objs[..16]
@@ -1484,14 +1484,14 @@ mod tests {
     // forced-start call.
     #[test]
     fn bomb_cooldown_decrement() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, mut anm) = ready(4);
         p.bomb_cooldown = 2;
-        p.step(&mut anm, &press(input::BOMB), sys);
+        p.step(&mut anm, &press(unsorted::BOMB), sys);
         assert!(!p.bombing && p.bomb_cooldown == 1);
         p.step(&mut anm, &press(0), sys);
-        p.step(&mut anm, &press(input::BOMB), sys);
+        p.step(&mut anm, &press(unsorted::BOMB), sys);
         assert!(p.bombing && p.bomb_cooldown == 0);
         let (mut p, mut anm) = ready(4);
         p.bomb_cooldown = 5;
@@ -1506,15 +1506,15 @@ mod tests {
     // 09 §1.1: the cooldown blocks a normal start, is decremented atop Player_UpdateBomb, but not on a forced start.
     #[test]
     fn bomb_cooldown() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, mut anm) = ready(4);
         p.bomb_cooldown = 2;
-        p.update_bomb(&mut anm, &press(input::BOMB), &mut None, sys);
+        p.update_bomb(&mut anm, &press(unsorted::BOMB), &mut None, sys);
         assert!(!p.bombing && p.bomb_cooldown == 1);
         p.update_bomb(&mut anm, &press(0), &mut None, sys);
         assert_eq!(p.bomb_cooldown, 0);
-        p.update_bomb(&mut anm, &press(input::BOMB), &mut None, sys);
+        p.update_bomb(&mut anm, &press(unsorted::BOMB), &mut None, sys);
         assert!(p.bombing);
         let (mut p, mut anm) = ready(4);
         p.bomb_cooldown = 16;
@@ -1534,12 +1534,12 @@ mod tests {
     // 09 §7: the start test reads the held bit, so a bomb held since before the call still starts one.
     #[test]
     fn bomb_start_on_held() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, mut anm) = ready(4);
-        let mut held = press(input::BOMB);
+        let mut held = press(unsorted::BOMB);
         held.tick();
-        assert!(!held.pressed(input::BOMB));
+        assert!(!held.pressed(unsorted::BOMB));
         p.update_bomb(&mut anm, &held, &mut None, sys);
         assert!(p.bombing && p.stats.bombs == 2.0);
         assert_eq!((p.stats.rec.bombs, p.stats.bombs_used), (1, 1));
@@ -1548,7 +1548,7 @@ mod tests {
     // 09 §7: special mode (bits 7–8) skips the cost block: index 4, no bombs, counters or RNG draws.
     #[test]
     fn special_mode_bomb_is_free() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, mut anm) = ready(4);
         (p.forced_bomb, p.deathbomb, p.last_spell) = (1, 1, 1);
@@ -1574,7 +1574,7 @@ mod tests {
     // GameMgr_AddBombCount adds 4 draws either way.
     #[test]
     fn last_spell_bomb_cost() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         for (bombs, forced, left, used, draws) in [
             (1.0, false, 0.0, 1, 4),
@@ -1594,7 +1594,7 @@ mod tests {
     // 14 §2.15: a butterfly reaching radius 500 is freed with both areas off; its angle is wrapped.
     #[test]
     fn yuyuko_butterfly_end_areas_off() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, mut anm) = ready(6);
         let bf = |t| Bf {
@@ -1617,7 +1617,7 @@ mod tests {
         let o = &p.bomb.objs[0];
         assert_eq!(o.state, ObjState::Free);
         assert!(!p.damage_areas[d].active && !p.cancel_areas[c].active);
-        assert_eq!(o.angle, anmvm::wrap_add(PI - 0.001, PI / 240.0));
+        assert_eq!(o.angle, spriteengine::wrap_add(PI - 0.001, PI / 240.0));
         assert!(o.angle < 0.0);
     }
 
@@ -1672,11 +1672,11 @@ mod tests {
 
     #[test]
     fn youmu_dash_and_return() {
-        let mut ts = crate::core::game::TestSys::default();
+        let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, mut anm) = ready(10);
         let start = p.pos;
-        p.step(&mut anm, &press(input::BOMB), sys);
+        p.step(&mut anm, &press(unsorted::BOMB), sys);
         for _ in 0..70 {
             p.step(&mut anm, &press(0), sys);
         }

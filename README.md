@@ -115,8 +115,7 @@ required runtime scenario rows and repository guardrails.
 
 ## Thanks
 
-- [Cirno-Labs/th08](https://github.com/Cirno-Labs/th08) for the matching v1.00d C++ decompilation used as the current behavioral reference.
-- [N0zoM1z0/th08](https://github.com/N0zoM1z0/th08) and [GensokyoClub/th08](https://github.com/GensokyoClub/th08) for the C++ reconstruction that supplied the earlier behavioral specs and translation-ledger inventory.
+- [Cirno-Labs/th08](https://github.com/Cirno-Labs/th08) for the matching v1.00d C++ decompilation used as the behavioral reference.
 - [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs) for the upstream Rust implementation and behavioral specs.
 - Team Shanghai Alice (ZUN) for *東方永夜抄　～ Imperishable Night.*
 

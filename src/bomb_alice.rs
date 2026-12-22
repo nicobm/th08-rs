@@ -7,7 +7,7 @@
 //! Cirno-Labs/th08 `src/bomb_alice.cpp` unit: Alice bombs.
 
 use crate::bomb::*;
-use crate::core::player::Player;
+use crate::player::Player;
 use std::f32::consts::*;
 
 impl Player {
@@ -36,18 +36,18 @@ impl Player {
                 0.0,
             ];
             doll.vm.rotation[2] -= PI / 10.0;
-            doll.vm.flags |= anmvm::F_ROT_DIRTY;
+            doll.vm.flags |= spriteengine::F_ROT_DIRTY;
             let q = xy(doll.pos);
             self.cancel_circle(q, 32.0, 0.0, 0, 6);
             self.dc(q, 32.0, 0.0, 40, 0, Hit::every(1));
         } else {
             doll.vm.rotation[2] = 0.0;
-            doll.vm.flags |= anmvm::F_ROT_DIRTY;
+            doll.vm.flags |= spriteengine::F_ROT_DIRTY;
             doll.pos = centre;
         }
         let doll = &mut self.options[0];
         if b.t >= if ls { 128 } else { 150 } {
-            doll.vm.color[anmvm::A] = 0;
+            doll.vm.color[spriteengine::A] = 0;
         }
         let q = doll.pos;
         if b.adv && (60..=76).contains(&b.t) && b.t % 4 == 0 {

@@ -29,7 +29,7 @@ Open items (not explained by any numbered spec; SPEC-GAP, small):
   VMs keep their loop). The code read in 12 §1 predicts both. The port shows the prompt from 9774. Needs a runtime probe of
   0x17CEA54 / nowloading interrupts on that recording. This is the only `lwait` ≠ `release` gap longer than one present
   in the 36 dl3 + 500 ref500 recordings.
-- **O2** gensokyou udfl24 presents 87251–87322 (Extra, Youmu bomb, 72 frames). The original log draws the Youmu bomb
+- **O2** replay udfl24 presents 87251–87322 (Extra, Youmu bomb, 72 frames). The original log draws the Youmu bomb
   playfield rectangle as 0xFF06060A, constant, equal to the last stage quad's colour. `BombDraw_Youmu` 0x412300 passes
   0xAAFFFFFF (A = 255, then 255 − (T − 100)·255/60), and ref500 silentselene 54840 presents 285–374 log exactly that
   white fade. The port draws that white fade in udfl24 too. Unexplained (probe or host artefact suspected, unproven).

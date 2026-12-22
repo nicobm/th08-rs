@@ -1,13 +1,13 @@
 //! ASCII manager emit: strings, popups, darkness, gauge, boss markers, pause / continue (12 §2.9, §3–§5.10; 13 §4).
 
-use crate::core::anmvm::{self, AnmVm};
-use crate::core::ascii::{
+use crate::spriteengine::{self, AnmVm};
+use crate::ascii::{
     ANM_SLOT, ANM_SLOT_I16, AsciiManager, Darkness, G_BAR, G_GLYPH, G_HUMAN, G_MARKER, G_YOUKAI,
     Gauge, GaugeDraw, Overlays, Text, darkness_rects, gauge_glyphs, marker_shown, popup_alpha,
     set_rgb, short,
 };
-use crate::core::drawlist::{Blend, FULLSCREEN, Recorder};
-use crate::core::game::View;
+use crate::out::drawlist::{Blend, FULLSCREEN, Recorder};
+use crate::app::View;
 use crate::core::types::lo8;
 
 pub fn node(ctx: &View, rec: &mut Recorder, tag: u8) {
@@ -22,10 +22,10 @@ fn manager(a: &AsciiManager, ctx: &View, rec: &mut Recorder, tag: u8) {
     // Pause draw 0x404750 (12 §3): playfield viewport; the capture VM (temporary copy, z-write off) while
     // the state ≠ 0; then menu VMs 0..9, all Draw2DSnap.
     if high && ctx.w.game.paused != 0 {
-        rec.set_viewport(crate::core::drawlist::PLAYFIELD);
+        rec.set_viewport(crate::out::drawlist::PLAYFIELD);
         if a.pause.state != 0 && a.pause.cap_vm.script.is_some() {
             let mut v = a.pause.cap_vm.clone();
-            v.flags |= anmvm::F_ZWRITE_OFF;
+            v.flags |= spriteengine::F_ZWRITE_OFF;
             crate::core::emit::anm::emit_mode(&ctx.w.anm, rec, &v, 0);
         }
         // The selected item's (−4, −4) goes to the undrawn pos_offset: no visible shift (12 §3).
@@ -36,7 +36,7 @@ fn manager(a: &AsciiManager, ctx: &View, rec: &mut Recorder, tag: u8) {
     // ContinueMenu_Draw 0x4052B0 (12 §4): playfield viewport, capture VM, then VMs 0..3 (clock VM 3 only in a
     // normal game below Extra), all Draw2DSnap. The port's menu is past state 0 after its first calc.
     if high && ctx.w.game.game_over != 0 && a.cont.open {
-        rec.set_viewport(crate::core::drawlist::PLAYFIELD);
+        rec.set_viewport(crate::out::drawlist::PLAYFIELD);
         let g = &ctx.w.game;
         let clock = g.difficulty < 4 && !g.spell_practice();
         let c = &a.cont;
@@ -67,11 +67,11 @@ fn manager(a: &AsciiManager, ctx: &View, rec: &mut Recorder, tag: u8) {
 }
 
 // Ascii_DrawStrings 0x402B20 (12 §2.9) emit: '\n' → y += 16·scale y, ' ' → advance only, other bytes Draw2DSnap.
-pub fn emit_texts(ctx_anm: &crate::core::anmmgr::AnmManager, rec: &mut Recorder, items: &[Text]) {
+pub fn emit_texts(ctx_anm: &crate::spritedraw::AnmManager, rec: &mut Recorder, items: &[Text]) {
     let o = ctx_anm.screen_offset;
     for t in items {
         let vp = if t.clip {
-            crate::core::drawlist::PLAYFIELD
+            crate::out::drawlist::PLAYFIELD
         } else {
             FULLSCREEN
         };
@@ -103,7 +103,7 @@ pub fn emit_texts(ctx_anm: &crate::core::anmmgr::AnmManager, rec: &mut Recorder,
                     continue;
                 }
                 let v = |x: f32, y: f32, u: f32, vv: f32| {
-                    crate::core::drawlist::Vertex::screen(
+                    crate::out::drawlist::Vertex::screen(
                         x.round_ties_even(),
                         y.round_ties_even(),
                         0.0,
@@ -133,12 +133,12 @@ pub fn emit_texts(ctx_anm: &crate::core::anmmgr::AnmManager, rec: &mut Recorder,
 // before the draw zeroes it. The glyph VMs are rebuilt per draw (locals of the original), so the emit owns them.
 fn popups_emit(
     ov: &Overlays,
-    anm: &crate::core::anmmgr::AnmManager,
+    anm: &crate::spritedraw::AnmManager,
     rec: &mut Recorder,
     pl: [f32; 3],
     off: [f32; 2],
 ) {
-    rec.set_viewport(crate::core::drawlist::PLAYFIELD);
+    rec.set_viewport(crate::out::drawlist::PLAYFIELD);
     let mut small = popup_vm(anm, 0, 0.1);
     let mut large = popup_vm(anm, 0x88, 0.0);
     let draw = |rec: &mut Recorder, vm: &AnmVm| {
@@ -147,7 +147,7 @@ fn popups_emit(
     let p = &ov.popups;
     for q in p.slots.iter().flatten() {
         set_rgb(&mut small, q.colour);
-        small.color[anmvm::A] = popup_alpha(q.pos, pl);
+        small.color[spriteengine::A] = popup_alpha(q.pos, pl);
         // Digit glyph g → sprite g (age < 52), g + 11 (52–55), g + 21 (≥ 56).
         let shift = if q.age.cur < 52 {
             0
@@ -169,7 +169,7 @@ fn popups_emit(
     darkness_emit(&ov.darkness, anm, rec, pl, off);
     for q in p.large.iter().flatten() {
         set_rgb(&mut large, q.colour);
-        large.color[anmvm::A] = popup_alpha(q.pos, pl);
+        large.color[spriteengine::A] = popup_alpha(q.pos, pl);
         large.scale = [q.scale; 2];
         // x0 = pos.x − count·3.5 (count = stored glyphs incl. '+', unscaled), advance 7·scale.x, sprite 0x88 + glyph.
         let x0 = q.pos[0] - q.glyphs.len() as f32 * 3.5;
@@ -185,7 +185,7 @@ fn popups_emit(
 
 // Popup VMs Ascii +0x2A4 (sprite 0, 8×8) / +0x548 (sprite 0x88, 8×12) after Ascii_InitVms 0x402450; AnmVm_Init
 // resets the flags to 7, so the 0x1800 anchor bits ORed in before are lost and the glyphs are centred (QUIRK, 13 §4).
-fn popup_vm(anm: &crate::core::anmmgr::AnmManager, sprite: i32, z: f32) -> AnmVm {
+fn popup_vm(anm: &crate::spritedraw::AnmManager, sprite: i32, z: f32) -> AnmVm {
     let mut vm = AnmVm {
         anm_slot: ANM_SLOT_I16,
         ..AnmVm::default()
@@ -197,7 +197,7 @@ fn popup_vm(anm: &crate::core::anmmgr::AnmManager, sprite: i32, z: f32) -> AnmVm
 }
 
 // Per glyph only the sprite width is copied; the height stays the init sprite's (13 §4).
-fn popup_glyph(anm: &crate::core::anmmgr::AnmManager, vm: &mut AnmVm, idx: usize) -> bool {
+fn popup_glyph(anm: &crate::spritedraw::AnmManager, vm: &mut AnmVm, idx: usize) -> bool {
     let Some(sp) = anm.sprite(ANM_SLOT, idx) else {
         return false;
     };
@@ -208,7 +208,7 @@ fn popup_glyph(anm: &crate::core::anmmgr::AnmManager, vm: &mut AnmVm, idx: usize
 
 fn darkness_emit(
     d: &Darkness,
-    anm: &crate::core::anmmgr::AnmManager,
+    anm: &crate::spritedraw::AnmManager,
     rec: &mut Recorder,
     player: [f32; 3],
     off: [f32; 2],
@@ -224,7 +224,7 @@ fn darkness_emit(
 }
 
 // Marker G3 (Draw2DRotNoSnap, 12 §5.9 step 1), G0–G2, then the G4 glyphs.
-fn gauge_emit(g: &Gauge, anm: &crate::core::anmmgr::AnmManager, rec: &mut Recorder, d: &GaugeDraw) {
+fn gauge_emit(g: &Gauge, anm: &crate::spritedraw::AnmManager, rec: &mut Recorder, d: &GaugeDraw) {
     crate::core::emit::anm::emit_mode(anm, rec, &g.vms[G_MARKER], 3);
     for k in [G_BAR, G_HUMAN, G_YOUKAI] {
         crate::core::emit::anm::emit_mode(anm, rec, &g.vms[k], 0);
@@ -236,7 +236,7 @@ fn gauge_emit(g: &Gauge, anm: &crate::core::anmmgr::AnmManager, rec: &mut Record
     });
 }
 
-fn markers_emit(g: &Gauge, anm: &crate::core::anmmgr::AnmManager, rec: &mut Recorder) {
+fn markers_emit(g: &Gauge, anm: &crate::spritedraw::AnmManager, rec: &mut Recorder) {
     rec.set_viewport(FULLSCREEN);
     for m in g.markers.iter().filter(|m| marker_shown(m)) {
         crate::core::emit::anm::emit_mode(anm, rec, m, 0);

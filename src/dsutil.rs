@@ -14,7 +14,7 @@ use crate::core::assets::Source;
 // thbgm.fmt WAVEFORMATEX: 44100 Hz, stereo, 16-bit for every track.
 const BGM_RATE: f64 = 44100.0;
 
-use crate::core::sound::{MidiCmd, SoundCmd, Track, WavCmd};
+use crate::sound::{MidiCmd, SoundCmd, Track, WavCmd};
 
 // Streaming ring: 16 notification chunks of 44100 bytes = 11025 stereo frames (0.25 s), 4.0 s in all.
 const CHUNK: usize = BLOCK;
@@ -171,18 +171,18 @@ struct Mixer {
     // Streaming object +0x30 playing flag cleared by `Stop` with the position kept (command 6, mode-1 fade end).
     stopped: bool,
     // MIDI mode (02 §5): the sequencer + synth, driven by the output sample clock; not scaled by the BGM volume.
-    midi: Option<crate::audio::midi::Player>,
+    midi: Option<crate::midi::Player>,
     font: Option<Arc<rustysynth::SoundFont>>,
 }
 
 impl Mixer {
     // The MIDI player at the current output rate, (re)created from the SoundFont when the rate changed.
     #[expect(clippy::cast_sign_loss, reason = "device rates are positive")]
-    fn midi(&mut self) -> Option<&mut crate::audio::midi::Player> {
+    fn midi(&mut self) -> Option<&mut crate::midi::Player> {
         let rate = self.out_rate as u32;
         if self.midi.as_ref().is_none_or(|p| p.rate() != rate) {
             let font = self.font.as_ref()?;
-            let mut p = match crate::audio::midi::Player::new(font, rate) {
+            let mut p = match crate::midi::Player::new(font, rate) {
                 Ok(p) => p,
                 Err(e) => {
                     log::warn!("midi synth: {e:#}");
@@ -307,7 +307,7 @@ impl Audio {
     pub fn midi_available(&mut self) -> bool {
         let wav = "music mode MIDI plays the WAV tracks";
         let found =
-            crate::audio::midi::find_soundfont(self.cfg.soundfont.as_deref(), &self.cfg.soundfont_dirs);
+            crate::midi::find_soundfont(self.cfg.soundfont.as_deref(), &self.cfg.soundfont_dirs);
         let Some(p) = found.filter(|p| p.is_file()) else {
             if let Some(p) = &self.cfg.soundfont {
                 log::warn!("midi: soundfont {} not found; {wav}", p.display());
@@ -316,7 +316,7 @@ impl Audio {
             }
             return false;
         };
-        match crate::audio::midi::load_soundfont(&p) {
+        match crate::midi::load_soundfont(&p) {
             Ok(f) => {
                 log::info!("midi: soundfont {}", p.display());
                 lock(&self.mixer).font = Some(f);
@@ -403,7 +403,7 @@ impl Audio {
     // and leaves the open slot unchanged.
     fn midi_open(&mut self, slot: usize) {
         let song = self.midi_slots.get(slot).cloned().flatten().and_then(|d| {
-            crate::audio::midi::parse(&d)
+            crate::midi::parse(&d)
                 .map_err(|e| log::warn!("midi slot {slot}: {e:#}"))
                 .ok()
         });
@@ -557,7 +557,7 @@ impl Audio {
     pub fn load_se(&mut self, archive: crate::core::content::PresentView<'_>) {
         let mut waves: Vec<(&str, Option<Arc<Wave>>)> = Vec::new();
         let mut voices = Vec::new();
-        for (name, _) in crate::core::sound::TABLE {
+        for (name, _) in crate::sound::TABLE {
             let w = if let Some((_, w)) = waves.iter().find(|(n, _)| *n == name) {
                 w.clone()
             } else {
@@ -613,7 +613,7 @@ impl Audio {
     }
 }
 
-impl crate::core::game::AudioOut for Audio {
+impl crate::app::AudioOut for Audio {
     fn load(&mut self, archive: crate::core::content::PresentView<'_>) {
         self.load_se(archive);
         self.load_midi(archive);
@@ -736,7 +736,7 @@ const fn slot_id(slot: usize) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::sound::Bgm;
+    use crate::sound::Bgm;
 
     // Test frame halves (< 0x8000): same bits as `as i16`.
     #[expect(clippy::cast_possible_wrap, reason = "values < 0x8000")]
@@ -882,7 +882,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let (bad, good) = (dir.join("bad.sf2"), dir.join("good.sf2"));
         std::fs::write(&bad, b"not a soundfont").unwrap();
-        std::fs::write(&good, crate::audio::midi::tests::tiny_sf2()).unwrap();
+        std::fs::write(&good, crate::midi::tests::tiny_sf2()).unwrap();
         let ready = |p: &std::path::Path| {
             let cfg = AudioConfig {
                 soundfont: Some(p.to_path_buf()),
@@ -905,7 +905,7 @@ mod tests {
         let mut d = Dev::new();
         d.a.load_midi(crate::core::content::LogicView::new(arc).present());
         assert!(d.a.midi_slots[30].is_some());
-        let sf = crate::audio::midi::tests::tiny_sf2();
+        let sf = crate::midi::tests::tiny_sf2();
         lock(&d.a.mixer).font = Some(Arc::new(rustysynth::SoundFont::new(&mut &sf[..]).unwrap()));
         d.b.midi_ready = true;
         let mut cfg = crate::core::config::Config {
@@ -1085,7 +1085,7 @@ mod tests {
         let Some(a) = test_archive() else {
             return;
         };
-        for (name, _) in crate::core::sound::TABLE {
+        for (name, _) in crate::sound::TABLE {
             let data = a.read(&format!("{name}.wav")).unwrap();
             let w = super::parse_wav(&data).unwrap();
             assert!(!w.samples.is_empty() && w.rate > 8000.0, "{name}");
