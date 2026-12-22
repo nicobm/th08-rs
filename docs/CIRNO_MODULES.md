@@ -57,7 +57,7 @@ Migration rules:
 | 36 | `resultscreen.cpp` | `src/resultscreen.rs`, `core::emit::result` | **migrated** |
 | 37 | `rng.cpp` | `src/rng.rs` | **migrated** |
 | 38 | `scoredat.cpp` | `src/scoredat.rs` | **migrated** |
-| 39 | `screeneffect.cpp` | shared in `src/effect.rs` | split pending |
+| 39 | `screeneffect.cpp` | `src/screeneffect.rs` | **migrated** |
 | 40 | `sound.cpp` | `src/sound.rs`, `audio::audio`, `audio::bgm` | **migrated** |
 | 41 | `spellcard.cpp` | `src/spellcard.rs`, `core::emit::gui` | **migrated** |
 | 42 | `spritedraw.cpp` | `src/spritedraw.rs`, `render::gfx` | **migrated** |

@@ -17,7 +17,7 @@ use crate::core::stage::Stage;
 use crate::core::task::{self, Chain, Ret, Task};
 use crate::core::types::{Difficulty, SceneId};
 use anyhow::Result;
-use crate::practicebgm::spell_bgm_restarts;
+use crate::practicebgm::get_practice_bgm_restarts;
 
 bitflags::bitflags! {
     // Game flags word GM +0x3DBAC = 0x164D0B4, the original's bit positions; unnamed bits are kept.
@@ -142,7 +142,7 @@ pub const STAGE_TRACKS: [[Option<usize>; 3]; 9] = [
 // gm+0x3DE28 at every stage start, reloads included: 2 (play nothing) only for a spell-practice reload whose card
 // record flag is 0, else 1 (0x43ABD7).
 fn music_start(g: &Game) -> u8 {
-    if g.reload_same && g.spell_practice() && !spell_bgm_restarts(g.card) {
+    if g.reload_same && g.spell_practice() && !get_practice_bgm_restarts(g.card) {
         2
     } else {
         1
@@ -1459,7 +1459,7 @@ mod tests {
     #[test]
     fn spell_title_sprites() {
         let got: Vec<i32> = [0, 12, 13, 146, 147, 190, 193, 222]
-            .map(crate::practicebgm::spell_title_sprite)
+            .map(crate::practicebgm::get_practice_bgm_title_index)
             .to_vec();
         assert_eq!(got, [0, 1, 0, 2, 0, 2, 0, 2]);
     }

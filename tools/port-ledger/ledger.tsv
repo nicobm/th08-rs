@@ -24,7 +24,7 @@ MidiOutput	src/midi.rs	verified	Original SMF parser/sequencer, track playback, f
 EffectManager	src/effect.rs;src/core/emit/effect.rs	verified	Effect pools, spawning, update/draw and background/bullet-layer effects
 Bullet	src/bullet.rs;src/core/emit/bullet.rs	verified	Bullet state, transform programs, collision motion, bounce/wrap and draw
 MusicRoom	src/musicscreen.rs;src/core/emit/musicroom.rs	verified	Music-room list, comments, unlocked/heard flags, selection and draw
-ScreenEffect	src/effect.rs;src/core/emit/effect.rs	verified	Fade, dim, pulse, shake and screen-effect timers and drawing
+ScreenEffect	src/screeneffect.rs;src/core/emit/effect.rs	verified	Fade, dim, pulse, shake and screen-effect timers and drawing
 Controller	src/unsorted.rs;src/joystick.rs;src/platform/padmap.rs;src/platform/keymap.rs	verified	Keyboard/gamepad mapping, repeat timing, input state and scripted input
 PauseMenu	src/ascii.rs	verified	Pause-menu state machine and presentation
 ItemManager	src/item.rs;src/core/emit/stage.rs	verified	Item spawn, update, gravity/attraction, pickup, conversion and draw

@@ -537,7 +537,7 @@ impl Hud {
     fn load_title(&mut self, ctx: &mut Ctx) {
         let g = &ctx.w.game;
         let anm = &mut ctx.w.anm;
-        let title_on = !g.reload_same || crate::practicebgm::spell_bgm_restarts(g.card);
+        let title_on = !g.reload_same || crate::practicebgm::get_practice_bgm_restarts(g.card);
         self.title = (0..4)
             .map(|i| {
                 let mut vm = AnmVm::default();
@@ -546,7 +546,7 @@ impl Hud {
                 } else if i == 0 && title_on {
                     // Spell practice: VM 0 (not VM 3) := script 3 with the card's song-title sprite; VMs 1–3 untouched.
                     anm.set_script(&mut ctx.w.rng, &mut vm, TXT_SLOT, 3);
-                    vm.set_sprite(anm, crate::practicebgm::spell_title_sprite(g.card) + 3);
+                    vm.set_sprite(anm, crate::practicebgm::get_practice_bgm_title_index(g.card) + 3);
                 }
                 vm
             })

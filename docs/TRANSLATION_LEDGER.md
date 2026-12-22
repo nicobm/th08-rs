@@ -133,7 +133,7 @@ and `config/mapping.csv` using the rules above), adjust
 | `EffectManager` | `src/effect.rs`<br>`src/core/emit/effect.rs` | verified | 16 | 4,854 | Effect pools, spawning, update/draw and background/bullet-layer effects |
 | `Bullet` | `src/bullet.rs`<br>`src/core/emit/bullet.rs` | verified | 13 | 4,853 | Bullet state, transform programs, collision motion, bounce/wrap and draw |
 | `MusicRoom` | `src/musicscreen.rs`<br>`src/core/emit/musicroom.rs` | verified | 8 | 4,600 | Music-room list, comments, unlocked/heard flags, selection and draw |
-| `ScreenEffect` | `src/effect.rs`<br>`src/core/emit/effect.rs` | verified | 19 | 4,332 | Fade, dim, pulse, shake and screen-effect timers and drawing |
+| `ScreenEffect` | `src/screeneffect.rs`<br>`src/core/emit/effect.rs` | verified | 19 | 4,332 | Fade, dim, pulse, shake and screen-effect timers and drawing |
 | `Controller` | `src/unsorted.rs`<br>`src/joystick.rs`<br>`src/platform/padmap.rs`<br>`src/platform/keymap.rs` | verified | 7 | 4,310 | Keyboard/gamepad mapping, repeat timing, input state and scripted input |
 | `PauseMenu` | `src/ascii.rs` | verified | 3 | 4,259 | Pause-menu state machine and presentation |
 | `ItemManager` | `src/item.rs`<br>`src/core/emit/stage.rs` | verified | 10 | 4,135 | Item spawn, update, gravity/attraction, pickup, conversion and draw |

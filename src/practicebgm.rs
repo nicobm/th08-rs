@@ -39,12 +39,12 @@ pub(crate) fn spell_track(card: i16) -> Option<usize> {
 }
 
 // `FUN_00439916`: the card's 0x4C7670 record +0x10 retry-restart flag (02 §4).
-pub fn spell_bgm_restarts(card: i16) -> bool {
+pub fn get_practice_bgm_restarts(card: i16) -> bool {
     SPELL_BGM.iter().find(|r| r.0 >= card).is_some_and(|r| r.2)
 }
 
 // The card's 0x4C7670 record +0xC song-title sprite (12 §5.1a); 0 past the table.
-pub fn spell_title_sprite(card: i16) -> i32 {
+pub fn get_practice_bgm_title_index(card: i16) -> i32 {
     SPELL_BGM.iter().find(|r| r.0 >= card).map_or(0, |r| r.3)
 }
 
