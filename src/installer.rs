@@ -788,6 +788,7 @@ pub fn print_cli_help() {
            th08 [--assets <DIR>]              Launch the game\n\
            th08 install <DIR_OR_ZIP>          Verify & install assets + .desktop to ~/.local\n\
            th08 verify <DIR_OR_ZIP>           Verify assets without writing anything\n\
+           th08 --version                     Print the game version\n\
            th08 --help                        Show this help message",
         crate::app::WINDOW_TITLE
     );

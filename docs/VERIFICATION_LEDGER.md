@@ -124,7 +124,7 @@ diagnostic; do not copy its output by hand into these tables.
 | All required scenarios | 55 | 55 | 100.00% |
 | Engineering guardrails | 3 | 3 | 100.00% |
 
-Detected Rust `#[test]` functions: 498.
+Detected Rust `#[test]` functions: 499.
 
 ### Engineering guardrails
 

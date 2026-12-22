@@ -9,6 +9,7 @@ Build the Linux x86-64 binary from source with Cargo (see [How to build](../READ
 rootless user installer:
 
 ```bash
+./target/release/th08 --version
 ./target/release/th08 verify "/path/to/TH08_folder_or_archive.zip"
 ./target/release/th08 install "/path/to/TH08_folder_or_archive.zip"
 ```

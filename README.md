@@ -45,6 +45,7 @@ th08
 
 ```bash
 th08
+th08 --version
 th08 --assets "/path/to/TH08_folder"
 ```
 

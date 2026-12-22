@@ -169,8 +169,40 @@ fn help_runs_without_home_or_display() {
             "install usage missing from help: {text}"
         );
         assert!(
+            text.contains("th08 --version"),
+            "version usage missing from help: {text}"
+        );
+        assert!(
             !text.contains("--stage") && !text.contains("Settings ("),
             "port-only settings leaked into help: {text}"
+        );
+    }
+    sandbox.assert_no_install_writes();
+}
+
+#[test]
+fn version_runs_without_home_display_or_assets() {
+    let sandbox = Sandbox::new();
+    for args in [&["--version"][..], &["-V"][..]] {
+        let output = Command::new(env!("CARGO_BIN_EXE_th08"))
+            .env_clear()
+            .current_dir(&sandbox.cwd)
+            .args(args)
+            .output()
+            .expect("run version");
+        assert!(
+            output.status.success(),
+            "version {args:?} failed: {}",
+            stderr(&output)
+        );
+        assert_eq!(
+            stdout(&output).trim_end(),
+            format!("th08 {}", env!("CARGO_PKG_VERSION"))
+        );
+        assert!(
+            stderr(&output).is_empty(),
+            "unexpected stderr: {}",
+            stderr(&output)
         );
     }
     sandbox.assert_no_install_writes();

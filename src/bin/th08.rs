@@ -41,6 +41,10 @@ fn main() -> ExitCode {
                 th08::installer::print_cli_help();
                 return ExitCode::SUCCESS;
             }
+            "-V" | "--version" => {
+                println!("th08 {}", th08::startup::version_line());
+                return ExitCode::SUCCESS;
+            }
             "verify" => {
                 let Some(source) = args.get(i + 1) else {
                     eprintln!("Usage: th08 verify <DIR_OR_ZIP>");
