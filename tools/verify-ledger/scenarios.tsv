@@ -49,8 +49,8 @@ live_audio_bgm_and_sfx	live-assets	example:tools/verify_gameplay.rs::live_audio_
 stage1_boss_and_spellcard	live-assets	example:tools/verify_gameplay.rs::stage1_boss_spellcard	Fast-forwarded stage 1 boss fight with active Wriggle Nightbug spell card and bonus UI
 staff_roll	live-assets	example:tools/verify_gameplay.rs::staff_roll	Staff roll renders from its .end script
 name_entry_editing	headless	test:src/core/result.rs::name_entry_edits_and_finishes	Name-grid typing, space, backspace, 8-character END jump, confirm and ESC
-name_entry_live_flow	live-assets	-	Full live high-score name entry and save flow not scripted yet
-replay_record_and_save	live-assets	-	In-game replay recording, save and replay-menu selection not scripted yet
+name_entry_live_flow	live-assets	example:tools/verify_gameplay.rs::name_entry_live_flow	Live game-over result name entry types ABCDEFGH and persists score.dat/LSNM in a temp sandbox
+replay_record_and_save	live-assets	example:tools/verify_gameplay.rs::replay_record_and_save	Live replay recording saved to a temp sandbox, parsed back and selected from the replay menu
 last_word_unlock_rules	headless	test:src/core/menulist.rs::last_word_unlock_conditions	Last Word FLSP unlock conditions, selectability and never-clear behavior
-last_word_live_flow	live-assets	-	Live Spell Practice Last Word card start not scripted yet
-all_shot_types_and_difficulties	live-assets	-	All 12 shot types and difficulty combinations not scripted yet
+last_word_live_flow	live-assets	example:tools/verify_gameplay.rs::last_word_live_flow	Live Spell Practice Last Word card 215 starts after FLSP unlock via clear masks
+all_shot_types_and_difficulties	live-assets	example:tools/verify_gameplay.rs::all_shot_types_and_difficulties	All 12 shot types across Easy–Lunatic stage 1 and Extra stage render live

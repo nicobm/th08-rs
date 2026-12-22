@@ -9,7 +9,9 @@ example in
 **Who:** *all* = any contributor; *data* = needs your own game files (`TH08_DIR` or a game folder); *GPU* = needs
 a working wgpu adapter. The player `th08` CLI only has `--assets`, `install`, `verify` and `--help`; tool and test
 switches are environment-only (`TH08_SHOT`, `TH08_INPUT`, `TH08_DRAWLOG`, `TH08_STAGE`, `TH08_REPLAY`,
-`TH08_SHOT_SIZE`, `TH08_TURBO`, `TH08_HEADLESS`, `TH08_FAST_FRAMES`, ...) and are not player-facing options.
+`TH08_SHOT_SIZE`, `TH08_TURBO`, `TH08_HEADLESS`, `TH08_FAST_FRAMES`, `TH08_PERSIST`, ...) and are not
+player-facing options. `TH08_PERSIST=1` is only for automated verification cases inside a temporary save
+sandbox.
 
 This directory holds `bin/`, `lib/`, [`verify_gameplay.rs`](verify_gameplay.rs), [`testkit.rs`](testkit.rs), the
 end-to-end CLI test [`cli.rs`](cli.rs), and this README. Test support that needs game data or a GPU lives in
@@ -43,13 +45,16 @@ cargo run --offline --example verify_gameplay -- "/path/to/TH08_folder"
 ```
 
 It launches `target/debug/th08` on Wayland/Vulkan with a hidden window, fast logical frames, scripted input and
-offscreen screenshots, checks screenshot statistics
-and frame differences for the title, difficulty select, stage 1 from the menu, direct stage 1 gameplay, the pause
-menu, music room, option menu, key config, stage practice, spell-practice menu, result viewer, replay playback,
-stages 2–6A/B, Extra, the ending and staff-roll scripts and live BGM/SE logs, and exits non-zero on a missing
+offscreen screenshots, checks screenshot statistics and frame differences for the title, difficulty select,
+stage 1 from the menu, direct stage 1 gameplay, the pause menu, music room, option menu, key config, stage
+practice, spell-practice menu, result viewer, replay playback, stages 2–6A/B, Extra, the ending and staff-roll
+scripts, live BGM/SE logs, game-over name entry and score.dat persistence, replay record/save plus menu playback,
+Last Word card 215, and every shot type across Easy–Lunatic stage 1 and Extra, and exits non-zero on a missing
 screenshot, panic or blank/wrong frame. It sets `TH08_NO_GAMEPAD` and the developer screenshot/input environment
-switches; the audio case keeps the audio device enabled and `TH08_SE_LOG=1` to assert BGM/SE logs. The assets
-folder is used in place and saves stay untouched (tool runs suppress save writes).
+switches; the audio case keeps the audio device enabled and `TH08_SE_LOG=1` to assert BGM/SE logs. Cases that
+write saves (`name_entry_live_flow`, `replay_record_and_save`, `replay_menu_playback`) run in a temporary sandbox
+with hardlinks to the real `th08.dat` / `thbgm.dat` and `TH08_PERSIST=1`, so the user's assets folder stays
+untouched.
 
 Each automated case sets `TH08_HEADLESS=1` and `TH08_FAST_FRAMES=1` (the th08 equivalents of th06-rs's
 `TH06_HEADLESS` / `TH06_FAST_FRAMES`): the winit/Wayland window is created hidden (`.with_visible(false)`, no

@@ -54,10 +54,11 @@ switches are environment-only (`TH08_NO_AUDIO`, `TH08_NO_GAMEPAD`, `TH08_FONT`, 
 `TH08_HEADLESS=1` (hidden Wayland window, no fullscreen) and `TH08_FAST_FRAMES=1` (no 60 Hz pacing, no swapchain
 present except the offscreen `TH08_SHOT` capture) are **only** for the automatic `verify_gameplay` tests that back
 the Verification Ledger. For normal play, manual debugging, playtests or any interactive session, do not set
-them: launch with the normal visible Wayland/fullscreen window. Cheat
+them: launch with the normal visible Wayland/fullscreen window. `TH08_PERSIST=1` is likewise test-only and only
+used inside temporary save sandboxes created by `verify_gameplay`. Cheat
 switches (`TH08_INVULN`, `TH08_UNLOCK`, `TH08_ENEMY_DMG`, `TH08_BOMB`, `TH08_CLRD`, `TH08_SCREEN_FX`) and tool
 runs (`TH08_SHOT`, `TH08_INPUT`, `TH08_DRAWLOG`, `TH08_HEADLESS`, `TH08_FAST_FRAMES`) suppress writing `score.dat`
-and replays.
+and replays unless the sandbox-only `TH08_PERSIST=1` override is set.
 
 ## Updates
 

@@ -74,8 +74,10 @@ original.
 - Live smoke test: `cargo run --example verify_gameplay -- <game folder>` runs `target/debug/th08` with a hidden
   Wayland window and fast logical frames (`TH08_HEADLESS=1`, `TH08_FAST_FRAMES=1`), scripted input and offscreen
   PNG captures (title, menus, options/key config, stage practice, spell-practice menu, result viewer, replay
-  playback, stages 1–6A/B and Extra, ending/staff-roll scripts, music room, pause and live audio logs). Human
-  playtests/debugging must not set those variables and use the normal visible window.
+  playback, stages 1–6A/B and Extra, ending/staff-roll scripts, music room, pause and live audio logs), plus
+  sandboxed live name-entry/score.dat persistence, replay record/save and replay-menu playback, Last Word card
+  215 and a 12-shot × 5-difficulty live matrix. Human playtests/debugging must not set those variables and use the
+  normal visible window.
 - `cargo test` runs the unit tests, including the formatting and core determinism tests; data-dependent tests
   report their skips unless `TH08_DIR` is set (or fail under `TH08_REQUIRE_DATA=1`).
 - Pixels: renderer tests cover texture rebuilds, self-copies and the 640×480 frame path; live captures are checked by

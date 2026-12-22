@@ -409,6 +409,12 @@ fn frame(r: &mut Running, window: &Window) -> Frame {
     // Debug `TH08_SHOT`: exact-frame capture (fast-frame harness renders it offscreen without touching the swapchain;
     // `TH08_SHOT_SIZE=WxH` goes through the frame scaling blit).
     if shot.is_some_and(|f| r.ctx.w.frame >= f) {
+        // Verification harness tool exit: `TH08_REPLAY_SAVE` still finishes the in-game recording before quitting.
+        if r.settings.replay_save.is_some()
+            && r.ctx.w.game.scene == crate::core::types::SceneId::Game
+        {
+            crate::core::replay::finish(&mut r.ctx);
+        }
         let size = r.settings.shot_size;
         let (g, rec) = gfx_rec(&mut r.ctx);
         g.capture(rec, size)

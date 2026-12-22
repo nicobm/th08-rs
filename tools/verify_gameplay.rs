@@ -2,7 +2,8 @@
 //!
 //! Runs the compiled game binary with a hidden Wayland window (`TH08_HEADLESS=1`), fast logical frames
 //! (`TH08_FAST_FRAMES=1`), scripted input and offscreen frame captures, checks title/menu screens, stage starts,
-//! pause, music room, options/key config, practice, replay, endings and live audio, and exits non-zero on any
+//! pause, music room, options/key config, practice, replay playback, endings and live audio, plus sandboxed
+//! live name-entry/replay-save flows, Last Word and all shot/difficulty combinations, and exits non-zero on any
 //! failure.
 //!
 //! Usage:
@@ -86,10 +87,26 @@ struct Outputs {
 
 impl Outputs {
     fn run_with_log(&self, case: &Case<'_>) -> Result<(PathBuf, String), String> {
+        self.run_at_with_log(&self.assets, case)
+    }
+
+    fn run(&self, case: &Case<'_>) -> Result<PathBuf, String> {
+        self.run_with_log(case).map(|(path, _)| path)
+    }
+
+    fn run_at(&self, assets: &Path, case: &Case<'_>) -> Result<PathBuf, String> {
+        self.run_at_with_log(assets, case).map(|(path, _)| path)
+    }
+
+    fn run_at_with_log(
+        &self,
+        assets: &Path,
+        case: &Case<'_>,
+    ) -> Result<(PathBuf, String), String> {
         let shot = Path::new("/tmp/th08_shot.png");
         let _ = std::fs::remove_file(shot);
         let mut cmd = Command::new(&self.binary);
-        cmd.arg("--assets").arg(&self.assets);
+        cmd.arg("--assets").arg(assets);
         for (k, _) in std::env::vars_os() {
             if let Some(s) = k.to_str()
                 && s.starts_with("TH08_")
@@ -140,8 +157,55 @@ impl Outputs {
         Ok((out, combined))
     }
 
-    fn run(&self, case: &Case<'_>) -> Result<PathBuf, String> {
-        self.run_with_log(case).map(|(path, _)| path)
+    // Temporary save sandbox for verification cases that exercise score.dat, th08.cfg or replay writes:
+    // hardlink the real game archives (symlink fallback across filesystems) so the user's asset folder stays
+    // untouched.
+    fn sandbox(&self, name: &str) -> Result<PathBuf, String> {
+        let dir = self.root.join(format!("sandbox_{name}"));
+        if dir.exists() {
+            std::fs::remove_dir_all(&dir)
+                .map_err(|e| format!("sandbox_{name}: clean: {e}"))?;
+        }
+        std::fs::create_dir_all(&dir).map_err(|e| format!("sandbox_{name}: create: {e}"))?;
+        for file in ["th08.dat", "thbgm.dat"] {
+            let src = self.assets.join(file);
+            let dst = dir.join(file);
+            if !src.is_file() {
+                return Err(format!("sandbox_{name}: missing {}", src.display()));
+            }
+            if std::fs::hard_link(&src, &dst).is_err() {
+                std::os::unix::fs::symlink(&src, &dst)
+                    .map_err(|e| format!("sandbox_{name}: link {file}: {e}"))?;
+            }
+        }
+        Ok(dir)
+    }
+}
+
+struct Script {
+    text: String,
+    frames: u32,
+}
+
+impl Script {
+    fn new() -> Self {
+        Self {
+            text: String::new(),
+            frames: 0,
+        }
+    }
+
+    fn hold(&mut self, frames: u32, mask: u16) {
+        use std::fmt::Write as _;
+        if !self.text.is_empty() {
+            self.text.push(',');
+        }
+        let _ = write!(self.text, "{frames}:{mask:#x}");
+        self.frames += frames;
+    }
+
+    fn frames(&self) -> u32 {
+        self.frames
     }
 }
 
@@ -313,6 +377,7 @@ fn run() -> Result<(), String> {
     check_menus(&outputs, &title_rgb)?;
     check_stages(&outputs, &title_rgb)?;
     check_audio(&outputs, &title_rgb)?;
+    check_extra_scenarios(&outputs, &title_rgb)?;
 
     println!("screenshots: {}", outputs.root.display());
     Ok(())
@@ -445,6 +510,243 @@ fn check_stages(outputs: &Outputs, title_rgb: &[u8]) -> Result<(), String> {
         let (_, _, rgb) = decode_rgb(&shot)?;
         check_screen(name, &rgb, title_rgb, 20.0, 100, 15.0)?;
     }
+    Ok(())
+}
+
+fn check_extra_scenarios(outputs: &Outputs, title_rgb: &[u8]) -> Result<(), String> {
+    check_name_entry(outputs, title_rgb)?;
+    check_replay_flow(outputs, title_rgb)?;
+    check_last_word(outputs, title_rgb)?;
+    check_shot_matrix(outputs, title_rgb)?;
+    Ok(())
+}
+
+fn check_name_entry(outputs: &Outputs, title_rgb: &[u8]) -> Result<(), String> {
+    // Stage 1 Easy with scripted shooting: after three deaths the continue menu opens; confirm the default
+    // "No", enter the result name screen (cursor starts on END after the boot save), move to A, type
+    // "ABCDEFGH", confirm END, dismiss the end panel, decline replay saving and return to the menu.
+    let mut script = Script::new();
+    script.hold(2200, 1);
+    script.hold(255, 0);
+    script.hold(3, 1);
+    script.hold(600, 0);
+    script.hold(3, 0x20);
+    script.hold(5, 0);
+    script.hold(3, 0x80);
+    script.hold(5, 0);
+    script.hold(3, 1);
+    script.hold(5, 0);
+    for _ in 0..7 {
+        script.hold(3, 0x80);
+        script.hold(5, 0);
+        script.hold(3, 1);
+        script.hold(5, 0);
+    }
+    script.hold(60, 0);
+    let typing_frame = script.frames() - 30;
+    script.hold(3, 1);
+    script.hold(5, 0);
+    script.hold(120, 0);
+    script.hold(3, 1);
+    script.hold(5, 0);
+    script.hold(45, 0);
+    script.hold(3, 0x2);
+    script.hold(5, 0);
+    script.hold(400, 0);
+
+    let typing_sandbox = outputs.sandbox("name_entry_typing")?;
+    let typing = outputs.run_at(
+        &typing_sandbox,
+        &Case {
+            name: "name_entry_typing",
+            script: &script.text,
+            shot_frame: typing_frame,
+            extra_env: &[("TH08_STAGE", "1"), ("TH08_RANK", "0"), ("TH08_SEED", "1")],
+            audio: false,
+        },
+    )?;
+    let (_, _, typing_rgb) = decode_rgb(&typing)?;
+    check_screen("name_entry_typing", &typing_rgb, title_rgb, 15.0, 100, 10.0)?;
+
+    let sandbox = outputs.sandbox("name_entry")?;
+    let full = outputs.run_at(
+        &sandbox,
+        &Case {
+            name: "name_entry_live_flow",
+            script: &script.text,
+            shot_frame: script.frames(),
+            extra_env: &[
+                ("TH08_STAGE", "1"),
+                ("TH08_RANK", "0"),
+                ("TH08_SEED", "1"),
+                ("TH08_PERSIST", "1"),
+            ],
+            audio: false,
+        },
+    )?;
+    let (_, _, full_rgb) = decode_rgb(&full)?;
+    check_screen("name_entry_live_flow", &full_rgb, title_rgb, 15.0, 100, 0.0)?;
+    let bytes = std::fs::read(sandbox.join("score.dat"))
+        .map_err(|e| format!("name_entry_live_flow: read score.dat: {e}"))?;
+    let scores = th08::formats::scoredat::ScoreDat::parse(&bytes, None)
+        .map_err(|e| format!("name_entry_live_flow: parse score.dat: {e}"))?;
+    let Some(entry) = scores.hscr.iter().find(|h| h.name() == "ABCDEFGH") else {
+        return Err("name_entry_live_flow: named high-score entry missing from score.dat".to_owned());
+    };
+    if entry.shot() != 0 || entry.difficulty() != 0 || entry.score() <= 10_000 {
+        return Err(format!(
+            "name_entry_live_flow: unexpected entry shot={} difficulty={} score={}",
+            entry.shot(),
+            entry.difficulty(),
+            entry.score()
+        ));
+    }
+    if scores.lsnm[..8] != b"ABCDEFGH"[..] {
+        return Err(format!(
+            "name_entry_live_flow: LSNM is {:?}",
+            &scores.lsnm[..8]
+        ));
+    }
+    println!(
+        "[name_entry_live_flow] saved score={} name={}",
+        entry.score(),
+        entry.name()
+    );
+    Ok(())
+}
+
+fn check_replay_flow(outputs: &Outputs, title_rgb: &[u8]) -> Result<(), String> {
+    let sandbox = outputs.sandbox("replay")?;
+    let shot = outputs.run_at(
+        &sandbox,
+        &Case {
+            name: "replay_record_and_save",
+            script: "600:1",
+            shot_frame: 600,
+            extra_env: &[
+                ("TH08_STAGE", "1"),
+                ("TH08_RANK", "0"),
+                ("TH08_SEED", "1"),
+                ("TH08_PERSIST", "1"),
+                ("TH08_REPLAY_SAVE", "1"),
+            ],
+            audio: false,
+        },
+    )?;
+    let (_, _, shot_rgb) = decode_rgb(&shot)?;
+    check_screen("replay_record_and_save", &shot_rgb, title_rgb, 20.0, 100, 15.0)?;
+    let path = sandbox.join("replay/th8_01.rpy");
+    let bytes = std::fs::read(&path)
+        .map_err(|e| format!("replay_record_and_save: read {}: {e}", path.display()))?;
+    let replay = th08::formats::replay::Replay::parse(&bytes, None)
+        .map_err(|e| format!("replay_record_and_save: parse replay: {e}"))?;
+    let Some(record) = replay.stages[0].as_ref() else {
+        return Err("replay_record_and_save: stage 1 record missing".to_owned());
+    };
+    if replay.shot() != 0 || replay.difficulty() != 0 || record.inputs.len() <= 100 {
+        return Err(format!(
+            "replay_record_and_save: unexpected replay shot={} difficulty={} inputs={}",
+            replay.shot(),
+            replay.difficulty(),
+            record.inputs.len()
+        ));
+    }
+
+    // From the title menu: Down x2 skips locked Extra/Spell Practice and reaches Replay item 4; enter the replay
+    // list, confirm the recorded file, its stage and playback speed; playback starts stage 1.
+    let menu_script =
+        "130:0,3:0x20,12:0,3:0x20,12:0,3:0x1,80:0,3:0x1,40:0,3:0x1,40:0,3:0x1,300:0";
+    let (menu_shot, log) = outputs.run_at_with_log(
+        &sandbox,
+        &Case {
+            name: "replay_menu_playback",
+            script: menu_script,
+            shot_frame: 720,
+            extra_env: &[("TH08_PERSIST", "1"), ("RUST_LOG", "info")],
+            audio: false,
+        },
+    )?;
+    let (_, _, menu_rgb) = decode_rgb(&menu_shot)?;
+    check_screen("replay_menu_playback", &menu_rgb, title_rgb, 20.0, 100, 10.0)?;
+    if !log.contains("scene 1 -> 2") || !log.contains("stage 0 start") {
+        return Err(format!(
+            "replay_menu_playback: replay did not start playback: {log}"
+        ));
+    }
+    println!(
+        "[replay_record_and_save] replay bytes={} inputs={} menu_playback=ok",
+        bytes.len(),
+        record.inputs.len()
+    );
+    Ok(())
+}
+
+fn check_last_word(outputs: &Outputs, title_rgb: &[u8]) -> Result<(), String> {
+    // TH08_UNLOCK unlocks the menu; the clear mask makes LastWord_ComputeUnlocks set FLSP[10] = card 215,
+    // then Spell Practice -> Last Word row -> card 215 starts its live stage.
+    let mut script = String::from(
+        "130:0,3:0x20,12:0,3:0x20,12:0,3:0x1,80:0,3:0x10,20:0,3:0x1,80:0",
+    );
+    for _ in 0..10 {
+        script.push_str(",3:0x20,4:0");
+    }
+    script.push_str(",3:0x1,700:0");
+    let (shot, log) = outputs.run_with_log(&Case {
+        name: "last_word_live_flow",
+        script: &script,
+        shot_frame: 1000,
+        extra_env: &[
+            ("TH08_UNLOCK", "1"),
+            ("TH08_CLRD", "4,0,0x4000"),
+            ("TH08_INVULN", "1"),
+            ("TH08_SEED", "1"),
+            ("RUST_LOG", "info"),
+        ],
+        audio: false,
+    })?;
+    let (_, _, rgb) = decode_rgb(&shot)?;
+    check_screen("last_word_live_flow", &rgb, title_rgb, 20.0, 100, 15.0)?;
+    if !log.contains("spell card 215") {
+        return Err(format!(
+            "last_word_live_flow: Last Word card 215 did not start: {log}"
+        ));
+    }
+    println!("[last_word_live_flow] spell card 215 started");
+    Ok(())
+}
+
+fn check_shot_matrix(outputs: &Outputs, title_rgb: &[u8]) -> Result<(), String> {
+    // Every shot type 0–11 on Easy..Lunatic (stage 1) and Extra (stage EX), live through the real binary.
+    for shot in 0..12u8 {
+        for rank in 0..=4i32 {
+            let player = shot.to_string();
+            let rank_s = rank.to_string();
+            let stage = if rank == 4 { "8" } else { "1" };
+            let name = if shot == 0 && rank == 0 {
+                "all_shot_types_and_difficulties".to_owned()
+            } else {
+                format!("shot_type_{shot}_difficulty_{rank}")
+            };
+            let script = "160:1".to_owned();
+            let env = [
+                ("TH08_STAGE", stage),
+                ("TH08_RANK", rank_s.as_str()),
+                ("TH08_PLAYER", player.as_str()),
+                ("TH08_SEED", "1"),
+                ("TH08_INVULN", "1"),
+            ];
+            let path = outputs.run(&Case {
+                name: &name,
+                script: &script,
+                shot_frame: 160,
+                extra_env: &env,
+                audio: false,
+            })?;
+            let (_, _, rgb) = decode_rgb(&path)?;
+            check_screen(&name, &rgb, title_rgb, 20.0, 100, 15.0)?;
+        }
+    }
+    println!("[all_shot_types_and_difficulties] 12 shots x 5 difficulties passed");
     Ok(())
 }
 

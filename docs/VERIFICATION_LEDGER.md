@@ -120,8 +120,8 @@ diagnostic; do not copy its output by hand into these tables.
 | :--- | ---: | ---: | ---: |
 | Golden format / pipeline checks | 29 | 29 | 100.00% |
 | Headless scenarios | 27 | 27 | 100.00% |
-| Live-asset scenarios | 24 | 28 | 85.71% |
-| All required scenarios | 51 | 55 | 92.73% |
+| Live-asset scenarios | 28 | 28 | 100.00% |
+| All required scenarios | 55 | 55 | 100.00% |
 | Engineering guardrails | 3 | 3 | 100.00% |
 
 Detected Rust `#[test]` functions: 495.
@@ -224,9 +224,9 @@ Guardrails passing: 3 / 3 (100.00%).
 | stage1_boss_and_spellcard | live-assets | `example:tools/verify_gameplay.rs::stage1_boss_spellcard` | covered | Fast-forwarded stage 1 boss fight with active Wriggle Nightbug spell card and bonus UI |
 | staff_roll | live-assets | `example:tools/verify_gameplay.rs::staff_roll` | covered | Staff roll renders from its .end script |
 | name_entry_editing | headless | `test:src/core/result.rs::name_entry_edits_and_finishes` | covered | Name-grid typing, space, backspace, 8-character END jump, confirm and ESC |
-| name_entry_live_flow | live-assets | — | uncovered | Full live high-score name entry and save flow not scripted yet |
-| replay_record_and_save | live-assets | — | uncovered | In-game replay recording, save and replay-menu selection not scripted yet |
+| name_entry_live_flow | live-assets | `example:tools/verify_gameplay.rs::name_entry_live_flow` | covered | Live game-over result name entry types ABCDEFGH and persists score.dat/LSNM in a temp sandbox |
+| replay_record_and_save | live-assets | `example:tools/verify_gameplay.rs::replay_record_and_save` | covered | Live replay recording saved to a temp sandbox, parsed back and selected from the replay menu |
 | last_word_unlock_rules | headless | `test:src/core/menulist.rs::last_word_unlock_conditions` | covered | Last Word FLSP unlock conditions, selectability and never-clear behavior |
-| last_word_live_flow | live-assets | — | uncovered | Live Spell Practice Last Word card start not scripted yet |
-| all_shot_types_and_difficulties | live-assets | — | uncovered | All 12 shot types and difficulty combinations not scripted yet |
+| last_word_live_flow | live-assets | `example:tools/verify_gameplay.rs::last_word_live_flow` | covered | Live Spell Practice Last Word card 215 starts after FLSP unlock via clear masks |
+| all_shot_types_and_difficulties | live-assets | `example:tools/verify_gameplay.rs::all_shot_types_and_difficulties` | covered | All 12 shot types across Easy–Lunatic stage 1 and Extra stage render live |
 <!-- VERIFICATION-LEDGER:END -->

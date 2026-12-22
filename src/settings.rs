@@ -46,6 +46,9 @@ pub struct Settings {
     // presents until a `TH08_SHOT` capture. Never set for normal play or human debugging.
     pub headless: bool,
     pub fast_frames: bool,
+    // Verification sandbox only (`TH08_PERSIST=1`): allow a tool/headless run to read and write score.dat,
+    // th08.cfg and replays inside its `--assets` directory. Never use outside a temporary sandbox.
+    pub force_saves: bool,
     pub se_log: bool,
     pub drawlog: Option<String>,
     pub result_shots: Vec<u32>,
@@ -174,6 +177,7 @@ impl Settings {
         s.turbo = env_parse("TH08_TURBO").unwrap_or(0);
         s.headless = env_bool("TH08_HEADLESS");
         s.fast_frames = env_bool("TH08_FAST_FRAMES");
+        s.force_saves = env_bool("TH08_PERSIST");
         s.se_log = env_bool("TH08_SE_LOG");
         s.drawlog = env("TH08_DRAWLOG");
         if let Some(v) = env("TH08_RESULT_SHOTS") {
@@ -290,7 +294,7 @@ impl Settings {
 
     // Whether the game loads and writes `score.dat`, `th08.cfg` and replays.
     pub fn uses_saves(&self) -> bool {
-        self.save_dir.is_some() && !self.is_tool_run()
+        self.save_dir.is_some() && (self.force_saves || !self.is_tool_run())
     }
 
     // Development switches that disable score/replay writes so a debug run does not modify saves.
@@ -368,5 +372,12 @@ mod tests {
             ..Default::default()
         };
         assert!(fast.is_tool_run() && !fast.uses_saves());
+        let persist = Settings {
+            fast_frames: true,
+            force_saves: true,
+            save_dir: Some(PathBuf::from("/tmp/th08-persist-test")),
+            ..Default::default()
+        };
+        assert!(persist.is_tool_run() && persist.uses_saves());
     }
 }

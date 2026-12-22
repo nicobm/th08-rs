@@ -50,6 +50,9 @@
   `TH08_NO_AUDIO`, `TH08_NO_GAMEPAD`) stay in use; `TH08_HEADLESS`/`TH08_FAST_FRAMES` are the
   th08 equivalents of th06-rs's headless/fast-frame hooks. Never add human-facing menus or
   CLI flags for these developer/test switches.
+- Verification cases that write `score.dat`, `th08.cfg` or `replay/` must use a temporary
+  sandbox directory with hardlinks to the real game archives and set `TH08_PERSIST=1` only
+  there; never write into the user's assets directory.
 
 ## Translation ledger
 
