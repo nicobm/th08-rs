@@ -773,23 +773,28 @@ impl ResultScreen {
     // key but ESC is edge or repeat.
     fn edit_name(&mut self, ctx: &mut Ctx) -> NameKeys {
         let inp = ctx.w.input;
+        self.edit_name_keys(inp, &mut ctx.w.sound)
+    }
+
+    // One frame of the name grid (16 §2.2), split from `Ctx` so unit tests can drive it headlessly.
+    fn edit_name_keys(&mut self, inp: Input, sound: &mut crate::core::sound::Queue) -> NameKeys {
         let rep = |b: u16| inp.pressed_or_repeat(b);
         let (c, moves) = move_char_cursor(
             self.char_cursor,
             [rep(UP), rep(DOWN), rep(LEFT), rep(RIGHT)],
         );
         for _ in 0..moves {
-            ctx.w.sound.play(sound::SELECT);
+            sound.play(sound::SELECT);
         }
         self.char_cursor = c;
         let mut end = false;
         if rep(SHOT | ENTER) {
             if c < CELL_SP {
-                self.type_char(CHARSET[table_index(c)], &mut ctx.w.sound);
+                self.type_char(CHARSET[table_index(c)], sound);
             } else if c == CELL_SP {
-                self.type_char(b' ', &mut ctx.w.sound);
+                self.type_char(b' ', sound);
             } else {
-                ctx.w.sound.play(sound::CANCEL);
+                sound.play(sound::CANCEL);
                 end = true;
             }
         }
@@ -798,7 +803,7 @@ impl ResultScreen {
             self.name[table_index(self.name_pos.min(7))] = b' ';
             self.name_pos -= 1;
             self.name[table_index(self.name_pos)] = b' ';
-            ctx.w.sound.play(sound::CANCEL);
+            sound.play(sound::CANCEL);
         }
         NameKeys {
             end,
@@ -1889,6 +1894,52 @@ mod tests {
             r.register_state(&mut g);
             assert_eq!((r.state, r.frame), (st, 0));
         }
+    }
+
+    // 16 §2.2 headless: grid typing, space cell, 8-char END cursor jump, backspace, END confirm and PAUSE ESC.
+    #[test]
+    fn name_entry_edits_and_finishes() {
+        let mut r = ResultScreen::new(1);
+        let mut snd = crate::core::sound::Queue::default();
+        let shot = Input {
+            held: SHOT,
+            ..Default::default()
+        };
+        let k = r.edit_name_keys(shot, &mut snd);
+        assert!(!k.end && !k.esc);
+        assert_eq!((r.name[0], r.name_pos), (CHARSET[0], 1));
+        let k = r.edit_name_keys(
+            Input {
+                held: BOMB,
+                ..Default::default()
+            },
+            &mut snd,
+        );
+        assert!(!k.end && !k.esc);
+        assert_eq!((r.name[0], r.name_pos), (b' ', 0));
+        r.char_cursor = CELL_SP;
+        let k = r.edit_name_keys(shot, &mut snd);
+        assert!(!k.end && !k.esc);
+        assert_eq!((r.name[0], r.name_pos), (b' ', 1));
+        r.name = [b' '; 8];
+        r.name_pos = 0;
+        r.char_cursor = 0;
+        for _ in 0..8 {
+            let _ = r.edit_name_keys(shot, &mut snd);
+        }
+        assert_eq!((r.name_pos, r.char_cursor), (8, CELL_END));
+        let k = r.edit_name_keys(shot, &mut snd);
+        assert!(k.end && !k.esc);
+        r.name_pos = 0;
+        r.char_cursor = 0;
+        let k = r.edit_name_keys(
+            Input {
+                held: PAUSE,
+                ..Default::default()
+            },
+            &mut snd,
+        );
+        assert!(k.esc && !k.end);
     }
 
     // 16 §2.6: state 10 → 11 keeps frame 10, so state 11 takes input 10 frames later.

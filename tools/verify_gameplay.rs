@@ -392,10 +392,36 @@ fn check_menus(outputs: &Outputs, title_rgb: &[u8]) -> Result<(), String> {
     })?;
     let (_, _, ending_rgb) = decode_rgb(&ending)?;
     check_screen("ending_playback", &ending_rgb, title_rgb, 15.0, 100, 10.0)?;
+
+    // Staff roll directly from its .end script (long fade-in, so use a higher logic/draw ratio).
+    let staff = outputs.run(&Case {
+        name: "staff_roll",
+        script: "3000:0",
+        shot_frame: 3000,
+        extra_env: &[("TH08_ENDING", "staff00b.end"), ("TH08_TURBO", "8")],
+        audio: false,
+    })?;
+    let (_, _, staff_rgb) = decode_rgb(&staff)?;
+    check_screen("staff_roll", &staff_rgb, title_rgb, 15.0, 100, 10.0)?;
     Ok(())
 }
 
 fn check_stages(outputs: &Outputs, title_rgb: &[u8]) -> Result<(), String> {
+    // Fast-forward stage 1 to its boss spell-card phase (Wriggle Nightbug, active card + bonus UI).
+    let boss = outputs.run(&Case {
+        name: "stage1_boss_spellcard",
+        script: "500:0",
+        shot_frame: 500,
+        extra_env: &[
+            ("TH08_STAGE", "1"),
+            ("TH08_STAGE_FRAME", "3600"),
+            ("TH08_INVULN", "1"),
+        ],
+        audio: false,
+    })?;
+    let (_, _, boss_rgb) = decode_rgb(&boss)?;
+    check_screen("stage1_boss_spellcard", &boss_rgb, title_rgb, 20.0, 100, 15.0)?;
+
     for (name, stage) in [
         ("stage_2", "2"),
         ("stage_3", "3"),

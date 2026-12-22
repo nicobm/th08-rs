@@ -119,12 +119,12 @@ diagnostic; do not copy its output by hand into these tables.
 | Metric | Covered | Required | Coverage |
 | :--- | ---: | ---: | ---: |
 | Golden format / pipeline checks | 29 | 29 | 100.00% |
-| Headless scenarios | 23 | 23 | 100.00% |
-| Live-asset scenarios | 22 | 28 | 78.57% |
-| All required scenarios | 45 | 51 | 88.24% |
+| Headless scenarios | 25 | 25 | 100.00% |
+| Live-asset scenarios | 24 | 28 | 85.71% |
+| All required scenarios | 49 | 53 | 92.45% |
 | Engineering guardrails | 3 | 3 | 100.00% |
 
-Detected Rust `#[test]` functions: 490.
+Detected Rust `#[test]` functions: 492.
 
 ### Engineering guardrails
 
@@ -219,10 +219,12 @@ Guardrails passing: 3 / 3 (100.00%).
 | extra_stage | live-assets | `example:tools/verify_gameplay.rs::extra_stage` | covered | Direct Extra stage start renders gameplay |
 | ending_playback | live-assets | `example:tools/verify_gameplay.rs::ending_playback` | covered | Good ending script (0b) renders via live ending path |
 | live_audio_bgm_and_sfx | live-assets | `example:tools/verify_gameplay.rs::live_audio_bgm_and_sfx` | covered | Live PulseAudio/PipeWire output logs BGM playback and SE activity |
-| stage1_boss_and_spellcard | live-assets | — | uncovered | Full stage 1 boss fight and spell-card capture flow not scripted yet |
-| staff_roll | live-assets | — | uncovered | Staff roll after the ending script not scripted yet |
-| name_entry_flow | live-assets | — | uncovered | High-score name entry and persistence flow not scripted yet |
+| stage1_boss_and_spellcard | live-assets | `example:tools/verify_gameplay.rs::stage1_boss_spellcard` | covered | Fast-forwarded stage 1 boss fight with active Wriggle Nightbug spell card and bonus UI |
+| staff_roll | live-assets | `example:tools/verify_gameplay.rs::staff_roll` | covered | Staff roll renders from its .end script |
+| name_entry_editing | headless | `test:src/core/result.rs::name_entry_edits_and_finishes` | covered | Name-grid typing, space, backspace, 8-character END jump, confirm and ESC |
+| name_entry_live_flow | live-assets | — | uncovered | Full live high-score name entry and save flow not scripted yet |
 | replay_record_and_save | live-assets | — | uncovered | In-game replay recording, save and replay-menu selection not scripted yet |
-| last_word_flow | live-assets | — | uncovered | Spell-practice card start and Last Word unlock flow not scripted yet |
+| last_word_unlock_rules | headless | `test:src/core/menulist.rs::last_word_unlock_conditions` | covered | Last Word FLSP unlock conditions, selectability and never-clear behavior |
+| last_word_live_flow | live-assets | — | uncovered | Live Spell Practice Last Word card start not scripted yet |
 | all_shot_types_and_difficulties | live-assets | — | uncovered | All 12 shot types and difficulty combinations not scripted yet |
 <!-- VERIFICATION-LEDGER:END -->

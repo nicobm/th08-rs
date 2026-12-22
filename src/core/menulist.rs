@@ -1407,6 +1407,34 @@ mod tests {
         assert_eq!(st, [0, 1, 2, 5, 6, 7, 8, 5, 8, 3, 4, 3, 3, 3, 3, 3, 3]);
     }
 
+    // 15 §2.8 headless: Last Word FLSP unlock conditions and selectability; once set unlocks never clear.
+    #[test]
+    fn last_word_unlock_conditions() {
+        let mut w = crate::core::world::World::new(crate::core::sound::Bgm::default());
+        assert!(!selectable(&w, 205));
+        compute_last_word_unlocks(&mut w.game);
+        assert_eq!(w.game.score.flsp[0], 0);
+        // Final B no-continue clears on two teams unlock slot 0 (card 205).
+        w.game.clear_nc[0][0] |= 0x4000;
+        w.game.clear_nc[1][0] |= 0x4000;
+        compute_last_word_unlocks(&mut w.game);
+        assert_eq!(w.game.score.flsp[0], 0xCD);
+        assert!(selectable(&w, 205));
+        assert!(!selectable(&w, 206));
+        // Removing the condition does not clear an already unlocked Last Word.
+        w.game.clear_nc[0][0] = 0;
+        w.game.clear_nc[1][0] = 0;
+        compute_last_word_unlocks(&mut w.game);
+        assert_eq!(w.game.score.flsp[0], 0xCD);
+        // 50 practice cards unlock slot 2 (card 207).
+        for c in w.game.score.catk.iter_mut().take(50) {
+            c.counters[PC][12] = 1;
+        }
+        compute_last_word_unlocks(&mut w.game);
+        assert_eq!(w.game.score.flsp[2], 0xCF);
+        assert!(selectable(&w, 207));
+    }
+
     // 12 §2.8: spell replays send VM 110 no interrupt, only alpha 0; normal replays send it 21.
     #[test]
     fn speed_plates_spell_replay() {

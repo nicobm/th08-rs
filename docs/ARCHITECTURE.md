@@ -69,8 +69,8 @@ original.
   emit holding `&World` cannot change logic state. `cargo clippy --all-targets -- -D warnings` is clean.
 - Live smoke test: `cargo run --example verify_gameplay -- <game folder>` runs `target/debug/th08` on
   Wayland/Vulkan with scripted input and screenshot checks (title, menus, options/key config, stage practice,
-  spell-practice menu, result viewer, replay playback, stages 1–6A/B and Extra, ending script, music room, pause
-  and live audio logs).
+  spell-practice menu, result viewer, replay playback, stages 1–6A/B and Extra, ending/staff-roll scripts, music
+  room, pause and live audio logs).
 - `cargo test` runs the unit tests, including the formatting and core determinism tests; data-dependent tests
   report their skips unless `TH08_DIR` is set (or fail under `TH08_REQUIRE_DATA=1`).
 - Pixels: renderer tests cover texture rebuilds, self-copies and the 640×480 frame path; live captures are checked by

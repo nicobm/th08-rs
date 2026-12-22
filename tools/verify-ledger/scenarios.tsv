@@ -44,9 +44,11 @@ stage_6b	live-assets	example:tools/verify_gameplay.rs::stage_6b	Direct stage 6B 
 extra_stage	live-assets	example:tools/verify_gameplay.rs::extra_stage	Direct Extra stage start renders gameplay
 ending_playback	live-assets	example:tools/verify_gameplay.rs::ending_playback	Good ending script (0b) renders via live ending path
 live_audio_bgm_and_sfx	live-assets	example:tools/verify_gameplay.rs::live_audio_bgm_and_sfx	Live PulseAudio/PipeWire output logs BGM playback and SE activity
-stage1_boss_and_spellcard	live-assets	-	Full stage 1 boss fight and spell-card capture flow not scripted yet
-staff_roll	live-assets	-	Staff roll after the ending script not scripted yet
-name_entry_flow	live-assets	-	High-score name entry and persistence flow not scripted yet
+stage1_boss_and_spellcard	live-assets	example:tools/verify_gameplay.rs::stage1_boss_spellcard	Fast-forwarded stage 1 boss fight with active Wriggle Nightbug spell card and bonus UI
+staff_roll	live-assets	example:tools/verify_gameplay.rs::staff_roll	Staff roll renders from its .end script
+name_entry_editing	headless	test:src/core/result.rs::name_entry_edits_and_finishes	Name-grid typing, space, backspace, 8-character END jump, confirm and ESC
+name_entry_live_flow	live-assets	-	Full live high-score name entry and save flow not scripted yet
 replay_record_and_save	live-assets	-	In-game replay recording, save and replay-menu selection not scripted yet
-last_word_flow	live-assets	-	Spell-practice card start and Last Word unlock flow not scripted yet
+last_word_unlock_rules	headless	test:src/core/menulist.rs::last_word_unlock_conditions	Last Word FLSP unlock conditions, selectability and never-clear behavior
+last_word_live_flow	live-assets	-	Live Spell Practice Last Word card start not scripted yet
 all_shot_types_and_difficulties	live-assets	-	All 12 shot types and difficulty combinations not scripted yet
