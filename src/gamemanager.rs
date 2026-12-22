@@ -859,7 +859,7 @@ impl GameManager {
         let first = g.stages_started == 0;
         g.stages_started += 1;
         // Register order Stage, Bullets, Enemies, Effects, HUD, Gui (0x43ABD7).
-        let stage_t = Stage::register(ctx, stage)?;
+        let stage_t = Stage::register_chain(ctx, stage)?;
         let bullets_t = BulletManager::register_chain(ctx)?;
         let enemies_t = EnemyManager::register(ctx, stage, diff as i32)?;
         if !first {

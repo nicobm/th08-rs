@@ -131,7 +131,7 @@ pub struct View {
     pub pos: [f32; 3],
     pub eye: [f32; 3],
     pub facing: [f32; 3],
-    // Stage +0x63B8: facing normalised by Stage_Calc.
+    // Stage +0x63B8: facing normalised by Stage::OnUpdate.
     pub facing_norm: [f32; 3],
 }
 
@@ -829,7 +829,7 @@ impl Effects {
         }
     }
 
-    // List B from Stage_DrawHigh: only effect level 2 draws; no fog. Layer 4 at raw coordinates.
+    // List B from Stage::OnDraw2: only effect level 2 draws; no fog. Layer 4 at raw coordinates.
     // Layer 3 / ≥ 5 would be a 3D quad, unreachable (no writer sets them); the port billboards them.
     // Draw-phase step: the projections and the pull / push `disp` updates; `out` gets the draws in order.
     pub fn background_step(&mut self, anm: &AnmManager, level: u8, out: &mut Vec<BgDraw>) {
@@ -837,7 +837,7 @@ impl Effects {
             return;
         }
         let Some(cam) = self.view.cam else { return };
-        // 0x4EA3F4 as last written by Stage_SetCamera (this frame's layers 2/3 just before).
+        // 0x4EA3F4 as last written by Stage::SetupCamera (this frame's layers 2/3 just before).
         let right = anm.cam_right;
         let player = self.player;
         for k in 0..self.lists[1].len() {

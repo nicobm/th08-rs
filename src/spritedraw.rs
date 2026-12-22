@@ -66,13 +66,13 @@ pub struct AnmManager {
     // Global tint D3DCOLOR at AnmManager+0, enabled by +4; 0x80 per channel is neutral.
     pub tint: u32,
     pub tint_on: bool,
-    // Stage tint request +0x6468 (06 §10.2 step 3), applied at the next Stage_DrawLow.
+    // Stage tint request +0x6468 (06 §10.2 step 3), applied at the next Stage::OnDraw.
     pub stage_tint: Option<u32>,
     // Stage flag +0x646C "a bomb drew this frame" (14 §1.3).
     pub bomb_drew: bool,
     // Camera used by VMs with flag bit 15.
     pub stage_camera: Option<Camera>,
-    // 0x4EA3F4 = g_Stage+0x63C4: normalised camera-right vector written by Stage_SetCamera every frame.
+    // 0x4EA3F4 = g_Stage+0x63C4: normalised camera-right vector written by Stage::SetupCamera every frame.
     pub cam_right: [f32; 3],
     // The blend / texture / texture-matrix caches +0x24C0 / +0x24BC / +0x24C8 are emit state: `Recorder::anm`.
     // Port-only: texture entries loaded so far; paces the loading screen (gamemgr `loading_total`).

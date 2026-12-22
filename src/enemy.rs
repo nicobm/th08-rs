@@ -1866,7 +1866,7 @@ impl EnemyManager {
         sys.panel.mark_bombs(3);
         sys.sound.play(crate::sound::TAN00_LOUD);
         if let Some(st) = sys.stage.as_deref_mut() {
-            st.end_spell_bg();
+            st.end_spell_card();
         }
         if !s.timed_out {
             self.cancel_and_kill_bonus(anm, sys);

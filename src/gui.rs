@@ -1240,7 +1240,7 @@ impl Hud {
     }
 
     // Hud_Draw (12 §5.3): clear panel strings, Msg_Draw, Hud_DrawBoss, Hud_DrawPanel, Hud_DrawPopups. Everything
-    // before Hud_DrawPanel inherits the playfield viewport set by Stage_DrawLow.
+    // before Hud_DrawPanel inherits the playfield viewport set by Stage::OnDraw.
     // Step: ASCII queue strings and colour, timer sounds / popup, label latch, VM positions and mode-5 matrices.
     fn draw_step(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
         if ctx.w.game.loading != 0 {

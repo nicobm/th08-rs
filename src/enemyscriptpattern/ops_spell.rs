@@ -250,7 +250,7 @@ impl Exec<'_> {
         // Timer +0x108 (remaining) := e+0x3378.
         self.m.g.spell_remaining.set(self.e.timeout);
         if let Some(st) = self.sys.stage.as_deref_mut() {
-            st.start_spell_bg(self.anm, self.sys.rng);
+            st.start_spell_card(self.anm, self.sys.rng);
         }
         // Ring at the boss pos e+0x2D34 (not the final pos); type 52 while GameFlags bits 7–8 ≠ 0.
         let special = crate::pl!(self.sys).special(*self.sys.flags);

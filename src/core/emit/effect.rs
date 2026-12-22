@@ -54,7 +54,7 @@ pub fn main(fx: &Effects, anm: &AnmManager, rec: &mut Recorder) {
 }
 
 // List C: `AnmManager_DrawBillboard` (05 §9 mode 4) at the effect pos as-is (no playfield origin, no
-// pos offset), projected through `Camera_Set2D` on the playfield viewport left by `Stage_DrawHigh`, whatever
+// pos offset), projected through `Camera_Set2D` on the playfield viewport left by `Stage::OnDraw2`, whatever
 // the VM's camera bit; sized by the stage camera's right vector, vertex z = projected z.
 fn billboard_c(fx: &Effects, anm: &AnmManager, rec: &mut Recorder, i: EffectIdx) {
     let e = &fx[i];
@@ -111,7 +111,7 @@ pub fn background(fx: &Effects, anm: &AnmManager, rec: &mut Recorder, d: &BgDraw
     }
 }
 
-// Stage 6B ring draw from `Stage_DrawLow` step 4 (06 §5.1): calls the slot's draw fn through the stored pointer,
+// Stage 6B ring draw from `Stage::OnDraw` step 4 (06 §5.1): calls the slot's draw fn through the stored pointer,
 // with no active check.
 pub fn ring_at(fx: &Effects, anm: &AnmManager, rec: &mut Recorder, idx: usize) {
     draw_ring(anm, rec, &fx.fx[idx]);

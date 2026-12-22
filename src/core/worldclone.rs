@@ -132,7 +132,7 @@ impl Run {
         rp.frame_hook(&mut w.rng);
         let (anm, inp) = (&mut w.anm, &w.input);
         let st = w.stage.as_deref_mut().unwrap();
-        st.step(
+        st.on_update(
             anm,
             &mut crate::sys!(w; w.player.as_deref_mut(); w.bullets.as_deref_mut(); None),
         );
@@ -193,10 +193,10 @@ impl Run {
         if collect {
             crate::bm!(sys).items.collect_all();
         }
-        // Stage_DrawLow / DrawHigh / DrawHigh tail steps (draw prio 6 / 7): sparkle reset and flag clear.
+        // Stage::OnDraw / DrawHigh / DrawHigh tail steps (draw prio 6 / 7): sparkle reset and flag clear.
         let st = w.stage.as_deref_mut().unwrap();
         for tag in 0..3 {
-            st.draw_step(&mut w.anm, &mut w.effects, tag);
+            st.on_draw(&mut w.anm, &mut w.effects, tag);
         }
         let rp = w.gm.as_deref_mut().unwrap().replay.as_mut().unwrap();
         rp.record_game(&mut w.game, &mut w.input);

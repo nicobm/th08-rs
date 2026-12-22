@@ -1156,7 +1156,7 @@ impl Player {
     }
 
     // Background tint 0x40BC60: ramps over the first/last 60 frames, alpha 0x80; global tint off, then
-    // a stage tint request for the next Stage_DrawLow and the +0x646C "bomb drew" flag.
+    // a stage tint request for the next Stage::OnDraw and the +0x646C "bomb drew" flag.
     fn tint(&self, anm: &mut AnmManager, c: D3dColor) {
         let (t, dur) = (self.bomb.timer.cur, self.bomb.duration);
         // Low byte of the ramped channel (the original masks with 0xFF).

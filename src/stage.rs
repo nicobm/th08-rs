@@ -22,7 +22,7 @@ use std::sync::Arc;
 
 // stgNbg.anm slot.
 pub const ANM_SLOT: usize = 4;
-// Stage_Calc 0x407400 / Stage_DrawLow 0x409200 / Stage_DrawHigh 0x409640.
+// Stage::OnUpdate 0x407400 / Stage::OnDraw 0x409200 / Stage::OnDraw2 0x409640.
 pub const CALC_PRIO: u16 = 8;
 pub const DRAW_LOW_PRIO: u16 = 6;
 pub const DRAW_HIGH_PRIO: u16 = 7;
@@ -116,7 +116,7 @@ const FACING: usize = 1;
 const UP: usize = 2;
 const FOV: usize = 3;
 
-// Stage_Load step 5 defaults: pos (0, 0, 1000), up (0, 1, 0), fov π/6; start/target copied.
+// Stage::Load step 5 defaults: pos (0, 0, 1000), up (0, 1, 0), fov π/6; start/target copied.
 impl Default for StageCamera {
     fn default() -> Self {
         let v = [[0.0, 0.0, 1000.0], [0.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
@@ -236,12 +236,12 @@ impl StageCamera {
         add(self.v[POS], self.eye_offset)
     }
 
-    // Stage_SetCamera's +0x63C4 (13 §2.6c): normalise(cross(raw facing +0x63A0, up +0x63AC)), not view row 0.
+    // Stage::SetupCamera's +0x63C4 (13 §2.6c): normalise(cross(raw facing +0x63A0, up +0x63AC)), not view row 0.
     pub fn right(&self) -> Vec3 {
         normalize(cross(self.v[FACING], self.v[UP]))
     }
 
-    // Stage_SetCamera 0x40B6D0: LookAtLH(eye, pos + facing, up), PerspectiveFovLH(fov, w/h, 30, 1800).
+    // Stage::SetupCamera 0x40B6D0: LookAtLH(eye, pos + facing, up), PerspectiveFovLH(fov, w/h, 30, 1800).
     pub fn camera(&self, vp: Rect) -> Camera {
         Camera {
             view: Mat4::look_at_lh(self.eye(), add(self.v[POS], self.v[FACING]), self.v[UP]),
@@ -306,7 +306,7 @@ pub struct Stage {
     pub spell_state: i32,
     // cfg effect level (list-B effects only at 2).
     pub effect_level: u8,
-    // +0xB28 frames since Stage_StartSpellBg.
+    // +0xB28 frames since Stage::StartSpellCard.
     spell_frames: i32,
     // +0xB30 count, +0xB34 first script, +0xB38 VMs.
     pub spell_count: usize,
@@ -319,7 +319,7 @@ pub struct Stage {
     pub hud_cover: bool,
     // +0x6480 sparkle points: count, screen positions; written by the draw step, read by the next calc.
     sparkles: (usize, [Vec3; 32]),
-    // +0x647C sparkle flag, cleared at the end of Stage_DrawHigh.
+    // +0x647C sparkle flag, cleared at the end of Stage::OnDraw2.
     sparkle_on: bool,
     // Port-only: draws recorded by the DrawLow / DrawHigh steps, replayed by their emits.
     pub(crate) drawn: [Vec<Item>; 2],
@@ -367,7 +367,7 @@ pub(crate) enum Item {
 }
 
 impl Stage {
-    // Stage_Load step 5–6 defaults.
+    // Stage::Load step 5–6 defaults.
     pub fn new(index: usize, std: Std) -> Self {
         let cull_dist2 = match index {
             5 => 1_822_500.0,
@@ -422,7 +422,7 @@ impl Stage {
         }
     }
 
-    // Stage_Load steps 1, 3 and 4 (files already loaded).
+    // Stage::Load steps 1, 3 and 4 (files already loaded).
     // The overlay VM (step 4) is started before the quad scripts (step 3): no script draws RNG, order is moot.
     pub fn start(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng) {
         anm.set_script(rng, &mut self.overlay, OVERLAY_SLOT, OVERLAY_SCRIPT);
@@ -442,8 +442,8 @@ impl Stage {
         }
     }
 
-    // Stage_Register: the stage becomes `ctx.w.stage` (replacing the last one) plus its four nodes.
-    pub fn register(ctx: &mut Ctx, index: usize) -> Result<crate::chain::Node> {
+    // Stage::RegisterChain: the stage becomes `ctx.w.stage` (replacing the last one) plus its four nodes.
+    pub fn register_chain(ctx: &mut Ctx, index: usize) -> Result<crate::chain::Node> {
         let (std_name, bg) = files(index, ctx.w.game.spell_practice());
         let std = parse(&ctx.archive.read(&std_name)?)?;
         ctx.w.anm.load(&mut ctx.rec, &ctx.archive, ANM_SLOT, &bg)?;
@@ -456,7 +456,7 @@ impl Stage {
         task::add(ctx, Chain::Calc, CALC_PRIO, 0, t)?;
         task::add(ctx, Chain::Draw, DRAW_LOW_PRIO, 0, t)?;
         task::add(ctx, Chain::Draw, DRAW_HIGH_PRIO, 1, t)?;
-        // Port-only tail of Stage_DrawHigh (step only): its last writes come after the node's emit, see `draw_step`.
+        // Port-only tail of Stage::OnDraw2 (step only): its last writes come after the node's emit, see `draw_step`.
         task::add(ctx, Chain::Draw, DRAW_HIGH_PRIO, 2, t)?;
         Ok(t)
     }
@@ -486,7 +486,7 @@ impl Stage {
         }
     }
 
-    // One record of the Stage_Calc switch, decoded by `stdfile::Op`; false when processing stops for this
+    // One record of the Stage::OnUpdate switch, decoded by `stdfile::Op`; false when processing stops for this
     // frame (op 3).
     fn exec(&mut self, anm: &mut AnmManager, r: Record, sys: &mut Sys) -> bool {
         let cam = &mut self.cam;
@@ -578,7 +578,7 @@ impl Stage {
         true
     }
 
-    // Stage_Calc head for g_StageIdx 7: spawn the ring, else drive it with section requests 1–4.
+    // Stage::OnUpdate head for g_StageIdx 7: spawn the ring, else drive it with section requests 1–4.
     fn ring_6b_step(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
         let Some(i) = self.ring_6b else {
             let i = sys
@@ -683,8 +683,8 @@ impl Stage {
         }
     }
 
-    // Stage_UpdateObjects: the overlay VM follows the player mode byte (human blue, youkai white).
-    fn update_objects(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng, mode: u8) {
+    // Stage::StepObjects 0x409F40: the overlay VM follows the player mode byte (human blue, youkai white).
+    fn step_objects(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng, mode: u8) {
         if (mode != 0) != (self.overlay_mode != 0) {
             self.overlay_mode = u8::from(mode != 0);
             self.overlay.pending_interrupt = if mode != 0 { 1 } else { 2 };
@@ -726,8 +726,8 @@ impl Stage {
         }
     }
 
-    // Stage_Calc body.
-    pub fn step(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
+    // Stage::OnUpdate body.
+    pub fn on_update(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
         // GameFlags bit 10 (bullets frozen): nothing runs, the sparkle flag is not set and the frame counter holds.
         if sys
             .player
@@ -759,7 +759,7 @@ impl Stage {
             self.clock.tick(speed);
         }
         let mode = sys.player.as_deref().map_or(0, |p| p.mode);
-        self.update_objects(anm, sys.rng, mode);
+        self.step_objects(anm, sys.rng, mode);
         // Spell background: after 60 frames the stage layers are no longer drawn.
         if self.spell_state > 0 {
             if self.spell_frames == 60 {
@@ -798,7 +798,7 @@ impl Stage {
                 sys.fx.get(i, |e| e.layer = 4);
             }
         }
-        // Sparkle flag +0x647C; cleared at the end of Stage_DrawHigh.
+        // Sparkle flag +0x647C; cleared at the end of Stage::OnDraw2.
         self.sparkle_on = true;
         self.frame += 1;
     }
@@ -833,8 +833,8 @@ impl Stage {
         self.frame.is_multiple_of(3) && (self.frame > 699 || practice) && self.spell_state < 2
     }
 
-    // Stage_StartSpellBg 0x415CE0: spell VMs run scripts first..first+count of the slot-9 file.
-    pub fn start_spell_bg(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng) {
+    // Stage::StartSpellCard 0x415CE0: spell VMs run scripts first..first+count of the slot-9 file.
+    pub fn start_spell_card(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng) {
         self.spell_state = 1;
         self.spell_frames = 0;
         self.spell_mask = false;
@@ -847,9 +847,9 @@ impl Stage {
             .collect();
     }
 
-    // Stage_SpellMaskCallback 0x4235A0 (07 §12.1): black square frame between the native 3/6/20 rings,
+    // DrawTwinEffects 0x4235A0 (07 §12.1): black square frame between the native 3/6/20 rings,
     // inside it the spell background redrawn mirrored.
-    fn spell_mask_step(
+    fn spell_mask_callback(
         &mut self,
         anm: &AnmManager,
         fx: &crate::effect::Effects,
@@ -917,12 +917,12 @@ impl Stage {
     }
 
     // Spell_End 0x416AD0: +0xB24 = 0.
-    pub fn end_spell_bg(&mut self) {
+    pub fn end_spell_card(&mut self) {
         self.spell_state = 0;
         self.spell_vms.clear();
     }
 
-    // Stage_DrawLow step 6: fog colour × global ANM tint when active.
+    // Stage::OnDraw step 6: fog colour × global ANM tint when active.
     fn fog_params(&self, anm: &AnmManager) -> Fog {
         let c = self.fog.color.to_le_bytes();
         let [r, g, b, _] = anm.tinted([c[2], c[1], c[0], c[3]]);
@@ -933,18 +933,18 @@ impl Stage {
         }
     }
 
-    // Stage_DrawLayer 0x40A1B0, draw-phase step. The viewport is the playfield: DrawLow sets it and
+    // Stage::DrawLayer 0x40A1B0, draw-phase step. The viewport is the playfield: DrawLow sets it and
     // DrawHigh (prio 7) follows it with no draw node between (screen effects draw at prio 1 / 0x10 / 0x15).
-    fn layer_step(&mut self, anm: &mut AnmManager, layer: u8, out: &mut Vec<Item>) {
+    fn draw_layer(&mut self, anm: &mut AnmManager, layer: u8, out: &mut Vec<Item>) {
         let vp = PLAYFIELD;
         let cam = self.cam.camera(vp);
         anm.stage_camera = Some(cam);
-        // Only Stage_SetCamera writes 0x4EA3F4: while the layers are skipped it keeps the last drawn frame's value.
+        // Only Stage::SetupCamera writes 0x4EA3F4: while the layers are skipped it keeps the last drawn frame's value.
         anm.cam_right = self.cam.right();
         let m = cam.view.0;
         let right = normalize([m[0][0], m[0][1], m[0][2]]);
         let fog = self.fog_params(anm);
-        // +0xB24 ≤ 1 is redundant: Stage_DrawLayer runs only while +0xB24 < 2.
+        // +0xB24 ≤ 1 is redundant: Stage::DrawLayer runs only while +0xB24 < 2.
         let points = if self.sparkle_on && self.spell_state <= 1 {
             Some(&mut self.sparkles)
         } else {
@@ -1013,7 +1013,7 @@ impl Stage {
     }
 }
 
-// Per-Stage_DrawLayer state: camera, viewport, right axis (view row 0), eye, fog, sparkle sink.
+// Per-Stage::DrawLayer state: camera, viewport, right axis (view row 0), eye, fog, sparkle sink.
 struct View<'a> {
     cam: Camera,
     vp: Rect,
@@ -1188,24 +1188,24 @@ impl Task<Ctx> for StageTask {
         let (p, b) = (ctx.w.player.as_deref_mut(), ctx.w.bullets.as_deref_mut());
         let sys = &mut crate::sys!(ctx.w; p; b; None);
         for _ in 0..std::mem::take(&mut st.fast_forward) {
-            st.step(&mut ctx.w.anm, sys);
+            st.on_update(&mut ctx.w.anm, sys);
         }
-        st.step(&mut ctx.w.anm, sys);
+        st.on_update(&mut ctx.w.anm, sys);
         Ret::Next
     }
 
     fn draw_step(&mut self, ctx: &mut Ctx, tag: u8) -> Ret {
         let st = ctx.w.stage.as_deref_mut().expect("stage");
-        st.draw_step(&mut ctx.w.anm, &mut ctx.w.effects, tag);
+        st.on_draw(&mut ctx.w.anm, &mut ctx.w.effects, tag);
         Ret::Next
     }
 }
 
 impl Stage {
-    // Tag 0 = Stage_DrawLow, tag 1 = Stage_DrawHigh, tag 2 = DrawHigh's last writes (tint off, stage-camera reset): its
+    // Tag 0 = Stage::OnDraw, tag 1 = Stage::OnDraw2, tag 2 = DrawHigh's last writes (tint off, stage-camera reset): its
     // draws read the tint, so tag 2, linked right after tag 1 at the same prio, runs after tag 1's emit and before any
     // other draw node. Not implemented: DrawLow step 2 (+0xB2C clear).
-    pub fn draw_step(&mut self, anm: &mut AnmManager, fx: &mut crate::effect::Effects, tag: u8) {
+    pub fn on_draw(&mut self, anm: &mut AnmManager, fx: &mut crate::effect::Effects, tag: u8) {
         if tag == 2 {
             self.sparkle_on = false;
             // +0x646C: the tint stays on while a bomb drew last frame.
@@ -1254,13 +1254,13 @@ impl Stage {
             }
             out.push(Item::DepthTest(true));
             if !hide {
-                self.layer_step(anm, 0, &mut out);
-                self.layer_step(anm, 1, &mut out);
+                self.draw_layer(anm, 0, &mut out);
+                self.draw_layer(anm, 1, &mut out);
             }
         } else {
             if !self.layers_hidden() {
-                self.layer_step(anm, 2, &mut out);
-                self.layer_step(anm, 3, &mut out);
+                self.draw_layer(anm, 2, &mut out);
+                self.draw_layer(anm, 3, &mut out);
                 let mut bg = Vec::new();
                 fx.background_step(anm, self.effect_level, &mut bg);
                 out.extend(bg.into_iter().map(Item::Background));
@@ -1283,7 +1283,7 @@ impl Stage {
                 });
             }
             if self.spell_mask && self.spell_state > 0 {
-                self.spell_mask_step(anm, fx, &mut out);
+                self.spell_mask_callback(anm, fx, &mut out);
             }
             out.push(Item::Viewport);
         }
@@ -1385,7 +1385,7 @@ impl CamSlot {
     const VEC: [Self; 3] = [Self::Pos, Self::Facing, Self::Up];
 }
 
-// One script record decoded by opcode (06 §4 table, `Stage_Calc` switch); args as the original reads them.
+// One script record decoded by opcode (06 §4 table, `Stage::OnUpdate` switch); args as the original reads them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Op {
     // 0 set_origin.
@@ -1885,14 +1885,14 @@ mod tests {
             rec(-1, 0, [0; 3]),
         ]);
         let mut anm = AnmManager::default();
-        st.step(&mut anm, sys);
+        st.on_update(&mut anm, sys);
         assert_eq!(st.cam.v[POS], [0.0, 10.0, 0.0]);
         for _ in 0..9 {
-            st.step(&mut anm, sys);
+            st.on_update(&mut anm, sys);
         }
         assert_eq!(st.cam.v[POS], [0.0, 100.0, 0.0]);
         for _ in 0..30 {
-            st.step(&mut anm, sys);
+            st.on_update(&mut anm, sys);
         }
         assert_eq!(st.clock.cur, 20);
         assert_eq!(st.ip, 3);
@@ -1945,7 +1945,7 @@ mod tests {
         st.index = 7;
         let mut anm = AnmManager::default();
         st.section_request = 3;
-        st.step(&mut anm, sys);
+        st.on_update(&mut anm, sys);
         let i = st.ring_6b.unwrap();
         assert_eq!(i, crate::effect::FIXED_BASE + 12);
         sys.fx
@@ -1958,13 +1958,13 @@ mod tests {
             vm.pos_end = [5.0, 6.0, 7.0];
             vm.interp_mode[0] = 4;
         }
-        st.step(&mut anm, sys);
+        st.on_update(&mut anm, sys);
         sys.fx.peek(i, |e| {
             assert_eq!(e.vm.pending_interrupt, 3);
             assert_eq!(e.vm.color, [1, 2, 3, 4]);
         });
         st.section_request = 2;
-        st.step(&mut anm, sys);
+        st.on_update(&mut anm, sys);
         sys.fx.peek(i, |e| {
             assert_eq!(e.vm.pending_interrupt, 2);
             assert_eq!(
@@ -1988,11 +1988,11 @@ mod tests {
         ]);
         let mut anm = AnmManager::default();
         for _ in 0..5 {
-            st.step(&mut anm, sys);
+            st.on_update(&mut anm, sys);
         }
         assert_eq!((st.ip, st.clock.cur, st.clear_color), (0, 0, 0));
         st.section_request = 2;
-        st.step(&mut anm, sys);
+        st.on_update(&mut anm, sys);
         assert_eq!(
             (st.clear_color, st.section_request, st.clock.cur),
             (2, 0, 51)
@@ -2009,11 +2009,11 @@ mod tests {
             rec(-1, 0, [0; 3]),
         ]);
         let mut anm = AnmManager::default();
-        st.step(&mut anm, sys);
+        st.on_update(&mut anm, sys);
         assert_eq!(st.fog.near, 175.0);
         assert_eq!(st.fog.color, 0xFF10_2000);
         for _ in 0..3 {
-            st.step(&mut anm, sys);
+            st.on_update(&mut anm, sys);
         }
         assert_eq!(
             st.fog,
@@ -2033,11 +2033,11 @@ mod tests {
         let mut st = synthetic(vec![rec(0, 13, [7, 0, 0]), rec(-1, 0, [0; 3])]);
         crate::pl!(sys).set_freeze_bullets(sys.flags, true);
         let mut anm = AnmManager::default();
-        st.step(&mut anm, sys);
+        st.on_update(&mut anm, sys);
         assert_eq!((st.ip, st.frame, st.clear_color), (0, 0, 0));
         assert!(!st.sparkle_on);
         crate::pl!(sys).set_freeze_bullets(sys.flags, false);
-        st.step(&mut anm, sys);
+        st.on_update(&mut anm, sys);
         assert_eq!((st.ip, st.frame, st.clear_color), (1, 1, 7));
         assert!(st.sparkle_on);
     }
@@ -2130,7 +2130,7 @@ mod tests {
                 if f == 3000 {
                     st.section_request = 1;
                 }
-                st.step(&mut anm, sys);
+                st.on_update(&mut anm, sys);
                 let cam = st.cam.camera(PLAYFIELD);
                 assert!(
                     cam.view.0.iter().flatten().all(|v| v.is_finite()),
