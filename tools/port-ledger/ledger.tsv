@@ -1,9 +1,9 @@
 cxx_module	rust_targets	status	notes
-(none)	src/bomb.rs;src/player.rs;src/playershot.rs;src/bullet.rs;src/enemy.rs;src/effect.rs;src/enemyscript.rs;src/gui/msg.rs;src/stage.rs;src/resultscreen.rs;src/core/fmath.rs;src/core/d3dx.rs;src/core/types.rs;src/gamemanager.rs;src/mainmenu.rs;src/core/menulist.rs;src/spritedraw.rs	verified	Unassigned C++ free functions: bombs, player options/shots, bullets/effects, ECL natives, math and presentation helpers
-TitleScreen	src/mainmenu.rs;src/core/menulist.rs;src/core/emit/menu.rs;src/core/emit/menulist.rs	verified	Title, main menu, difficulty/character select, options, key config, practice/spell/replay menus
+(none)	src/bomb.rs;src/player.rs;src/playershot.rs;src/bullet.rs;src/enemy.rs;src/effect.rs;src/enemyscript.rs;src/gui/msg.rs;src/stage.rs;src/resultscreen.rs;src/core/fmath.rs;src/core/d3dx.rs;src/core/types.rs;src/gamemanager.rs;src/mainmenu.rs;src/mainmenu/menulist.rs;src/spritedraw.rs	verified	Unassigned C++ free functions: bombs, player options/shots, bullets/effects, ECL natives, math and presentation helpers
+TitleScreen	src/mainmenu.rs;src/mainmenu/menulist.rs;src/core/emit/menu.rs;src/core/emit/menulist.rs	verified	Title, main menu, difficulty/character select, options, key config, practice/spell/replay menus
 AnmManager	src/spritedraw.rs;src/spriteengine.rs;src/render/gfx.rs	verified	ANM file slots, script execution, sprites, draw modes, texture/surface handling and draw pipeline
 EclManager	src/enemyscript.rs;src/enemy.rs	verified	ECL script loading, contexts, dispatcher, timeline and enemy host integration
-ResultScreen	src/resultscreen.rs;src/core/emit/result.rs;src/core/menulist.rs	verified	Result, ranking, name entry, score/replay save prompts and result viewer
+ResultScreen	src/resultscreen.rs;src/core/emit/result.rs;src/mainmenu/menulist.rs	verified	Result, ranking, name entry, score/replay save prompts and result viewer
 Player	src/player.rs;src/playershot.rs;src/bomb.rs	verified	Player movement/options, collision, shots, bomb state, damage, death and respawn
 Background	src/stage.rs;src/core/emit/stage.rs	verified	Stage background objects, camera interpolation, spell backgrounds and stage drawing
 Gui	src/gui.rs;src/core/emit/hud.rs;src/stage.rs	verified	HUD, boss UI, stage elements, dialogue host and stage-clear presentation
@@ -30,14 +30,14 @@ PauseMenu	src/ascii.rs	verified	Pause-menu state machine and presentation
 ItemManager	src/item.rs;src/core/emit/stage.rs	verified	Item spawn, update, gravity/attraction, pickup, conversion and draw
 TextHelper	src/textsurface.rs	verified	ab_glyph system-font rasterizer tested for text format/rasterization; GDI MS Gothic glyph pixels remain a documented platform gap
 EclOperands	src/enemyscript/vars.rs;src/enemyscript.rs	verified	ECL integer/float operand resolution and variables
-Lzss	src/archive.rs	verified	LZSS compression/decompression and match-tree encoder
+Lzss	src/lzss.rs	verified	LZSS compression/decompression and match-tree encoder
 RetryMenu	src/ascii.rs	verified	Continue/retry menu update and draw
 ScoreDat	src/scoredat.rs	verified	score.dat chunks, checksum/encryption, records and score-list helpers
 CStreamingSound	src/dsutil.rs	verified	Pure-Rust mixer and thbgm ring streamer replace DirectSound streaming buffers; covered by audio/bgm tests
 PbgArchive	src/archive.rs	verified	PBGZ archive header, entry table, lookup and decompression
 CSound	src/dsutil.rs	verified	Pure-Rust mixer voices replace DirectSound sound buffers; covered by audio tests
 CSoundManager	src/dsutil.rs	verified	Pure-Rust audio backend replaces DirectSound manager/buffer creation; covered by audio tests
-Chain	src/core/task.rs;src/chain.rs	verified	Priority calc/draw chains, callback dispatch and lifetime handling
+Chain	src/chain/task.rs;src/chain.rs	verified	Priority calc/draw chains, callback dispatch and lifetime handling
 FileSystem	src/archive.rs;src/sources.rs;src/platform.rs	verified	Archive cipher helpers, source lookup and host file storage
 Item	src/item.rs	verified	Item collection behavior and stat conversion
 AnmVm	src/spriteengine.rs;src/spritedraw.rs	verified	ANM VM state, variables, interpolation and helper methods
@@ -55,7 +55,7 @@ Rng	src/rng.rs	verified	Deterministic TH08 RNG state and integer/float generatio
 AnmVmBase	src/spriteengine.rs	verified	Shared ANM VM visibility, interrupt and blend-mode helpers
 MidiTimer	src/midi.rs;src/dsutil.rs	verified	Output-clock millisecond ticks drive the sequencer in place of WinMM timer callbacks; covered by midi/audio tests
 MidiDevice	src/midi.rs;src/dsutil.rs	verified	In-process rustysynth replaces WinMM MIDI output (SysEx reset subset); covered by midi tests
-ChainElem	src/core/task.rs;src/chain.rs	verified	Chain node callbacks and element lifetime
+ChainElem	src/chain/task.rs;src/chain.rs	verified	Chain node callbacks and element lifetime
 ZunMemory	src/core/world.rs	verified	Rust-owned World state replaces the custom allocation registry; covered by world ownership tests
 Effect	src/effect.rs	verified	Effect object initialization and fixed-slot storage
 PbgArchiveEntry	src/archive.rs	verified	Archive entry ownership and layout

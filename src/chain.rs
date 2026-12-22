@@ -7,7 +7,9 @@
 //! funcChain payload of the game (00 §3): one `Node` value per task object, dispatched to its stateless forwarder.
 
 use crate::core::game::Ctx;
-use crate::core::task::{Chain, Ret, Task};
+pub mod task;
+
+use self::task::{Chain, Ret, Task};
 use anyhow::Result;
 
 // One task object on the chain (node +0x10 object pointer); a forwarder with several nodes tells them apart by
@@ -66,4 +68,4 @@ impl Task<Ctx> for Node {
     }
 }
 
-pub use crate::core::task;
+

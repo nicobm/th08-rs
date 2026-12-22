@@ -108,11 +108,11 @@ and `config/mapping.csv` using the rules above), adjust
 
 | C++ module | Rust target(s) | Status | Functions | Bytes | Notes |
 | :--- | :--- | :--- | ---: | ---: | :--- |
-| `(none)` | `src/bomb.rs`<br>`src/player.rs`<br>`src/playershot.rs`<br>`src/bullet.rs`<br>`src/enemy.rs`<br>`src/effect.rs`<br>`src/enemyscript.rs`<br>`src/gui/msg.rs`<br>`src/stage.rs`<br>`src/resultscreen.rs`<br>`src/core/fmath.rs`<br>`src/core/d3dx.rs`<br>`src/core/types.rs`<br>`src/gamemanager.rs`<br>`src/mainmenu.rs`<br>`src/core/menulist.rs`<br>`src/spritedraw.rs` | verified | 159 | 62,205 | Unassigned C++ free functions: bombs, player options/shots, bullets/effects, ECL natives, math and presentation helpers |
-| `TitleScreen` | `src/mainmenu.rs`<br>`src/core/menulist.rs`<br>`src/core/emit/menu.rs`<br>`src/core/emit/menulist.rs` | verified | 31 | 40,806 | Title, main menu, difficulty/character select, options, key config, practice/spell/replay menus |
+| `(none)` | `src/bomb.rs`<br>`src/player.rs`<br>`src/playershot.rs`<br>`src/bullet.rs`<br>`src/enemy.rs`<br>`src/effect.rs`<br>`src/enemyscript.rs`<br>`src/gui/msg.rs`<br>`src/stage.rs`<br>`src/resultscreen.rs`<br>`src/core/fmath.rs`<br>`src/core/d3dx.rs`<br>`src/core/types.rs`<br>`src/gamemanager.rs`<br>`src/mainmenu.rs`<br>`src/mainmenu/menulist.rs`<br>`src/spritedraw.rs` | verified | 159 | 62,205 | Unassigned C++ free functions: bombs, player options/shots, bullets/effects, ECL natives, math and presentation helpers |
+| `TitleScreen` | `src/mainmenu.rs`<br>`src/mainmenu/menulist.rs`<br>`src/core/emit/menu.rs`<br>`src/core/emit/menulist.rs` | verified | 31 | 40,806 | Title, main menu, difficulty/character select, options, key config, practice/spell/replay menus |
 | `AnmManager` | `src/spritedraw.rs`<br>`src/spriteengine.rs`<br>`src/render/gfx.rs` | verified | 73 | 34,996 | ANM file slots, script execution, sprites, draw modes, texture/surface handling and draw pipeline |
 | `EclManager` | `src/enemyscript.rs`<br>`src/enemy.rs` | verified | 7 | 27,079 | ECL script loading, contexts, dispatcher, timeline and enemy host integration |
-| `ResultScreen` | `src/resultscreen.rs`<br>`src/core/emit/result.rs`<br>`src/core/menulist.rs` | verified | 31 | 26,273 | Result, ranking, name entry, score/replay save prompts and result viewer |
+| `ResultScreen` | `src/resultscreen.rs`<br>`src/core/emit/result.rs`<br>`src/mainmenu/menulist.rs` | verified | 31 | 26,273 | Result, ranking, name entry, score/replay save prompts and result viewer |
 | `Player` | `src/player.rs`<br>`src/playershot.rs`<br>`src/bomb.rs` | verified | 45 | 21,658 | Player movement/options, collision, shots, bomb state, damage, death and respawn |
 | `Background` | `src/stage.rs`<br>`src/core/emit/stage.rs` | verified | 17 | 16,875 | Stage background objects, camera interpolation, spell backgrounds and stage drawing |
 | `Gui` | `src/gui.rs`<br>`src/core/emit/hud.rs`<br>`src/stage.rs` | verified | 37 | 16,037 | HUD, boss UI, stage elements, dialogue host and stage-clear presentation |
@@ -139,14 +139,14 @@ and `config/mapping.csv` using the rules above), adjust
 | `ItemManager` | `src/item.rs`<br>`src/core/emit/stage.rs` | verified | 10 | 4,135 | Item spawn, update, gravity/attraction, pickup, conversion and draw |
 | `TextHelper` | `src/textsurface.rs` | verified | 19 | 4,115 | ab_glyph system-font rasterizer tested for text format/rasterization; GDI MS Gothic glyph pixels remain a documented platform gap |
 | `EclOperands` | `src/enemyscript/vars.rs`<br>`src/enemyscript.rs` | verified | 3 | 3,143 | ECL integer/float operand resolution and variables |
-| `Lzss` | `src/archive.rs` | verified | 9 | 2,920 | LZSS compression/decompression and match-tree encoder |
+| `Lzss` | `src/lzss.rs` | verified | 9 | 2,920 | LZSS compression/decompression and match-tree encoder |
 | `RetryMenu` | `src/ascii.rs` | verified | 3 | 2,898 | Continue/retry menu update and draw |
 | `ScoreDat` | `src/scoredat.rs` | verified | 11 | 2,737 | score.dat chunks, checksum/encryption, records and score-list helpers |
 | `CStreamingSound` | `src/dsutil.rs` | verified | 14 | 2,657 | Pure-Rust mixer and thbgm ring streamer replace DirectSound streaming buffers; covered by audio/bgm tests |
 | `PbgArchive` | `src/archive.rs` | verified | 12 | 2,344 | PBGZ archive header, entry table, lookup and decompression |
 | `CSound` | `src/dsutil.rs` | verified | 14 | 2,204 | Pure-Rust mixer voices replace DirectSound sound buffers; covered by audio tests |
 | `CSoundManager` | `src/dsutil.rs` | verified | 8 | 2,150 | Pure-Rust audio backend replaces DirectSound manager/buffer creation; covered by audio tests |
-| `Chain` | `src/core/task.rs`<br>`src/chain.rs` | verified | 11 | 2,095 | Priority calc/draw chains, callback dispatch and lifetime handling |
+| `Chain` | `src/chain/task.rs`<br>`src/chain.rs` | verified | 11 | 2,095 | Priority calc/draw chains, callback dispatch and lifetime handling |
 | `FileSystem` | `src/archive.rs`<br>`src/sources.rs`<br>`src/platform.rs` | verified | 6 | 2,061 | Archive cipher helpers, source lookup and host file storage |
 | `Item` | `src/item.rs` | verified | 7 | 1,932 | Item collection behavior and stat conversion |
 | `AnmVm` | `src/spriteengine.rs`<br>`src/spritedraw.rs` | verified | 12 | 1,411 | ANM VM state, variables, interpolation and helper methods |
@@ -164,7 +164,7 @@ and `config/mapping.csv` using the rules above), adjust
 | `AnmVmBase` | `src/spriteengine.rs` | verified | 7 | 386 | Shared ANM VM visibility, interrupt and blend-mode helpers |
 | `MidiTimer` | `src/midi.rs`<br>`src/dsutil.rs` | verified | 8 | 346 | Output-clock millisecond ticks drive the sequencer in place of WinMM timer callbacks; covered by midi/audio tests |
 | `MidiDevice` | `src/midi.rs`<br>`src/dsutil.rs` | verified | 6 | 345 | In-process rustysynth replaces WinMM MIDI output (SysEx reset subset); covered by midi tests |
-| `ChainElem` | `src/core/task.rs`<br>`src/chain.rs` | verified | 4 | 269 | Chain node callbacks and element lifetime |
+| `ChainElem` | `src/chain/task.rs`<br>`src/chain.rs` | verified | 4 | 269 | Chain node callbacks and element lifetime |
 | `ZunMemory` | `src/core/world.rs` | verified | 6 | 190 | Rust-owned World state replaces the custom allocation registry; covered by world ownership tests |
 | `Effect` | `src/effect.rs` | verified | 1 | 162 | Effect object initialization and fixed-slot storage |
 | `PbgArchiveEntry` | `src/archive.rs` | verified | 2 | 152 | Archive entry ownership and layout |

@@ -614,7 +614,7 @@ impl crate::core::task::Task<crate::core::game::Ctx> for ReplayTask {
 // .rpy replay files (15 §3.4–§3.7, 11 §6): header, info block, per-stage records; load and save codec.
 
 use crate::file::ByteSource;
-use crate::archive::{lzss_compress, lzss_decompress};
+use crate::lzss::{lzss_compress, lzss_decompress};
 use crate::file::{Reader, Truncated};
 use crate::scoredat::{EXE_SIZE, EXE_SUM, exe_check_in};
 use crate::textsurface::SjisStr;

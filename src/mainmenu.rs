@@ -18,8 +18,10 @@ use crate::core::sound;
 use crate::core::task::{Chain, Ret};
 use crate::core::types::{SceneId, lo8};
 use crate::core::world::World;
-pub use crate::core::menulist;
+
 use anyhow::Result;
+
+pub mod menulist;
 
 // title01.anm in ANM slot 20; calc prio 4 (0x467399), draw prio 3 (0x47087F) (00 §4).
 pub const ANM_SLOT: usize = 20;

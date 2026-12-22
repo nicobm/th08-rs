@@ -1042,7 +1042,7 @@ impl PauseMenu {
                 if g.practice() || g.spell_practice() || g.difficulty >= 4 {
                     // Music_Stop outside spell practice or for a card whose record flag is 1; else
                     // "UnPause" and the music keeps playing (12 §3 state 10).
-                    if !g.spell_practice() || gamemgr::spell_bgm_restarts(g.card) {
+                    if !g.spell_practice() || crate::practicebgm::spell_bgm_restarts(g.card) {
                         bgm.stop_bgm();
                     } else {
                         // Command 7 "UnPause", then `Bgm_StartFadeIn(2.0)`: 120 frames from −10000.
@@ -1240,7 +1240,7 @@ impl ContinueMenu {
             g.add_play_time(now);
             // Music on opening (12 §4): spell practice with a non-restarting card dips to −10 dB and keeps
             // playing; otherwise command 6 "Pause".
-            if g.spell_practice() && !gamemgr::spell_bgm_restarts(g.card) {
+            if g.spell_practice() && !crate::practicebgm::spell_bgm_restarts(g.card) {
                 bgm.start_dip(1.0);
             } else {
                 bgm.pause_bgm(true);
@@ -1289,7 +1289,7 @@ impl ContinueMenu {
                         // "Yes" in spell practice / Extra acts in the press call (12 §4): `Music_Stop`, or for a
                         // non-restarting card "UnPause" + `Bgm_StartFadeInFromDip(1.0)`; scene 11, Hud_StageTransition,
                         // game_over := 0, play-time timestamp; no VM run and no frame += 1.
-                        if !g.spell_practice() || gamemgr::spell_bgm_restarts(g.card) {
+                        if !g.spell_practice() || crate::practicebgm::spell_bgm_restarts(g.card) {
                             bgm.stop_bgm();
                         } else {
                             bgm.pause_bgm(false);

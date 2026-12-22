@@ -3,7 +3,8 @@
 //! score.dat (15 §2): container, chunks, ExeCheck and the in-memory records the game updates.
 
 use crate::file::ByteSource;
-use crate::archive::{block_decrypt, block_encrypt, lzss_compress, lzss_decompress};
+use crate::archive::{block_decrypt, block_encrypt};
+use crate::lzss::{lzss_compress, lzss_decompress};
 use crate::file::{Reader, Truncated, put_u32, u16_at, u32_at};
 
 #[derive(Debug, thiserror::Error)]

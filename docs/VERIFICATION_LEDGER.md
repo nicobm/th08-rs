@@ -124,7 +124,7 @@ diagnostic; do not copy its output by hand into these tables.
 | All required scenarios | 55 | 55 | 100.00% |
 | Engineering guardrails | 3 | 3 | 100.00% |
 
-Detected Rust `#[test]` functions: 501.
+Detected Rust `#[test]` functions: 502.
 
 ### Engineering guardrails
 
@@ -227,7 +227,7 @@ Guardrails passing: 3 / 3 (100.00%).
 | name_entry_editing | headless | `test:src/resultscreen.rs::name_entry_edits_and_finishes` | covered | Name-grid typing, space, backspace, 8-character END jump, confirm and ESC |
 | name_entry_live_flow | live-assets | `example:tools/verify_gameplay.rs::name_entry_live_flow` | covered | Live game-over result name entry types ABCDEFGH and persists score.dat/LSNM in a temp sandbox |
 | replay_record_and_save | live-assets | `example:tools/verify_gameplay.rs::replay_record_and_save` | covered | Live replay recording saved to a temp sandbox, parsed back and selected from the replay menu |
-| last_word_unlock_rules | headless | `test:src/core/menulist.rs::last_word_unlock_conditions` | covered | Last Word FLSP unlock conditions, selectability and never-clear behavior |
+| last_word_unlock_rules | headless | `test:src/mainmenu/menulist.rs::last_word_unlock_conditions` | covered | Last Word FLSP unlock conditions, selectability and never-clear behavior |
 | last_word_live_flow | live-assets | `example:tools/verify_gameplay.rs::last_word_live_flow` | covered | Live Spell Practice Last Word card 215 starts after FLSP unlock via clear masks |
 | all_shot_types_and_difficulties | live-assets | `example:tools/verify_gameplay.rs::all_shot_types_and_difficulties` | covered | All 12 shot types across Easy–Lunatic stage 1 and Extra stage render live |
 <!-- VERIFICATION-LEDGER:END -->

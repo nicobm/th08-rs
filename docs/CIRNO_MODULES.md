@@ -20,7 +20,7 @@ Migration rules:
 | # | Cirno-Labs unit | Current Rust implementation | Status |
 | ---: | :--- | :--- | :--- |
 | 1 | `app.cpp` | `src/app.rs` (`Ctx` frame driver); `crashlog` | **migrated** |
-| 2 | `archive.cpp` | `src/archive.rs`; LZSS split pending | **migrated** |
+| 2 | `archive.cpp` | `src/archive.rs` | **migrated** |
 | 3 | `ascii.cpp` | `src/ascii.rs`, `core::emit::ascii` | **migrated** |
 | 4 | `bomb.cpp` | `src/bomb.rs`; per-character split pending | **migrated** |
 | 5 | `bomb_alice.cpp` | inside `src/bomb.rs` | pending split |
@@ -31,7 +31,7 @@ Migration rules:
 | 10 | `bomb_yukari.cpp` | inside `src/bomb.rs` | pending split |
 | 11 | `bomb_yuyuko.cpp` | inside `src/bomb.rs` | pending split |
 | 12 | `bullet.cpp` | `src/bullet.rs`, `core::emit::bullet` | **migrated** |
-| 13 | `chain.cpp` | `src/chain.rs`, `core::task` | **migrated** |
+| 13 | `chain.cpp` | `src/chain.rs`, `src/chain/task.rs` | **migrated** |
 | 14 | `dsutil.cpp` | `src/dsutil.rs` (mixer + BGM streamer) | **migrated** |
 | 15 | `effect.cpp` | `src/effect.rs`, `core::emit::effect` | **migrated** |
 | 16 | `ending.cpp` | `src/ending.rs`, `core::emit::ending` | **migrated** |
@@ -44,15 +44,15 @@ Migration rules:
 | 23 | `gui.cpp` | `src/gui.rs`, `src/gui/msg.rs`, `core::emit::hud` | **migrated** |
 | 24 | `item.cpp` | `src/item.rs`, `core::emit::stage` | **migrated** |
 | 25 | `log.cpp` | `crashlog` | facade |
-| 26 | `lzss.cpp` | inside `src/archive.rs` | facade, split pending |
-| 27 | `mainmenu.cpp` | `src/mainmenu.rs`, `core::menulist`, `core::emit::menu`/`menulist` | **migrated** |
+| 26 | `lzss.cpp` | `src/lzss.rs` | **migrated** |
+| 27 | `mainmenu.cpp` | `src/mainmenu.rs`, `src/mainmenu/menulist.rs`, `core::emit::menu`/`menulist` | **migrated** |
 | 28 | `midi.cpp` | `src/midi.rs` | **migrated** (split pending) |
 | 29 | `mididevice.cpp` | inside `src/midi.rs` | replacement facade |
 | 30 | `mmtimer.cpp` | inside `src/midi.rs` | replacement facade |
 | 31 | `musicscreen.cpp` | `src/musicscreen.rs`, `core::emit::musicroom` | **migrated** |
 | 32 | `player.cpp` | `src/player.rs`, `core::emit::player` | **migrated** |
 | 33 | `playershot.cpp` | `src/playershot.rs` | **migrated** |
-| 34 | `practicebgm.cpp` | inside `src/gamemanager.rs` | pending split |
+| 34 | `practicebgm.cpp` | `src/practicebgm.rs` | **migrated** |
 | 35 | `replay.cpp` | `src/replay.rs` | **migrated** |
 | 36 | `resultscreen.cpp` | `src/resultscreen.rs`, `core::emit::result` | **migrated** |
 | 37 | `rng.cpp` | `src/rng.rs` | **migrated** |
