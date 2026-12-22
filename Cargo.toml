@@ -71,6 +71,10 @@ name = "eclview"
 path = "tools/bin/eclview.rs"
 
 [[bin]]
+name = "port-ledger"
+path = "tools/bin/port-ledger.rs"
+
+[[bin]]
 name = "session"
 path = "tools/bin/session.rs"
 

@@ -43,6 +43,24 @@ No game data is included. Supply your own Japanese v1.00d copy:
 - Pure-Rust `oxisound-pulse` audio and `/dev/input/js*` gamepad reader (no `libudev`).
 - Pure-Rust format parsers, `image`, `zip`, `hound`; no SDL, X11, or C/C++ build deps.
 
+## Translation Ledger
+
+The generated coverage and verification ledger is documented in
+[docs/TRANSLATION_LEDGER.md](docs/TRANSLATION_LEDGER.md). Percentages are
+computed by `cargo run --release --bin port-ledger` from the C++ authored
+function snapshot and the Rust module ledger.
+
+<!-- PORT-LEDGER:START -->
+| Measure | Functions | Authored C++ bytes |
+| :--- | ---: | ---: |
+| C++ reference authored functions exact | 1106 / 1106 (100.00%) | 459,396 / 459,396 (100.00%) |
+| Rust implementation present (verified + ported + partial) | 1104 / 1106 (99.82%) | 459,386 / 459,396 (100.00%) |
+| Rust verified by module tests | 991 / 1106 (89.60%) | 438,155 / 459,396 (95.38%) |
+| Rust ported (not unit-verified per module) | 36 / 1106 (3.25%) | 9,185 / 459,396 (2.00%) |
+| Rust partial / approximate | 77 / 1106 (6.96%) | 12,046 / 459,396 (2.62%) |
+| Excluded (debug-only C++ code) | 2 / 1106 (0.18%) | 10 / 459,396 (0.00%) |
+<!-- PORT-LEDGER:END -->
+
 ## Thanks
 
 - [GensokyoClub/th08](https://github.com/GensokyoClub/th08) for the v1.00d decompilation.

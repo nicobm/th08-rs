@@ -1,0 +1,51 @@
+# Agent instructions
+
+## Source of truth
+
+- C++ reference: `N0zoM1z0/th08` (complete Touhou 8 v1.00d reconstruction; upstream decompilation project `GensokyoClub/th08`). A local checkout can be passed to `port-ledger --reference <th08-cxx-dir>`.
+- This repository is a pure-safe-Rust port (`#![forbid(unsafe_code)]`); preserve its lint, architecture and platform rules.
+- `th08-rs` is a fork of an earlier Rust port (`kauri-off/th08-rs`) which originated from C++. Verify inherited behavior against the C++ reference; do not assume existing Rust code is correct or copy modules from another port.
+- Compare behavior directly against the C++ reference. Do not invent, “fix” or “improve” game behavior. Keep names, structure and style consistent with the surrounding Rust code.
+- `docs/specs/` documents the ported behavior, but the C++ reconstruction remains the behavioral reference when they differ.
+
+## Workflow
+
+- Read this file, `docs/ARCHITECTURE.md`, `docs/STATUS.md` and the neighboring code before editing.
+- Compare the relevant C++ function/opcode/state with its Rust equivalent.
+- Keep changes focused and consistent with local style and naming.
+- Add or update tests for translated logic, formats, replay, ECL, RNG, collisions and edge cases when applicable.
+- Avoid long visual-debugging loops: use C++ comparison, logs and tests to locate concrete differences; inspect captures only for rendering/UI verification.
+- Run before committing:
+  `cargo test`
+  `cargo clippy --all-targets -- -D warnings`
+  `cargo build --release`
+  `cargo run --release --bin port-ledger -- --check`
+- If the C++ checkout is available:
+  `cargo run --release --bin port-ledger -- --reference <th08-cxx-dir> --check`
+- Commit in English with a summary and technical description. Do not push.
+
+## Translation ledger
+
+Ledger files:
+
+- `tools/port-ledger/ledger.tsv`: C++ module -> Rust target(s), status, notes.
+- `tools/port-ledger/cxx-authored.csv`: aggregated authored byte-exact C++ function/byte counts per module.
+- `tools/bin/port-ledger.rs`: Rust generator and validator.
+- `docs/TRANSLATION_LEDGER.md`: methodology, reference-format differences and generated module table.
+- `README.md`: generated Translation Ledger summary section.
+
+Status values:
+
+- `verified`: implementation exists and at least one mapped Rust target has tests (`#[test]` or `#[cfg(test)]`).
+- `ported`: implementation exists and is wired, without meeting the `verified` test rule.
+- `partial`: implementation exists with a known approximation/gap; explain the limitation in `notes`.
+- `excluded`: debug/non-runtime C++ code intentionally omitted; target is `-` and explained in `notes`.
+
+Whenever a translation, refactor, test or parity change happens:
+
+1. Update the matching row(s) in `tools/port-ledger/ledger.tsv`.
+2. If C++ coverage changed, refresh `tools/port-ledger/cxx-authored.csv` from the reference ledgers (authored exact matches only, using the rules documented in `docs/TRANSLATION_LEDGER.md`).
+3. Regenerate docs with `cargo run --release --bin port-ledger -- --write`.
+4. Verify with `cargo run --release --bin port-ledger -- --check` (and `--reference <th08-cxx-dir>` when available).
+5. Never hand-edit the generated blocks between `<!-- PORT-LEDGER:START -->` / `<!-- PORT-LEDGER:END -->` or `<!-- TRANSLATION-LEDGER:START -->` / `<!-- TRANSLATION-LEDGER:END -->`.
+6. Do not inflate statuses. Coverage percentages measure translated C++ code, not proof of full semantic equivalence.
