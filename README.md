@@ -95,7 +95,6 @@ function snapshot and the Rust module ledger.
 - [N0zoM1z0/th08](https://github.com/N0zoM1z0/th08) for the complete authored C++ reconstruction used as the translation and ledger reference.
 - [GensokyoClub/th08](https://github.com/GensokyoClub/th08) for the upstream v1.00d decompilation.
 - [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs) for the upstream Rust implementation and behavioral specs.
-- [nicobm/th06-rs](https://github.com/nicobm/th06-rs) and [nicobm/th07-rs](https://github.com/nicobm/th07-rs) for the architecture and organization.
 - Team Shanghai Alice (ZUN) for *東方永夜抄　～ Imperishable Night.*
 
 ## Contributing
