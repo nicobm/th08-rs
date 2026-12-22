@@ -14,7 +14,6 @@ Direct Wayland, Linux-only, pure safe Rust implementation of **東方永夜抄�
 - [Required Game Files](#required-game-files)
 - [Technologies](#technologies)
 - [Translation Ledger](#translation-ledger)
-- [Maintainers](#maintainers)
 - [Thanks](#thanks)
 - [Contributing](#contributing)
 - [License](#license)
@@ -86,10 +85,6 @@ function snapshot and the Rust module ledger.
 | Rust partial / approximate | 77 / 1106 (6.96%) | 12,046 / 459,396 (2.62%) |
 | Excluded (debug-only C++ code) | 0 / 1106 (0.00%) | 0 / 459,396 (0.00%) |
 <!-- PORT-LEDGER:END -->
-
-## Maintainers
-
-- [nicobm](https://github.com/nicobm)
 
 ## Thanks
 
