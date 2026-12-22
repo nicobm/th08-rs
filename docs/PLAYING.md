@@ -81,6 +81,9 @@ Both WASD + JKLI and the classic Touhou bindings are active simultaneously:
 
 - Gamepads work on Linux (Xbox layout): Left Stick / D-Pad moves, `A` shoots, `B` bombs, `RB` focuses, `X` skips
   dialogue, and `Start` pauses.
+- In Options, selecting `Window` under `Mode` switches the live window to windowed 1024×768 immediately (and
+  `FullScreen` back to borderless fullscreen); leaving Options after changing the mode still performs the original
+  restart.
 
 ## Legal
 

@@ -269,8 +269,8 @@ impl App {
         }
     }
 
-    // The one fullscreen owner: F11 / Alt+Enter and the game's restart land here.
-    fn set_fullscreen(&mut self, on: bool) {
+    // Applies a display mode to the window/display state only; the game config stays the core's (see `set_fullscreen`).
+    fn apply_fullscreen(&mut self, on: bool) {
         if self.setup.headless {
             return;
         }
@@ -283,8 +283,35 @@ impl App {
                 .request_inner_size(winit::dpi::PhysicalSize::new(WINDOWED_W, WINDOWED_H));
         }
         self.sync_cursor();
+    }
+
+    // The one fullscreen owner: F11 / Alt+Enter and the game's restart land here; the host/restart mode is recorded
+    // in the game config (+ the option snapshot, so a host toggle never triggers result 2).
+    fn set_fullscreen(&mut self, on: bool) {
+        if self.setup.headless {
+            return;
+        }
+        if on != self.display.fullscreen {
+            self.apply_fullscreen(on);
+        }
         if let Shell::Running(r) = &mut self.shell {
             r.ctx.set_windowed(!self.display.fullscreen);
+        }
+    }
+
+    // Port: the Options `Mode` value (+0x22) applies to the live window as soon as it changes: "Window" becomes a
+    // 1024×768 window and "FullScreen" borderless fullscreen. The option snapshot is left alone so leaving Options
+    // with a changed mode still takes the original return-5 restart.
+    fn sync_window_mode(&mut self) {
+        if self.setup.headless {
+            return;
+        }
+        let on = match &self.shell {
+            Shell::Running(r) => r.ctx.w.game.cfg.windowed == 0,
+            Shell::Loading => return,
+        };
+        if on != self.display.fullscreen {
+            self.apply_fullscreen(on);
         }
     }
 
@@ -333,7 +360,7 @@ impl App {
                 }
             }
             WindowEvent::RedrawRequested => match frame(r, &window) {
-                Frame::Continue => {}
+                Frame::Continue => self.sync_window_mode(),
                 Frame::Exit => el.exit(),
                 Frame::Restarted(on) => {
                     self.set_fullscreen(on);
