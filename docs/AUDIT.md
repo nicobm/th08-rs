@@ -18,7 +18,7 @@ assets extracted from the local archive (`th08.dat` SHA-256
 
 ### Claim 1.1: Pure safe Rust (`#![forbid(unsafe_code)]`)
 - **Verification:** `Cargo.toml` sets `[lints.rust] unsafe_code = "forbid"`, and `src/lib.rs`, `src/bin/th08.rs`,
-  `src/core/mod.rs`, `src/formats/mod.rs`, and `src/out/mod.rs` enforce `#![forbid(unsafe_code)]`.
+  `src/core/mod.rs`, the moved logic units (`src/ascii.rs`, `src/spritedraw.rs`, etc.) and `src/out/mod.rs` enforce `#![forbid(unsafe_code)]` and the logic lint wall.
   `cargo check --offline --all-targets` exits `0` with zero compiler warnings; Clippy with `-D warnings` exits `0`.
 - **Verdict:** **Verified.**
 
@@ -40,7 +40,7 @@ assets extracted from the local archive (`th08.dat` SHA-256
 ### Claim 1.4: Core float-math and interior-mutability lint wall
 - **Verification:** `clippy.toml` lists the banned std float methods (`sin`, `cos`, `tan`, `asin`, `acos`, `atan`,
   `atan2`, `sin_cos`, `exp`, `ln`, `powf`, `hypot`, `mul_add`, `min`, `max`, `clamp`, `powi`, `exp2`, `log2` for
-  `f32`/`f64`) and interior-mutability types/macros; `src/core/mod.rs` and `src/formats/mod.rs` deny
+  `f32`/`f64`) and interior-mutability types/macros; `src/core/mod.rs` and the migrated logic units deny
   `clippy::disallowed_methods`, `disallowed_types` and `disallowed_macros`; the package `[lints]` table enables the
   Clippy subset with `-D warnings` clean. Gameplay math goes through `src/core/fmath.rs`.
 - **Verdict:** **Verified.**

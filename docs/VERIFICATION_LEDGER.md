@@ -147,7 +147,7 @@ Guardrails passing: 3 / 3 (100.00%).
 | replay .rpy codec | replay | `test:src/replay.rs::encode_round_trip` | covered | Replay header, info block, stage records and encode/decode round-trip |
 | replay runtime persistence | replay | `test:src/replay.rs::save_parses_back` | covered | Replay runtime save/parse state and playback data restoration |
 | thbgm.fmt track table | audio | `test:src/sound.rs::fmt_records` | covered | BGM track metadata and loop offsets |
-| WAV PCM ring buffering | audio | `test:src/audio/bgm.rs::pcm_writer_blocks_cut_and_pad` | covered | PCM writer block, cut and padding semantics |
+| WAV PCM ring buffering | audio | `test:src/dsutil.rs::pcm_writer_blocks_cut_and_pad` | covered | PCM writer block, cut and padding semantics |
 | SE mixer pan/volume | audio | `test:src/dsutil.rs::se_mix_pan_and_volume` | covered | Sound-effect mixing pan, volume and buffer behavior |
 | MIDI SMF parser/sequencer | audio | `test:src/midi.rs::timing_tempo_and_loop` | covered | SMF parse, tempo timing, looping and channel messages |
 | TextHelper rasterizer pipeline | ui | `test:src/textsurface.rs::gradient_rows` | covered | Glyph/text raster triangle and gradient pipeline |

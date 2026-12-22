@@ -8,7 +8,7 @@
 
 use crate::core::anmmgr::{self, AnmManager};
 use crate::core::anmvm::{self, AnmVm, Timer};
-use crate::core::camera::Camera;
+use crate::stage::Camera;
 use crate::core::d3dx;
 use crate::core::drawlist::PLAYFIELD;
 use crate::core::fmath::{cos_f, sin_cos_f, sin_f};

@@ -5,7 +5,7 @@ AnmManager	src/spritedraw.rs;src/spriteengine.rs;src/render/gfx.rs	verified	ANM 
 EclManager	src/enemyscript.rs;src/enemy.rs	verified	ECL script loading, contexts, dispatcher, timeline and enemy host integration
 ResultScreen	src/resultscreen.rs;src/core/emit/result.rs;src/core/menulist.rs	verified	Result, ranking, name entry, score/replay save prompts and result viewer
 Player	src/player.rs;src/playershot.rs;src/bomb.rs	verified	Player movement/options, collision, shots, bomb state, damage, death and respawn
-Background	src/stage.rs;src/core/camera.rs;src/core/emit/stage.rs	verified	Stage background objects, camera interpolation, spell backgrounds and stage drawing
+Background	src/stage.rs;src/core/emit/stage.rs	verified	Stage background objects, camera interpolation, spell backgrounds and stage drawing
 Gui	src/gui.rs;src/core/emit/hud.rs;src/stage.rs	verified	HUD, boss UI, stage elements, dialogue host and stage-clear presentation
 Spellcard	src/spellcard.rs;src/core/emit/gui.rs;src/enemyscript/ops_spell.rs	verified	Spell-card lifecycle, timers, bonus counters, cut-ins and spell presentation
 Supervisor	src/unsorted445453.rs;src/unsorted4418c0.rs;src/startup.rs;src/settings.rs;src/core/config.rs	verified	Scene switching, boot/loading flow, config load, timing, FPS and platform wiring
@@ -33,7 +33,7 @@ EclOperands	src/enemyscript/vars.rs;src/enemyscript.rs	verified	ECL integer/floa
 Lzss	src/archive.rs	verified	LZSS compression/decompression and match-tree encoder
 RetryMenu	src/ascii.rs	verified	Continue/retry menu update and draw
 ScoreDat	src/scoredat.rs	verified	score.dat chunks, checksum/encryption, records and score-list helpers
-CStreamingSound	src/dsutil.rs;src/audio/bgm.rs	verified	Pure-Rust mixer and thbgm ring streamer replace DirectSound streaming buffers; covered by audio/bgm tests
+CStreamingSound	src/dsutil.rs	verified	Pure-Rust mixer and thbgm ring streamer replace DirectSound streaming buffers; covered by audio/bgm tests
 PbgArchive	src/archive.rs	verified	PBGZ archive header, entry table, lookup and decompression
 CSound	src/dsutil.rs	verified	Pure-Rust mixer voices replace DirectSound sound buffers; covered by audio tests
 CSoundManager	src/dsutil.rs	verified	Pure-Rust audio backend replaces DirectSound manager/buffer creation; covered by audio tests
@@ -44,12 +44,12 @@ AnmVm	src/spriteengine.rs;src/spritedraw.rs	verified	ANM VM state, variables, in
 CPbgFile	src/file.rs;src/archive.rs;src/platform.rs	verified	PBG file I/O folded into tested reader/archive/Host wrappers
 AnmLoaded	src/spritedraw.rs	verified	Loaded ANM entry sprite/script lookup and execution
 EclTimeline	src/enemy.rs;src/enemyscript.rs	verified	Enemy timeline execution and scheduling
-CWaveFile	src/dsutil.rs;src/audio/bgm.rs	verified	WAV header parsing and PCM streaming
+CWaveFile	src/dsutil.rs	verified	WAV header parsing and PCM streaming
 EclRunHigh	src/enemyscript.rs;src/enemyscript/ops_bullet.rs;src/enemyscript/ops_spell.rs	verified	High ECL opcodes, typed packet spawn and shot dispatch
 EclHelpers	src/enemyscript/ops_move.rs;src/enemyscript.rs	verified	Shared ECL polar/relative motion setup
 ZunTimer	src/spriteengine.rs;src/ascii.rs	verified	Timer arithmetic, ticks, fractions and comparison helpers
 GameErrorContext	src/crashlog.rs	verified	Error logging/fatal reporting routed through tested crashlog and th08.log/last_error.txt
-Float3	src/core/types.rs;src/core/camera.rs;src/render/gfx.rs	verified	Vector math, operators and angle/magnitude helpers mapped to f32 arrays
+Float3	src/core/types.rs;src/stage.rs;src/render/gfx.rs	verified	Vector math, operators and angle/magnitude helpers mapped to f32 arrays
 EclExIns	src/enemyscript/ops_spell.rs;src/enemyscript/ops_native.rs;src/enemyscript.rs	verified	Extra ECL instructions and native callbacks
 Rng	src/rng.rs	verified	Deterministic TH08 RNG state and integer/float generation
 AnmVmBase	src/spriteengine.rs	verified	Shared ANM VM visibility, interrupt and blend-mode helpers
@@ -65,7 +65,7 @@ BulletTypeSprites	src/playershot.rs;src/bullet.rs	verified	Bullet sprite selecti
 IPbgFile	src/archive.rs;src/file.rs	verified	PBG file interface folded into tested archive/reader abstractions
 PlayerShot	src/playershot.rs	verified	Player shot state initialization
 PlayerOptionState	src/player.rs;src/playershot.rs	verified	Player option state initialization
-BackgroundCamera	src/core/camera.rs;src/stage.rs	verified	Stage/background camera state initialization
+BackgroundCamera	src/stage.rs	verified	Stage/background camera state initialization
 PlayerBombState	src/bomb.rs	verified	Player bomb state initialization
 Laser	src/bullet.rs	verified	Laser state initialization
 EnemyEclContext	src/enemyscript.rs;src/enemy.rs	verified	Enemy ECL context initialization

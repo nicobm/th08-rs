@@ -6,7 +6,7 @@ score.dat ranking insertion	score	test:src/scoredat.rs::rebuild_flips_ties	High-
 replay .rpy codec	replay	test:src/replay.rs::encode_round_trip	Replay header, info block, stage records and encode/decode round-trip
 replay runtime persistence	replay	test:src/replay.rs::save_parses_back	Replay runtime save/parse state and playback data restoration
 thbgm.fmt track table	audio	test:src/sound.rs::fmt_records	BGM track metadata and loop offsets
-WAV PCM ring buffering	audio	test:src/audio/bgm.rs::pcm_writer_blocks_cut_and_pad	PCM writer block, cut and padding semantics
+WAV PCM ring buffering	audio	test:src/dsutil.rs::pcm_writer_blocks_cut_and_pad	PCM writer block, cut and padding semantics
 SE mixer pan/volume	audio	test:src/dsutil.rs::se_mix_pan_and_volume	Sound-effect mixing pan, volume and buffer behavior
 MIDI SMF parser/sequencer	audio	test:src/midi.rs::timing_tempo_and_loop	SMF parse, tempo timing, looping and channel messages
 TextHelper rasterizer pipeline	ui	test:src/textsurface.rs::gradient_rows	Glyph/text raster triangle and gradient pipeline

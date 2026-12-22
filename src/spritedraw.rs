@@ -11,7 +11,7 @@ use crate::core::content::LogicView;
 use crate::core::types::D3dColor;
 
 // Draws and texture uploads go to the core `Recorder`.
-use crate::core::camera::{Camera, Mat4};
+use crate::stage::{Camera, Mat4};
 use crate::core::drawlist::{Recorder, TexId};
 use anyhow::{Result, ensure};
 use std::sync::Arc;

@@ -14,7 +14,6 @@ pub use crate::ascii;
 pub mod assets;
 pub use crate::bomb;
 pub use crate::bullet;
-pub mod camera;
 pub use crate::chain;
 pub mod config;
 pub mod content;

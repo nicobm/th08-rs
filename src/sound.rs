@@ -8,7 +8,7 @@
 
 
 pub use crate::audio::audio;
-pub use crate::audio::bgm;
+
 
 // Sound effect ids (13 §1.1).
 pub const PLST: i32 = 0;

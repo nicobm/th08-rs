@@ -2,7 +2,7 @@
 
 use crate::core::anmmgr::{AnmManager, Fog, SlotSprite, Tint, length3};
 use crate::core::anmvm::{self, AnmVm};
-use crate::core::camera::Camera;
+use crate::stage::Camera;
 use crate::core::drawlist::{self, Blend, Recorder, Vertex};
 
 pub fn emit(anm: &AnmManager, rec: &mut Recorder, vm: &AnmVm) {

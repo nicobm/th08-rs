@@ -12,22 +12,23 @@ implementation is being migrated to the crate-root `src/*.rs` units in the exact
 legacy module paths remain re-exports while each unit is migrated. The port layers keep the former workspace split:
 
 ```
-formats ─► out ─┬──────────────► render ─┬──────────────┐
-(parsers) (output)             (wgpu)    │              ▼
-                 └─► core ─┬──────────────► platform::app
-                    (logic) ├─► audio ────► (root modules and bins)
-                            └─► replay_runner (headless runner, core only)
+root src/<cirno-unit>.rs ──► out ──► render
+(game logic and parsers)      (wgpu)
+        │
+        ├─► core (engine/runtime, emits, fmath)
+        ├─► audio (dsutil/midi backend replacements)
+        └─► platform / unsorted4418c0 (Wayland window and host)
 ```
 
 `tools` holds trace and draw-log helpers; `testkit` is the shared test support module. There are no separate test-support or packaging crates.
 
 | Module | Owns | Does not touch |
 |---|---|---|
-| `src/formats` | parsers and writers of the original files (archive, ANM, ECL, STD, MSG, replay, score.dat…); bytes in, structs out | IO, `unsafe` |
-| `src/out` | output types both sides write: `Recorder`, `DrawCmd` / `ResCmd` / `TextCmd`, `TexId`s, the draw log format (`drawfmt`), built-in text and printf helpers (`builtin`, `text`); `src/core` re-exports them under `core::*` | game state |
-| `src/core` | all game logic: `World`, the frame driver `Ctx`, every ported subsystem, the emits that turn state into draw commands, `fmath` | window, GPU, sound device, file system, clocks, threads |
-| `src/render` | `Gfx`: executes the `DrawCmd` / `ResCmd` lists on wgpu; text rasterising | game state |
-| `src/audio` | `Audio`: executes the core's `SoundCmd`s on pure-Rust `oxisound-core` + `oxisound-pulse`; WAV BGM from `thbgm.dat`, MIDI sequencer and synth | game state |
+| root `src/*.rs` units | Cirno-Labs `src/*.cpp` units: game logic, parsers and writers of the original files (archive, ANM, ECL, STD, MSG, replay, score.dat…); bytes in, structs out | IO, `unsafe` |
+| `src/out` | output types both sides write: `Recorder`, `DrawCmd` / `ResCmd` / `TextCmd`, `TexId`s, the draw log format (`drawfmt`), built-in `Builtin` tables; `src/core` re-exports them under `core::*` | game state |
+| `src/core` | engine/runtime state: `World`, `Ctx`, `Host`/`CoreConfig`/asset traits, the emit dispatcher (`core/emit`), `fmath`, `task`, tests/traces | window, GPU, sound device, file system, clocks, threads |
+| `src/render` | `Gfx`: executes the `DrawCmd` / `ResCmd` lists on wgpu | game state |
+| `src/audio` | aliases to root `dsutil`/`midi`; executes `SoundCmd`s on pure-Rust `oxisound-core` + `oxisound-pulse`; WAV BGM from `thbgm.dat`, MIDI sequencer and synth | game state |
 | `src/replay_runner` | sessions and demos played on `core` alone (`ReplayHost`, no render / audio), per-row trace hashes | — |
 | `tools/lib` | trace, draw-log and comparison helpers behind the tool binaries | — |
 | app modules in `src/` | winit window and event loop (`src/unsorted4418c0.rs`), direct startup & rootless installer, settings, `Host` implementation, data sources, pacer and input | logic |
@@ -71,7 +72,7 @@ original.
 
 - Logic floats use only `src/core/fmath.rs` (pinned transcendentals, the AMD `rsqrtss` model).
   `clippy.toml` lists the banned std float methods and interior-mutability types/macros; the package `[lints]` table
-  and the `#![deny(...)]` attributes in `src/core/mod.rs` / `src/formats/mod.rs` enforce them under Clippy, so an
+  and the `#![deny(...)]` attributes in `src/core/mod.rs` and the migrated logic units enforce them under Clippy, so an
   emit holding `&World` cannot change logic state. `cargo clippy --all-targets -- -D warnings` is clean.
 - Live smoke test: `cargo run --example verify_gameplay -- <game folder>` runs `target/debug/th08` with a hidden
   Wayland window and fast logical frames (`TH08_HEADLESS=1`, `TH08_FAST_FRAMES=1`), scripted input and offscreen

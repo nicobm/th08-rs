@@ -32,7 +32,7 @@ Migration rules:
 | 11 | `bomb_yuyuko.cpp` | inside `src/bomb.rs` | pending split |
 | 12 | `bullet.cpp` | `src/bullet.rs`, `core::emit::bullet` | **migrated** |
 | 13 | `chain.cpp` | `src/chain.rs`, `core::task` | **migrated** |
-| 14 | `dsutil.cpp` | `src/dsutil.rs`, `audio::bgm` | **migrated** |
+| 14 | `dsutil.cpp` | `src/dsutil.rs` (mixer + BGM streamer) | **migrated** |
 | 15 | `effect.cpp` | `src/effect.rs`, `core::emit::effect` | **migrated** |
 | 16 | `ending.cpp` | `src/ending.rs`, `core::emit::ending` | **migrated** |
 | 17 | `enemy.cpp` | `src/enemy.rs`, `core::emit::enemy` | **migrated** |
@@ -62,7 +62,7 @@ Migration rules:
 | 41 | `spellcard.cpp` | `src/spellcard.rs`, `core::emit::gui` | **migrated** |
 | 42 | `spritedraw.cpp` | `src/spritedraw.rs`, `render::gfx` | **migrated** |
 | 43 | `spriteengine.cpp` | `src/spriteengine.rs`, `src/spritedraw.rs` | **migrated** |
-| 44 | `stage.cpp` | `src/stage.rs`, `core::camera`, `core::emit::stage` | **migrated** |
+| 44 | `stage.cpp` | `src/stage.rs` (stage + camera), `core::emit::stage` | **migrated** |
 | 45 | `textsurface.cpp` | `src/textsurface.rs`, `out::builtin` | **migrated** |
 | 46 | `unsorted.cpp` | `src/unsorted.rs`; `core::config`, `core::host`, `settings` split pending | **migrated** (split pending) |
 | 47 | `unsorted18d7f68.cpp` | data-only original unit | no runtime code |

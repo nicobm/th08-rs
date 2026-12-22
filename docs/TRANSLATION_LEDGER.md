@@ -114,7 +114,7 @@ and `config/mapping.csv` using the rules above), adjust
 | `EclManager` | `src/enemyscript.rs`<br>`src/enemy.rs` | verified | 7 | 27,079 | ECL script loading, contexts, dispatcher, timeline and enemy host integration |
 | `ResultScreen` | `src/resultscreen.rs`<br>`src/core/emit/result.rs`<br>`src/core/menulist.rs` | verified | 31 | 26,273 | Result, ranking, name entry, score/replay save prompts and result viewer |
 | `Player` | `src/player.rs`<br>`src/playershot.rs`<br>`src/bomb.rs` | verified | 45 | 21,658 | Player movement/options, collision, shots, bomb state, damage, death and respawn |
-| `Background` | `src/stage.rs`<br>`src/core/camera.rs`<br>`src/core/emit/stage.rs` | verified | 17 | 16,875 | Stage background objects, camera interpolation, spell backgrounds and stage drawing |
+| `Background` | `src/stage.rs`<br>`src/core/emit/stage.rs` | verified | 17 | 16,875 | Stage background objects, camera interpolation, spell backgrounds and stage drawing |
 | `Gui` | `src/gui.rs`<br>`src/core/emit/hud.rs`<br>`src/stage.rs` | verified | 37 | 16,037 | HUD, boss UI, stage elements, dialogue host and stage-clear presentation |
 | `Spellcard` | `src/spellcard.rs`<br>`src/core/emit/gui.rs`<br>`src/enemyscript/ops_spell.rs` | verified | 31 | 15,575 | Spell-card lifecycle, timers, bonus counters, cut-ins and spell presentation |
 | `Supervisor` | `src/unsorted445453.rs`<br>`src/unsorted4418c0.rs`<br>`src/startup.rs`<br>`src/settings.rs`<br>`src/core/config.rs` | verified | 56 | 13,754 | Scene switching, boot/loading flow, config load, timing, FPS and platform wiring |
@@ -142,7 +142,7 @@ and `config/mapping.csv` using the rules above), adjust
 | `Lzss` | `src/archive.rs` | verified | 9 | 2,920 | LZSS compression/decompression and match-tree encoder |
 | `RetryMenu` | `src/ascii.rs` | verified | 3 | 2,898 | Continue/retry menu update and draw |
 | `ScoreDat` | `src/scoredat.rs` | verified | 11 | 2,737 | score.dat chunks, checksum/encryption, records and score-list helpers |
-| `CStreamingSound` | `src/dsutil.rs`<br>`src/audio/bgm.rs` | verified | 14 | 2,657 | Pure-Rust mixer and thbgm ring streamer replace DirectSound streaming buffers; covered by audio/bgm tests |
+| `CStreamingSound` | `src/dsutil.rs` | verified | 14 | 2,657 | Pure-Rust mixer and thbgm ring streamer replace DirectSound streaming buffers; covered by audio/bgm tests |
 | `PbgArchive` | `src/archive.rs` | verified | 12 | 2,344 | PBGZ archive header, entry table, lookup and decompression |
 | `CSound` | `src/dsutil.rs` | verified | 14 | 2,204 | Pure-Rust mixer voices replace DirectSound sound buffers; covered by audio tests |
 | `CSoundManager` | `src/dsutil.rs` | verified | 8 | 2,150 | Pure-Rust audio backend replaces DirectSound manager/buffer creation; covered by audio tests |
@@ -153,12 +153,12 @@ and `config/mapping.csv` using the rules above), adjust
 | `CPbgFile` | `src/file.rs`<br>`src/archive.rs`<br>`src/platform.rs` | verified | 13 | 1,329 | PBG file I/O folded into tested reader/archive/Host wrappers |
 | `AnmLoaded` | `src/spritedraw.rs` | verified | 8 | 1,256 | Loaded ANM entry sprite/script lookup and execution |
 | `EclTimeline` | `src/enemy.rs`<br>`src/enemyscript.rs` | verified | 2 | 1,238 | Enemy timeline execution and scheduling |
-| `CWaveFile` | `src/dsutil.rs`<br>`src/audio/bgm.rs` | verified | 11 | 1,204 | WAV header parsing and PCM streaming |
+| `CWaveFile` | `src/dsutil.rs` | verified | 11 | 1,204 | WAV header parsing and PCM streaming |
 | `EclRunHigh` | `src/enemyscript.rs`<br>`src/enemyscript/ops_bullet.rs`<br>`src/enemyscript/ops_spell.rs` | verified | 2 | 1,135 | High ECL opcodes, typed packet spawn and shot dispatch |
 | `EclHelpers` | `src/enemyscript/ops_move.rs`<br>`src/enemyscript.rs` | verified | 2 | 1,023 | Shared ECL polar/relative motion setup |
 | `ZunTimer` | `src/spriteengine.rs`<br>`src/ascii.rs` | verified | 22 | 1,018 | Timer arithmetic, ticks, fractions and comparison helpers |
 | `GameErrorContext` | `src/crashlog.rs` | verified | 5 | 896 | Error logging/fatal reporting routed through tested crashlog and th08.log/last_error.txt |
-| `Float3` | `src/core/types.rs`<br>`src/core/camera.rs`<br>`src/render/gfx.rs` | verified | 13 | 723 | Vector math, operators and angle/magnitude helpers mapped to f32 arrays |
+| `Float3` | `src/core/types.rs`<br>`src/stage.rs`<br>`src/render/gfx.rs` | verified | 13 | 723 | Vector math, operators and angle/magnitude helpers mapped to f32 arrays |
 | `EclExIns` | `src/enemyscript/ops_spell.rs`<br>`src/enemyscript/ops_native.rs`<br>`src/enemyscript.rs` | verified | 3 | 660 | Extra ECL instructions and native callbacks |
 | `Rng` | `src/rng.rs` | verified | 11 | 429 | Deterministic TH08 RNG state and integer/float generation |
 | `AnmVmBase` | `src/spriteengine.rs` | verified | 7 | 386 | Shared ANM VM visibility, interrupt and blend-mode helpers |
@@ -174,7 +174,7 @@ and `config/mapping.csv` using the rules above), adjust
 | `IPbgFile` | `src/archive.rs`<br>`src/file.rs` | verified | 3 | 89 | PBG file interface folded into tested archive/reader abstractions |
 | `PlayerShot` | `src/playershot.rs` | verified | 1 | 87 | Player shot state initialization |
 | `PlayerOptionState` | `src/player.rs`<br>`src/playershot.rs` | verified | 1 | 78 | Player option state initialization |
-| `BackgroundCamera` | `src/core/camera.rs`<br>`src/stage.rs` | verified | 1 | 77 | Stage/background camera state initialization |
+| `BackgroundCamera` | `src/stage.rs` | verified | 1 | 77 | Stage/background camera state initialization |
 | `PlayerBombState` | `src/bomb.rs` | verified | 1 | 66 | Player bomb state initialization |
 | `Laser` | `src/bullet.rs` | verified | 1 | 64 | Laser state initialization |
 | `EnemyEclContext` | `src/enemyscript.rs`<br>`src/enemy.rs` | verified | 1 | 62 | Enemy ECL context initialization |
