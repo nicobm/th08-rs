@@ -677,7 +677,7 @@ impl MainMenu {
             .archive
             .read(&format!("demorpy{n}.rpy"))
             .map_err(anyhow::Error::from)
-            .and_then(|b| Ok(crate::replay::parse(&b, ctx.w.game.ver_list.get())?));
+            .and_then(|b| Ok(crate::replay::validate_replay(&b, ctx.w.game.ver_list.get())?));
         match r {
             Ok(r) => {
                 let g = &mut ctx.w.game;

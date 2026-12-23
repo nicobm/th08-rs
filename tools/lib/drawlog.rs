@@ -1754,7 +1754,7 @@ pub fn run_demo(
     last: i32,
     mut out: impl FnMut(String),
 ) -> anyhow::Result<()> {
-    let r = crate::replay::parse(
+    let r = crate::replay::validate_replay(
         &ctx.archive.read(&format!("demorpy{n}.rpy"))?,
         ctx.w.game.ver_list.get(),
     )?;

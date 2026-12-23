@@ -30,13 +30,13 @@ fn put_u32(b: &mut [u8], o: usize, v: u32) {
     b[o..o + 4].copy_from_slice(&v.to_le_bytes());
 }
 
-// Replay_Load (15 §3.7) with the boot-loaded version list (`HostIo::ver_list`).
-pub fn parse(file: &[u8], ver: Option<&[u8]>) -> std::result::Result<Replay, ReplayError> {
-    Replay::parse(file, ver)
+// ValidateReplay (15 §3.7) with the boot-loaded version list (`HostIo::ver_list`).
+pub fn validate_replay(file: &[u8], ver: Option<&[u8]>) -> std::result::Result<Replay, ReplayError> {
+    Replay::validate_replay(file, ver)
 }
 
-// Replay_PlayCalc 0x452550 prio 6, Replay_FrameHook 0x4522A0 prio 7, Replay_RecordCalc 0x452310 prio 17,
-// Replay_FastForward 0x452490 prio 18 (15 §3.1, 11 §1.4).
+// ReplayManager::PlayOnUpdate 0x452550 prio 6, ReplayManager::RecordOnUpdate2 0x4522A0 prio 7, ReplayManager::RecordOnUpdate 0x452310 prio 17,
+// ReplayManager::PlayOnUpdate2 0x452490 prio 18 (15 §3.1, 11 §1.4).
 pub const PLAY_PRIO: u16 = 6;
 pub const HOOK_PRIO: u16 = 7;
 pub const RECORD_PRIO: u16 = 17;
@@ -60,35 +60,35 @@ pub struct ReplayState {
     fps_q: usize,
     // Playback's key-repeat emulation counter (0x164D53C).
     repeat_ctr: u32,
-    // Header +6 ≠ 0: Replay_PlayCalcDebug 0x4526C0 with 6-byte frames.
+    // Header +6 ≠ 0: ReplayManager::PlayOnUpdateWithSeeds 0x4526C0 with 6-byte frames.
     debug: bool,
-    // +0xD8 RNG state stored by Replay_FrameHook (11 §1.4).
+    // +0xD8 RNG state stored by ReplayManager::RecordOnUpdate2 (11 §1.4).
     rng_snap: u16,
 }
 
-pub fn register(
+pub fn register_chain(
     ctx: &mut crate::app::Ctx,
     play: bool,
     st: &crate::player::Stats,
 ) -> anyhow::Result<(crate::chain::Node, ReplayState)> {
     use crate::chain::task::{self, Chain};
-    // Replay_Register 0x451F90 sets g_Input and g_InputPrev to 0.
+    // ReplayManager::RegisterChain 0x451F90 sets g_Input and g_InputPrev to 0.
     ctx.w.input.game = [0; crate::core::host::MAX_PLAYERS];
     ctx.w.input.game_prev = [0; crate::core::host::MAX_PLAYERS];
     let debug = play && ctx.w.game.rpy.as_ref().is_some_and(|r| r.debug != 0);
     let mut rt = ReplayState::new(play, ctx.w.game.stage % 9, debug);
     if !play || debug {
-        rt.frame_hook(&mut ctx.w.rng);
+        rt.record_on_update2(&mut ctx.w.rng);
     }
     let t = crate::chain::Node::Replay;
     if play {
         task::add(ctx, Chain::Calc, PLAY_PRIO, TAG_MAIN, t)?;
         task::add(ctx, Chain::Calc, FF_PRIO, TAG_FF, t)?;
     } else {
-        record_stage_start(&mut ctx.w.game, st);
+        record_added_callback(&mut ctx.w.game, st);
         task::add(ctx, Chain::Calc, RECORD_PRIO, TAG_MAIN, t)?;
     }
-    // Replay_FrameHook: always while recording, during playback only with the debug flag; Replay_Register also
+    // ReplayManager::RecordOnUpdate2: always while recording, during playback only with the debug flag; ReplayManager::RegisterChain also
     // calls it once on linking (above, 11 §1.4).
     if !play || debug {
         task::add(ctx, Chain::Calc, HOOK_PRIO, TAG_HOOK, t)?;
@@ -101,13 +101,13 @@ const fn lo32(v: i64) -> u32 {
     v.cast_unsigned() as u32
 }
 
-// Replay_RecordStageStart 0x452830 (15 §3.2): the previous record gets the current score, then a new record with the
+// ReplayManager::RecordAddedCallback 0x452830 (15 §3.2): the previous record gets the current score, then a new record with the
 // dummy word (the debug words at +0x26 / +0x28 are overwritten by frames 1 and 2, so they are not kept).
 #[expect(
     clippy::cast_sign_loss,
     reason = "f32 power / lives / bombs → byte by ftol (float→int stays `as`)"
 )]
-pub(crate) fn record_stage_start(g: &mut crate::gamemanager::Game, st: &crate::player::Stats) {
+pub(crate) fn record_added_callback(g: &mut crate::gamemanager::Game, st: &crate::player::Stats) {
     let stage = g.stage % 9;
     if g.rpy.is_none() {
         let mut r = new_recording(g.shot, g.difficulty, g.game_flags(), g.card, &g.cfg_bytes());
@@ -216,10 +216,10 @@ pub fn end_playback(g: &mut crate::gamemanager::Game) {
     g.rpy = None;
 }
 
-// Replay_PlayStageLoad 0x452D60 (11 §3.4, 15 §3.4): stats, rank and seed from the record of the stage being started;
+// ReplayManager::PlayAddedCallback 0x452D60 (11 §3.4, 15 §3.4): stats, rank and seed from the record of the stage being started;
 // the score comes from the last present record of a lower stage (kept as is when there is none).
 // SetLives and SetPower each consume RNG before Rng_SetState(seed) (11 §1.3), hence the order below.
-pub fn play_stage_load(
+pub fn play_added_callback(
     g: &mut crate::gamemanager::Game,
     st: &mut crate::player::Stats,
     rng: &mut crate::rng::Rng,
@@ -263,7 +263,7 @@ pub fn finish(ctx: &mut crate::app::Ctx) {
         Some(slot) => {
             let mut name = [0; 8];
             name.copy_from_slice(&ctx.w.game.score.lsnm[..8]);
-            save(ctx, slot.clamp(1, 15) as usize, &name);
+            save_replay(ctx, slot.clamp(1, 15) as usize, &name);
         }
         None => drop(take_recording(
             &mut ctx.w.game,
@@ -272,8 +272,8 @@ pub fn finish(ctx: &mut crate::app::Ctx) {
     }
 }
 
-// Replay_Finish("./replay/th8_%.2d.rpy", slot) 0x4531F0 (15 §3.6), called by Result state 13 (16 §2.6).
-pub fn save(ctx: &mut crate::app::Ctx, slot: usize, name: &[u8; 8]) -> bool {
+// SaveReplay("./replay/th8_%.2d.rpy", slot) 0x4531F0 (15 §3.6), called by Result state 13 (16 §2.6).
+pub fn save_replay(ctx: &mut crate::app::Ctx, slot: usize, name: &[u8; 8]) -> bool {
     let now = ctx.host.local_time();
     let Some(bytes) = build_save(&mut ctx.w.game, name, &mut ctx.w.rng, now) else {
         return false;
@@ -423,8 +423,8 @@ fn boss_active(enemies: Option<&crate::enemy::EnemyManager>) -> bool {
     enemies.is_some_and(|e| e.bosses.iter().any(Option::is_some))
 }
 
-// Replay_FastForward 0x452490 (15 §3.3): true = restart the calc chain (6). The boss test 0x42F1F0 is made last.
-fn fast_forward(
+// ReplayManager::PlayOnUpdate2 0x452490 (15 §3.3): true = restart the calc chain (6). The boss test 0x42F1F0 is made last.
+fn play_on_update2(
     flags: GameFlags,
     dialogue: bool,
     speed: u8,
@@ -480,9 +480,9 @@ impl ReplayState {
         ]
     }
 
-    // Replay_RecordCalc 0x452310 (15 §3.2): runs after the game objects, so frame n's input is the raw word sampled at
+    // ReplayManager::RecordOnUpdate 0x452310 (15 §3.2): runs after the game objects, so frame n's input is the raw word sampled at
     // the end of frame n − 1.
-    pub(crate) fn record_game(
+    pub(crate) fn record_on_update(
         &mut self,
         g: &mut crate::gamemanager::Game,
         i: &mut crate::unsorted::Input,
@@ -525,17 +525,17 @@ impl ReplayState {
         self.frame += 1;
     }
 
-    // Replay_FrameHook 0x4522A0 (11 §1.4): +0xD8 := RNG state, RNG call counter := 0. Nothing reads either; the
+    // ReplayManager::RecordOnUpdate2 0x4522A0 (11 §1.4): +0xD8 := RNG state, RNG call counter := 0. Nothing reads either; the
     // statistics word +0xDA and GM+0x3DB98 it also clears are never read either and not kept.
-    pub(crate) fn frame_hook(&mut self, rng: &mut crate::rng::Rng) {
+    pub(crate) fn record_on_update2(&mut self, rng: &mut crate::rng::Rng) {
         self.rng_snap = rng.state;
         rng.counter = 0;
     }
 
-    // Replay_PlayCalc 0x452550 (15 §3.3): input substitution and the key-repeat emulation; not during the clear bonus.
+    // ReplayManager::PlayOnUpdate 0x452550 (15 §3.3): input substitution and the key-repeat emulation; not during the clear bonus.
     // The first word read is the dummy 0, matching the one-frame latency of recording.
-    // Replay_PlayCalcDebug 0x4526C0 (15 §3.1) is the same with the input read through cursor +0x78 in 6-byte steps.
-    pub(crate) fn play(&mut self, g: &mut crate::gamemanager::Game, i: &mut crate::unsorted::Input) {
+    // ReplayManager::PlayOnUpdateWithSeeds 0x4526C0 (15 §3.1) is the same with the input read through cursor +0x78 in 6-byte steps.
+    pub(crate) fn play_on_update(&mut self, g: &mut crate::gamemanager::Game, i: &mut crate::unsorted::Input) {
         // The slow byte is +0x25 of the gameplay config copy `*(GM+4)`.
         if !g.has(GameFlags::RUNNING) || g.game_slow() != 0 || g.has(GameFlags::CLEAR_PANEL) {
             return;
@@ -586,16 +586,16 @@ impl crate::chain::task::Task<crate::app::Ctx> for ReplayTask {
         let r = ctx.w.gm.as_deref_mut().and_then(|g| g.replay.as_mut());
         let r = r.expect("no replay object");
         match (r.play, tag) {
-            (_, TAG_HOOK) => r.frame_hook(&mut ctx.w.rng),
-            (false, _) => r.record_game(&mut ctx.w.game, &mut ctx.w.input),
-            (true, TAG_MAIN) => r.play(&mut ctx.w.game, &mut ctx.w.input),
-            // Replay_FastForward 0x452490 (15 §3.3); `replay_ff` = false is a tool switch that disables both restarts.
+            (_, TAG_HOOK) => r.record_on_update2(&mut ctx.w.rng),
+            (false, _) => r.record_on_update(&mut ctx.w.game, &mut ctx.w.input),
+            (true, TAG_MAIN) => r.play_on_update(&mut ctx.w.game, &mut ctx.w.input),
+            // ReplayManager::PlayOnUpdate2 0x452490 (15 §3.3); `replay_ff` = false is a tool switch that disables both restarts.
             // Only with flags bit 2 set and bit 9 clear; both tests use the replay frame counter +0: skippable dialogue
             // first, the fast test (speed byte 2) only when it does not restart.
             (true, _) => {
                 let g = &ctx.w.game;
                 if g.replay_ff
-                    && fast_forward(
+                    && play_on_update2(
                         g.game_flags(),
                         g.dialogue_skippable,
                         g.replay_speed,
@@ -805,10 +805,10 @@ impl Replay {
         self.stages.iter().position(Option::is_some)
     }
 
-    // Replay_Load 0x451D90: magic + version 6, decrypt from 0x18 with key +0x15, checksum, LZSS, then the
+    // ValidateReplay 0x451D90: magic + version 6, decrypt from 0x18 with key +0x15, checksum, LZSS, then the
     // slow-mode and exe-check rejects (step 5: ExeCheck of info +0x12C tag, +0x124 size, +0x128 sum, 15 §2.10).
     // `ver_list` is the boot-loaded version list, None = not loaded (pass).
-    pub fn parse(file: &[u8], ver_list: Option<&[u8]>) -> ReplayResult<Self> {
+    pub fn validate_replay(file: &[u8], ver_list: Option<&[u8]>) -> ReplayResult<Self> {
         if file.len() < HEADER || &file[..4] != b"T8RP" || u16_at(file, 4) != 6 {
             return Err(ReplayError::NotReplay);
         }
@@ -889,7 +889,7 @@ impl Replay {
         SjisStr(&c[..c.iter().position(|&b| b == 0).unwrap_or(c.len())])
     }
 
-    // Replay_Finish image/compress/checksum/encrypt. 3 RNG draws in this order:
+    // SaveReplay image/compress/checksum/encrypt. 3 RNG draws in this order:
     // key byte, info +0x68, header +0x14 (Rng_Range16(256) each). `user` is appended as is.
     pub fn encode(&mut self, rng: &mut impl ByteSource) -> Vec<u8> {
         let key = rng.next_byte();
@@ -961,7 +961,7 @@ mod replay_format_tests {
         let mut rng = crate::core::testdata::Counter(9, 0);
         let f = r.clone().encode(&mut rng);
         assert_eq!(rng.1, 3);
-        let p = Replay::parse(&f, None).unwrap();
+        let p = Replay::validate_replay(&f, None).unwrap();
         assert_eq!(
             (p.shot(), p.name().as_str(), p.card_name().as_bytes()),
             (3, "TESTER  ", &b"Card"[..])
@@ -976,13 +976,13 @@ mod replay_format_tests {
         let mut bad = f.clone();
         bad[0x70] ^= 1;
         assert!(matches!(
-            Replay::parse(&bad, None),
+            Replay::validate_replay(&bad, None),
             Err(ReplayError::Checksum)
         ));
         r.info[0xD9 - HEADER] = 1;
         let f = r.encode(&mut rng);
         assert!(matches!(
-            Replay::parse(&f, None),
+            Replay::validate_replay(&f, None),
             Err(ReplayError::SlowMode)
         ));
     }
@@ -1010,17 +1010,17 @@ mod replay_format_tests {
             ..Default::default()
         });
         let f = r.encode(&mut crate::core::testdata::Counter(1, 0));
-        assert!(Replay::parse(&f, None).is_ok());
+        assert!(Replay::validate_replay(&f, None).is_ok());
         let huge = reseal(&f, |b| put_u32(b, 0x1C, u32::MAX));
-        assert!(Replay::parse(&huge, None).is_ok());
+        assert!(Replay::validate_replay(&huge, None).is_ok());
         for v in [1, 0x67, 0x134, 0x7FFF_FFFF, u32::MAX] {
             for at in [0x20, 0x44, 0x24, 0x48] {
                 let g = reseal(&f, |b| put_u32(b, at, v));
-                let _ = Replay::parse(&g, None);
+                let _ = Replay::validate_replay(&g, None);
             }
         }
         let g = reseal(&f, |b| put_u32(b, 0x18, u32::MAX));
-        let _ = Replay::parse(&g, None);
+        let _ = Replay::validate_replay(&g, None);
     }
 
     #[test]
@@ -1033,7 +1033,7 @@ mod replay_format_tests {
         let frames = [11083, 0, 0, 0];
         for (n, &want) in frames.iter().enumerate() {
             let f = ar.read(&format!("demorpy{n}.rpy")).unwrap();
-            let r = Replay::parse(&f, Some(&ver)).unwrap();
+            let r = Replay::validate_replay(&f, Some(&ver)).unwrap();
             let st = r.first_stage().unwrap();
             let s = r.stages[st].as_ref().unwrap();
             assert_eq!(s.inputs[0], 0, "dummy word");
@@ -1043,7 +1043,7 @@ mod replay_format_tests {
             }
             let mut c = r.clone();
             let enc = c.encode(&mut crate::core::testdata::Counter(3, 0));
-            assert_eq!(Replay::parse(&enc, Some(&ver)).unwrap().stages, r.stages);
+            assert_eq!(Replay::validate_replay(&enc, Some(&ver)).unwrap().stages, r.stages);
         }
     }
 }
@@ -1080,7 +1080,7 @@ mod tests {
         let mut rng = crate::rng::Rng::seeded(0x1234);
         rng.get_random_u32();
         let s = rng.state;
-        t.frame_hook(&mut rng);
+        t.record_on_update2(&mut rng);
         // The trace count (`total`) is not reset by the hook.
         assert_eq!(
             (t.rng_snap, rng.state, rng.counter, rng.total),
@@ -1126,7 +1126,7 @@ mod tests {
         g.rpy = Some(r);
         g.stage = 4;
         st.score10 = 777;
-        record_stage_start(&mut g, &st);
+        record_added_callback(&mut g, &st);
         let s: Vec<_> = g
             .rpy
             .unwrap()
@@ -1163,7 +1163,7 @@ mod tests {
         g.rpy = Some(r);
         g.stage = 0;
         let live = g.cfg;
-        play_stage_load(&mut g, &mut st, &mut rng).unwrap();
+        play_added_callback(&mut g, &mut st, &mut rng).unwrap();
         assert_eq!(g.cfg_game[..], cfg[..]);
         assert_eq!(g.cfg, live);
     }
@@ -1197,7 +1197,7 @@ mod tests {
             d0b0: 7,
             ..Default::default()
         };
-        record_stage_start(&mut g, &st);
+        record_added_callback(&mut g, &st);
         let rec = g.rpy.as_mut().unwrap().stages[0].as_mut().unwrap();
         rec.inputs.extend([1, 2, 3]);
         g.stats.score10 = 123_456;
@@ -1211,7 +1211,7 @@ mod tests {
         };
         let f = build_save(&mut g, b"TESTER  ", &mut crate::rng::Rng::seeded(5), now).unwrap();
         assert!(g.rpy.is_none());
-        let r = parse(&f, None).unwrap();
+        let r = validate_replay(&f, None).unwrap();
         assert_eq!((r.shot(), r.difficulty()), (3, 2));
         assert_eq!(r.name(), "TESTER  ");
         assert_eq!(r.date(), now.date_md());
@@ -1251,8 +1251,8 @@ mod tests {
         g.flags = F_PRACTICE | F_SPELL_PRACTICE;
         g.card = 5;
         g.score.catk[5].name[..4].copy_from_slice(b"Card");
-        record_stage_start(&mut g, &crate::player::Stats::default());
-        let r = parse(
+        record_added_callback(&mut g, &crate::player::Stats::default());
+        let r = validate_replay(
             &build_save(
                 &mut g,
                 b"A       ",
@@ -1267,7 +1267,7 @@ mod tests {
         assert!(crate::textsurface::decode(&r.user).contains("カード名\tNo.  6 Card\r\n"));
 
         let mut g = Game::default();
-        record_stage_start(&mut g, &crate::player::Stats::default());
+        record_added_callback(&mut g, &crate::player::Stats::default());
         g.cfg.slow ^= 1;
         assert!(
             build_save(
@@ -1281,7 +1281,7 @@ mod tests {
 
         let mut g = Game::default();
         g.difficulty = 4;
-        record_stage_start(&mut g, &crate::player::Stats::default());
+        record_added_callback(&mut g, &crate::player::Stats::default());
         g.rpy.as_mut().unwrap().info[0xD9 - HEADER] = 1;
         assert!(
             build_save(
@@ -1294,13 +1294,13 @@ mod tests {
         );
     }
 
-    // 15 §3.3: Replay_FastForward gate (bit 2 set, bit 9 clear), dialogue test first, fast test only otherwise.
+    // 15 §3.3: ReplayManager::PlayOnUpdate2 gate (bit 2 set, bit 9 clear), dialogue test first, fast test only otherwise.
     #[test]
     fn fast_forward_order() {
         const F_RUNNING: GameFlags = GameFlags::RUNNING;
         let no_boss = || false;
-        assert!(!fast_forward(GameFlags::empty(), true, 2, 0, no_boss));
-        assert!(!fast_forward(
+        assert!(!play_on_update2(GameFlags::empty(), true, 2, 0, no_boss));
+        assert!(!play_on_update2(
             F_RUNNING | GameFlags::CLEAR_PANEL,
             true,
             2,
@@ -1308,17 +1308,17 @@ mod tests {
             no_boss
         ));
         // Dialogue: restart unless frame % 3 == 2; the boss test is not made then.
-        assert!(fast_forward(F_RUNNING, true, 0, 0, || panic!(
+        assert!(play_on_update2(F_RUNNING, true, 0, 0, || panic!(
             "boss tested"
         )));
-        assert!(!fast_forward(F_RUNNING, true, 0, 2, no_boss));
+        assert!(!play_on_update2(F_RUNNING, true, 0, 2, no_boss));
         // frame 2: dialogue lets it through (2 % 3 == 2), fast restarts (2 % 5 ≠ 4); frame 29: neither.
-        assert!(fast_forward(F_RUNNING, true, 2, 2, no_boss));
-        assert!(!fast_forward(F_RUNNING, true, 2, 29, no_boss));
-        assert!(fast_forward(F_RUNNING, false, 2, 3, no_boss));
-        assert!(!fast_forward(F_RUNNING, false, 2, 4, no_boss));
-        assert!(!fast_forward(F_RUNNING, false, 2, 3, || true));
-        assert!(!fast_forward(F_RUNNING, false, 1, 3, no_boss));
+        assert!(play_on_update2(F_RUNNING, true, 2, 2, no_boss));
+        assert!(!play_on_update2(F_RUNNING, true, 2, 29, no_boss));
+        assert!(play_on_update2(F_RUNNING, false, 2, 3, no_boss));
+        assert!(!play_on_update2(F_RUNNING, false, 2, 4, no_boss));
+        assert!(!play_on_update2(F_RUNNING, false, 2, 3, || true));
+        assert!(!play_on_update2(F_RUNNING, false, 1, 3, no_boss));
     }
 
     // 15 §3.5: キャラ名 keeps its U+3000 padding, as in demo 0's USER text; stage ≥ 9 prints "Clear".
@@ -1326,7 +1326,7 @@ mod tests {
     fn user_chara_padding() {
         let mut g = crate::gamemanager::Game::default();
         g.stage = 9;
-        record_stage_start(&mut g, &crate::player::Stats::default());
+        record_added_callback(&mut g, &crate::player::Stats::default());
         let r = g.rpy.clone().unwrap();
         let l = user_lines(&g, &r, 0.0, crate::core::host::LocalTime::default());
         assert_eq!(l[2], ("キャラ名", "霊夢＆紫　　　　".into()));
@@ -1335,7 +1335,7 @@ mod tests {
             return;
         };
         let ver = ar.read(crate::scoredat::VER_LIST_NAME).unwrap();
-        let d = parse(&ar.read("demorpy0.rpy").unwrap(), Some(&ver)).unwrap();
+        let d = validate_replay(&ar.read("demorpy0.rpy").unwrap(), Some(&ver)).unwrap();
         let text = crate::textsurface::decode(&d.user);
         let want = crate::out::builtin::Builtin::Shot(d.shot() % 12).text();
         assert!(text.contains(&format!("キャラ名\t{want}\r\n")), "{text}");
@@ -1346,7 +1346,7 @@ mod tests {
     fn fps_sample0_carried() {
         let mut g = crate::gamemanager::Game::default();
         assert_eq!(g.replay_fps, 0);
-        record_stage_start(&mut g, &crate::player::Stats::default());
+        record_added_callback(&mut g, &crate::player::Stats::default());
         let mut t = ReplayState {
             play: false,
             stage: 0,
@@ -1361,7 +1361,7 @@ mod tests {
         g.flags = crate::gamemanager::F_RUNNING;
         let mut input = crate::unsorted::Input::default();
         for _ in 0..61 {
-            t.record_game(&mut g, &mut input);
+            t.record_on_update(&mut g, &mut input);
         }
         let s = g.rpy.as_ref().unwrap().stages[0].as_ref().unwrap();
         assert_eq!(s.fps, [0, 60, 60, 60]);
@@ -1376,7 +1376,7 @@ fn dump_demos() {
     };
     let ver = ar.read(crate::scoredat::VER_LIST_NAME).ok();
     for n in 0..4 {
-        let r = parse(
+        let r = validate_replay(
             &ar.read(&format!("demorpy{n}.rpy")).unwrap(),
             ver.as_deref(),
         )

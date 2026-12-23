@@ -638,7 +638,7 @@ fn check_replay_flow(outputs: &Outputs, title_rgb: &[u8]) -> Result<(), String> 
     let path = sandbox.join("replay/th8_01.rpy");
     let bytes = std::fs::read(&path)
         .map_err(|e| format!("replay_record_and_save: read {}: {e}", path.display()))?;
-    let replay = th08::replay::Replay::parse(&bytes, None)
+    let replay = th08::replay::Replay::validate_replay(&bytes, None)
         .map_err(|e| format!("replay_record_and_save: parse replay: {e}"))?;
     let Some(record) = replay.stages[0].as_ref() else {
         return Err("replay_record_and_save: stage 1 record missing".to_owned());

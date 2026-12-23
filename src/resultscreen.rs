@@ -998,7 +998,7 @@ impl ResultScreen {
         let k = self.edit_name(ctx);
         if k.end {
             let name = self.name;
-            crate::replay::save(ctx, table_index(self.slot) + 1, &name);
+            crate::replay::save_replay(ctx, table_index(self.slot) + 1, &name);
             let l = &mut ctx.w.game.score.lsnm;
             l.fill(0);
             l[..8].copy_from_slice(&name);
@@ -1489,7 +1489,7 @@ impl ResultScreen {
     }
 }
 
-// Slot n's header (16 §2.6 state 12): the decoded copy of a file that passes Replay_Load (15 §3.7); None = missing
+// Slot n's header (16 §2.6 state 12): the decoded copy of a file that passes ValidateReplay (15 §3.7); None = missing
 // or failed. A loaded copy is always valid (T8RP, version 6 checked by the load).
 fn read_slot(
     ver: &crate::scoredat::VerList,
@@ -1497,7 +1497,7 @@ fn read_slot(
     n: usize,
 ) -> Option<crate::replay::Replay> {
     let f = host.read(&format!("replay/th8_{n:02}.rpy"))?;
-    crate::replay::parse(&f, ver.get()).ok()
+    crate::replay::validate_replay(&f, ver.get()).ok()
 }
 
 // Name-entry cursor (16 §2.2): Up, Down, Left, Right are four independent tests in that order, each skipping the
@@ -2225,7 +2225,7 @@ mod tests {
     #[test]
     fn save_slot_confirm_first_frame() {
         let mut host = crate::core::host::MemHost::default();
-        // A T8RP v6 file that fails Replay_Load counts as empty (16 §2.6): no overwrite question.
+        // A T8RP v6 file that fails ValidateReplay counts as empty (16 §2.6): no overwrite question.
         let mut bad = b"T8RP\x06\x00".to_vec();
         bad.resize(0x200, 0x55);
         host.files.insert("replay/th8_01.rpy".into(), bad);

@@ -843,7 +843,7 @@ impl GameManager {
         if ctx.w.game.replay() {
             ctx.w.game.rank.init(d);
             let p = crate::pl!(ctx.w);
-            crate::replay::play_stage_load(&mut ctx.w.game, &mut p.stats, &mut ctx.w.rng)?;
+            crate::replay::play_added_callback(&mut ctx.w.game, &mut p.stats, &mut ctx.w.rng)?;
             Stats::checksum_restored(&mut ctx.w.rng);
         }
         let g = &mut ctx.w.game;
@@ -874,7 +874,7 @@ impl GameManager {
             ctx.w.game.rpy = None;
         }
         let st = crate::pl!(ctx.w).stats.clone();
-        let (replay_t, replay) = crate::replay::register(ctx, ctx.w.game.replay(), &st)?;
+        let (replay_t, replay) = crate::replay::register_chain(ctx, ctx.w.game.replay(), &st)?;
         self.replay = Some(replay);
         if !ctx.w.game.reload_same {
             load_stage_bgm(ctx);

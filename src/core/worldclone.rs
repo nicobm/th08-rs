@@ -66,12 +66,12 @@ impl Run {
         enemies.stage_start(&mut w.rng, crate::pl!(w), 0, 0);
         w.enemies = Some(enemies);
         // As StageStart leaves the game for a recorded stage 1 (11 §3.1, 15 §3.2): flags bit 2, a new recording,
-        // Replay_Register's frame hook.
+        // ReplayManager::RegisterChain's frame hook.
         (w.game.shot, w.game.difficulty) = (2, 1);
         w.game.flags |= crate::gamemanager::F_RUNNING;
-        crate::replay::record_stage_start(&mut w.game, &crate::pl!(w).stats);
+        crate::replay::record_added_callback(&mut w.game, &crate::pl!(w).stats);
         let mut rp = ReplayState::new(false, 0, false);
-        rp.frame_hook(&mut w.rng);
+        rp.record_on_update2(&mut w.rng);
         w.hud = Some(Box::new(Hud::new(true)));
         w.gui = Some(Box::new(Gui::new(2)));
         w.gm = Some(Box::new(GameManager::for_test(rp)));
@@ -129,7 +129,7 @@ impl Run {
             r != crate::chain::task::Ret::Remove
         });
         let rp = w.gm.as_deref_mut().unwrap().replay.as_mut().unwrap();
-        rp.frame_hook(&mut w.rng);
+        rp.record_on_update2(&mut w.rng);
         let (anm, inp) = (&mut w.anm, &w.input);
         let st = w.stage.as_deref_mut().unwrap();
         st.on_update(
@@ -199,7 +199,7 @@ impl Run {
             st.on_draw(&mut w.anm, &mut w.effects, tag);
         }
         let rp = w.gm.as_deref_mut().unwrap().replay.as_mut().unwrap();
-        rp.record_game(&mut w.game, &mut w.input);
+        rp.record_on_update(&mut w.game, &mut w.input);
         self.fx_peak = self.fx_peak.max(w.effects.live);
         self.screen.extend(w.effects.alloc_pending());
         self.se = w.sound.drain();
@@ -348,7 +348,7 @@ pub(crate) fn world_trace(w: &World) -> Vec<u64> {
 }
 
 // Playback of the World's recording (15 §3.3): its own game state and replay object in mode 1, as `ReplayTask::calc`
-// with tag 0 (Replay_PlayCalc).
+// with tag 0 (ReplayManager::PlayOnUpdate).
 #[derive(Clone)]
 struct Playback {
     game: Game,
@@ -358,7 +358,7 @@ struct Playback {
 
 impl Playback {
     fn frame(&mut self) -> u16 {
-        self.rp.play(&mut self.game, &mut self.inp);
+        self.rp.play_on_update(&mut self.game, &mut self.inp);
         self.inp.game[0]
     }
 
@@ -713,7 +713,7 @@ mod stage {
     fn demo_at() -> Option<Ctx> {
         let mut c = crate::core::testdata::ctx(crate::core::coreconfig::CoreConfig::default())?;
         let rpy = c.archive.read(&format!("demorpy{DEMO}.rpy")).unwrap();
-        let r = crate::replay::parse(&rpy, c.w.game.ver_list.get()).unwrap();
+        let r = crate::replay::validate_replay(&rpy, c.w.game.ver_list.get()).unwrap();
         c.w.game.replay_ff = false;
         assert!(crate::replay::start_playback(
             &mut c.w.game,

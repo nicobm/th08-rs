@@ -31,7 +31,7 @@ fn main() -> anyhow::Result<()> {
         return Ok(());
     }
     let rows = parse_trace(&trace);
-    let r = th08::replay::parse(
+    let r = th08::replay::validate_replay(
         &ctx.archive.read(&format!("demorpy{n}.rpy"))?,
         ctx.w.game.ver_list.get(),
     )?;

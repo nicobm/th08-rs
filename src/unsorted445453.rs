@@ -441,7 +441,7 @@ impl Supervisor {
         g.previous = cur;
         if req == SceneId::Quit {
             // The quitting frame is not drawn or presented; the score.dat flush follows it (`Ctx::exit_save`, 15 §2.2).
-            // 6 → −1 (Replay_Finish(0), then quit) is unreachable: no −1 request can happen in scene 6.
+            // 6 → −1 (SaveReplay(0), then quit) is unreachable: no −1 request can happen in scene 6.
             return Ok(Some(Ret::Quit));
         }
         log::info!(
@@ -584,7 +584,7 @@ impl Supervisor {
                         .read_path(v)
                         .with_context(|| format!("TH08_REPLAY={v}"))?,
                 };
-                let r = crate::replay::parse(&bytes, ctx.w.game.ver_list.get())?;
+                let r = crate::replay::validate_replay(&bytes, ctx.w.game.ver_list.get())?;
                 ctx.w.game.replay_speed = st.replay_speed;
                 let demo = v.strip_prefix("demo").and_then(|n| n.parse().ok());
                 crate::replay::start_playback(&mut ctx.w.game, r, None, demo);

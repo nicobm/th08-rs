@@ -98,7 +98,7 @@ const CHECKED: [usize; 21] = [
 // Runs demo `n` from a freshly loaded context and compares it with `trace`.
 pub fn run(ctx: &mut Ctx, n: u8, trace: &str) -> anyhow::Result<Report> {
     let rows = parse_trace(trace);
-    let r = crate::replay::parse(
+    let r = crate::replay::validate_replay(
         &ctx.archive.read(&format!("demorpy{n}.rpy"))?,
         ctx.w.game.ver_list.get(),
     )?;
@@ -212,7 +212,7 @@ mod tests {
         }
         let mut r = ctx.w.game.rpy.clone().unwrap();
         let mut rng = crate::rng::Rng::seeded(1);
-        let r = crate::replay::parse(&r.encode(&mut rng), ctx.w.game.ver_list.get()).unwrap();
+        let r = crate::replay::validate_replay(&r.encode(&mut rng), ctx.w.game.ver_list.get()).unwrap();
         let gfx = pollster::block_on(crate::render::gfx::Gfx::headless()).unwrap();
         let src = crate::sources::native(dir);
         let mut ctx = pollster::block_on(crate::app::Ctx::load_with(

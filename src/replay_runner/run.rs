@@ -243,7 +243,7 @@ pub fn demo(
     n: u8,
     mut sink: impl FnMut(&Row) -> std::io::Result<()>,
 ) -> anyhow::Result<()> {
-    let r = crate::replay::parse(
+    let r = crate::replay::validate_replay(
         &ctx.archive.read(&format!("demorpy{n}.rpy"))?,
         ctx.w.game.ver_list.get(),
     )?;

@@ -1065,7 +1065,7 @@ impl MainMenu {
         self.replays = names
             .into_iter()
             .filter_map(|n| {
-                let r = crate::replay::parse(&host.read(&n)?, ver.get()).ok()?;
+                let r = crate::replay::validate_replay(&host.read(&n)?, ver.get()).ok()?;
                 Some((n, r))
             })
             .collect();
