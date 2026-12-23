@@ -173,7 +173,7 @@ pub struct ResultScreen {
     entry_score: u32,
     // +0x4C hidden-code counter (15 §2.12).
     hidden: HiddenCode,
-    // Port: the back-to-list Sound_Update flush, run by calc_state after the state code (no SE follows it).
+    // Port: the back-to-list SoundPlayer::PlayQueuedSounds flush, run by calc_state after the state code (no SE follows it).
     flush: bool,
 }
 
@@ -345,12 +345,12 @@ impl ResultScreen {
         };
         if d != 0 {
             self.cursor = (self.cursor + d).rem_euclid(n);
-            ctx.w.sound.play(sound::SELECT);
+            ctx.w.sound.queue_sound(sound::SELECT);
             self.highlight(first, n);
         }
         // Every page tests cancel before confirm (16 §2.4), so both on one frame cancel.
         if inp.pressed(CANCEL) {
-            ctx.w.sound.play(sound::CANCEL);
+            ctx.w.sound.queue_sound(sound::CANCEL);
             return Some(false);
         }
         if inp.pressed(CONFIRM) {
@@ -427,7 +427,7 @@ impl ResultScreen {
         // The code steps after the page input; a confirm / cancel call returns before it (16 §2.4).
         match self.page(ctx, 4, 5, self.rank_diff, 6) {
             Some(true) => {
-                ctx.w.sound.play(sound::OK);
+                ctx.w.sound.queue_sound(sound::OK);
                 self.rank_diff = self.cursor;
                 self.set_state(State::Char);
                 self.cursor = 0;
@@ -440,7 +440,7 @@ impl ResultScreen {
             None => {
                 if self.hidden.step(ctx.w.input) {
                     hidden_unlock(&mut ctx.w.game);
-                    ctx.w.sound.play(sound::EXTEND);
+                    ctx.w.sound.queue_sound(sound::EXTEND);
                 }
             }
         }
@@ -450,7 +450,7 @@ impl ResultScreen {
     fn char_page(&mut self, ctx: &mut Ctx) {
         match self.page(ctx, 15, 12, self.rank_shot, 6) {
             Some(true) => {
-                ctx.w.sound.play(sound::OK);
+                ctx.w.sound.queue_sound(sound::OK);
                 self.vms[VM_ANCHOR].pending_interrupt = 3;
                 self.rank_shot = -1;
                 self.set_state(State::Rank);
@@ -470,7 +470,7 @@ impl ResultScreen {
     fn group_page(&mut self, ctx: &mut Ctx) {
         match self.page(ctx, 9, 6, self.card_group, 6) {
             Some(true) => {
-                ctx.w.sound.play(sound::OK);
+                ctx.w.sound.queue_sound(sound::OK);
                 self.card_group = self.cursor;
                 self.set_state(State::CardChar);
             }
@@ -487,7 +487,7 @@ impl ResultScreen {
     fn card_char_page(&mut self, ctx: &mut Ctx) {
         match self.page(ctx, 27, 13, self.card_char, 6) {
             Some(true) => {
-                ctx.w.sound.play(sound::OK);
+                ctx.w.sound.queue_sound(sound::OK);
                 self.card_char = self.cursor;
                 self.set_state(State::Cards);
                 self.vms[VM_ANCHOR].pending_interrupt = 3;
@@ -552,19 +552,19 @@ impl ResultScreen {
         match self.page(ctx, 0, 4, c, 20) {
             Some(true) => match self.cursor {
                 0 => {
-                    ctx.w.sound.play(sound::OK);
+                    ctx.w.sound.queue_sound(sound::OK);
                     self.set_state(State::Diff);
                 }
                 1 => {
-                    ctx.w.sound.play(sound::OK);
+                    ctx.w.sound.queue_sound(sound::OK);
                     self.set_state(State::Group);
                 }
                 2 => {
-                    ctx.w.sound.play(sound::OK);
+                    ctx.w.sound.queue_sound(sound::OK);
                     self.set_state(State::Play);
                 }
                 _ => {
-                    ctx.w.sound.play(sound::CANCEL);
+                    ctx.w.sound.queue_sound(sound::CANCEL);
                     self.set_state(State::Leave);
                 }
             },
@@ -577,7 +577,7 @@ impl ResultScreen {
                     self.highlight(0, 4);
                     if ctx.w.input.pressed(CONFIRM) {
                         self.confirm_vms(0, 4);
-                        ctx.w.sound.play(sound::CANCEL);
+                        ctx.w.sound.queue_sound(sound::CANCEL);
                         self.set_state(State::Leave);
                     }
                 }
@@ -604,7 +604,7 @@ impl ResultScreen {
         if d != 0 {
             let old = self.cursor;
             self.cursor = (self.cursor + d).rem_euclid(12);
-            ctx.w.sound.play(sound::SELECT);
+            ctx.w.sound.queue_sound(sound::SELECT);
             self.frame = 0;
             self.vms[VM_ANCHOR].pending_interrupt = lo16(3 + self.rank_diff);
             self.vms[15 + table_index(old)].pending_interrupt = 24;
@@ -613,7 +613,7 @@ impl ResultScreen {
         if inp.pressed(CANCEL) {
             self.rank_shot = self.cursor;
             self.vms[VM_ANCHOR].pending_interrupt = 1;
-            ctx.w.sound.play(sound::CANCEL);
+            ctx.w.sound.queue_sound(sound::CANCEL);
             self.set_state(State::Char);
         }
     }
@@ -664,7 +664,7 @@ impl ResultScreen {
         };
         if lr != 0 {
             self.cursor = (self.cursor + lr).rem_euclid((n + 9) / 10);
-            ctx.w.sound.play(sound::SELECT);
+            ctx.w.sound.queue_sound(sound::SELECT);
             self.frame = 0;
             self.vms[VM_ANCHOR].pending_interrupt = 10;
         } else {
@@ -677,7 +677,7 @@ impl ResultScreen {
             if ud != 0 {
                 let old = self.card_char;
                 self.card_char = (self.card_char + ud).rem_euclid(13);
-                ctx.w.sound.play(sound::SELECT);
+                ctx.w.sound.queue_sound(sound::SELECT);
                 self.frame = 0;
                 self.accordion = true;
                 self.vms[27 + table_index(old)].pending_interrupt = 24;
@@ -687,7 +687,7 @@ impl ResultScreen {
         if inp.pressed(CANCEL) {
             self.card_leaving = true;
             self.frame = 0;
-            ctx.w.sound.play(sound::CANCEL);
+            ctx.w.sound.queue_sound(sound::CANCEL);
             self.vms[VM_ANCHOR].pending_interrupt = 1;
         }
     }
@@ -790,7 +790,7 @@ impl ResultScreen {
             [rep(UP), rep(DOWN), rep(LEFT), rep(RIGHT)],
         );
         for _ in 0..moves {
-            sound.play(sound::SELECT);
+            sound.queue_sound(sound::SELECT);
         }
         self.char_cursor = c;
         let mut end = false;
@@ -800,7 +800,7 @@ impl ResultScreen {
             } else if c == CELL_SP {
                 self.type_char(b' ', sound);
             } else {
-                sound.play(sound::CANCEL);
+                sound.queue_sound(sound::CANCEL);
                 end = true;
             }
         }
@@ -809,7 +809,7 @@ impl ResultScreen {
             self.name[table_index(self.name_pos.min(7))] = b' ';
             self.name_pos -= 1;
             self.name[table_index(self.name_pos)] = b' ';
-            sound.play(sound::CANCEL);
+            sound.queue_sound(sound::CANCEL);
         }
         NameKeys {
             end,
@@ -841,13 +841,13 @@ impl ResultScreen {
     fn yes_no_keys(&mut self, inp: Input, sound: &mut crate::sound::Queue) {
         if inp.pressed_or_repeat(LEFT) || inp.pressed_or_repeat(RIGHT) {
             self.cursor ^= 1;
-            sound.play(sound::SELECT);
+            sound.queue_sound(sound::SELECT);
         }
     }
 
     // SE 11, state 2, all VMs interrupt 2 (16 §2.6).
     fn leave_save(&mut self, sound: &mut crate::sound::Queue) {
-        sound.play(sound::CANCEL);
+        sound.queue_sound(sound::CANCEL);
         self.set_state(State::Leave);
         self.interrupt_all(2);
     }
@@ -896,7 +896,7 @@ impl ResultScreen {
         ver: &crate::scoredat::VerList,
         host: &mut dyn crate::core::host::Host,
     ) {
-        sound.play(sound::OK);
+        sound.queue_sound(sound::OK);
         self.flush = true;
         self.enter_slot_list(ver, host);
         self.interrupt_all(12);
@@ -939,12 +939,12 @@ impl ResultScreen {
         };
         if d != 0 {
             self.cursor = (self.cursor + d).rem_euclid(15);
-            sound.play(sound::SELECT);
+            sound.queue_sound(sound::SELECT);
         }
         self.slot = self.cursor.clamp(0, 14);
         // Confirm does not return: the cancel test follows in the same call and wins (16 §2.6, both SEs play).
         if inp.pressed(CONFIRM) {
-            sound.play(sound::OK);
+            sound.queue_sound(sound::OK);
             self.entry_date = now.date_md();
             self.entry_score = score_u32(g.stats.score10);
             let valid = self.slots.get(table_index(self.slot)).is_some_and(|s| s.0);
@@ -961,7 +961,7 @@ impl ResultScreen {
             self.char_cursor = if g.lsnm_found { CELL_END } else { 0 };
         }
         if inp.pressed(CANCEL) {
-            sound.play(sound::CANCEL);
+            sound.queue_sound(sound::CANCEL);
             self.set_state(State::Save);
             self.interrupt_all(2);
         }
@@ -1020,7 +1020,7 @@ impl ResultScreen {
                 self.char_cursor = CELL_END;
             }
         }
-        sound.play(sound::OK);
+        sound.queue_sound(sound::OK);
     }
 
     // VM 71's interrupt 18 is written by state 0xF itself (16 §2.1).

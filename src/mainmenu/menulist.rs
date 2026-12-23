@@ -426,7 +426,7 @@ impl MainMenu {
         let stages = self.stages;
         self.move_cursor(ctx, 8, UP, DOWN, |_, c| stages[uidx(c)]);
         if ctx.w.input.pressed(CONFIRM) {
-            ctx.w.sound.play(sound::OK);
+            ctx.w.sound.queue_sound(sound::OK);
             let g = &mut ctx.w.game;
             g.difficulty = i32::from(g.cfg.difficulty.min(3));
             g.stage = uidx(self.cursor);
@@ -436,7 +436,7 @@ impl MainMenu {
             g.request(crate::core::types::SceneId::Game);
             self.remove = true;
         } else if ctx.w.input.pressed(CANCEL) {
-            ctx.w.sound.play(sound::CANCEL);
+            ctx.w.sound.queue_sound(sound::CANCEL);
             // 11 → 9 returns 2: screen 9 runs in this frame (12 §2).
             self.set_screen(crate::mainmenu::CHAR_PRACTICE);
             self.again = true;
@@ -575,17 +575,17 @@ impl MainMenu {
         };
         if d != 0 {
             self.lists.sp_row = (self.lists.sp_row + d).rem_euclid(10);
-            ctx.w.sound.play(sound::SELECT);
+            ctx.w.sound.queue_sound(sound::SELECT);
         }
         if inp.pressed(CONFIRM) {
-            ctx.w.sound.play(sound::OK);
+            ctx.w.sound.queue_sound(sound::OK);
             ctx.w.game.stage = uidx(self.lists.sp_row);
             // +0x00 := 0 before Menu_SetScreen(17); 16 → 17 returns 2: screen 17 runs in this frame (16 §6.1).
             self.lists.card = 0;
             self.set_screen(crate::mainmenu::SPELL_CARD);
             self.again = true;
         } else if inp.pressed(CANCEL) {
-            ctx.w.sound.play(sound::CANCEL);
+            ctx.w.sound.queue_sound(sound::CANCEL);
             // Bomb also stores the row into g_StageIdx (16 §6.1).
             ctx.w.game.stage = uidx(self.lists.sp_row);
             self.interrupt_all(6);
@@ -910,17 +910,17 @@ impl MainMenu {
         let mut c = self.lists.card;
         if inp.pressed_or_repeat(UP) {
             c = (c - 1).rem_euclid(count);
-            ctx.w.sound.play(sound::SELECT);
+            ctx.w.sound.queue_sound(sound::SELECT);
         } else if inp.pressed_or_repeat(DOWN) {
             c = (c + 1).rem_euclid(count);
-            ctx.w.sound.play(sound::SELECT);
-        // Page keys only when count > 15 (16 §6.2); Left also flushes the sound queue (Sound_Update, 13 §1.3).
+            ctx.w.sound.queue_sound(sound::SELECT);
+        // Page keys only when count > 15 (16 §6.2); Left also flushes the sound queue (SoundPlayer::PlayQueuedSounds, 13 §1.3).
         } else if count > 15 && inp.pressed_or_repeat(LEFT) {
             c -= 15;
             if c < 0 {
                 c = count - 1;
             }
-            ctx.w.sound.play(sound::SELECT);
+            ctx.w.sound.queue_sound(sound::SELECT);
             ctx.sound_update();
         } else if count > 15 && inp.pressed_or_repeat(RIGHT) {
             if count % 15 < count - c {
@@ -928,7 +928,7 @@ impl MainMenu {
             } else {
                 c %= 15;
             }
-            ctx.w.sound.play(sound::SELECT);
+            ctx.w.sound.queue_sound(sound::SELECT);
         }
         if c != self.lists.card {
             self.lists.card = c;
@@ -965,10 +965,10 @@ impl MainMenu {
             // Locked card: SE 0x29 (16 §6.2).
             let ok = seen(&catk(&ctx.w, id), 12) || selectable(&ctx.w, id);
             if !ok {
-                ctx.w.sound.play(sound::INVALID);
+                ctx.w.sound.queue_sound(sound::INVALID);
                 return;
             }
-            ctx.w.sound.play(sound::OK);
+            ctx.w.sound.queue_sound(sound::OK);
             let g = &mut ctx.w.game;
             g.flags |= F_SPELL_PRACTICE;
             g.flags &= !F_REPLAY;
@@ -982,7 +982,7 @@ impl MainMenu {
             g.request(crate::core::types::SceneId::Game);
             self.remove = true;
         } else if inp.pressed(CANCEL) {
-            ctx.w.sound.play(sound::CANCEL);
+            ctx.w.sound.queue_sound(sound::CANCEL);
             ctx.w.game.card = short(id);
             // +0x00 := g_StageIdx before Menu_SetScreen(16) (16 §6.2); 17 → 16 returns 2: screen 16 runs in this frame.
             self.lists.sp_row = int(ctx.w.game.stage.min(9));
@@ -1141,7 +1141,7 @@ impl MainMenu {
         // Left / Right page by 15 only with more than 15 files, wrapping by the count; SE 12 (15 §3.8).
         if n > 15 && (inp.pressed_or_repeat(LEFT) || inp.pressed_or_repeat(RIGHT)) {
             self.cursor = rpy_page(self.cursor, n, inp.pressed_or_repeat(LEFT));
-            ctx.w.sound.play(sound::SELECT);
+            ctx.w.sound.queue_sound(sound::SELECT);
         }
         // +0xC28C := cursor every sub-state-1 frame, after the paging (15 §3.8).
         self.lists.rpy_file = self.cursor;
@@ -1151,7 +1151,7 @@ impl MainMenu {
             return true;
         }
         if inp.pressed(CONFIRM) && n > 0 {
-            ctx.w.sound.play(sound::OK);
+            ctx.w.sound.queue_sound(sound::OK);
             let i = uidx(self.cursor);
             // Stage cursor = first stage with a record; +0xC290 keeps its old value until sub-state 2. None:
             // error log line, scene −1, return 0 (15 §3.8).
@@ -1173,7 +1173,7 @@ impl MainMenu {
             self.lists.rpy_sub = 2;
             self.rpy_choose();
         } else if inp.pressed(CANCEL) {
-            ctx.w.sound.play(sound::CANCEL);
+            ctx.w.sound.queue_sound(sound::CANCEL);
             self.lists.rpy_t = 0;
             self.interrupt_all(16);
             // Replay leave: top menu (cursor 4) after 30 frames (12 §2).
@@ -1202,13 +1202,13 @@ impl MainMenu {
             i32::from(inp.pressed_or_repeat(DOWN))
         };
         if d != 0 {
-            ctx.w.sound.play(sound::SELECT);
+            ctx.w.sound.queue_sound(sound::SELECT);
         }
         // +0xC290 is written only here, so the row shown on the file-confirm frame lags by one (15 §3.8).
         self.cursor = int(rpy_stage_step(&have, uidx(self.cursor.max(0)), d));
         self.lists.rpy_stage = uidx(self.cursor);
         if inp.pressed(CONFIRM) {
-            ctx.w.sound.play(sound::OK);
+            ctx.w.sound.queue_sound(sound::OK);
             let spell = r.spell_id() >= 0;
             self.lists.rpy_sub = 3;
             self.cursor = 0;
@@ -1217,7 +1217,7 @@ impl MainMenu {
             self.vms[v].pending_interrupt = 17;
             self.rpy_speed_vms(spell);
         } else if inp.pressed(CANCEL) {
-            ctx.w.sound.play(sound::CANCEL);
+            ctx.w.sound.queue_sound(sound::CANCEL);
             // The cancels zero +0x1442C, which only sub-state 0 reads, so the entry block never reruns (15 §3.8).
             self.lists.rpy_sub = 1;
             self.cursor = self.lists.rpy_file;
@@ -1241,11 +1241,11 @@ impl MainMenu {
             self.cursor = (old + 1).rem_euclid(m);
         }
         if self.cursor != old {
-            ctx.w.sound.play(sound::SELECT);
+            ctx.w.sound.queue_sound(sound::SELECT);
             self.rpy_speed_vms(spell);
         }
         if inp.pressed(CONFIRM) {
-            ctx.w.sound.play(sound::OK);
+            ctx.w.sound.queue_sound(sound::OK);
             ctx.w.game.replay_speed = lo8(self.cursor);
             // The loaded replay stays listed: this frame's draw still shows its detail rows.
             let r = self.replays[i].1.clone();
@@ -1256,7 +1256,7 @@ impl MainMenu {
             // Return 0: nothing of the menu is drawn in the confirm frame (15 §3.8 Start).
             self.remove = true;
         } else if inp.pressed(CANCEL) {
-            ctx.w.sound.play(sound::CANCEL);
+            ctx.w.sound.queue_sound(sound::CANCEL);
             self.lists.rpy_sub = 2;
             self.cursor = int(self.lists.rpy_stage);
             self.rpy_choose();

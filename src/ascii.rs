@@ -929,9 +929,9 @@ impl PauseMenu {
         let (up, down) = (pressed(unsorted::UP), pressed(unsorted::DOWN));
         if matches!(self.state, 1..=3 | 5..=8) {
             if up || down {
-                sound.play(crate::sound::PLST);
+                sound.queue_sound(crate::sound::PLST);
             } else if confirm {
-                sound.play(crate::sound::OK);
+                sound.queue_sound(crate::sound::OK);
             }
             // Shortcut keys ESC / Q / R (R not in replay) (12 §3).
             if inp.pressed(unsorted::PAUSE) {
@@ -1281,10 +1281,10 @@ impl ContinueMenu {
             0 if ready => {
                 if inp.pressed(unsorted::UP) || inp.pressed(unsorted::DOWN) {
                     self.yes = !self.yes;
-                    sound.play(crate::sound::PLST);
+                    sound.queue_sound(crate::sound::PLST);
                 }
                 if inp.pressed(unsorted::SHOT | unsorted::ENTER) {
-                    sound.play(crate::sound::OK);
+                    sound.queue_sound(crate::sound::OK);
                     if self.yes && (g.difficulty >= 4 || g.spell_practice()) {
                         // "Yes" in spell practice / Extra acts in the press call (12 §4): `Music_Stop`, or for a
                         // non-restarting card "UnPause" + `Bgm_StartFadeInFromDip(1.0)`; scene 11, Hud_StageTransition,

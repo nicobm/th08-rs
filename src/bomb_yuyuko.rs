@@ -37,7 +37,7 @@ impl Player {
             }
             self.speed_mult = [0.8; 2];
             spawn(anm, sys, 20, p, 1, WHITE);
-            sys.sound.play(5);
+            sys.sound.queue_sound(5);
             if b.ls {
                 shake(60, 16, 0, sys);
             } else {
@@ -71,7 +71,7 @@ impl Player {
                     break;
                 }
             }
-            sys.sound.play_at(0xF, self.bomb.objs[last].pos[0]);
+            sys.sound.queue_sound_panned(0xF, self.bomb.objs[last].pos[0]);
             shake(30, 8, 0, sys);
             flash(8, 1, YUYUKO_LS_FLASH, sys);
         }

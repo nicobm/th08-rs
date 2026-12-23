@@ -221,7 +221,7 @@ impl Gui {
                 anm.set_script(rng, &mut v[6], TEXT_SLOT, 4);
                 self.texts.push((6, name.txt(), PLAYER_NAME_RGB, 0.0));
                 v[10].pending_interrupt = 1;
-                sound.play(0xE);
+                sound.queue_sound(0xE);
             }
             // Player hide 0x416130 (UpdateBombState, bomb end).
             Req::PlayerHide => {
@@ -264,7 +264,7 @@ impl Gui {
                 self.name_only = name_only;
                 // 0x17CE8CC := 2 (12 §5.3).
                 panel.set_repaint(2);
-                sound.play(0xE);
+                sound.queue_sound(0xE);
             }
             // SpellCard::EndSpellCardName 0x416160 (native 23).
             Req::BossHide => {

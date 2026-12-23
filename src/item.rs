@@ -304,7 +304,7 @@ impl ItemManager {
                     if power_level(st.power) == level {
                         popup(10, POPUP_NORMAL);
                     } else {
-                        sys.sound.play(crate::sound::POWERUP);
+                        sys.sound.queue_sound(crate::sound::POWERUP);
                         popup(-1, POPUP_POWER);
                     }
                 }
@@ -351,7 +351,7 @@ impl ItemManager {
                 if st.power < 128.0 {
                     cancel(self, anm, sys.rng, p);
                     p.stats.popups.push(Popup::Message(1, 0));
-                    sys.sound.play(crate::sound::POWERUP);
+                    sys.sound.queue_sound(crate::sound::POWERUP);
                     popup(-1, POPUP_POWER);
                     self.convert_power_items(anm, sys.rng, idx, sys.fx);
                 }
@@ -545,7 +545,7 @@ impl ItemManager {
         self.order
             .retain(|&i| i != DEAD && self.items[i.idx()].alive);
         if let Some(id) = sound {
-            sys.sound.play(id);
+            sys.sound.queue_sound(id);
         }
         // Gauge lock decremented and clamped at 0 after the loop.
         if self.collect_timer != 0 {

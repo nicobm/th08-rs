@@ -14,10 +14,10 @@ impl Player {
     pub(crate) fn bomb_youmu(&mut self, anm: &mut AnmManager, b: Bf, sys: &mut Sys) {
         let ls = b.ls;
         if Self::at(b, 0) {
-            sys.sound.play(0xD);
+            sys.sound.queue_sound(0xD);
             self.speed_mult = [0.0; 2];
             self.set_script(anm, sys.rng, 0);
-            sys.sound.play(6);
+            sys.sound.queue_sound(6);
             self.bomb.start = self.pos;
             self.bomb.dash = [self.pos[0], 416.0, self.pos[2]];
         }
@@ -45,7 +45,7 @@ impl Player {
             }
             spawn(anm, sys, 0x30, [c[0], c[1], 0.0], 1, colour);
             flash(8, 1, YOUMU_FLASH, sys);
-            sys.sound.play(0x2A);
+            sys.sound.queue_sound(0x2A);
         }
         // (T, x offset, damage, flash alpha) per slash pair.
         let pairs: &[(i32, f32, i32, u32)] = if ls {

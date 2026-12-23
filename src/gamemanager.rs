@@ -1352,7 +1352,7 @@ impl GameManager {
             // HSCR +0x7C pauses (GM+0x3DAA8++, 15 §2.3).
             crate::pl!(ctx.w).stats.rec.pauses += 1;
             g.add_play_time(ctx.host.ticks_ms());
-            ctx.w.sound.play(crate::sound::PAUSE);
+            ctx.w.sound.queue_sound(crate::sound::PAUSE);
             ctx.w.bgm.pause_bgm(true);
             let s = ctx.w.rng.state;
             Stats::checksum(&mut ctx.w.rng);

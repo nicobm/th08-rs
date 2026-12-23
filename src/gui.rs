@@ -650,7 +650,7 @@ impl Hud {
                     log::info!("final route choice {c} at frame {}", ctx.w.frame);
                     ctx.w.game.set_route(c);
                 }
-                Event::Sfx(n) => ctx.w.sound.play(i32::from(n)),
+                Event::Sfx(n) => ctx.w.sound.queue_sound(i32::from(n)),
             }
         }
     }
@@ -717,7 +717,7 @@ impl Hud {
             if matches!(shot, 3 | 10 | 11) && st.bombs < 3.0 {
                 st.add_bombs(1.0, rng);
                 ctx.w.panel.mark_bombs(2);
-                ctx.w.sound.play(crate::sound::CARDGET);
+                ctx.w.sound.queue_sound(crate::sound::CARDGET);
             }
         }
         self.clear = Some(ClearPanel {
@@ -855,9 +855,9 @@ impl Hud {
         // Sound on a change of the raw value: v < 3 se_timeout2 (0x26), else v < 10 se_timeout (0x1D).
         if self.timer_last != raw {
             if v < 3 {
-                ctx.w.sound.play(crate::sound::TIMEOUT2);
+                ctx.w.sound.queue_sound(crate::sound::TIMEOUT2);
             } else if v < 10 {
-                ctx.w.sound.play(crate::sound::TIMEOUT);
+                ctx.w.sound.queue_sound(crate::sound::TIMEOUT);
             }
         }
         self.timer_last = raw;

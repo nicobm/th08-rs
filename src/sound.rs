@@ -4,7 +4,7 @@
     clippy::disallowed_macros
 )]
 
-//! Sound manager (13 §1, 02 §4–§5): SE queue flushed by `Sound_Update` 0x45D790 and the `Music_*` / `Bgm_*` BGM state.
+//! Sound manager (13 §1, 02 §4–§5): SE queue flushed by `SoundPlayer::PlayQueuedSounds` 0x45D790 and the `Music_*` / `Bgm_*` BGM state.
 
 
 
@@ -111,7 +111,7 @@ impl Queue {
         }
     }
 
-    // Sound_Update: (id, integer average pan) in queue order; the queue is cleared.
+    // SoundPlayer::PlayQueuedSounds: (id, integer average pan) in queue order; the queue is cleared.
     #[expect(
         clippy::cast_possible_wrap,
         reason = "at most MAX_PANS = 128 pans per id"
@@ -129,13 +129,13 @@ impl Queue {
 }
 
 impl Queue {
-    // Sound_Play(id, pan); every call site passes pan 0 (13 §1.2).
-    pub fn play(&mut self, id: i32) {
+    // SoundPlayer::QueueSound(id, pan); every call site passes pan 0 (13 §1.2).
+    pub fn queue_sound(&mut self, id: i32) {
         self.push(id, 0);
     }
 
-    // Sound_PlayAt(id, x): pan = trunc((x − 192)·1000/192), −1000 at x = 0 … +1000 at x = 384 (13 §1.2).
-    pub fn play_at(&mut self, id: i32, x: f32) {
+    // SoundPlayer::QueueSoundPanned(id, x): pan = trunc((x − 192)·1000/192), −1000 at x = 0 … +1000 at x = 384 (13 §1.2).
+    pub fn queue_sound_panned(&mut self, id: i32, x: f32) {
         self.push(id, ((x - 192.0) * 1000.0 / 192.0) as i32);
     }
 }
@@ -144,7 +144,7 @@ impl Queue {
 // lookup, slots, music-mode routing and the BGM fade state machine are resolved in `Bgm` before a command is made.
 #[derive(Clone, Debug)]
 pub enum SoundCmd {
-    // Sound_Update per flushed id (13 §1.3): pan and volume in 1/100 dB.
+    // SoundPlayer::PlayQueuedSounds per flushed id (13 §1.3): pan and volume in 1/100 dB.
     Se { id: usize, pan: i32, vol: i32 },
     Wav(WavCmd),
     Midi(MidiCmd),
@@ -208,7 +208,7 @@ impl Fade {
         }
     }
 
-    // `Sound_TickBgmFades` 0x447764: n −= 1, n < 1 ends; p is linear in dB (integer division).
+    // `SoundPlayer::UpdateBgmFades` 0x447764: n −= 1, n < 1 ends; p is linear in dB (integer division).
     pub(crate) fn tick(&mut self) -> FadeTick {
         self.n -= 1;
         let (n, t) = (self.n, self.total);
@@ -253,7 +253,7 @@ pub struct Bgm {
     // BGM volume cfg +0x27 (0..100) and the current fade attenuation p (1/100 dB, 0 = none), 02 §4.
     pub(crate) bgm_volume: u8,
     pub(crate) fade_p: i32,
-    // Sound command 5 queued by Music_Fade (whole seconds), started by Sound_Update.
+    // Sound command 5 queued by Music_Fade (whole seconds), started by SoundPlayer::PlayQueuedSounds.
     pub(crate) fade_req: Option<i32>,
     pub(crate) fade: Option<Fade>,
     // Music slots 0..15 (02 §3 preload): the name queued by sound command 1 (`Music_Play`), started by `play_slot`.
@@ -302,7 +302,7 @@ impl Bgm {
         self.out.push(SoundCmd::Midi(c));
     }
 
-    // Sound_Update per flushed id (13 §1.3).
+    // SoundPlayer::PlayQueuedSounds per flushed id (13 §1.3).
     pub fn play_se(&mut self, id: usize, pan: i32, vol: i32) {
         self.out.push(SoundCmd::Se { id, pan, vol });
     }
@@ -333,7 +333,7 @@ impl Bgm {
             log::warn!("no bgm {name}");
             return;
         };
-        // Sound_Update play stages 0 (stop: fade mode 0) and 4 (`Bgm_SetVolume(0)`); done at once here.
+        // SoundPlayer::PlayQueuedSounds play stages 0 (stop: fade mode 0) and 4 (`Bgm_SetVolume(0)`); done at once here.
         (self.fade_req, self.fade, self.fade_p) = (None, None, 0);
         self.apply_volume();
         self.wav(WavCmd::Play(t));
@@ -400,7 +400,7 @@ impl Bgm {
         }
     }
 
-    // Sound_Update (13 §1.3) handling command 5: mode 1, N = n = trunc(secs·60); no volume write yet.
+    // SoundPlayer::PlayQueuedSounds (13 §1.3) handling command 5: mode 1, N = n = trunc(secs·60); no volume write yet.
     pub fn start_fade(&mut self) {
         if let Some(secs) = self.fade_req.take() {
             self.fade = Some(Fade::new(1, secs as f32));
@@ -584,9 +584,9 @@ mod tests {
     #[test]
     fn pan_from_x() {
         let mut q = Queue::default();
-        q.play_at(4, 384.0);
-        q.play_at(5, 0.0);
-        q.play_at(6, 192.0);
+        q.queue_sound_panned(4, 384.0);
+        q.queue_sound_panned(5, 0.0);
+        q.queue_sound_panned(6, 192.0);
         assert_eq!(q.drain(), vec![(4, 1000), (5, -1000), (6, 0)]);
     }
 

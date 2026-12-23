@@ -4,7 +4,7 @@
     clippy::disallowed_macros
 )]
 
-//! Music room `MusicRoom_Register` 0x449254, scene 8 (16 §5.1–§5.3): musiccmt.txt list, heard flags, track selection, draw step.
+//! Music room `MusicScreen::RegisterChain` 0x449254, scene 8 (16 §5.1–§5.3): musiccmt.txt list, heard flags, track selection, draw step.
 
 use crate::spriteengine::{self, AnmVm};
 use crate::ascii::Text;
@@ -242,8 +242,8 @@ impl MusicRoom {
         }
     }
 
-    // MusicRoom_StateIntro 0x448A65 (16 §5.3).
-    fn state_intro(&mut self) {
+    // MusicScreen::UpdateIntro 0x448A65 (16 §5.3).
+    fn update_intro(&mut self) {
         if self.sub_frame == 0 {
             self.interrupt_rows();
             self.interrupt_comments(1);
@@ -253,9 +253,9 @@ impl MusicRoom {
         }
     }
 
-    // MusicRoom_StateInput 0x448B16 (16 §5.3): independent tests on the raw input word in this order; returns true on
+    // MusicScreen::UpdateList 0x448B16 (16 §5.3): independent tests on the raw input word in this order; returns true on
     // exit (Ctrl, R and the sub-frame step are skipped).
-    fn state_input(&mut self, ctx: &mut Ctx) -> bool {
+    fn update_list(&mut self, ctx: &mut Ctx) -> bool {
         let inp = ctx.w.input;
         if inp.pressed_or_repeat(UP) {
             (self.cursor, self.top) = cursor_up(self.cursor, self.top, self.n());
@@ -306,7 +306,7 @@ impl MusicRoom {
 }
 
 impl MusicRoom {
-    // MusicRoom_Init 0x44970F.
+    // MusicScreen::AddedCallback 0x44970F.
     pub(crate) fn on_register(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) -> anyhow::Result<()> {
         if chain != Chain::Calc {
             return Ok(());
@@ -353,12 +353,12 @@ impl MusicRoom {
         ctx.w.anm.unload(&mut ctx.rec, ANM_SLOT);
     }
 
-    // MusicRoom_Calc 0x449399 (16 §5.3): state, sub-frame step, then the VMs. On exit Calc returns 0 at once.
+    // MusicScreen::OnUpdate 0x449399 (16 §5.3): state, sub-frame step, then the VMs. On exit Calc returns 0 at once.
     pub(crate) fn calc(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
         let s0 = self.state;
         if s0 == 0 {
-            self.state_intro();
-        } else if self.state_input(ctx) {
+            self.update_intro();
+        } else if self.update_list(ctx) {
             self.removed = true;
             return Ret::Remove;
         }
@@ -379,7 +379,7 @@ impl MusicRoom {
         Ret::Next
     }
 
-    // MusicRoom_Draw 0x449487 (16 §5.2).
+    // MusicScreen::OnDraw 0x449487 (16 §5.2).
     // Step: row VM positions, the ASCII queue strings and the VMs' draw writes; the emit draws in the same order.
     pub(crate) fn draw_step(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
         if self.removed {
@@ -581,7 +581,7 @@ mod tests {
         let mut calls = 0;
         while m.state == 0 {
             let s0 = m.state;
-            m.state_intro();
+            m.update_intro();
             m.sub_frame = if m.state == s0 { m.sub_frame + 1 } else { 0 };
             calls += 1;
         }

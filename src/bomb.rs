@@ -686,7 +686,7 @@ impl Player {
             // Special mode: SE 0x29 only on a new press (the function's only edge test); +0xE2A7C kept (09 §1.1).
             if self.special(*sys.flags) || *sys.flags & F_SPELL_PRACTICE != 0 {
                 if inp.pressed(unsorted::BOMB) {
-                    sys.sound.play(0x29);
+                    sys.sound.queue_sound(0x29);
                 }
                 return;
             }
@@ -937,7 +937,7 @@ impl Player {
         let o = &mut self.bomb.objs[i];
         o.state = ObjState::Exploding;
         o.vm.pending_interrupt = 1;
-        sys.sound.play_at(0xF, q[0]);
+        sys.sound.queue_sound_panned(0xF, q[0]);
         shake(16, 8, 0, sys);
     }
 
@@ -947,7 +947,7 @@ impl Player {
         if Self::at(b, 0) {
             spawn(anm, sys, 12, p, 1, START_FX);
             self.reimu_orbs(anm, sys.rng);
-            sys.sound.play(0xD);
+            sys.sound.queue_sound(0xD);
         }
         // T < 40 spin-out: pos = centre + (sin a, cos a)·radius, radius += 3.2.
         if b.t < 40 {
@@ -1032,7 +1032,7 @@ impl Player {
             spawn(anm, sys, 12, self.pos, 1, START_FX);
             self.reimu_orbs(anm, sys.rng);
             self.bomb.n = 0;
-            sys.sound.play(0xD);
+            sys.sound.queue_sound(0xD);
         }
         for i in 0..16 {
             let o = &mut self.bomb.objs[i];
@@ -1085,7 +1085,7 @@ impl Player {
             Self::obj_script(anm, sys.rng, o, 0x14);
             o.vm.color = colour.to_bgra();
             (o.pos, o.state, o.carea, o.darea) = (pt, ObjState::Active, Some(c), Some(d));
-            sys.sound.play(0xF);
+            sys.sound.queue_sound(0xF);
             shake(16, 8, 0, sys);
             flash(8, 1, colour, sys);
         }
@@ -1150,7 +1150,7 @@ impl Player {
                 [128.0, 0.0, 0.0],
             );
         });
-        sys.sound.play(0xD);
+        sys.sound.queue_sound(0xD);
         self.speed_mult = [0.0; 2];
         self.dissolve_req |= DISSOLVE_BEGIN;
     }

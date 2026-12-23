@@ -22,7 +22,7 @@ impl Player {
                 .for_each(|o| o.state = ObjState::Free);
             self.speed_mult = [0.5; 2];
             self.bomb.fx = spawn(anm, sys, 20, p, 1, WHITE);
-            sys.sound.play(5);
+            sys.sound.queue_sound(5);
             if ls {
                 shake(50, 4, 1, sys);
             }
@@ -34,7 +34,7 @@ impl Player {
         }
         if (20..window).contains(&b.t) {
             if !ls {
-                sys.sound.play(6);
+                sys.sound.queue_sound(6);
                 shake(120, 4, 1, sys);
             }
             for k in 0..count {
@@ -71,7 +71,7 @@ impl Player {
                 (o.carea, o.darea) = (Some(c), Some(da));
             }
             if ls {
-                sys.sound.play(6);
+                sys.sound.queue_sound(6);
             }
         }
         let target = self.homing_target();
@@ -113,7 +113,7 @@ impl Player {
                     let q = o.pos;
                     spawn(anm, sys, 0, q, 1, KNIFE_HIT);
                     self.areas_off(k);
-                    sys.sound.play_at(0x2B, q[0]);
+                    sys.sound.queue_sound_panned(0x2B, q[0]);
                     if ls && k % 3 == 0 {
                         flash(2, 1, KNIFE_LS_FLASH, sys);
                     }

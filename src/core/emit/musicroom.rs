@@ -5,7 +5,7 @@ use crate::out::drawlist::{FULLSCREEN, Recorder};
 use crate::app::View;
 use crate::musicscreen::MusicRoom;
 
-// MusicRoom_Draw 0x449487: surface, background, rows, comments, then the title at its forced pos / colour.
+// MusicScreen::OnDraw 0x449487: surface, background, rows, comments, then the title at its forced pos / colour.
 pub fn music_room(m: &MusicRoom, ctx: &View, rec: &mut Recorder, _: u8) {
     if m.removed {
         return;

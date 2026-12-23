@@ -23,7 +23,7 @@ struct Run {
     msg_frames: u32,
     msg_texts: u32,
     gui_reqs: u32,
-    // The frame's SE ids with their pans, as Sound_Update drains them (13 §1.2).
+    // The frame's SE ids with their pans, as SoundPlayer::PlayQueuedSounds drains them (13 §1.2).
     se: Vec<(i32, i32)>,
     // Stand-in for the screen effects' calc nodes (prio 3, link order): their `Effects::screen_fx` slots.
     screen: Vec<usize>,

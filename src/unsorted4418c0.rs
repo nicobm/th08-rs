@@ -537,7 +537,7 @@ fn logic_frames(r: &mut Running, n: u32) -> Option<Frame> {
         let flow = r.ctx.calc();
         match flow {
             Flow::Continue => {}
-            // Frame_Run returns after the calc chain and Sound_Update: no draw, no Present (15 §2.2, 00 §2).
+            // Frame_Run returns after the calc chain and SoundPlayer::PlayQueuedSounds: no draw, no Present (15 §2.2, 00 §2).
             Flow::Quit => {
                 r.ctx.exit_save();
                 return Some(Frame::Exit);

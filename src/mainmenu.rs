@@ -174,7 +174,7 @@ impl InfoNotices {
         ctx.w.info.drawn = *t;
         let (next, pressed) = info_step(*t, held, frozen);
         if pressed {
-            ctx.w.sound.play(sound::OK);
+            ctx.w.sound.queue_sound(sound::OK);
         }
         *t = next;
         true
@@ -475,7 +475,7 @@ impl MainMenu {
         }
         if c != self.cursor {
             self.cursor = c;
-            ctx.w.sound.play(sound::SELECT);
+            ctx.w.sound.queue_sound(sound::SELECT);
         }
     }
 
@@ -559,9 +559,9 @@ impl MainMenu {
         if self.frames < TOP_CONFIRM {
             return;
         }
-        // Confirm actions of the 12 §2.2 item table: sfx 10, then a sound flush (Sound_Update in place, 13 §1.3).
+        // Confirm actions of the 12 §2.2 item table: sfx 10, then a sound flush (SoundPlayer::PlayQueuedSounds in place, 13 §1.3).
         if ctx.w.input.pressed(CONFIRM) {
-            ctx.w.sound.play(sound::OK);
+            ctx.w.sound.queue_sound(sound::OK);
             ctx.sound_update();
             // Every confirm that leaves to another screen or scene fades the description out; Option and Quit do not.
             if self.cursor < 7 {
@@ -578,7 +578,7 @@ impl MainMenu {
             self.highlight(ctx, 1 + uidx(self.cursor), false);
             self.cursor = ITEM_QUIT;
             self.highlight(ctx, 1 + ITEM_QUIT as usize, true);
-            ctx.w.sound.play(sound::CANCEL);
+            ctx.w.sound.queue_sound(sound::CANCEL);
         }
     }
 
@@ -744,12 +744,12 @@ impl MainMenu {
             |g: &mut gamemanager::Game, c: i32| g.cfg.difficulty = lo8(if extra { 4 + c } else { c });
         if ctx.w.input.pressed(CONFIRM) {
             store(&mut ctx.w.game, self.cursor);
-            ctx.w.sound.play(sound::OK);
+            ctx.w.sound.queue_sound(sound::OK);
             self.set_screen(self.screen + 1);
             self.cursor = 0;
         } else if ctx.w.input.pressed(CANCEL) {
             store(&mut ctx.w.game, self.cursor);
-            ctx.w.sound.play(sound::CANCEL);
+            ctx.w.sound.queue_sound(sound::CANCEL);
             self.interrupt_all(6);
             let cursor = match self.screen {
                 DIFF_PRACTICE => 3,
@@ -861,7 +861,7 @@ impl MainMenu {
         // Confirm (12 §2.4): shot = cursor; practice → screen 11; else difficulty = config +0x21 (Extra 4, stage 8),
         // replay flag cleared, music stopped, scene 2.
         if ctx.w.input.pressed(CONFIRM) {
-            ctx.w.sound.play(sound::OK);
+            ctx.w.sound.queue_sound(sound::OK);
             let g = &mut ctx.w.game;
             g.shot = lo8(self.cursor);
             match self.screen {
@@ -893,13 +893,13 @@ impl MainMenu {
             }
         } else if ctx.w.input.pressed(CANCEL) {
             // Cancel (12 §2.4): SE 11 + sound flush, g_ShotType := cursor on every character screen.
-            ctx.w.sound.play(sound::CANCEL);
+            ctx.w.sound.queue_sound(sound::CANCEL);
             ctx.sound_update();
             ctx.w.game.shot = lo8(self.cursor);
             if self.screen == CHAR_SPELL {
                 // Screen 15: SE 11 again (the flush restarts the same buffer: one sound), range interrupt 6, top menu
                 // cursor 2 after 30 frames (12 §2.4).
-                ctx.w.sound.play(sound::CANCEL);
+                ctx.w.sound.queue_sound(sound::CANCEL);
                 self.interrupt_all(6);
                 self.pending = Some(Pending {
                     frames: 30,
@@ -961,7 +961,7 @@ impl MainMenu {
         let item = self.cursor;
         // Volume preview (15 §1.3): SE 0x1D whenever the screen frame counter +0x1442C is a multiple of 50.
         if matches!(item, 3 | 4) && self.frames.is_multiple_of(50) {
-            ctx.w.sound.play(sound::TIMEOUT);
+            ctx.w.sound.queue_sound(sound::TIMEOUT);
         }
         if self.frames < 4 {
             return;
@@ -995,7 +995,7 @@ impl MainMenu {
                 };
                 *v = lo8((i32::from(*v) + dir).rem_euclid(max + 1));
                 if *v != old {
-                    ctx.w.sound.play(sound::TIMEOUT);
+                    ctx.w.sound.queue_sound(sound::TIMEOUT);
                     // Item 2 (15 §1.3): `Music_Stop` in the old mode, Left from mode 2 also the init.mid reset, then
                     // `Music_Play(8, th08_01)` + `Music_PlaySlot(8, 0)` in the new mode (nothing in mode 0).
                     if item == 2 {
@@ -1026,14 +1026,14 @@ impl MainMenu {
         if ctx.w.input.pressed(CONFIRM) {
             match item {
                 7 => {
-                    ctx.w.sound.play(sound::OK);
+                    ctx.w.sound.queue_sound(sound::OK);
                     ctx.w.game.cfg.reset();
                     ctx.w.bgm.set_volumes(&ctx.w.game.cfg);
                 }
                 8 => {
                     // Key-config cursor 0 is set here, not by its entry block (15 §1.3).
                     self.cursor = 0;
-                    ctx.w.sound.play(sound::OK);
+                    ctx.w.sound.queue_sound(sound::OK);
                     self.set_screen(KEY_CONFIG);
                 }
                 9 => self.option_leave(ctx),
@@ -1044,7 +1044,7 @@ impl MainMenu {
             if self.cursor == OPTION_ITEMS - 1 {
                 self.option_leave(ctx);
             } else {
-                ctx.w.sound.play(sound::CANCEL);
+                ctx.w.sound.queue_sound(sound::CANCEL);
                 self.cursor = OPTION_ITEMS - 1;
             }
         }
@@ -1053,7 +1053,7 @@ impl MainMenu {
     // Leaving the option menu (15 §1.3): SE 11, top cursor 7, screen 0 at once; return 5 when the colour depth or
     // window mode differs from the snapshot taken on entry (12 §2.2 item 7); return 5 restarts the program (00 §2).
     fn option_leave(&mut self, ctx: &mut Ctx) {
-        ctx.w.sound.play(sound::CANCEL);
+        ctx.w.sound.queue_sound(sound::CANCEL);
         self.set_screen(TOP);
         self.cursor = 7;
         let (a, b) = (&self.snapshot, &ctx.w.game.cfg);
@@ -1101,7 +1101,7 @@ impl MainMenu {
         let b = inp.pad.first_button();
         if b >= 0 && b != self.last_button && self.cursor < int(KEY_ROWS.len()) {
             assign_key(&mut self.keys, uidx(self.cursor), b);
-            ctx.w.sound.play(sound::OK);
+            ctx.w.sound.queue_sound(sound::OK);
         }
         // 0x4C868C := scan result every call (15 §1.3; the port's −1 for "none" stands for the original's 32).
         self.last_button = b;
@@ -1114,12 +1114,12 @@ impl MainMenu {
             self.idle = 0;
         }
         if inp.pressed(CONFIRM) && self.cursor == KEY_RESET {
-            ctx.w.sound.play(sound::OK);
+            ctx.w.sound.queue_sound(sound::OK);
             self.keys = crate::core::config::PAD_DEFAULT;
             cfg.shot_slow = 1;
         } else if inp.pressed(CONFIRM) && self.cursor == KEY_QUIT || self.idle >= IDLE_EXIT {
             // Quit (or 3600 idle frames): SE 11, screen 2 cursor 8, the working copy written back (restores Up/Down).
-            ctx.w.sound.play(sound::CANCEL);
+            ctx.w.sound.queue_sound(sound::CANCEL);
             cfg.pad = self.keys;
             self.set_screen(OPTION);
             self.cursor = 8;

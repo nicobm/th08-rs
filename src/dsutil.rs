@@ -552,8 +552,8 @@ impl Audio {
         std::thread::spawn(move || pollster::block_on(job));
     }
 
-    // Sound_LoadSE 0x45D3F0: one buffer per SE id, each a copy of its wave file; the table volume is not
-    // stored because Sound_Update overwrites it on every play.
+    // SoundPlayer::LoadSounds 0x45D3F0: one buffer per SE id, each a copy of its wave file; the table volume is not
+    // stored because SoundPlayer::PlayQueuedSounds overwrites it on every play.
     pub fn load_se(&mut self, archive: crate::core::content::PresentView<'_>) {
         let mut waves: Vec<(&str, Option<Arc<Wave>>)> = Vec::new();
         let mut voices = Vec::new();
@@ -581,7 +581,7 @@ impl Audio {
         lock(&self.mixer).voices = voices;
     }
 
-    // Sound_Update per queued id: stop, rewind, set pan/volume (1/100 dB) and play once.
+    // SoundPlayer::PlayQueuedSounds per queued id: stop, rewind, set pan/volume (1/100 dB) and play once.
     // Pan uses the DirectSound rule: the opposite channel is attenuated by |pan| (1/100 dB).
     fn play_se(&mut self, id: usize, pan: i32, volume: i32) {
         let mut m = lock(&self.mixer);

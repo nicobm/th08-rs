@@ -56,7 +56,7 @@ impl Exec<'_> {
             EnemyOp::Spawn { .. } => self.spawn_child(t, op),
             EnemyOp::Sfx(id) => {
                 let id = self.ai(t, id);
-                self.sys.sound.play_at(id, self.e.final_pos[0]);
+                self.sys.sound.queue_sound_panned(id, self.e.final_pos[0]);
             }
             EnemyOp::Effect13 { axis, radius } => self.effect13(axis, radius),
             EnemyOp::SetBytes(w) => {
@@ -156,7 +156,7 @@ impl Exec<'_> {
             EnemyOp::Extend181 => {
                 let p = crate::pl!(self.sys);
                 if p.stats.clock < 12 {
-                    self.sys.sound.play(crate::sound::OK_CLOCK);
+                    self.sys.sound.queue_sound(crate::sound::OK_CLOCK);
                     p.stats.clock += 1;
                     self.m.g.hud_requests.push(181);
                 }
@@ -314,7 +314,7 @@ impl Exec<'_> {
             } else {
                 self.spawn_block(t, op);
             }
-            self.sys.sound.play_at(crate::sound::OPTION, self.e.pos[0]);
+            self.sys.sound.queue_sound_panned(crate::sound::OPTION, self.e.pos[0]);
         } else if self.e.life > 0 {
             // Ops 93/94: nothing at all while the spawner's life ≤ 0, before any argument read.
             self.spawn_block(t, op);

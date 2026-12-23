@@ -600,7 +600,7 @@ impl BulletManager {
             }
         }
         if BulletFlags::from_bits_retain(d.flags).contains(BulletFlags::PATTERN_SFX) {
-            sys.sound.play_at(d.sfx, d.origin[0]);
+            sys.sound.queue_sound_panned(d.sfx, d.origin[0]);
         }
     }
 
@@ -788,7 +788,7 @@ impl BulletManager {
                     true
                 }
                 BulletFlags::SOUND => {
-                    sys.sound.play_at(s.c, b.pos[0]);
+                    sys.sound.queue_sound_panned(s.c, b.pos[0]);
                     true
                 }
                 BulletFlags::SUB_PATTERN => {
@@ -1825,10 +1825,10 @@ fn laser_alpha(tf: f32, startup: i32) -> u8 {
     crate::core::types::lo8(((tf * 255.0 / startup as f32) as i32).min(255))
 }
 
-// Ex-command "sfx": Sound_Play(ex sfx) when ≥ 0.
+// Ex-command "sfx": SoundPlayer::QueueSound(ex sfx) when ≥ 0.
 fn ex_sound(id: i32, sound: &mut crate::sound::Queue) {
     if id >= 0 {
-        sound.play(id);
+        sound.queue_sound(id);
     }
 }
 

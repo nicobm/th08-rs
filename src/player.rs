@@ -305,12 +305,12 @@ impl Stats {
             self.add_lives(1.0, sys.rng);
             sys.panel.mark_lives(2);
             self.rank(sys.rank, 200);
-            sys.sound.play(crate::sound::EXTEND);
+            sys.sound.queue_sound(crate::sound::EXTEND);
         } else if self.bombs < 8.0 {
             self.add_bombs(1.0, sys.rng);
             sys.panel.mark_bombs(2);
             self.rank(sys.rank, 200);
-            sys.sound.play(crate::sound::EXTEND);
+            sys.sound.queue_sound(crate::sound::EXTEND);
         }
     }
 
@@ -751,7 +751,7 @@ impl Player {
         // Freeze byte 0x160F534 := 0.
         *sys.timer_pause = 0;
         Stats::checksum(sys.rng);
-        sys.sound.play_at(crate::sound::PLDEAD, self.pos[0]);
+        sys.sound.queue_sound_panned(crate::sound::PLDEAD, self.pos[0]);
         sys.fx.spawn_effect(anm, sys.rng, 6, self.pos, 16, 0xFFFF_FFFF);
         self.state = 2;
         self.state_timer.set(0);
@@ -826,7 +826,7 @@ impl Player {
         sys: &mut Sys,
     ) -> u8 {
         self.grazes += 1;
-        sys.sound.play_at(crate::sound::GRAZE, p[0]);
+        sys.sound.queue_sound_panned(crate::sound::GRAZE, p[0]);
         sys.fx.spawn_effect(
             anm,
             sys.rng,
@@ -1214,7 +1214,7 @@ impl Player {
     ) {
         self.deaths += 1;
         log::info!("player death at frame {}", self.frames);
-        sys.sound.play_at(crate::sound::TAN00_LOUD, self.pos[0]);
+        sys.sound.queue_sound_panned(crate::sound::TAN00_LOUD, self.pos[0]);
         sys.fx
             .free(crate::effect::FIXED_BASE + crate::effect::FIX_DEATH);
         sys.fx.spawn_effect(anm, sys.rng, 6, self.pos, 16, 0xFFFF_FFFF);

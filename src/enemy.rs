@@ -1724,7 +1724,7 @@ impl EnemyManager {
             } else {
                 crate::sound::ENEP1
             };
-            sys.sound.play_at(se, pos[0]);
+            sys.sound.queue_sound_panned(se, pos[0]);
         }
     }
 
@@ -1864,7 +1864,7 @@ impl EnemyManager {
         // HUD +0x04 |= 0xF (lives and bombs fields := 3) only with a card active, before sfx 0xF (12 §5.3).
         sys.panel.mark_lives(3);
         sys.panel.mark_bombs(3);
-        sys.sound.play(crate::sound::TAN00_LOUD);
+        sys.sound.queue_sound(crate::sound::TAN00_LOUD);
         if let Some(st) = sys.stage.as_deref_mut() {
             st.end_spell_card();
         }
@@ -1908,7 +1908,7 @@ impl EnemyManager {
         } else {
             (remaining - 180) * 900 / (thr - 180).max(1) + 100
         };
-        sys.sound.play(crate::sound::CARDGET);
+        sys.sound.queue_sound(crate::sound::CARDGET);
         p.stats.spells += 1;
         // Spell capture checksum (11 §1.5, 4 draws).
         crate::player::Stats::checksum(sys.rng);
@@ -2471,7 +2471,7 @@ impl EnemyManager {
         }
         // Every death mode, also 3 and 4–7. RNG order: drops → death sparks ×4 → time orb.
         if !self.enemies[idx].has(EnemyFlags::CHAIN_KILLED) {
-            sys.sound.play_at(
+            sys.sound.queue_sound_panned(
                 if idx.is_multiple_of(2) {
                     crate::sound::ENEP0
                 } else {
@@ -2532,7 +2532,7 @@ impl EnemyManager {
             if youkai {
                 sys.fx.spawn_effect(anm, sys.rng, 0x1F, p, 1, 0x8030_3080);
                 sys.fx.get(e.fx_aura, |x| x.vm.pending_interrupt = 2);
-                sys.sound.play_at(crate::sound::OPHIDE, p[0]);
+                sys.sound.queue_sound_panned(crate::sound::OPHIDE, p[0]);
                 e.layer = 0;
             }
             // Effect 38 (10 RNG draws) when the timer "changed and even", also on the switching frame.
@@ -2543,7 +2543,7 @@ impl EnemyManager {
         } else if !youkai {
             sys.fx.spawn_effect(anm, sys.rng, 0x1E, p, 1, 0x8080_3030);
             sys.fx.get(e.fx_aura, |x| x.vm.pending_interrupt = 1);
-            sys.sound.play_at(crate::sound::OPSHOW, p[0]);
+            sys.sound.queue_sound_panned(crate::sound::OPSHOW, p[0]);
             e.layer = 2;
         }
         e.mode_bits = if youkai { 0x40 } else { 0x20 };
@@ -2647,7 +2647,7 @@ impl EnemyManager {
             e.vm.color2 = [0xC0, 0x20, 0x20, e.vm.color[spriteengine::A] / 2];
         } else if hit && !e.flash {
             let low = e.warning() >= 2;
-            sys.sound.play_at(
+            sys.sound.queue_sound_panned(
                 if low {
                     crate::sound::DAMAGE1
                 } else {

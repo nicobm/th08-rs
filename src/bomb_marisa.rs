@@ -15,9 +15,9 @@ impl Player {
         let p = self.pos;
         if Self::at(b, 0) {
             if b.ls {
-                sys.sound.play(0xD);
+                sys.sound.queue_sound(0xD);
             }
-            sys.sound.play(0x13);
+            sys.sound.queue_sound(0x13);
             self.bomb.objs[0].pos = p;
             let base = if b.ls { 0x23 } else { 0x1E };
             for (i, vm) in self.bomb.vms.iter_mut().enumerate() {
@@ -87,7 +87,7 @@ impl Player {
             x.vm.interp_color_from(30, 0, RGB_WHITE.0, RGB_RED.0);
             x.vm.run(anm, sys.rng);
         }
-        sys.sound.play_at(0x11, p[0]);
+        sys.sound.queue_sound_panned(0x11, p[0]);
     }
 
 }

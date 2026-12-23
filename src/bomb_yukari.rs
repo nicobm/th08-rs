@@ -15,7 +15,7 @@ impl Player {
         let ls = b.ls;
         let p = self.pos;
         if Self::at(b, 0) {
-            sys.sound.play(0xD);
+            sys.sound.queue_sound(0xD);
             if ls {
                 self.bomb.objs[0].pos = p;
                 for (i, s) in [(0, 0x15), (1, 0x16)] {

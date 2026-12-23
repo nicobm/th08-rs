@@ -50,7 +50,7 @@ pub struct View<'a> {
 // The sound device that executes the frame's `SoundCmd` stream (13 §1, 02 §3–§5); `audio::Audio` (`oxisound-pulse`) in the
 // app and tools.
 pub trait AudioOut {
-    // Sound_LoadSE (13 §1.1) and the archive's MIDI files + boot slot 30 (02 §5), at start-up.
+    // SoundPlayer::LoadSounds (13 §1.1) and the archive's MIDI files + boot slot 30 (02 §5), at start-up.
     fn load(&mut self, archive: crate::core::content::PresentView<'_>);
     // `sound::Bgm::midi_ready` (port): asked once at load, after `load`.
     fn midi_available(&mut self) -> bool;
@@ -388,11 +388,11 @@ impl Ctx {
         self.audio.ensure_started();
     }
 
-    // Frame_Run first half (00 §2): AnmManager begin-frame, calc chain, Sound_Update.
+    // Frame_Run first half (00 §2): AnmManager begin-frame, calc chain, SoundPlayer::PlayQueuedSounds.
     pub fn calc(&mut self) -> Flow {
         self.w.anm.begin_frame();
         if self.w.info.active() && crate::mainmenu::InfoNotices::calc(self) {
-            // Info_Show's own loop: input, Sound_Update, no chains.
+            // Info_Show's own loop: input, SoundPlayer::PlayQueuedSounds, no chains.
             self.sound_update();
             self.w.frame += 1;
             return Flow::Continue;
@@ -406,7 +406,7 @@ impl Ctx {
         f
     }
 
-    // Sound_Update 0x45D790 (13 §1.3), right after the calc chain (also while paused): with SE off (cfg +0x20) the
+    // SoundPlayer::PlayQueuedSounds 0x45D790 (13 §1.3), right after the calc chain (also while paused): with SE off (cfg +0x20) the
     // queue is left as is. Volume = the curve applied to the table volume and cfg +0x28. Menus also call it in place
     // ("sound flush", 12 §2.2, 16 §6.2).
     pub fn sound_update(&mut self) {
@@ -431,7 +431,7 @@ impl Ctx {
         self.flush_sound();
     }
 
-    // Port: the device executes the `SoundCmd`s queued so far, in order, at each Sound_Update and after the
+    // Port: the device executes the `SoundCmd`s queued so far, in order, at each SoundPlayer::PlayQueuedSounds and after the
     // start-up / restart / exit calls; nothing is read back into logic.
     pub fn flush_sound(&mut self) {
         for c in self.w.bgm.out.drain(..) {
@@ -527,7 +527,7 @@ impl Ctx {
     }
 
     // WinMain on Frame_Run result 2 (00 §2 "What the restart re-initialises"): Result(2) score.dat flush, teardown,
-    // Sound_Update, sound / ANM released, Supervisor_Register, then logo and loading again; config, input and GM fields
+    // SoundPlayer::PlayQueuedSounds, sound / ANM released, Supervisor_Register, then logo and loading again; config, input and GM fields
     // kept, no th08.cfg write. Port: window and device stay; the 1 s sleep and 60 PeekMessage calls are skipped.
     pub fn restart(&mut self) -> anyhow::Result<()> {
         // Step 1: Result_Register(2) + teardown save score.dat; step 5 reloads it (the written bytes = the file).

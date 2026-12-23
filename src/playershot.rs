@@ -605,7 +605,7 @@ impl Player {
     // Default spawn 0x44FB70: z 0.495, VM script = entry script + 10, VM flag 0x2000.
     fn spawn_bullet(&mut self, anm: &mut AnmManager, slot: usize, e: &ShotEntry, sys: &mut Sys) {
         if e.sound >= 0 {
-            sys.sound.play_at(i32::from(e.sound), self.pos[0]);
+            sys.sound.queue_sound_panned(i32::from(e.sound), self.pos[0]);
         }
         let o = self.origin_pos(e.origin);
         let mut b = PBullet {

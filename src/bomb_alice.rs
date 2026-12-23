@@ -16,12 +16,12 @@ impl Player {
         let ls = b.ls;
         let centre = [192.0, 224.0, 0.0];
         if Self::at(b, 0) {
-            sys.sound.play(0xD);
+            sys.sound.queue_sound(0xD);
             if ls {
                 self.bomb.start = self.pos;
             } else {
                 self.bomb.start = self.options[0].pos;
-                sys.sound.play(6);
+                sys.sound.queue_sound(6);
             }
         }
         let s = self.bomb.start;
@@ -55,7 +55,7 @@ impl Player {
         }
         let (blast, oct0, end) = if ls { (120, 130, 180) } else { (90, 100, 150) };
         if Self::at(b, blast) {
-            sys.sound.play(0xF);
+            sys.sound.queue_sound(0xF);
             for k in [0x2A, 0x2B, 0x2C] {
                 spawn(anm, sys, k, q, 1, WHITE);
             }
@@ -85,7 +85,7 @@ impl Player {
         if Self::at(b, end) {
             flash(8, 1, if ls { WHITE } else { ALICE_FLASH }, sys);
             shake(24, 8, 0, sys);
-            sys.sound.play(0x19);
+            sys.sound.queue_sound(0x19);
         }
         if Self::at(b, self.bomb.duration - 1) {
             self.options[0].state = 1;

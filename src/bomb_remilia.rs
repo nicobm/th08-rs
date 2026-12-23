@@ -21,11 +21,11 @@ impl Player {
             [p[0] + 32.0, p[1]],
         ];
         if Self::at(b, 0) {
-            sys.sound.play(0xD);
+            sys.sound.queue_sound(0xD);
             for (o, opt) in self.bomb.objs[..4].iter_mut().zip(&self.options) {
                 o.centre = opt.anchor;
             }
-            sys.sound.play(6);
+            sys.sound.queue_sound(6);
             self.bomb.n = 0;
             self.speed_mult = [0.0; 2];
         }
