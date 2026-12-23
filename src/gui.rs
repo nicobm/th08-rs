@@ -621,7 +621,7 @@ impl Hud {
                 Event::SpellBase(n) => crate::stg!(ctx.w).spell_first = n,
                 Event::Bgm(n) if n < 0 => ctx.w.bgm.stop_bgm(),
                 // Msg op 7 (10 §5.1): song-title card = stgNtxt script 3 with sprite n + 3, then preloaded BGM slot n;
-                // Music_PlaySlot marks music-room track table[stage*3 + n] heard (02 §4).
+                // App::PlayMidi marks music-room track table[stage*3 + n] heard (02 §4).
                 Event::Bgm(n) => {
                     let vm = &mut self.title[3];
                     ctx.w.anm.set_script(&mut ctx.w.rng, vm, TXT_SLOT, 3);

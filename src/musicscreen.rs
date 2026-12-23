@@ -208,7 +208,7 @@ impl MusicRoom {
         }
     }
 
-    // Music_PlayFile(entry[playing].file, 0) 0x447F21 (02 §4): marks flag 0 heard, not the chosen track, only in
+    // App::PlayMusic(entry[playing].file, 0) 0x447F21 (02 §4): marks flag 0 heard, not the chosen track, only in
     // music mode 1/2 and not in replay playback or demo. The Supervisor flag 13 `Bgm_StreamStart` restart is part of
     // `play_bgm`, which always restarts the stream.
     fn play(&mut self, ctx: &mut Ctx) {
@@ -216,7 +216,7 @@ impl MusicRoom {
             return;
         };
         ctx.w.bgm.play_bgm(&String::from_utf8_lossy(&e.file));
-        // Music_PlayFile(entry[playing].file, 0) 0x447F21 marks track 0 (the title theme), not the chosen track,
+        // App::PlayMusic(entry[playing].file, 0) 0x447F21 marks track 0 (the title theme), not the chosen track,
         // only in music mode 1/2 and outside replay playback / demos (02 §4, 16 §5.3).
         ctx.w.game.mark_music_heard(0);
     }

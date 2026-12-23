@@ -4,7 +4,7 @@
 use anyhow::{Context, Result};
 use std::sync::Arc;
 
-// Midi_Open's tempo := 1 000 000 µs per quarter note.
+// MidiPlayer::ParseFile's tempo := 1 000 000 µs per quarter note.
 const OPEN_TEMPO: u32 = 1_000_000;
 
 // Where the sequencer's channel messages and SysEx go (winmm `midiOutShortMsg` / `midiOutLongMsg` in the original).
@@ -31,7 +31,7 @@ struct Track {
 // The MIDI object, one per run: +0x2CC and the raw CC 7 bytes carry over between songs. The per-channel
 // bookkeeping other than CC 7 (note bitmap, program, bank, pan, CC 91/93) has no reader.
 pub struct Sequencer {
-    // Parsed tracks of the open file; none after `Midi_Open` of a null slot (+0x138 = 0).
+    // Parsed tracks of the open file; none after `MidiPlayer::ParseFile` of a null slot (+0x138 = 0).
     song: Song,
     tracks: Vec<Track>,
     // +0x124 µs per quarter note, +0x128 elapsed timer ticks T, +0x130 tick base B.
@@ -91,7 +91,7 @@ impl Default for Sequencer {
 }
 
 impl Sequencer {
-    // Midi_Ctor 0x443FA0: no tracks, tempo 0, factor 0.0, +0x2CC = 0. The raw CC 7 bytes are heap content in the
+    // MidiPlayer::MidiPlayer 0x443FA0: no tracks, tempo 0, factor 0.0, +0x2CC = 0. The raw CC 7 bytes are heap content in the
     // original, 0 here.
     pub fn new() -> Self {
         Self {
@@ -114,7 +114,7 @@ impl Sequencer {
         }
     }
 
-    // Midi_Open 0x4442E0: the parsed tracks are freed first; a null slot leaves none. Else the track array is zeroed
+    // MidiPlayer::ParseFile 0x4442E0: the parsed tracks are freed first; a null slot leaves none. Else the track array is zeroed
     // (+0x1C = 0) and tempo := 1 000 000. +0x2CC, the channel state and the tempo/T/B copies are kept.
     pub fn open(&mut self, song: Option<Song>) {
         self.tracks.clear();
@@ -125,12 +125,12 @@ impl Sequencer {
         self.tempo = OPEN_TEMPO;
     }
 
-    // +0x138 ≠ 0: `Midi_Play` / `Midi_Stop` return −1 at once without it.
+    // +0x138 ≠ 0: `MidiPlayer::Play` / `MidiPlayer::Stop` return −1 at once without it.
     pub fn has_tracks(&self) -> bool {
         !self.tracks.is_empty()
     }
 
-    // Midi_Rewind 0x444550: factor 1, fade off, T = B = 0, every track active, read pointer := start, next time :=
+    // MidiPlayer::Rewind 0x444550: factor 1, fade off, T = B = 0, every track active, read pointer := start, next time :=
     // first delta, +0x18 := start (at the first delta); +0x1C and tempo are not reset.
     pub fn rewind(&mut self) {
         self.factor = 1.0;
@@ -154,7 +154,7 @@ impl Sequencer {
         }
     }
 
-    // Midi_Fade(N) 0x4447D0: N in timer ticks (ms).
+    // MidiPlayer::FadeOut(N) 0x4447D0: N in timer ticks (ms).
     pub fn fade(&mut self, len: u32) {
         self.factor = 0.0;
         self.fade_len = len;
@@ -176,7 +176,7 @@ impl Sequencer {
         self.b + self.t * u64::from(self.song.division) * 1000 / u64::from(self.tempo.max(1))
     }
 
-    // Midi_Tick 0x444820, one 1 ms timer callback.
+    // MidiPlayer::OnTimer 0x444820, one 1 ms timer callback.
     pub fn tick(&mut self, out: &mut impl Out) {
         if self.fade {
             if self.fade_counter >= self.fade_len {
@@ -218,7 +218,7 @@ impl Sequencer {
         ((f32::from(raw) * self.factor) as i32).clamp(0, 127) as u8
     }
 
-    // Midi_Event 0x444A90; None = the track data ran out.
+    // MidiPlayer::ProcessEvent 0x444A90; None = the track data ran out.
     fn event(&mut self, i: usize, out: &mut impl Out) -> Option<()> {
         let song = self.song.tracks[i].clone();
         let mut r = Reader {
@@ -297,7 +297,7 @@ impl Sequencer {
         self.loop_timing = Some((self.tempo, self.t, self.b));
     }
 
-    // CC 4: restores the copies; `pos` is the current track's read position. Without a CC 2 since `Midi_Play` the
+    // CC 4: restores the copies; `pos` is the current track's read position. Without a CC 2 since `MidiPlayer::Play` the
     // tracks go back to their start (+0x18) with next time +0x1C, and tempo/T/B to the last CC 2 since boot;
     // before the first CC 2 since boot they are heap content in the original and are kept here.
     fn restore_loop(&mut self, cur: usize, pos: &mut usize) {
@@ -358,12 +358,12 @@ impl Out for Synth {
     }
 }
 
-// The 1 ms timer (`timeSetEvent`) driven by the output sample clock: one `Midi_Tick` per elapsed millisecond of
+// The 1 ms timer (`timeSetEvent`) driven by the output sample clock: one `MidiPlayer::OnTimer` per elapsed millisecond of
 // rendered audio, the synth rendered in between.
 pub struct Player {
     pub synth: Synth,
     pub seq: Sequencer,
-    // Timer running (between Midi_Play and Midi_Stop).
+    // Timer running (between MidiPlayer::Play and MidiPlayer::Stop).
     pub playing: bool,
     rate: u32,
     // Output frames rendered since the last tick, in 1/1000 frame units.
@@ -454,7 +454,7 @@ pub fn load_soundfont(path: &std::path::Path) -> Result<Arc<rustysynth::SoundFon
     Ok(Arc::new(sf))
 }
 
-// Standard MIDI file container as `Midi_Open` 0x4442E0 reads it (02 §5); the sequencer is the game's (th08 midi.rs).
+// Standard MIDI file container as `MidiPlayer::ParseFile` 0x4442E0 reads it (02 §5); the sequencer is the game's (th08 midi.rs).
 
 #[derive(Debug, thiserror::Error)]
 pub enum MidiError {
@@ -468,7 +468,7 @@ pub enum MidiError {
     Division0,
 }
 
-// Midi_Open 0x4442E0: header fields and every `MTrk` body copied into its own buffer.
+// MidiPlayer::ParseFile 0x4442E0: header fields and every `MTrk` body copied into its own buffer.
 #[derive(Clone, Debug)]
 pub struct Song {
     pub format: u16,
@@ -540,7 +540,7 @@ pub(crate) mod tests {
         f
     }
 
-    // Midi_Open + Midi_Play on a fresh object.
+    // MidiPlayer::ParseFile + MidiPlayer::Play on a fresh object.
     fn played(song: Song) -> Sequencer {
         let mut s = Sequencer::new();
         s.open(Some(song));
@@ -629,7 +629,7 @@ pub(crate) mod tests {
         assert_eq!(seq.tempo, OPEN_TEMPO);
     }
 
-    // Midi_Ctor +0x2CC = 0 and the raw CC 7 bytes carry over Midi_Open / Midi_Play; a null slot leaves no tracks.
+    // MidiPlayer::MidiPlayer +0x2CC = 0 and the raw CC 7 bytes carry over MidiPlayer::ParseFile / MidiPlayer::Play; a null slot leaves no tracks.
     #[test]
     fn object_state_carries_across_songs() {
         let mut seq = Sequencer::new();
@@ -905,7 +905,7 @@ pub(crate) mod tests {
         chunk(b"RIFF", &body)
     }
 
-    // Player end to end into a buffer (never to a device): th08_01 sounds, and after Midi_Fade the frozen song keeps
+    // Player end to end into a buffer (never to a device): th08_01 sounds, and after MidiPlayer::FadeOut the frozen song keeps
     // only its held notes, scaled down by the CC 7 resend.
     #[test]
     fn player_renders_to_buffer() {

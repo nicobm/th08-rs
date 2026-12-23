@@ -1040,12 +1040,12 @@ impl PauseMenu {
                 // State 10: spell practice / practice / Extra reload the stage (scene 11) after
                 // Gui::StartLoadingBar, else scene 10 (12 §3).
                 if g.practice() || g.spell_practice() || g.difficulty >= 4 {
-                    // Music_Stop outside spell practice or for a card whose record flag is 1; else
+                    // App::StopMusic outside spell practice or for a card whose record flag is 1; else
                     // "UnPause" and the music keeps playing (12 §3 state 10).
                     if !g.spell_practice() || crate::practicebgm::get_practice_bgm_restarts(g.card) {
                         bgm.stop_bgm();
                     } else {
-                        // Command 7 "UnPause", then `Bgm_StartFadeIn(2.0)`: 120 frames from −10000.
+                        // Command 7 "UnPause", then `SoundPlayer::FadeInBgm(2.0)`: 120 frames from −10000.
                         bgm.pause_bgm(false);
                         bgm.start_fade_in(2.0);
                     }
@@ -1286,8 +1286,8 @@ impl ContinueMenu {
                 if inp.pressed(unsorted::SHOT | unsorted::ENTER) {
                     sound.queue_sound(crate::sound::OK);
                     if self.yes && (g.difficulty >= 4 || g.spell_practice()) {
-                        // "Yes" in spell practice / Extra acts in the press call (12 §4): `Music_Stop`, or for a
-                        // non-restarting card "UnPause" + `Bgm_StartFadeInFromDip(1.0)`; scene 11, Gui::StartLoadingBar,
+                        // "Yes" in spell practice / Extra acts in the press call (12 §4): `App::StopMusic`, or for a
+                        // non-restarting card "UnPause" + `SoundPlayer::FadeUpBgm(1.0)`; scene 11, Gui::StartLoadingBar,
                         // game_over := 0, play-time timestamp; no VM run and no frame += 1.
                         if !g.spell_practice() || crate::practicebgm::get_practice_bgm_restarts(g.card) {
                             bgm.stop_bgm();

@@ -494,7 +494,7 @@ impl Game {
         }
     }
 
-    // Music_PlaySlot / Music_PlayFile heard flag (02 §4): marks music-room track `track` in music mode 1/2 unless
+    // App::PlayMidi / App::PlayMusic heard flag (02 §4): marks music-room track `track` in music mode 1/2 unless
     // replay playback or demo; mode 0 marks nothing.
     pub fn mark_music_heard(&mut self, track: usize) {
         if matches!(self.cfg.music, 1 | 2)
@@ -1143,7 +1143,7 @@ impl GameManager {
         ctx.w.anm.speed = 1.0;
         if !ctx.w.game.reload_same {
             ctx.w.bgm.stop_bgm();
-            // Mode 2: the init.mid reset right after Music_Stop (02 §5).
+            // Mode 2: the init.mid reset right after App::StopMusic (02 §5).
             ctx.w.bgm.midi_reset();
         }
         ctx.w.bgm.pause_bgm(false);
@@ -1196,7 +1196,7 @@ impl GameManager {
             self.loading_step(ctx);
             return Ret::StopFrame;
         }
-        // Step 3: 0x17CEA54 := 0 (ends the prompt, 12 §1), deferred music start (gm+0x3DE28), Music_PlaySlot of slot 0 on 1.
+        // Step 3: 0x17CEA54 := 0 (ends the prompt, 12 §1), deferred music start (gm+0x3DE28), App::PlayMidi of slot 0 on 1.
         ctx.w.game.load_prompt = 0;
         if std::mem::take(&mut self.music_start) == 1 {
             ctx.w.bgm.play_slot(0);
@@ -1511,7 +1511,7 @@ mod tests {
         );
     }
 
-    // 02 §4: Music_PlaySlot / Music_PlayFile mark the music-room entry heard in modes 1/2 only, never in replay/demo;
+    // 02 §4: App::PlayMidi / App::PlayMusic mark the music-room entry heard in modes 1/2 only, never in replay/demo;
     // the stage and spell-practice tables map to music-room indexes.
     #[test]
     fn music_heard_flags_and_tracks() {

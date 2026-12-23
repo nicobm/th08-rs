@@ -996,8 +996,8 @@ impl MainMenu {
                 *v = lo8((i32::from(*v) + dir).rem_euclid(max + 1));
                 if *v != old {
                     ctx.w.sound.queue_sound(sound::TIMEOUT);
-                    // Item 2 (15 §1.3): `Music_Stop` in the old mode, Left from mode 2 also the init.mid reset, then
-                    // `Music_Play(8, th08_01)` + `Music_PlaySlot(8, 0)` in the new mode (nothing in mode 0).
+                    // Item 2 (15 §1.3): `App::StopMusic` in the old mode, Left from mode 2 also the init.mid reset, then
+                    // `App::LoadMidi(8, th08_01)` + `App::PlayMidi(8, 0)` in the new mode (nothing in mode 0).
                     if item == 2 {
                         ctx.w.bgm.stop_bgm();
                         if dir < 0 && old == 2 {
@@ -1008,7 +1008,7 @@ impl MainMenu {
                     if item == 2 {
                         ctx.w.bgm.load_bgm(8, "bgm/th08_01.mid");
                         ctx.w.bgm.play_slot(8);
-                        // Music_PlaySlot marks track 0 heard unless replay playback or demo; mode 0 marks nothing (02 §4).
+                        // App::PlayMidi marks track 0 heard unless replay playback or demo; mode 0 marks nothing (02 §4).
                         ctx.w.game.mark_music_heard(0);
                     }
                 }
@@ -1219,7 +1219,7 @@ impl MainMenu {
         ctx.w.load_frames = 0;
         if title_music(&ctx.w.game) {
             ctx.w.bgm.play_bgm("bgm/th08_01.mid");
-            // Music_PlaySlot(8, 0) marks title track 0 heard unless replay/demo (02 §4).
+            // App::PlayMidi(8, 0) marks title track 0 heard unless replay/demo (02 §4).
             ctx.w.game.mark_music_heard(0);
         }
         ctx.w

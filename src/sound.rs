@@ -155,34 +155,34 @@ pub enum SoundCmd {
 pub enum WavCmd {
     // Play command: rewind, fill the ring from the stored track and play (02 §3).
     Play(Track),
-    // `Bgm_StreamStop` 0x4728E0: stop, position 0; the object and ring stay.
+    // `CSound::Stop` 0x4728E0: stop, position 0; the object and ring stay.
     Stop,
     // `Stop` with the position kept (true: command 6, mode-1 fade end) / `Play` at the position (false: command 7).
     Pause(bool),
     // Sound manager release on restart (00 §2): the streaming object is gone.
     Release,
-    // `Bgm_SetVolume` 0x472840 after the BGM-volume curve (1/100 dB).
+    // `CSound::SetVolume` 0x472840 after the BGM-volume curve (1/100 dB).
     Volume(i32),
 }
 
 // Music mode 2 MIDI object (02 §5); slot data, parsing and the open slot live in the back end.
 #[derive(Clone, Debug)]
 pub enum MidiCmd {
-    // `Midi_LoadSlot(slot, name)`.
+    // `MidiPlayer::LoadFile(slot, name)`.
     Load { slot: usize, name: String },
-    // `Midi_Stop`, `Midi_Open(slot)`, `Midi_Play`.
+    // `MidiPlayer::Stop`, `MidiPlayer::ParseFile(slot)`, `MidiPlayer::Play`.
     PlaySlot(usize),
-    // `Midi_Stop`, `Midi_PlayFileOnce(name)` (slot 31), `Midi_Play`.
+    // `MidiPlayer::Stop`, `MidiPlayer::Load(name)` (slot 31), `MidiPlayer::Play`.
     PlayFile(String),
     Stop,
-    // init.mid reset: `Midi_Stop`, `Midi_Open(30)`, `Midi_Play`.
+    // init.mid reset: `MidiPlayer::Stop`, `MidiPlayer::ParseFile(30)`, `MidiPlayer::Play`.
     Reset,
-    // `Midi_Fade(ms)`.
+    // `MidiPlayer::FadeOut(ms)`.
     Fade(u32),
 }
 
-// Streaming-object fade (02 §4): `mode` 1 `Music_Fade`, 2 `Bgm_StartFadeIn`, 3 `Bgm_StartFadeInFromDip`,
-// 4 `Bgm_StartDip`; `n` counts down from N = trunc(secs·60) once per Supervisor calc.
+// Streaming-object fade (02 §4): `mode` 1 `App::FadeOutMusic`, 2 `SoundPlayer::FadeInBgm`, 3 `SoundPlayer::FadeUpBgm`,
+// 4 `SoundPlayer::FadeDownBgm`; `n` counts down from N = trunc(secs·60) once per Supervisor calc.
 #[derive(Clone, Debug)]
 pub(crate) struct Fade {
     mode: u8,
@@ -233,7 +233,7 @@ pub(crate) enum Path {
     Midi,
 }
 
-// Music_Play's .mid → .wav rename plus Bgm_FindTrack 0x45C6B0 (02 §4): basename, case-sensitive compare,
+// App::LoadMidi's .mid → .wav rename plus SoundPlayer::FindTrackIndex 0x45C6B0 (02 §4): basename, case-sensitive compare,
 // no match → track 0 (th08_01.wav). So the std typos th08_02 / th08_13_b play the title theme.
 fn find_track<'a>(tracks: &'a [Track], name: &str) -> Option<&'a Track> {
     let base = name.rsplit(['/', '\\']).next().unwrap_or(name);
@@ -253,10 +253,10 @@ pub struct Bgm {
     // BGM volume cfg +0x27 (0..100) and the current fade attenuation p (1/100 dB, 0 = none), 02 §4.
     pub(crate) bgm_volume: u8,
     pub(crate) fade_p: i32,
-    // Sound command 5 queued by Music_Fade (whole seconds), started by SoundPlayer::PlayQueuedSounds.
+    // Sound command 5 queued by App::FadeOutMusic (whole seconds), started by SoundPlayer::PlayQueuedSounds.
     pub(crate) fade_req: Option<i32>,
     pub(crate) fade: Option<Fade>,
-    // Music slots 0..15 (02 §3 preload): the name queued by sound command 1 (`Music_Play`), started by `play_slot`.
+    // Music slots 0..15 (02 §3 preload): the name queued by sound command 1 (`App::LoadMidi`), started by `play_slot`.
     pub(crate) slots: [Option<String>; 16],
     // Music mode cfg +0x1F (02 §4): 0 off, 1 WAV, 2 MIDI.
     music: u8,
@@ -307,16 +307,16 @@ impl Bgm {
         self.out.push(SoundCmd::Se { id, pan, vol });
     }
 
-    // init.mid reset (02 §5): `Midi_Stop`, `Midi_Open(30)`, `Midi_Play` in mode 2 at main-menu Quit, GameManager::DeletedCallback
-    // after its Music_Stop, the Supervisor teardown and the option BGM item's Left from mode 2 (15 §1.3).
+    // init.mid reset (02 §5): `MidiPlayer::Stop`, `MidiPlayer::ParseFile(30)`, `MidiPlayer::Play` in mode 2 at main-menu Quit, GameManager::DeletedCallback
+    // after its App::StopMusic, the Supervisor teardown and the option BGM item's Left from mode 2 (15 §1.3).
     pub fn midi_reset(&mut self) {
         if self.path() == Path::Midi {
             self.midi(MidiCmd::Reset);
         }
     }
 
-    // Music_Play + Music_PlaySlot / Music_PlayFile in one step; mode 0 plays nothing; heard flags are set by callers.
-    // MIDI: `Midi_Stop`, `Midi_PlayFileOnce(name)` (slot 31), `Midi_Play`. WAV: loads the stored part (never past
+    // App::LoadMidi + App::PlayMidi / App::PlayMusic in one step; mode 0 plays nothing; heard flags are set by callers.
+    // MIDI: `MidiPlayer::Stop`, `MidiPlayer::Load(name)` (slot 31), `MidiPlayer::Play`. WAV: loads the stored part (never past
     // loop_end) and plays; script names like "bgm/th08_00.mid" are renamed and unknown names fall back to track 0.
     pub fn play_bgm(&mut self, name: &str) {
         match self.path() {
@@ -333,14 +333,14 @@ impl Bgm {
             log::warn!("no bgm {name}");
             return;
         };
-        // SoundPlayer::PlayQueuedSounds play stages 0 (stop: fade mode 0) and 4 (`Bgm_SetVolume(0)`); done at once here.
+        // SoundPlayer::PlayQueuedSounds play stages 0 (stop: fade mode 0) and 4 (`CSound::SetVolume(0)`); done at once here.
         (self.fade_req, self.fade, self.fade_p) = (None, None, 0);
         self.apply_volume();
         self.wav(WavCmd::Play(t));
     }
 
-    // Music_Play(slot, name) 0x447D56 (02 §4): WAV sound command 1 only prepares the slot, nothing is heard; MIDI
-    // `Midi_LoadSlot(slot, name)`.
+    // App::LoadMidi(slot, name) 0x447D56 (02 §4): WAV sound command 1 only prepares the slot, nothing is heard; MIDI
+    // `MidiPlayer::LoadFile(slot, name)`.
     pub fn load_bgm(&mut self, slot: usize, name: &str) {
         match self.path() {
             Path::Off => {}
@@ -356,8 +356,8 @@ impl Bgm {
         }
     }
 
-    // Music_PlaySlot 0x447E47 (02 §4): WAV command 2 starts a loaded slot; MIDI `Midi_Stop`, `Midi_Open(slot)`,
-    // `Midi_Play`. The music-room heard flags are set by callers.
+    // App::PlayMidi 0x447E47 (02 §4): WAV command 2 starts a loaded slot; MIDI `MidiPlayer::Stop`, `MidiPlayer::ParseFile(slot)`,
+    // `MidiPlayer::Play`. The music-room heard flags are set by callers.
     pub fn play_slot(&mut self, slot: usize) {
         match self.path() {
             Path::Off => {}
@@ -377,7 +377,7 @@ impl Bgm {
         }
     }
 
-    // Music_Fade 0x4480F8 (02 §4): MIDI `Midi_Fade(trunc(1000·secs))` ms, no
+    // App::FadeOutMusic 0x4480F8 (02 §4): MIDI `MidiPlayer::FadeOut(trunc(1000·secs))` ms, no
     // game-speed division. WAV: secs / `speed` (Supervisor+0x188) when 0 < speed ≤ 1, then command 5 with trunc(secs):
     // linear in dB from 0 to −50 dB over trunc(secs)·60 frames, then stop. Music mode 0 queues nothing.
     pub fn fade_bgm(&mut self, secs: f32, speed: f32) {
@@ -407,18 +407,18 @@ impl Bgm {
         }
     }
 
-    // `Bgm_StartFadeIn` 0x406AC0 (02 §4): immediate, mode 2, volume −10000 at once (−50 dB → ≈ 0).
+    // `SoundPlayer::FadeInBgm` 0x406AC0 (02 §4): immediate, mode 2, volume −10000 at once (−50 dB → ≈ 0).
     pub fn start_fade_in(&mut self, secs: f32) {
         self.fade = Some(Fade::new(2, secs));
         self.set_fade_p(-10000);
     }
 
-    // `Bgm_StartDip` 0x406B40 (02 §4): mode 4, no initial write (0 → −10 dB); the music keeps playing.
+    // `SoundPlayer::FadeDownBgm` 0x406B40 (02 §4): mode 4, no initial write (0 → −10 dB); the music keeps playing.
     pub fn start_dip(&mut self, secs: f32) {
         self.fade = Some(Fade::new(4, secs));
     }
 
-    // `Bgm_StartFadeInFromDip` 0x406BB0 (02 §4): mode 3, volume −1000 first (−10 dB → ≈ 0).
+    // `SoundPlayer::FadeUpBgm` 0x406BB0 (02 §4): mode 3, volume −1000 first (−10 dB → ≈ 0).
     pub fn start_fade_in_from_dip(&mut self, secs: f32) {
         self.fade = Some(Fade::new(3, secs));
         self.set_fade_p(-1000);
@@ -438,7 +438,7 @@ impl Bgm {
         }
     }
 
-    // `Bgm_SetVolume` 0x472840: every write goes through the BGM-volume scaling (02 §4).
+    // `CSound::SetVolume` 0x472840: every write goes through the BGM-volume scaling (02 §4).
     fn set_fade_p(&mut self, p: i32) {
         self.fade_p = p;
         self.apply_volume();
@@ -457,7 +457,7 @@ impl Bgm {
         self.wav(WavCmd::Volume(db));
     }
 
-    // Music_Stop 0x448081 (02 §4): mode 2 `Midi_Stop`; mode 1 command 3 `Bgm_StreamStop` (buffer stopped, fade mode 0,
+    // App::StopMusic 0x448081 (02 §4): mode 2 `MidiPlayer::Stop`; mode 1 command 3 `CSound::Stop` (buffer stopped, fade mode 0,
     // so a queued command 5 ahead of it is cancelled too); mode 0 nothing.
     pub fn stop_bgm(&mut self) {
         match self.path() {
@@ -629,7 +629,7 @@ mod tests {
 
     #[test]
     fn fade_linear_in_db() {
-        // Music_Fade(4): N = 240; first tick n = 239, middle n = 120, last audible n = 1, then stop.
+        // App::FadeOutMusic(4): N = 240; first tick n = 239, middle n = 120, last audible n = 1, then stop.
         let mut f = Fade::new(1, 4.0);
         let p = ticks(&mut f);
         assert_eq!(p.len(), 239);
@@ -710,7 +710,7 @@ mod tests {
         assert!(matches!(b.out[..], [SoundCmd::Midi(MidiCmd::Fade(3000))]));
     }
 
-    // Bgm side of audio.rs `wav_pause_and_fade` (02 §4): command 6 keeps the fade ticking to its end; Music_Stop
+    // Bgm side of audio.rs `wav_pause_and_fade` (02 §4): command 6 keeps the fade ticking to its end; App::StopMusic
     // clears a running fade and a queued one.
     #[test]
     fn wav_pause_bgm_side() {

@@ -21,7 +21,7 @@ const CHUNK: usize = BLOCK;
 const RING: usize = RING_FRAMES;
 
 // The playing BGM: the stored track in memory (decoded progressively), heard through a model of the DirectSound
-// streaming ring so that `Bgm_StreamStop` + UnPause replays what the ring still holds.
+// streaming ring so that `CSound::Stop` + UnPause replays what the ring still holds.
 struct Music {
     // s16 frames as stored in thbgm.dat, half the RAM of f32;
     // the loader thread still appends while the first rings play.
@@ -370,7 +370,7 @@ impl Audio {
         }
     }
 
-    // The archive's `bgm/*.mid` members, then the boot `Midi_LoadSlot(30, "bgm/init.mid")`.
+    // The archive's `bgm/*.mid` members, then the boot `MidiPlayer::LoadFile(30, "bgm/init.mid")`.
     pub fn load_midi(&mut self, archive: crate::core::content::PresentView<'_>) {
         for n in archive.names().iter().filter(|n| n.ends_with(".mid")) {
             match archive.read(n) {
@@ -383,7 +383,7 @@ impl Audio {
         self.midi_load_slot(30, "bgm/init.mid");
     }
 
-    // Midi_LoadSlot 0x4441A0: the open slot is stopped first; the name's basename is the archive lookup (01 §5); not
+    // MidiPlayer::LoadFile 0x4441A0: the open slot is stopped first; the name's basename is the archive lookup (01 §5); not
     // found → null slot.
     fn midi_load_slot(&mut self, slot: usize, name: &str) {
         if slot_id(slot) == self.midi_open {
@@ -399,7 +399,7 @@ impl Audio {
         }
     }
 
-    // Midi_Open 0x4442E0: parses the slot's file (tempo 1 000 000), open slot := slot; a null slot frees the tracks
+    // MidiPlayer::ParseFile 0x4442E0: parses the slot's file (tempo 1 000 000), open slot := slot; a null slot frees the tracks
     // and leaves the open slot unchanged.
     fn midi_open(&mut self, slot: usize) {
         let song = self.midi_slots.get(slot).cloned().flatten().and_then(|d| {
@@ -415,7 +415,7 @@ impl Audio {
         }
     }
 
-    // Midi_Play 0x444620: Midi_Rewind, then the 1 ms timer starts; nothing without parsed tracks.
+    // MidiPlayer::Play 0x444620: MidiPlayer::Rewind, then the 1 ms timer starts; nothing without parsed tracks.
     fn midi_play(&mut self) {
         if let Some(p) = lock(&self.mixer).midi()
             && p.seq.has_tracks()
@@ -425,7 +425,7 @@ impl Audio {
         }
     }
 
-    // Midi_Stop 0x444680: timer killed, midiOutReset (all notes off), open slot := −1; nothing without parsed tracks.
+    // MidiPlayer::Stop 0x444680: timer killed, midiOutReset (all notes off), open slot := −1; nothing without parsed tracks.
     fn midi_stop(&mut self) {
         if let Some(p) = lock(&self.mixer).midi.as_mut() {
             if !p.seq.has_tracks() {
@@ -517,7 +517,7 @@ impl Audio {
                     );
                     return true;
                 }
-                // The writer's own Arc plus the Music's (kept across Music_Stop, dropped on a new play / release).
+                // The writer's own Arc plus the Music's (kept across App::StopMusic, dropped on a new play / release).
                 Arc::strong_count(p) > 1
             });
             match stream(&source, &t, &mut w).await {
@@ -595,7 +595,7 @@ impl Audio {
         v.playing = v.wave.is_some();
     }
 
-    // `Bgm_StreamStop` 0x4728E0: `Stop` + position 0, playing flag 0; the object, ring, +0x64 and file
+    // `CSound::Stop` 0x4728E0: `Stop` + position 0, playing flag 0; the object, ring, +0x64 and file
     // position stay, so a later UnPause plays the ring on from position 0.
     fn stop_wav(&mut self) {
         let mut m = lock(&self.mixer);
@@ -895,8 +895,8 @@ mod tests {
         assert!(!missing && !bad && good);
     }
 
-    // Mode-2 calls (02 §5): Midi_LoadSlot, PlaySlot (stop, open, play), Midi_Fade in ms without speed division,
-    // Music_Stop, and the init.mid reset from slot 30.
+    // Mode-2 calls (02 §5): MidiPlayer::LoadFile, PlaySlot (stop, open, play), MidiPlayer::FadeOut in ms without speed division,
+    // App::StopMusic, and the init.mid reset from slot 30.
     #[test]
     fn midi_mode_calls() {
         let Some(arc) = test_archive() else {
@@ -933,7 +933,7 @@ mod tests {
         assert!(!playing(&d.a));
         d.run(Bgm::midi_reset);
         assert!(playing(&d.a) && d.a.midi_open == 30);
-        // A null slot (th08_02.mid missing): Midi_Open frees the tracks, open slot unchanged; Play / Stop do nothing.
+        // A null slot (th08_02.mid missing): MidiPlayer::ParseFile frees the tracks, open slot unchanged; Play / Stop do nothing.
         d.run(|b| b.play_slot(2));
         assert!(!playing(&d.a) && d.a.midi_open == -1);
         d.a.midi_open = 5;
@@ -949,7 +949,7 @@ mod tests {
     }
 
     // Command 6 keeps the fade ticking, a mode-1 fade end stops the buffer (position and last volume kept) and
-    // command 7 resumes it there; Music_Stop rewinds. Mode 2 ignores 6/7. Bgm side: sound.rs `wav_pause_bgm_side`.
+    // command 7 resumes it there; App::StopMusic rewinds. Mode 2 ignores 6/7. Bgm side: sound.rs `wav_pause_bgm_side`.
     #[test]
     fn wav_pause_and_fade() {
         let mut d = Dev::new();
@@ -1013,7 +1013,7 @@ mod tests {
         }
     }
 
-    // Ring + UnPause after `Music_Stop`: stop in chunk P at song time t (start of chunk P), UnPause plays
+    // Ring + UnPause after `App::StopMusic`: stop in chunk P at song time t (start of chunk P), UnPause plays
     // from ring position 0 and the song continues seamlessly from t + ((16 − P) mod 16)·0.25 s; P = 1 plays 0.25 s of
     // t + 3.75 s, then t on.
     #[test]
@@ -1060,7 +1060,7 @@ mod tests {
         }
     }
 
-    // The ring keeps streaming through the loop point and `Music_Stop` keeps the stream object.
+    // The ring keeps streaming through the loop point and `App::StopMusic` keeps the stream object.
     #[test]
     fn ring_loops_and_stop_keeps_object() {
         let mut m = ring_mixer(200_000, 150_000);
