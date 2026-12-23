@@ -460,7 +460,7 @@ fn render_vm(ctx: &mut Ctx, vm: &mut AnmVm, s: Text, rgb: [u8; 3]) {
 }
 
 impl Ending {
-    pub(crate) fn on_register(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) -> Result<()> {
+    pub(crate) fn added_callback(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) -> Result<()> {
         if chain == Chain::Calc {
             self.init(ctx)?;
         }
@@ -468,7 +468,7 @@ impl Ending {
     }
 
     // Calc 0x429860: interpreter then the 15 VMs; up to 9 times with Ctrl while skip-allowed (16 §1.2).
-    pub(crate) fn calc(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
+    pub(crate) fn on_update(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
         let n = if self.skip_allowed && ctx.w.input.down(SKIP) {
             9
         } else {
@@ -498,7 +498,7 @@ impl Ending {
 
     // Draw 0x4298F0 (16 §1.5): picture, 15 VMs, fade overlay.
     // Step: the VMs' draw writes and the fade counter (0x428910 runs inside the draw).
-    pub(crate) fn draw_step(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
+    pub(crate) fn on_draw(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
         if self.done {
             return Ret::Next;
         }
@@ -511,7 +511,7 @@ impl Ending {
     }
 
     // On-remove 0x429D40 (16 §1.6): ANM slot 0x18 and surface 0 released, next scene 6 (result, name entry).
-    pub(crate) fn on_remove(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) {
+    pub(crate) fn deleted_callback(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) {
         if chain != Chain::Calc {
             return;
         }

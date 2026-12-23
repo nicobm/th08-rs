@@ -211,7 +211,7 @@ pub fn start_playback(
 }
 
 // Back to the menu after playback: the replay record is dropped (port bookkeeping). GameFlags are left alone: bit 3
-// survives the 2 → 7 / 2 → 1 switch, `MainMenu_OnRegister` clears bits 0, 1, 14 and (demos only) 3 (12 §2.2).
+// survives the 2 → 7 / 2 → 1 switch, `MainMenu::InitTitleScene` clears bits 0, 1, 14 and (demos only) 3 (12 §2.2).
 pub fn end_playback(g: &mut crate::gamemanager::Game) {
     g.rpy = None;
 }

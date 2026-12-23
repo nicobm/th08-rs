@@ -112,13 +112,13 @@ fn rpy_page(cur: i32, n: i32, left: bool) -> i32 {
     }
 }
 
-// Replay sub-state 2 (15 §3.8): Menu_CursorUpDown(9) (wraps), then keep moving the same way while the stage has
+// Replay sub-state 2 (15 §3.8): MainMenu::MoveMenuCursor(9) (wraps), then keep moving the same way while the stage has
 // no record.
 fn rpy_stage_step(have: &[bool; 10], cur: usize, d: i32) -> usize {
     if d == 0 || !have[..9].contains(&true) {
         return cur;
     }
-    // Menu_CursorUpDown(9) wraps 0 ↔ 8; the skip loop wraps up −1 → 9 (have[9] = header +0x44), down 9 → 0.
+    // MainMenu::MoveMenuCursor(9) wraps 0 ↔ 8; the skip loop wraps up −1 → 9 (have[9] = header +0x44), down 9 → 0.
     let mut c = int(cur) + d;
     if c < 0 {
         c = 8;
@@ -162,7 +162,7 @@ fn is_last(id: usize) -> bool {
     LAST.iter().any(|&v| v as usize == id)
 }
 
-// LastWord_ComputeUnlocks 0x46CBBB (15 §2.8 table, slot k = card 205 + k): sets FLSP slots to 0xCD + k, never clears them.
+// MainMenu::UnlockLastSpells 0x46CBBB (15 §2.8 table, slot k = card 205 + k): sets FLSP slots to 0xCD + k, never clears them.
 // "Shots" count all 12 CLRD entries; captures/attempts use the all-shots index 12.
 pub fn compute_last_word_unlocks(g: &mut crate::gamemanager::Game) {
     let c = |id: usize| g.score.catk.get(id).cloned().unwrap_or_default();
@@ -238,7 +238,7 @@ pub struct Lists {
     // +0xC290, loaded file +0xC280. The cursor +0x00 is shared by all three sub-states (15 §3.8).
     pub(crate) rpy_sub: u8,
     rpy_file: i32,
-    // Zeroed with the menu object (memset at MainMenu_Register); the replay screen entry keeps it (15 §3.8).
+    // Zeroed with the menu object (memset at SetUpTitleScene); the replay screen entry keeps it (15 §3.8).
     rpy_stage: usize,
     pub(crate) rpy_loaded: Option<usize>,
     // Sub-state counter +0x10 of the list (sub-state 1): zeroed in call 8 and by a press, += 1 per call (12 §2).
@@ -402,7 +402,7 @@ impl MainMenu {
     }
 
     // Entry (12 §2.5): range interrupt 18, portraits entries 1–3, +0x6C = 0, practice flag set (the +0x6C forward
-    // reaches it with bit 0 cleared by MainMenu_OnRegister, 12 §2.2), cursor = g_StageIdx (0 if unavailable).
+    // reaches it with bit 0 cleared by MainMenu::InitTitleScene, 12 §2.2), cursor = g_StageIdx (0 if unavailable).
     fn practice_enter(&mut self, ctx: &mut Ctx) {
         {
             self.back = 0;
@@ -424,7 +424,7 @@ impl MainMenu {
             return;
         }
         let stages = self.stages;
-        self.move_cursor(ctx, 8, UP, DOWN, |_, c| stages[uidx(c)]);
+        self.move_menu_cursor(ctx, 8, UP, DOWN, |_, c| stages[uidx(c)]);
         if ctx.w.input.pressed(CONFIRM) {
             ctx.w.sound.queue_sound(sound::OK);
             let g = &mut ctx.w.game;
@@ -438,15 +438,15 @@ impl MainMenu {
         } else if ctx.w.input.pressed(CANCEL) {
             ctx.w.sound.queue_sound(sound::CANCEL);
             // 11 → 9 returns 2: screen 9 runs in this frame (12 §2).
-            self.set_screen(crate::mainmenu::CHAR_PRACTICE);
+            self.set_state(crate::mainmenu::CHAR_PRACTICE);
             self.again = true;
         }
     }
 
-    // MainMenu_PracticeStageDraw 0x46F429 (12 §2.5): header at A − (0, 96), rows `"%s %9d0 (%3d)"` from A − (0, 80),
+    // MainMenu::DrawPracticeScores 0x46F429 (12 §2.5): header at A − (0, 96), rows `"%s %9d0 (%3d)"` from A − (0, 80),
     // PSCR hiscore / plays; cursor row white + highlight, others 0xFFA0A0A0 or 0xFF404040 (locked).
     // Draw step only: the rows are ASCII queue pushes, the draw records nothing itself.
-    pub(crate) fn practice_stage_draw_step(&mut self, ctx: &mut Ctx) {
+    pub(crate) fn draw_practice_scores(&mut self, ctx: &mut Ctx) {
         let [ax, ay] = self.anchor();
         ctx.w
             .ascii
@@ -478,7 +478,7 @@ impl MainMenu {
         s >= 4 || crate::mainmenu::team_final_a(&w.game, unlock, uidx(s))
     }
 
-    pub(crate) fn spell_char(&mut self, ctx: &mut Ctx) {
+    pub(crate) fn update_state16(&mut self, ctx: &mut Ctx) {
         let n = if crate::mainmenu::extra_all(&ctx.w.game, ctx.core.unlock) {
             12
         } else {
@@ -494,9 +494,9 @@ impl MainMenu {
                 ctx.w.game.stage = 9;
             }
             self.lists.sp_row = int(ctx.w.game.stage.min(9));
-            // +0x00 := 0 before Menu_SetScreen(17) (16 §6.1).
+            // +0x00 := 0 before MainMenu::SetState(17) (16 §6.1).
             self.lists.card = 0;
-            self.set_screen(crate::mainmenu::SPELL_CARD);
+            self.set_state(crate::mainmenu::SPELL_CARD);
             self.again = true;
             return;
         }
@@ -564,7 +564,7 @@ impl MainMenu {
         if !self.lists.sp_input || self.pending.is_some() {
             return;
         }
-        self.move_cursor(ctx, n, LEFT, RIGHT, |ctx, c| {
+        self.move_menu_cursor(ctx, n, LEFT, RIGHT, |ctx, c| {
             Self::sp_shot_ok(&ctx.w, ctx.core.unlock, c)
         });
         let inp = ctx.w.input;
@@ -580,9 +580,9 @@ impl MainMenu {
         if inp.pressed(CONFIRM) {
             ctx.w.sound.queue_sound(sound::OK);
             ctx.w.game.stage = uidx(self.lists.sp_row);
-            // +0x00 := 0 before Menu_SetScreen(17); 16 → 17 returns 2: screen 17 runs in this frame (16 §6.1).
+            // +0x00 := 0 before MainMenu::SetState(17); 16 → 17 returns 2: screen 17 runs in this frame (16 §6.1).
             self.lists.card = 0;
-            self.set_screen(crate::mainmenu::SPELL_CARD);
+            self.set_state(crate::mainmenu::SPELL_CARD);
             self.again = true;
         } else if inp.pressed(CANCEL) {
             ctx.w.sound.queue_sound(sound::CANCEL);
@@ -599,10 +599,10 @@ impl MainMenu {
         }
     }
 
-    // MainMenu_SpellPracticeCharDraw 0x46F5CB (16 §6.4 steps 1–6).
+    // MainMenu::DrawState16 0x46F5CB (16 §6.4 steps 1–6).
     // Step: scratch VM positions, the ASCII rows, the pie easing (+0x1442C-driven, read by later frames) and the
     // glyph VM's writes; `spell_char_emit` records the VMs, pies and glyphs in the original order.
-    pub(crate) fn spell_char_draw_step(&mut self, ctx: &mut Ctx) {
+    pub(crate) fn draw_state16(&mut self, ctx: &mut Ctx) {
         let own = self.spell_char_own();
         let [ax, ay] = self.anchor();
         // The heading x (A.x − 32) is also the row pen x (16 §6.4 step 1).
@@ -864,8 +864,8 @@ impl MainMenu {
         render_strip(ctx, &mut self.lists.info[k], s);
     }
 
-    // Screen 17, MainMenu_SpellPracticeCard 0x46BBC0 (16 §6.2); input from +0x1442C == 8 (12 §2).
-    pub(crate) fn spell_card(&mut self, ctx: &mut Ctx) {
+    // Screen 17, MainMenu::UpdateState17 0x46BBC0 (16 §6.2); input from +0x1442C == 8 (12 §2).
+    pub(crate) fn update_state17(&mut self, ctx: &mut Ctx) {
         let (a, b) = self.card_ids();
         let count = int(b - a);
         if self.frames == 0 {
@@ -877,7 +877,7 @@ impl MainMenu {
         self.spell_card_input(ctx, a, count);
     }
 
-    // Screen 17 entry (16 §6.2): range interrupt 26, LastWord_ComputeUnlocks, cursor on the last played id (0x164D0B8),
+    // Screen 17 entry (16 §6.2): range interrupt 26, MainMenu::UnlockLastSpells, cursor on the last played id (0x164D0B8),
     // all 7 info lines rendered and shown at once; +0x6C = 0 (12 §2.2).
     fn spell_card_setup(&mut self, ctx: &mut Ctx) {
         let (a, b) = self.card_ids();
@@ -984,17 +984,17 @@ impl MainMenu {
         } else if inp.pressed(CANCEL) {
             ctx.w.sound.queue_sound(sound::CANCEL);
             ctx.w.game.card = short(id);
-            // +0x00 := g_StageIdx before Menu_SetScreen(16) (16 §6.2); 17 → 16 returns 2: screen 16 runs in this frame.
+            // +0x00 := g_StageIdx before MainMenu::SetState(16) (16 §6.2); 17 → 16 returns 2: screen 16 runs in this frame.
             self.lists.sp_row = int(ctx.w.game.stage.min(9));
-            self.set_screen(crate::mainmenu::SPELL_PRACTICE);
+            self.set_state(crate::mainmenu::SPELL_PRACTICE);
             self.again = true;
         }
     }
 
-    // MainMenu_SpellPracticeCardDraw 0x46FFC0 (16 §6.5): header VM at (334, 78), rows from y 94, then the info VMs
+    // MainMenu::DrawState17 0x46FFC0 (16 §6.5): header VM at (334, 78), rows from y 94, then the info VMs
     // at x 64 (lines 5/6 at x 96), y 344 + 16k (+8 from line 4).
     // Step: VM positions and the ASCII rows; `spell_card_emit` records header, rows, info lines.
-    pub(crate) fn spell_card_draw_step(&mut self, ctx: &mut Ctx) {
+    pub(crate) fn draw_state17(&mut self, ctx: &mut Ctx) {
         let (a, b) = self.card_ids();
         if !self.spell_card_own() {
             return;
@@ -1096,8 +1096,8 @@ impl MainMenu {
         self.vms[v].pending_interrupt = 17;
     }
 
-    // Screen 7, MainMenu_Replay 0x46E136 (12 §2.8, 15 §3.8). Returns false for the handler's return 0.
-    pub(crate) fn replay(&mut self, ctx: &mut Ctx) -> bool {
+    // Screen 7, MainMenu::UpdateReplayMenu 0x46E136 (12 §2.8, 15 §3.8). Returns false for the handler's return 0.
+    pub(crate) fn update_replay_menu(&mut self, ctx: &mut Ctx) -> bool {
         let r = self.replay_run(ctx);
         self.lists.rpy_t += 1;
         r
@@ -1136,7 +1136,7 @@ impl MainMenu {
     // Sub-state 1, file list (15 §3.8); false = scene −1 (broken file).
     fn replay_files(&mut self, ctx: &mut Ctx, n: i32, inp: &crate::unsorted::Input) -> bool {
         if n > 0 {
-            self.move_cursor(ctx, n, UP, DOWN, |_, _| true);
+            self.move_menu_cursor(ctx, n, UP, DOWN, |_, _| true);
         }
         // Left / Right page by 15 only with more than 15 files, wrapping by the count; SE 12 (15 §3.8).
         if n > 15 && (inp.pressed_or_repeat(LEFT) || inp.pressed_or_repeat(RIGHT)) {
@@ -1264,9 +1264,9 @@ impl MainMenu {
         true
     }
 
-    // MainMenu_ReplayDraw 0x46EF8D (12 §2.8 draw steps 1–3); text anchors are the VMs' raw positions.
+    // MainMenu::DrawReplayMenu 0x46EF8D (12 §2.8 draw steps 1–3); text anchors are the VMs' raw positions.
     // Step: ASCII rows and the card-name VM position; `replay_emit` records that VM.
-    pub(crate) fn replay_draw_step(&mut self, ctx: &mut Ctx) {
+    pub(crate) fn draw_replay_menu(&mut self, ctx: &mut Ctx) {
         let at = |m: &Self, k: usize| (m.vms[k].pos[0], m.vms[k].pos[1]);
         let (x, y) = at(self, 79);
         ctx.w.ascii.push(text(
@@ -1450,7 +1450,7 @@ mod tests {
         assert_eq!(m.vms[110].pending_interrupt, 21);
     }
 
-    // 15 §3.8: Menu_CursorUpDown(9) wraps, then skips stages without a record in the same direction.
+    // 15 §3.8: MainMenu::MoveMenuCursor(9) wraps, then skips stages without a record in the same direction.
     #[test]
     fn replay_stage_cursor() {
         let mut have = [false; 10];

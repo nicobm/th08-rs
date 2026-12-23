@@ -1361,7 +1361,7 @@ impl ResultScreen {
 
 impl ResultScreen {
     // Result_OnRegister 0x45964D.
-    pub(crate) fn on_register(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) -> anyhow::Result<()> {
+    pub(crate) fn added_callback(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) -> anyhow::Result<()> {
         if chain != Chain::Calc {
             return Ok(());
         }
@@ -1423,7 +1423,7 @@ impl ResultScreen {
     }
 
     // Result_OnRemove 0x459FD2: saves score.dat (2 RNG draws, 15 §2.1).
-    pub(crate) fn on_remove(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) {
+    pub(crate) fn deleted_callback(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) {
         if chain != Chain::Calc {
             return;
         }
@@ -1438,7 +1438,7 @@ impl ResultScreen {
     }
 
     // Result_Calc 0x4584B0: state, then the 72 VMs, then frame += 1.
-    pub(crate) fn calc(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
+    pub(crate) fn on_update(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
         self.calc_state(ctx);
         // Session tool hook.
         ctx.w.game.trace_result = Some(self.state as i32);
@@ -1456,7 +1456,7 @@ impl ResultScreen {
 
     // Result_Draw 0x4586B4.
     // Step: VM draw state (`prepare` at pos + pos_offset), the ASCII pushes and the card accordion latch.
-    pub(crate) fn draw_step(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
+    pub(crate) fn on_draw(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
         // The object is removed by the calc that requested scene 1 (16 §2.4 exit, P+20): nothing drawn then.
         if self.removed {
             return Ret::Next;

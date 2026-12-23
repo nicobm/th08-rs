@@ -4,7 +4,7 @@
     clippy::disallowed_macros
 )]
 
-//! Main menu `MainMenu_Register` 0x47146D (12 §2), calc and draw step: top menu, difficulty / character select, options.
+//! Main menu `SetUpTitleScene` 0x47146D (12 §2), calc and draw step: top menu, difficulty / character select, options.
 
 use crate::spriteengine::{self, AnmVm};
 use crate::ascii::{int, lo16, short, uidx};
@@ -95,7 +95,7 @@ pub(crate) const CHAR_VMS: [[i32; 4]; 12] = [
     [130, 117, -1, 118],
 ];
 
-// Final-route notice sprite for the cursor team (MainMenu_CharacterDraw 0x47052D, 12 §2.4 table, first match);
+// Final-route notice sprite for the cursor team (MainMenu::DrawCharacterMenu 0x47052D, 12 §2.4 table, first match);
 // 0x80 = 6B (stage index 7) cleared, 0x40 = 6A.
 fn final_notice(g: &gamemanager::Game, c: usize, d: usize) -> Option<i32> {
     let (nc, any) = (&g.clear_nc[c % 12], &g.clear_any[c % 12]);
@@ -109,7 +109,7 @@ fn final_notice(g: &gamemanager::Game, c: usize, d: usize) -> Option<i32> {
     Some(147)
 }
 
-// `Info_Show` 0x471181 (16 §4): the unlock notices queued by MainMenu_OnRegister. The original runs each as a
+// `Info_Show` 0x471181 (16 §4): the unlock notices queued by MainMenu::InitTitleScene. The original runs each as a
 // blocking loop with its own Present; the port runs one loop step per frame in place of the calc and draw chains.
 #[derive(Clone, Default)]
 pub struct InfoNotices {
@@ -300,7 +300,7 @@ pub struct MainMenu {
     pub(crate) pending: Option<Pending>,
     // +0x6C: 1 / 2 = back from a practice / spell-practice game; screens 8, 9, 15, 16 forward while set (12 §2.2).
     pub(crate) back: u8,
-    // The handler returned 2: MainMenu_Calc runs again in the same frame (12 §2 screen-entry exception).
+    // The handler returned 2: MainMenu::OnUpdate runs again in the same frame (12 §2 screen-entry exception).
     pub(crate) again: bool,
     // The option handler returned 5 (15 §1.3).
     restart: bool,
@@ -348,7 +348,7 @@ impl MainMenu {
         }
     }
 
-    // Menu_SetScreen 0x4694C3 (12 §2 entry rule): the new handler runs from the next calc with frames = 0.
+    // MainMenu::SetState 0x4694C3 (12 §2 entry rule): the new handler runs from the next calc with frames = 0.
     // Menu +0x00 as the original holds it: the stage row on screen 16, the card row on screen 17 (16 §6.1/§6.2).
     fn trace_cursor(&self) -> i32 {
         match self.screen {
@@ -358,7 +358,7 @@ impl MainMenu {
         }
     }
 
-    pub(crate) fn set_screen(&mut self, s: i32) {
+    pub(crate) fn set_state(&mut self, s: i32) {
         self.prev_screen = self.screen;
         self.screen = s;
         self.frames = 0;
@@ -448,9 +448,9 @@ impl MainMenu {
         }
     }
 
-    // Menu_CursorUpDown 0x47030B / Menu_CursorLeftRight 0x470424: wraps, skips locked entries, held keys use the
+    // MainMenu::MoveMenuCursor 0x47030B / MainMenu::MoveMenuCursorLR 0x470424: wraps, skips locked entries, held keys use the
     // repeat flag, sfx 12 (12 §2.2, §2.4).
-    pub(crate) fn move_cursor(
+    pub(crate) fn move_menu_cursor(
         &mut self,
         ctx: &mut Ctx,
         n: i32,
@@ -502,7 +502,7 @@ impl MainMenu {
     }
 
     // Screen 0, 0x4674E0 (12 §2.2).
-    fn top(&mut self, ctx: &mut Ctx) {
+    fn start_title(&mut self, ctx: &mut Ctx) {
         if self.frames == 0 && self.top_entry(ctx) {
             return;
         }
@@ -529,7 +529,7 @@ impl MainMenu {
                 .map(|i| Self::item_locked(&ctx.w, ctx.core.unlock, i))
                 .collect();
             let old = self.cursor;
-            self.move_cursor(ctx, int(ITEMS), UP, DOWN, |_, c| !locked[uidx(c)]);
+            self.move_menu_cursor(ctx, int(ITEMS), UP, DOWN, |_, c| !locked[uidx(c)]);
             if self.cursor != old {
                 self.highlight_items(ctx);
             }
@@ -589,18 +589,18 @@ impl MainMenu {
             0 => {
                 g.flags &= !(F_PRACTICE | F_SPELL_PRACTICE);
                 self.interrupt_all(5);
-                self.set_screen(DIFF);
+                self.set_state(DIFF);
                 self.cursor = last_difficulty(g);
             }
             1 => {
                 g.flags &= !(F_PRACTICE | F_SPELL_PRACTICE);
                 self.interrupt_all(5);
-                self.set_screen(DIFF_EXTRA);
+                self.set_state(DIFF_EXTRA);
             }
             2 => {
                 g.flags |= F_SPELL_PRACTICE | F_PRACTICE;
                 self.interrupt_all(5);
-                self.set_screen(SPELL_PRACTICE);
+                self.set_state(SPELL_PRACTICE);
                 self.cursor = i32::from(g.shot);
                 // +0x00 := shot until the screen-16 entry writes the stage row (12 §2.2 item 2).
                 self.lists.sp_row = self.cursor;
@@ -608,17 +608,17 @@ impl MainMenu {
             3 => {
                 g.flags = g.flags & !F_SPELL_PRACTICE | F_PRACTICE;
                 self.interrupt_all(5);
-                self.set_screen(DIFF_PRACTICE);
+                self.set_state(DIFF_PRACTICE);
                 self.cursor = last_difficulty(g);
             }
             4 => {
                 self.interrupt_all(13);
-                self.set_screen(REPLAY);
+                self.set_state(REPLAY);
             }
             5 => g.request(SceneId::ResultMenu),
             6 => g.request(SceneId::MusicRoom),
             7 => {
-                // The in-place MainMenu_Option call adds one to +0x10, so screen 2 first runs on P + 30 (12 §2).
+                // The in-place MainMenu::UpdateOptions call adds one to +0x10, so screen 2 first runs on P + 30 (12 §2).
                 // No range interrupt and no highlight: item 7 stays lit until the option entry's interrupt 3.
                 self.cursor = 0;
                 self.pending = Some(Pending {
@@ -643,7 +643,7 @@ impl MainMenu {
         self.interrupt_all(2);
         // Back from a watched replay: the entry block switches to the replay screen and returns 1 (12 §2.2).
         if ctx.w.game.replay() {
-            self.set_screen(REPLAY);
+            self.set_state(REPLAY);
             self.interrupt_all(13);
             self.desc_fade_out();
             ctx.w.game.flags &= !F_REPLAY;
@@ -655,7 +655,7 @@ impl MainMenu {
             if self.back == 2 {
                 ctx.w.game.flags |= F_SPELL_PRACTICE;
             }
-            self.set_screen(if ctx.w.game.spell_practice() {
+            self.set_state(if ctx.w.game.spell_practice() {
                 CHAR_SPELL
             } else {
                 DIFF_PRACTICE
@@ -696,7 +696,7 @@ impl MainMenu {
     }
 
     // Screens 4 / 8 / 12, 0x46A071 (12 §2.3): interactive from frame 8, cursor = config +0x21 (> 3 → 1), Extra fixed.
-    fn difficulty(&mut self, ctx: &mut Ctx) {
+    fn update_difficulty_menu(&mut self, ctx: &mut Ctx) {
         let extra = self.screen == DIFF_EXTRA;
         if self.frames == 0 {
             if !matches!(self.prev_screen, CHAR | CHAR_PRACTICE | CHAR_EXTRA) {
@@ -713,7 +713,7 @@ impl MainMenu {
         let active = self.frames >= 8 && self.pending.is_none();
         if !extra {
             if active {
-                self.move_cursor(ctx, 4, UP, DOWN, |_, _| true);
+                self.move_menu_cursor(ctx, 4, UP, DOWN, |_, _| true);
             }
             if self.cursor != self.prev_cursor {
                 self.prev_cursor = self.cursor;
@@ -733,7 +733,7 @@ impl MainMenu {
         // Back from a practice game: 8 → 9 (cursor 0) at once, return 1 (12 §2.2).
         // The whole entry block runs before the forward, which skips the counter increments (12 §2.3).
         if self.back != 0 {
-            self.set_screen(self.screen + 1);
+            self.set_state(self.screen + 1);
             self.cursor = 0;
             return;
         }
@@ -745,7 +745,7 @@ impl MainMenu {
         if ctx.w.input.pressed(CONFIRM) {
             store(&mut ctx.w.game, self.cursor);
             ctx.w.sound.queue_sound(sound::OK);
-            self.set_screen(self.screen + 1);
+            self.set_state(self.screen + 1);
             self.cursor = 0;
         } else if ctx.w.input.pressed(CANCEL) {
             store(&mut ctx.w.game, self.cursor);
@@ -819,7 +819,7 @@ impl MainMenu {
     }
 
     // Screens 5 / 9 / 13 / 15, 0x46A625 (12 §2.4); input from +0x1442C == 8 (12 §2).
-    fn character(&mut self, ctx: &mut Ctx) {
+    fn update_character_menu(&mut self, ctx: &mut Ctx) {
         let n = if extra_all(&ctx.w.game, ctx.core.unlock) {
             12
         } else {
@@ -836,7 +836,7 @@ impl MainMenu {
         }
         let allowed: Vec<bool> = (0..n).map(|c| self.char_allowed(ctx, c)).collect();
         if self.frames >= 8 {
-            self.move_cursor(ctx, n, LEFT, RIGHT, |_, c| allowed[uidx(c)]);
+            self.move_menu_cursor(ctx, n, LEFT, RIGHT, |_, c| allowed[uidx(c)]);
         }
         if self.cursor != self.prev_cursor {
             let moved = self.frames != 0;
@@ -846,7 +846,7 @@ impl MainMenu {
         // Back from a game with +0x6C: 9 → 11 (cursor = g_StageIdx) / 15 → 16 (stage row = g_StageIdx) at once,
         // return 1, one screen per frame (12 §2.2).
         if self.back != 0 {
-            self.set_screen(if self.screen == CHAR_SPELL {
+            self.set_state(if self.screen == CHAR_SPELL {
                 SPELL_PRACTICE
             } else {
                 PRACTICE_STAGE
@@ -867,11 +867,11 @@ impl MainMenu {
             match self.screen {
                 // 9 → 11 / 15 → 16 return 2: the new screen runs in this frame (12 §2).
                 CHAR_PRACTICE => {
-                    self.set_screen(PRACTICE_STAGE);
+                    self.set_state(PRACTICE_STAGE);
                     self.again = true;
                 }
                 CHAR_SPELL => {
-                    self.set_screen(SPELL_PRACTICE);
+                    self.set_state(SPELL_PRACTICE);
                     // +0x00 still holds the shot row at the re-call, before the screen-16 entry (16 §6.1).
                     self.lists.sp_row = self.cursor;
                     self.again = true;
@@ -909,7 +909,7 @@ impl MainMenu {
                 });
             } else {
                 // No interrupt here (12 §2.4): the difficulty screen's enter interrupt 7 does the transition.
-                self.set_screen(self.screen - 1);
+                self.set_state(self.screen - 1);
             }
         }
     }
@@ -928,10 +928,10 @@ impl MainMenu {
         })
     }
 
-    // Option screen 2, MainMenu_Option 0x46837B (12 §2.7, 15 §1.3).
+    // Option screen 2, MainMenu::UpdateOptions 0x46837B (12 §2.7, 15 §1.3).
     // The cursor is set by the switch that enters it (0 from the top menu, 8 from key config).
-    fn option(&mut self, ctx: &mut Ctx) {
-        self.option_run(ctx);
+    fn update_options(&mut self, ctx: &mut Ctx) {
+        self.update_options_run(ctx);
         // Idle counter +0xC294: += 1 at the end of every call; a switch zeroes it (15 §1.3 idle exit).
         self.idle = if self.screen == OPTION {
             self.idle + 1
@@ -940,7 +940,7 @@ impl MainMenu {
         };
     }
 
-    fn option_run(&mut self, ctx: &mut Ctx) {
+    fn update_options_run(&mut self, ctx: &mut Ctx) {
         if self.frames == 0 {
             self.interrupt_all(3);
             self.idle = 0;
@@ -956,7 +956,7 @@ impl MainMenu {
             return;
         }
         // The cursor moves from the first call; Left/Right/confirm/cancel from +0x1442C ≥ 4 (12 §2 input start).
-        self.move_cursor(ctx, OPTION_ITEMS, UP, DOWN, |_, _| true);
+        self.move_menu_cursor(ctx, OPTION_ITEMS, UP, DOWN, |_, _| true);
         self.desc_follow_cursor();
         let item = self.cursor;
         // Volume preview (15 §1.3): SE 0x1D whenever the screen frame counter +0x1442C is a multiple of 50.
@@ -1020,7 +1020,7 @@ impl MainMenu {
             self.idle = 0;
         }
         if self.idle >= IDLE_EXIT {
-            self.option_leave(ctx);
+            self.update_options_leave(ctx);
             return;
         }
         if ctx.w.input.pressed(CONFIRM) {
@@ -1034,15 +1034,15 @@ impl MainMenu {
                     // Key-config cursor 0 is set here, not by its entry block (15 §1.3).
                     self.cursor = 0;
                     ctx.w.sound.queue_sound(sound::OK);
-                    self.set_screen(KEY_CONFIG);
+                    self.set_state(KEY_CONFIG);
                 }
-                9 => self.option_leave(ctx),
+                9 => self.update_options_leave(ctx),
                 _ => {}
             }
         } else if ctx.w.input.pressed(CANCEL) {
             // Bomb/ESC moves the cursor to Quit (SE 11), on Quit it leaves (15 §1.3).
             if self.cursor == OPTION_ITEMS - 1 {
-                self.option_leave(ctx);
+                self.update_options_leave(ctx);
             } else {
                 ctx.w.sound.queue_sound(sound::CANCEL);
                 self.cursor = OPTION_ITEMS - 1;
@@ -1052,9 +1052,9 @@ impl MainMenu {
 
     // Leaving the option menu (15 §1.3): SE 11, top cursor 7, screen 0 at once; return 5 when the colour depth or
     // window mode differs from the snapshot taken on entry (12 §2.2 item 7); return 5 restarts the program (00 §2).
-    fn option_leave(&mut self, ctx: &mut Ctx) {
+    fn update_options_leave(&mut self, ctx: &mut Ctx) {
         ctx.w.sound.queue_sound(sound::CANCEL);
-        self.set_screen(TOP);
+        self.set_state(TOP);
         self.cursor = 7;
         let (a, b) = (&self.snapshot, &ctx.w.game.cfg);
         if a.colour_mode != b.colour_mode || a.windowed != b.windowed {
@@ -1062,9 +1062,9 @@ impl MainMenu {
         }
     }
 
-    // Key config, screen 3, MainMenu_KeyConfig 0x469636 (15 §1.3).
-    fn key_config(&mut self, ctx: &mut Ctx) {
-        self.key_config_run(ctx);
+    // Key config, screen 3, MainMenu::UpdateKeyConfig 0x469636 (15 §1.3).
+    fn update_key_config(&mut self, ctx: &mut Ctx) {
+        self.update_key_config_run(ctx);
         // Idle counter +0xC294 += 1 at the end of every call (15 §1.3 idle exit).
         self.idle = if self.screen == KEY_CONFIG {
             self.idle + 1
@@ -1073,7 +1073,7 @@ impl MainMenu {
         };
     }
 
-    fn key_config_run(&mut self, ctx: &mut Ctx) {
+    fn update_key_config_run(&mut self, ctx: &mut Ctx) {
         // Entry: range interrupt 4, row sprites, the 12 description strips, working copy of the 9 fields; the live
         // Up/Down are −1 while the screen is open (15 §1.3 "Call order" step 1).
         if self.frames == 0 {
@@ -1089,7 +1089,7 @@ impl MainMenu {
             self.idle = 0;
         }
         let old = self.cursor;
-        self.move_cursor(ctx, KEY_ITEMS, UP, DOWN, |_, _| true);
+        self.move_menu_cursor(ctx, KEY_ITEMS, UP, DOWN, |_, _| true);
         if self.cursor != old {
             self.key_rows(ctx);
         }
@@ -1121,7 +1121,7 @@ impl MainMenu {
             // Quit (or 3600 idle frames): SE 11, screen 2 cursor 8, the working copy written back (restores Up/Down).
             ctx.w.sound.queue_sound(sound::CANCEL);
             cfg.pad = self.keys;
-            self.set_screen(OPTION);
+            self.set_state(OPTION);
             self.cursor = 8;
         }
     }
@@ -1210,8 +1210,8 @@ impl Default for MainMenu {
 }
 
 impl MainMenu {
-    // MainMenu_OnRegister 0x470A6C + the loader thread 0x470E10 (00 §3.2), run synchronously.
-    pub(crate) fn on_register(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) -> Result<()> {
+    // MainMenu::InitTitleScene 0x470A6C + the loader thread 0x470E10 (00 §3.2), run synchronously.
+    pub(crate) fn added_callback(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) -> Result<()> {
         if chain != Chain::Calc {
             return Ok(());
         }
@@ -1231,9 +1231,9 @@ impl MainMenu {
             crate::mainmenu::menulist::RT_SLOT,
             "resulttext.anm",
         )?;
-        // MainMenu_OnRegister → Ascii_InitVms (popup slots + small/special cursors, 13 §4).
+        // MainMenu::InitTitleScene → Ascii_InitVms (popup slots + small/special cursors, 13 §4).
         ctx.w.overlays.popups.clear();
-        // MainMenu_OnRegister → Ascii_SetupGaugeVms; hidden in the menu, redone at StageStart (12 §5.9).
+        // MainMenu::InitTitleScene → Ascii_SetupGaugeVms; hidden in the menu, redone at StageStart (12 §5.9).
         let l = crate::player::GaugeLimits::default();
         ctx.w
             .overlays
@@ -1309,7 +1309,7 @@ impl MainMenu {
         Ok(())
     }
 
-    pub(crate) fn on_remove(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) {
+    pub(crate) fn deleted_callback(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) {
         if chain != Chain::Calc {
             return;
         }
@@ -1323,14 +1323,14 @@ impl MainMenu {
         self.desc_cur = None;
     }
 
-    pub(crate) fn calc(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
-        // Session tool hook: screen/+0x00 at every MainMenu_Calc entry (trace cols 29/30).
+    pub(crate) fn on_update(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
+        // Session tool hook: screen/+0x00 at every MainMenu::OnUpdate entry (trace cols 29/30).
         ctx.w.game.trace_menu = Some((self.screen, self.trace_cursor()));
         // The menu starts when its loader has finished (Supervisor loading screen, 12 §1).
         if ctx.w.game.menu_loading > 0 {
             return Ret::Next;
         }
-        // Delayed switch: "+0x10 > 19" is true in the call P + 20 after a press on P, which calls Menu_SetScreen
+        // Delayed switch: "+0x10 > 19" is true in the call P + 20 after a press on P, which calls MainMenu::SetState
         // after the handler's early return; the new screen first runs on P + 21 (12 §2).
         if let Some(p) = &mut self.pending {
             p.frames = p.frames.saturating_sub(1);
@@ -1338,24 +1338,24 @@ impl MainMenu {
         // A handler that returns 2 makes the chain call this node again at once (00 §3), so the new screen's
         // handler, RunRange and the description VM run a second time in this frame (12 §2 entry exception).
         loop {
-            // A return-2 re-call is a new MainMenu_Calc entry: the last call's values are the row's.
+            // A return-2 re-call is a new MainMenu::OnUpdate entry: the last call's values are the row's.
             ctx.w.game.trace_menu = Some((self.screen, self.trace_cursor()));
             let screen = self.screen;
             match self.screen {
-                TOP => self.top(ctx),
-                OPTION => self.option(ctx),
-                DIFF | DIFF_PRACTICE | DIFF_EXTRA => self.difficulty(ctx),
-                CHAR | CHAR_PRACTICE | CHAR_EXTRA | CHAR_SPELL => self.character(ctx),
+                TOP => self.start_title(ctx),
+                OPTION => self.update_options(ctx),
+                DIFF | DIFF_PRACTICE | DIFF_EXTRA => self.update_difficulty_menu(ctx),
+                CHAR | CHAR_PRACTICE | CHAR_EXTRA | CHAR_SPELL => self.update_character_menu(ctx),
                 PRACTICE_STAGE => self.practice_stage(ctx),
-                KEY_CONFIG => self.key_config(ctx),
+                KEY_CONFIG => self.update_key_config(ctx),
                 // Replay with no recorded stage: the handler returns 0, which removes the menu's calc node (15 §3.8).
                 REPLAY => {
-                    if !self.replay(ctx) {
+                    if !self.update_replay_menu(ctx) {
                         self.remove = true;
                     }
                 }
-                SPELL_PRACTICE => self.spell_char(ctx),
-                SPELL_CARD => self.spell_card(ctx),
+                SPELL_PRACTICE => self.update_state16(ctx),
+                SPELL_CARD => self.update_state17(ctx),
                 _ => {}
             }
             // Return 0: RunRange and the description VM still run, then the calc node is removed; its on-remove
@@ -1369,7 +1369,7 @@ impl MainMenu {
                 return Ret::ErrorQuit;
             }
             if let Some(p) = self.pending.take_if(|p| p.frames == 0) {
-                self.set_screen(p.screen);
+                self.set_state(p.screen);
                 self.cursor = p.cursor;
                 ctx.w.game.flags &= !p.clear_flags;
                 // Top item 7: screen 2 with the config snapshot (12 §2.2).
@@ -1388,10 +1388,10 @@ impl MainMenu {
         }
     }
 
-    // Menu draw 0x47087F (12 §2.2): surface 0 on its own earlier node (SURFACE_PRIO), VMs 0–141 in order, the
+    // MainMenu::OnDraw 0x47087F (12 §2.2): surface 0 on its own earlier node (SURFACE_PRIO), VMs 0–141 in order, the
     // description VM, then the per-screen text and the final-route notice.
     // Step: VM draw state (`prepare`), per-screen ASCII pushes / scratch VM positions / pie easing, the notice VM.
-    pub(crate) fn draw_step(&mut self, ctx: &mut Ctx, tag: u8) -> Ret {
+    pub(crate) fn on_draw(&mut self, ctx: &mut Ctx, tag: u8) -> Ret {
         if !self.drawn(&ctx.w) || tag == SURFACE_PRIO as u8 {
             return Ret::Next;
         }
@@ -1406,10 +1406,10 @@ impl MainMenu {
             ctx.w.anm.prepare(vm, mode);
         }
         match self.screen {
-            PRACTICE_STAGE => self.practice_stage_draw_step(ctx),
-            REPLAY => self.replay_draw_step(ctx),
-            SPELL_PRACTICE => self.spell_char_draw_step(ctx),
-            SPELL_CARD => self.spell_card_draw_step(ctx),
+            PRACTICE_STAGE => self.draw_practice_scores(ctx),
+            REPLAY => self.draw_replay_menu(ctx),
+            SPELL_PRACTICE => self.draw_state16(ctx),
+            SPELL_CARD => self.draw_state17(ctx),
             _ => {}
         }
         // Final-route notice: screen 5 only, frame counter > 8, scratch VM at (400, 170) top-left, Draw2DSnap (12 §2.4).
@@ -1552,11 +1552,11 @@ mod tests {
                 | if demo { gamemanager::F_DEMO } else { 0 };
             c.w.game.flags = f;
             let mut m = super::MainMenu::new();
-            m.on_register(&mut c, Chain::Calc, 0).unwrap();
+            m.added_callback(&mut c, Chain::Calc, 0).unwrap();
             let kept = if demo { 0 } else { gamemanager::F_REPLAY };
             assert_eq!(c.w.game.flags & 0xFFFF, kept);
             assert_eq!((m.screen, m.cursor, c.w.game.shot), (super::TOP, 1, 0));
-            m.top(&mut c);
+            m.start_title(&mut c);
             let screen = if demo { super::TOP } else { super::REPLAY };
             assert_eq!((m.screen, m.prev_screen, m.frames), (screen, super::TOP, 0));
             assert_eq!(c.w.game.flags & 0xFFFF, 0);
@@ -1576,13 +1576,13 @@ mod tests {
             let f = gamemanager::F_PRACTICE | if spell { gamemanager::F_SPELL_PRACTICE } else { 0 };
             c.w.game.flags = f;
             let mut m = super::MainMenu::new();
-            m.on_register(&mut c, Chain::Calc, 0).unwrap();
+            m.added_callback(&mut c, Chain::Calc, 0).unwrap();
             assert_eq!(
                 (m.screen, m.back, m.cursor),
                 (super::TOP, 1 + u8::from(spell), 3 - i32::from(spell))
             );
             assert_eq!(c.w.game.flags & 0xFFFF, 0);
-            m.top(&mut c);
+            m.start_title(&mut c);
             let screen = if spell {
                 super::CHAR_SPELL
             } else {

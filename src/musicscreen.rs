@@ -307,7 +307,7 @@ impl MusicRoom {
 
 impl MusicRoom {
     // MusicScreen::AddedCallback 0x44970F.
-    pub(crate) fn on_register(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) -> anyhow::Result<()> {
+    pub(crate) fn added_callback(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) -> anyhow::Result<()> {
         if chain != Chain::Calc {
             return Ok(());
         }
@@ -343,7 +343,7 @@ impl MusicRoom {
     }
 
     // On-remove 0x449C0A.
-    pub(crate) fn on_remove(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) {
+    pub(crate) fn deleted_callback(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) {
         if chain != Chain::Calc {
             return;
         }
@@ -354,7 +354,7 @@ impl MusicRoom {
     }
 
     // MusicScreen::OnUpdate 0x449399 (16 §5.3): state, sub-frame step, then the VMs. On exit Calc returns 0 at once.
-    pub(crate) fn calc(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
+    pub(crate) fn on_update(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
         let s0 = self.state;
         if s0 == 0 {
             self.update_intro();
@@ -381,7 +381,7 @@ impl MusicRoom {
 
     // MusicScreen::OnDraw 0x449487 (16 §5.2).
     // Step: row VM positions, the ASCII queue strings and the VMs' draw writes; the emit draws in the same order.
-    pub(crate) fn draw_step(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
+    pub(crate) fn on_draw(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
         if self.removed {
             return Ret::Remove;
         }

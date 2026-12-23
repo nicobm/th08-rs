@@ -5,7 +5,7 @@ use crate::core::emit::menulist;
 use crate::app::View;
 use crate::mainmenu::{MainMenu, REPLAY, SPELL_CARD, SPELL_PRACTICE, SURFACE_PRIO};
 
-// MainMenu_Draw 0x47087F: surface 0 at its own prio, else the VMs, the current description VM, the list screens and
+// MainMenu::OnDraw 0x47087F: surface 0 at its own prio, else the VMs, the current description VM, the list screens and
 // the Final-route notice.
 pub fn menu(m: &MainMenu, ctx: &View, rec: &mut Recorder, tag: u8) {
     if !m.drawn(ctx.w) {

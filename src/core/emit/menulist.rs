@@ -66,7 +66,7 @@ fn emit0(ctx: &View, rec: &mut Recorder, vm: &AnmVm) {
     crate::core::emit::anm::emit_mode(&ctx.w.anm, rec, vm, 0);
 }
 
-// Menu_DrawPie 0x46FDC2 → AnmManager_DrawFan: 64-vertex fan from 12 o'clock, clockwise over v·360°.
+// DrawFan 0x46FDC2 → AnmManager_DrawFan: 64-vertex fan from 12 o'clock, clockwise over v·360°.
 fn pie(rec: &mut Recorder, c: [f32; 2], r: f32, z: f32, argb: u32, v: f32) {
     let col = [
         (argb >> 16) as u8,

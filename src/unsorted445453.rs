@@ -183,25 +183,25 @@ impl Task<Ctx> for SceneTask {
     fn on_register(&mut self, ctx: &mut Ctx, chain: Chain, tag: u8) -> Result<()> {
         Scene::with(
             ctx,
-            |s, ctx| on_scene!(s, x => x.on_register(ctx, chain, tag), Ok(())),
+            |s, ctx| on_scene!(s, x => x.added_callback(ctx, chain, tag), Ok(())),
         )
     }
 
     fn on_remove(&mut self, ctx: &mut Ctx, chain: Chain, tag: u8) {
         Scene::with(
             ctx,
-            |s, ctx| on_scene!(s, x => x.on_remove(ctx, chain, tag), ()),
+            |s, ctx| on_scene!(s, x => x.deleted_callback(ctx, chain, tag), ()),
         );
     }
 
     fn calc(&mut self, ctx: &mut Ctx, tag: u8) -> Ret {
-        Scene::with(ctx, |s, ctx| on_scene!(s, x => x.calc(ctx, tag), Ret::Next))
+        Scene::with(ctx, |s, ctx| on_scene!(s, x => x.on_update(ctx, tag), Ret::Next))
     }
 
     fn draw_step(&mut self, ctx: &mut Ctx, tag: u8) -> Ret {
         Scene::with(
             ctx,
-            |s, ctx| on_scene!(s, x => x.draw_step(ctx, tag), Ret::Next),
+            |s, ctx| on_scene!(s, x => x.on_draw(ctx, tag), Ret::Next),
         )
     }
 }
@@ -353,7 +353,7 @@ impl Supervisor {
             }
             MENU_LOAD - 1
         } else if from == SceneId::Game {
-            // MainMenu_OnRegister, previous scene 2: Loading_BeginCapture 0x44886F (capture after the next Present, no
+            // MainMenu::InitTitleScene, previous scene 2: Loading_BeginCapture 0x44886F (capture after the next Present, no
             // logo) + Loading_StartDarken(0); the first frame draws no surface 8 but the darken quad (12 §1).
             if let Some(t) = self.logo.take() {
                 ctx.rec.free_texture(t);
@@ -532,7 +532,7 @@ impl Supervisor {
         Ok(None)
     }
 
-    // Shared tail of x → 1 and 2 → 7: requested := 1, MainMenu_Register, then the loading screen by `cur` (12 §1).
+    // Shared tail of x → 1 and 2 → 7: requested := 1, SetUpTitleScene, then the loading screen by `cur` (12 §1).
     fn open_menu(&mut self, ctx: &mut Ctx, cur: SceneId) -> Result<()> {
         ctx.w.game.requested = SceneId::Menu;
         self.set_scene(
