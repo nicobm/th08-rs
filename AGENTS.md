@@ -2,7 +2,7 @@
 
 ## Source of truth
 
-- Behavioral C++ references: `Cirno-Labs/th08` (primary, GPL-3.0-only), `N0zoM1z0/th08` and `GensokyoClub/th08` (MIT), all external only: do not copy C++, Python, shell or other-language files from them into this repository.
+- Behavioral C++ references: `Cirno-Labs/th08` (primary, GPL-3.0-only), `N0zoM1z0/th08` and `GensokyoClub/th08` (MIT). The AI agent may read, inspect and compare all three external repositories while translating/adapting logic into this safe-Rust port, with `Cirno-Labs/th08` as the primary reference and the other two for cross-checking. All three are external only: do not copy C++, Python, shell or other-language files from them into this repository.
 - The repository is licensed GPL-3.0-only. Keep `Cargo.toml`, README, LICENSE and `THIRD_PARTY_NOTICES.md` consistent, including the MIT notices for `N0zoM1z0/th08` and `GensokyoClub/th08`.
 - This repository is a pure-safe-Rust port (`#![forbid(unsafe_code)]`); preserve its lint, architecture and platform rules. Keep the Cargo clippy denies `unwrap_used = "deny"` and `panic = "deny"` passing: production code must not use `unwrap()`/`panic!()` (tests are exempt via `clippy.toml` allow-in-tests settings).
 - `th08-rs` is a fork of an earlier Rust port (`kauri-off/th08-rs`) which originated from C++. Verify inherited behavior against the C++ references (primarily `Cirno-Labs/th08`, cross-checked against `N0zoM1z0/th08` and `GensokyoClub/th08`); do not assume existing Rust code is correct or copy modules from another port.
@@ -17,7 +17,7 @@
 - **100% Rust, always:** every program, script, tool, test, example, build helper and automation in this repository must be written in Rust. Do not add Python, shell scripts, Perl, Node/JavaScript, C/C++, or any other programming language to the repository.
 - Put new tooling in Cargo binaries, tests or examples (for example `tools/bin/*.rs`). CSV/TSV files in `tools/port-ledger/` are data inputs, not code, and must be produced/validated by the Rust `port-ledger` binary.
 - Never use Python or shell one-liners to compute, publish or update repository metrics or generated documentation. `cargo run --release --bin port-ledger` is the only generator/validator.
-- The C++ reference is external only: do not copy C++, Python or other-language files from it into this repository.
+- The C++ references (`Cirno-Labs/th08`, `N0zoM1z0/th08`, `GensokyoClub/th08`) are external only: the agent may read them for behavioral comparison, but do not copy C++, Python or other-language files from them into this repository.
 
 ## Workflow
 
