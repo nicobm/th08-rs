@@ -118,7 +118,7 @@ required runtime scenario rows and repository guardrails.
 - [Cirno-Labs/th08](https://github.com/Cirno-Labs/th08) (GPL-3.0-only) for the matching v1.00d C++ decompilation used as the primary behavioral reference.
 - [N0zoM1z0/th08](https://github.com/N0zoM1z0/th08) (MIT) for the exact-source reconstruction and historical translation-ledger inventory.
 - [GensokyoClub/th08](https://github.com/GensokyoClub/th08) (MIT) for the predecessor decompilation and behavioral reference.
-- [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs) for the upstream Rust implementation and behavioral specs.
+- [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs) (GPL-3.0-only) for the upstream Rust implementation and behavioral specs.
 - Team Shanghai Alice (ZUN) for *東方永夜抄　～ Imperishable Night.*
 
 Third-party license texts and attribution are collected in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

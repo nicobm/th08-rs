@@ -9,6 +9,16 @@ The repository's own source is licensed under **GPL-3.0-only** (see
 [`LICENSE`](LICENSE)). The MIT-licensed reference material below is compatible
 with GPL-3.0-only and is credited with its required notices.
 
+## kauri-off/th08-rs
+
+- Repository: <https://github.com/kauri-off/th08-rs>
+- License: **GPL-3.0-only**
+- Role: upstream Rust port and behavioral specifications; `th08-rs` is forked from it.
+
+The GNU General Public License version 3 text is included in this repository as
+[`LICENSE`](LICENSE). The upstream Rust sources are an external reference and are
+not copied wholesale into this repository.
+
 ## Cirno-Labs/th08
 
 - Repository: <https://github.com/Cirno-Labs/th08>
