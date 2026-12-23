@@ -115,10 +115,19 @@ required runtime scenario rows and repository guardrails.
 
 ## Thanks
 
-- [Cirno-Labs/th08](https://github.com/Cirno-Labs/th08) (GPL-3.0-only) for the matching v1.00d C++ decompilation used as the primary behavioral reference.
-- [N0zoM1z0/th08](https://github.com/N0zoM1z0/th08) (MIT) for the exact-source reconstruction and historical translation-ledger inventory.
-- [GensokyoClub/th08](https://github.com/GensokyoClub/th08) (MIT) for the predecessor decompilation and behavioral reference.
-- [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs) (GPL-3.0-only) for the upstream Rust implementation and behavioral specs.
+### Decompilations and behavioral references
+
+- [Cirno-Labs/th08](https://github.com/Cirno-Labs/th08) (GPL-3.0-only) — primary matching v1.00d C++ decompilation and behavioral reference.
+- [N0zoM1z0/th08](https://github.com/N0zoM1z0/th08) (MIT) — exact-source reconstruction, historical translation-ledger inventory and Linux source-port reference (`src/modern`, `port/portable-64bit`).
+- [GensokyoClub/th08](https://github.com/GensokyoClub/th08) (MIT) — predecessor decompilation and behavioral reference.
+
+### th08 source ports
+
+- [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs) (GPL-3.0-only) — upstream Rust implementation and behavioral specifications; this repository is forked from it.
+- [N0zoM1z0/th08](https://github.com/N0zoM1z0/th08) (MIT) — reference Linux source port used for platform/behavior cross-checking.
+
+### Game
+
 - Team Shanghai Alice (ZUN) for *東方永夜抄　～ Imperishable Night.*
 
 Third-party license texts and attribution are collected in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
