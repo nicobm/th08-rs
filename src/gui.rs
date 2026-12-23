@@ -897,7 +897,7 @@ impl Hud {
                         5 => ("Spell Bonus Failed".to_string(), true),
                         _ => ("Last Spell Failed".to_string(), true),
                     };
-                    // Types 2/4–6 set Ascii_SetAdvance(11) but reset it to 13 before the draw pass reads it
+                    // Types 2/4–6 set AsciiText::SetGlyphWidth(11) but reset it to 13 before the draw pass reads it
                     // (12 §2.9), so only the 0.9 x scale narrows them.
                     let tx = Text::new(p.x, POPUP_MSG_Y, s).clip();
                     ctx.w.ascii.push(if small {
@@ -1000,7 +1000,7 @@ impl Hud {
         for t in ratio_row(TIME_Y, st.time, st.time_threshold, col) {
             q.push(t);
         }
-        // Ascii_SetColor(0xFFFFFFFF) ends the time-row block (12 §5.3 step 6); the port draws that row every frame.
+        // AsciiText::SetColor(0xFFFFFFFF) ends the time-row block (12 §5.3 step 6); the port draws that row every frame.
         q.color = [255; 4];
         // Step 7: the power text is the last panel string, so it takes the colour left by step 6 (12 §5.3).
         let pw = st.power.trunc();

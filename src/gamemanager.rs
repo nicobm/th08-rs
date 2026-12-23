@@ -664,7 +664,7 @@ fn slow_skips(n: usize, c: u32) -> bool {
 pub struct GameManager {
     // Subsystems unregistered by the GM on-remove: their chain nodes.
     tasks: Vec<Node>,
-    // Port-only: loading frame at which Ascii_SetupGaugeVms runs, with the gauge limits (12 §5.9).
+    // Port-only: loading frame at which AsciiText::StartScripts runs, with the gauge limits (12 §5.9).
     gauge_at: Option<(u32, i32, i32)>,
     // Port-only: loading calcs of this stage start (11 §3.1 "Loading frame count").
     loading_total: u32,
@@ -885,7 +885,7 @@ impl GameManager {
         g.insert_flags(GameFlags::RUNNING);
         g.game_over = 0;
         g.remove_flags(GameFlags::ENDING_OK);
-        // Ascii_InitVms after `flags &= ~0x10`, before the loading wait (13 §4).
+        // AsciiText::Initialize after `flags &= ~0x10`, before the loading wait (13 §4).
         ctx.w.overlays.popups.clear();
         self.tasks = vec![
             player_t, stage_t, bullets_t, enemies_t, effects, hud, gui, replay_t,
@@ -1150,7 +1150,7 @@ impl GameManager {
         for t in std::mem::take(&mut self.tasks) {
             task::remove_task(ctx, t);
         }
-        // Ascii_InitVms after the subsystem teardown (13 §4).
+        // AsciiText::Initialize after the subsystem teardown (13 §4).
         ctx.w.overlays.popups.clear();
         if ctx.w.game.replay() {
             ctx.w.game.play_clock = None;
@@ -1403,7 +1403,7 @@ fn loading_total(g: &Game, entries: u32) -> u32 {
     min.max(entries + 6)
 }
 
-// The loader thread reaches Ascii_SetupGaugeVms k Ascii_Calc ticks before game frame 1 (12 §5.9 timing): k by attract
+// The loader thread reaches AsciiText::StartScripts k AsciiText::OnUpdate ticks before game frame 1 (12 §5.9 timing): k by attract
 // demo index, 28 for demo 0 and live play.
 fn gauge_lead(g: &Game) -> u32 {
     let demo = g.has(GameFlags::DEMO).then_some(g.demo);

@@ -220,7 +220,7 @@ pub struct Lists {
     // Screen-17 header VM menu+0x10F54 and the 7 info VMs menu+0x11F2C (16 §6.3, §6.5).
     pub(crate) header: AnmVm,
     pub(crate) info: Vec<AnmVm>,
-    // ascii.anm VM for Ascii_DrawGaugePercent.
+    // ascii.anm VM for AsciiText::DrawPercent.
     pub(crate) glyph: AnmVm,
     // Eased pie values +0xC2A0..+0xC2AC (16 §6.4).
     pub(crate) pies: [f32; 4],

@@ -1231,9 +1231,9 @@ impl MainMenu {
             crate::mainmenu::menulist::RT_SLOT,
             "resulttext.anm",
         )?;
-        // MainMenu::InitTitleScene → Ascii_InitVms (popup slots + small/special cursors, 13 §4).
+        // MainMenu::InitTitleScene → AsciiText::Initialize (popup slots + small/special cursors, 13 §4).
         ctx.w.overlays.popups.clear();
-        // MainMenu::InitTitleScene → Ascii_SetupGaugeVms; hidden in the menu, redone at StageStart (12 §5.9).
+        // MainMenu::InitTitleScene → AsciiText::StartScripts; hidden in the menu, redone at StageStart (12 §5.9).
         let l = crate::player::GaugeLimits::default();
         ctx.w
             .overlays

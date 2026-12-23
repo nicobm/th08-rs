@@ -574,7 +574,7 @@ impl Supervisor {
             // Boot loading screen (12 §1): th08logo.jpg full screen + nowloading.anm scripts 0–2 at (500, 440).
             self.begin_loading(ctx)?;
             let st = ctx.core.clone();
-            crate::ascii::AsciiManager::register(ctx)?;
+            crate::ascii::AsciiManager::register_chain(ctx)?;
             // Debug `TH08_REPLAY=<file | demoN>`: starts that replay; `TH08_REPLAY_SPEED=<0–2>`.
             if let Some(v) = &st.replay {
                 let bytes = match v.strip_prefix("demo") {

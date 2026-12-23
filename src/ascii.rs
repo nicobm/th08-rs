@@ -162,7 +162,7 @@ impl Queue {
         Text::new(x, y, s).color(self.color)
     }
 
-    // Draw-phase step of Ascii_DrawStrings: the pass's entries leave the queue in queue order; `pass` None takes every
+    // Draw-phase step of AsciiText::DrawStrings: the pass's entries leave the queue in queue order; `pass` None takes every
     // entry (the loading prompt's direct call, 12 §1).
     pub fn take(&mut self, pass: Option<bool>) -> Vec<Text> {
         let (out, keep) = std::mem::take(&mut self.items)
@@ -375,7 +375,7 @@ fn timer_at(v: i32) -> spriteengine::Timer {
 }
 
 impl Popups {
-    // Popup part of `Ascii_InitVms` 0x402450 (13 §4): all slots cleared, small (+0x8290) and special (+0x8294) cursors
+    // Popup part of `AsciiText::Initialize` 0x402450 (13 §4): all slots cleared, small (+0x8290) and special (+0x8294) cursors
     // := 0; the large cursor +0x8298 is kept across stages and games.
     pub fn clear(&mut self) {
         self.slots.iter_mut().for_each(|s| *s = None);
@@ -385,7 +385,7 @@ impl Popups {
     }
 }
 
-// Ascii_Calc popup part (13 §4): small popups rise 0.5·gs per frame; large popups do not move.
+// AsciiText::OnUpdate popup part (13 §4): small popups rise 0.5·gs per frame; large popups do not move.
 fn popups_calc(p: &mut Popups, gs: f32) {
     {
         for s in &mut p.slots {
@@ -472,7 +472,7 @@ pub(crate) fn darkness_rects(p: [f32; 2], r: f32, s: [f32; 2]) -> Vec<[f32; 4]> 
     out
 }
 
-// Drawn by Ascii_DrawPopups between the small and large popups while alpha > 0: Screen_FillRect rects (untextured,
+// Drawn by AsciiText::DrawPopups between the small and large popups while alpha > 0: Screen_FillRect rects (untextured,
 // z 0, ZFUNC unchanged), then etama.anm script 105 (sprite 229, 128×128) set every frame, scale r / 63, Draw2DSnap.
 // Step: the script set (runs the VM, RNG) and the VM writes; no draw precedes them that reads state.
 fn darkness_step(
@@ -500,7 +500,7 @@ pub(crate) struct Gauge {
     pub(crate) markers: Vec<AnmVm>,
     // +0x2254[slot]: 0 plain, 1 hit flash, 2–4 low-life blink (warning level + 1), written by EnemyManager::OnUpdate.
     marker_mode: [u8; 4],
-    // +0x8284: incremented at the end of every Ascii_Calc, never reset, starts at 0 (12 §5.10).
+    // +0x8284: incremented at the end of every AsciiText::OnUpdate, never reset, starts at 0 (12 §5.10).
     frame: u32,
 }
 
@@ -518,7 +518,7 @@ pub(crate) const G_MARKER: usize = 3;
 pub(crate) const G_GLYPH: usize = 4;
 
 impl Overlays {
-    // Ascii_SetupGaugeVms 0x402600: restarts the scripts (keeping pos), places 人/妖 from the gauge limits, re-sends the stored interrupt.
+    // AsciiText::StartScripts 0x402600: restarts the scripts (keeping pos), places 人/妖 from the gauge limits, re-sends the stored interrupt.
     // AnmFile_StartScript does not zero pos (05 §8), so G0/G3 keep theirs; min/max = gauge limits (09 §9.3).
     // The restart of +0x1520 (script 9) is skipped: that VM is run but never drawn (12 §5.9 step 1).
     pub fn gauge_setup(
@@ -555,7 +555,7 @@ impl Overlays {
         }
     }
 
-    // Ascii_GaugeInterrupt 0x4070B0 (12 §5.9): 1 show, 2/3 fade out/in, 99 hide (catch-all label); sent to G0–G3.
+    // AsciiText::SetSummaryPendingInterrupt 0x4070B0 (12 §5.9): 1 show, 2/3 fade out/in, 99 hide (catch-all label); sent to G0–G3.
     pub fn gauge_interrupt(&mut self, id: i32) {
         {
             let g = &mut self.gauge;
@@ -583,7 +583,7 @@ impl Overlays {
     }
 }
 
-// Run every frame by Ascii_Calc, also while paused (12 §5.9, §5.10).
+// Run every frame by AsciiText::OnUpdate, also while paused (12 §5.9, §5.10).
 fn gauge_calc(g: &mut Gauge, anm: &mut crate::spritedraw::AnmManager, rng: &mut crate::rng::Rng) {
     {
         g.vms
@@ -627,7 +627,7 @@ impl Overlays {
     }
 }
 
-// Tail of Ascii_DrawStrings (prio 20, full-screen viewport, 12 §5.10); the colour is rewritten every frame.
+// Tail of AsciiText::DrawStrings (prio 20, full-screen viewport, 12 §5.10); the colour is rewritten every frame.
 // Step: sprite and colour of every marker in range (persistent VM writes).
 // `player`: the running game's player (`ctx.w.player`), none outside a game.
 fn markers_step(g: &mut Gauge, player: Option<&crate::player::Player>) {
@@ -665,7 +665,7 @@ pub(crate) fn marker_shown(m: &AnmVm) -> bool {
     (56.0..=392.0).contains(&m.pos[0])
 }
 
-// End of Ascii_DrawPopups 0x405420 (draw prio 14): bar, ends, marker, percent text and max point value.
+// End of AsciiText::DrawPopups 0x405420 (draw prio 14): bar, ends, marker, percent text and max point value.
 // Nothing is drawn unless G0 is visible; g = gauge stats+0x22 (12 §5.9 draw steps 1–4).
 // What the emit needs from the step: gauge value, percent position, zone colour, max point stamps (glyph, x, y).
 #[derive(Clone)]
@@ -749,7 +749,7 @@ pub(crate) fn gauge_glyphs(
     vm.scale = [1.0, 1.0];
 }
 
-// Ascii_DrawGaugePercent 0x405E10 (12 §5.9): "%d.%02d%%" of value/100 with glyph VM sprites 136 + (0–9, 10 '%',
+// AsciiText::DrawPercent 0x405E10 (12 §5.9): "%d.%02d%%" of value/100 with glyph VM sprites 136 + (0–9, 10 '%',
 // 11 '.', 12 '-'), decimals at 0.8×, the integer part centred around x = at[0]. `each` sees the VM after each
 // glyph's writes: a draw-phase step passes a no-op, an emit draws (on a copy: every field read is rewritten per glyph).
 pub fn percent_glyphs(
@@ -814,7 +814,7 @@ fn set_argb(vm: &mut AnmVm, argb: u32) {
 }
 
 // Pause menu (12 §3); VM i runs ascii.anm script 12 + i.
-// PauseMenu_Update 0x4037B0 state machine (12 §3 table); `shown` = interrupt 1 (show) / 2 (hide) last sent per VM.
+// PauseMenu::UpdatePauseMenu 0x4037B0 state machine (12 §3 table); `shown` = interrupt 1 (show) / 2 (hide) last sent per VM.
 #[derive(Default, Clone)]
 pub(crate) struct PauseMenu {
     pub(crate) state: u8,
@@ -879,7 +879,7 @@ impl PauseMenu {
     }
 
     // Input is read from frame 4 of each state; confirms sfx 10, cursor moves sfx 0 (12 §3).
-    fn update(&mut self, e: MenuEnv, host: &mut dyn crate::core::host::Host) {
+    fn update_pause_menu(&mut self, e: MenuEnv, host: &mut dyn crate::core::host::Host) {
         let MenuEnv {
             anm: ctx_anm,
             rng,
@@ -1174,7 +1174,7 @@ pub fn apply_pending_captures(anm: &mut crate::spritedraw::AnmManager, rec: &mut
 }
 
 // Continue / game-over menu (11 §4.2, 12 §4): ascii scripts 22–24 and times.anm script 1 (night clock).
-// ContinueMenu_Update 0x404890 (12 §4); phase 1 = no, 3 = continue (11 §4.2).
+// ContinueMenu::UpdateContinueMenu 0x404890 (12 §4); phase 1 = no, 3 = continue (11 §4.2).
 #[derive(Default, Clone)]
 pub(crate) struct ContinueMenu {
     pub(crate) open: bool,
@@ -1199,7 +1199,7 @@ fn early_exit(g: &mut Game, scene: SceneId) {
 impl ContinueMenu {
     // `now`: `Host::ticks_ms` for the play-time marks (15 §2.9); `enemies`: the running stage's enemy manager (spell
     // flag bit 9, captured); `e.hud`: Gui::StartLoadingBar on "Yes" in spell practice / Extra.
-    fn update(
+    fn update_continue_menu(
         &mut self,
         e: MenuEnv,
         panel: &mut crate::gui::Panel,
@@ -1373,7 +1373,7 @@ impl AsciiManager {
         self.pause.state != 0
     }
 
-    pub fn register(ctx: &mut Ctx) -> Result<()> {
+    pub fn register_chain(ctx: &mut Ctx) -> Result<()> {
         ctx.w.ascii_mgr = Some(Box::default());
         let t = crate::chain::Node::Ascii;
         task::add(ctx, Chain::Calc, CALC_PRIO, 0, t)?;
@@ -1412,20 +1412,20 @@ pub struct AsciiTask;
 
 impl Task<Ctx> for AsciiTask {
     fn on_register(&mut self, ctx: &mut Ctx, chain: Chain, tag: u8) -> Result<()> {
-        AsciiManager::with(ctx, |a, ctx| a.on_register(ctx, chain, tag))
+        AsciiManager::with(ctx, |a, ctx| a.added_callback(ctx, chain, tag))
     }
 
     fn calc(&mut self, ctx: &mut Ctx, tag: u8) -> Ret {
-        AsciiManager::with(ctx, |a, ctx| a.calc(ctx, tag))
+        AsciiManager::with(ctx, |a, ctx| a.on_update(ctx, tag))
     }
 
     fn draw_step(&mut self, ctx: &mut Ctx, tag: u8) -> Ret {
-        AsciiManager::with(ctx, |a, ctx| a.draw_step(ctx, tag))
+        AsciiManager::with(ctx, |a, ctx| a.on_draw(ctx, tag))
     }
 }
 
 impl AsciiManager {
-    pub(crate) fn on_register(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) -> Result<()> {
+    pub(crate) fn added_callback(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) -> Result<()> {
         if chain == Chain::Calc {
             ctx.w
                 .anm
@@ -1441,9 +1441,9 @@ impl AsciiManager {
         Ok(())
     }
 
-    pub(crate) fn calc(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
+    pub(crate) fn on_update(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
         // Supervisor_Init registers the manager on the boot loader thread, so the boot calc passes never reach
-        // Ascii_Calc and +0x8284 equals the main-menu frame number (12 §5.10).
+        // AsciiText::OnUpdate and +0x8284 equals the main-menu frame number (12 §5.10).
         if ctx.w.game.scene == SceneId::Boot {
             return Ret::Next;
         }
@@ -1462,7 +1462,7 @@ impl AsciiManager {
                 sound: &mut ctx.w.sound,
                 hud: ctx.w.hud.as_deref_mut(),
             };
-            self.pause.update(e, &mut *ctx.host);
+            self.pause.update_pause_menu(e, &mut *ctx.host);
         } else if ctx.w.game.game_over != 0 {
             let e = MenuEnv {
                 anm: &mut ctx.w.anm,
@@ -1473,7 +1473,7 @@ impl AsciiManager {
                 sound: &mut ctx.w.sound,
                 hud: ctx.w.hud.as_deref_mut(),
             };
-            let exited = self.cont.update(
+            let exited = self.cont.update_continue_menu(
                 e,
                 &mut ctx.w.panel,
                 ctx.host.ticks_ms(),
@@ -1485,12 +1485,12 @@ impl AsciiManager {
         } else {
             self.cont.open = false;
             self.pause.state = 0;
-            // Ascii_Calc 0x402200 (calc prio 1) reads GameFlags bit 10 live, not the end-of-Player::OnUpdate mirror (13 §4).
+            // AsciiText::OnUpdate 0x402200 (calc prio 1) reads GameFlags bit 10 live, not the end-of-Player::OnUpdate mirror (13 §4).
             if ctx.w.game.flags & crate::gamemanager::F_DEATH == 0 {
                 popups_calc(&mut ctx.w.overlays.popups, ctx.w.anm.speed);
             }
         }
-        // +0x8284 is incremented at the very end of Ascii_Calc (12 §5.10).
+        // +0x8284 is incremented at the very end of AsciiText::OnUpdate (12 §5.10).
         let g = &mut ctx.w.overlays.gauge;
         g.frame = g.frame.wrapping_add(1);
         Ret::Next
@@ -1498,7 +1498,7 @@ impl AsciiManager {
 
     // Step (prio 14): darkness VM (script set, RNG), shake offset := 0 (12 §5.9 draw), gauge VM writes, low strings
     // drained; (prio 20): high strings drained, marker sprite / colour. Pause and continue draws write nothing.
-    pub(crate) fn draw_step(&mut self, ctx: &mut Ctx, tag: u8) -> Ret {
+    pub(crate) fn on_draw(&mut self, ctx: &mut Ctx, tag: u8) -> Ret {
         let high = tag == 1;
         if !high {
             let pl = ctx.w.effects.player;
@@ -1660,7 +1660,7 @@ mod tests {
             sound: &mut crate::sound::Queue::default(),
             hud: None,
         };
-        m.update(e, &mut crate::gui::Panel::default(), 0, None)
+        m.update_continue_menu(e, &mut crate::gui::Panel::default(), 0, None)
     }
 
     // One PauseMenu calc with a throwaway sound queue and host, no HUD.
@@ -1681,7 +1681,7 @@ mod tests {
             sound: &mut crate::sound::Queue::default(),
             hud: None,
         };
-        m.update(e, &mut crate::core::host::MemHost::default());
+        m.update_pause_menu(e, &mut crate::core::host::MemHost::default());
     }
 
     fn press(b: u16) -> Input {
@@ -1879,7 +1879,7 @@ mod tests {
         assert!(ov.popups.slots[0].is_none());
     }
 
-    // 13 §4: Ascii_InitVms resets the small and special cursors, not the large one.
+    // 13 §4: AsciiText::Initialize resets the small and special cursors, not the large one.
     #[test]
     fn clear_popups_resets_small_cursors() {
         let mut ov = Overlays::default();

@@ -33,7 +33,7 @@ fn manager(a: &AsciiManager, ctx: &View, rec: &mut Recorder, tag: u8) {
             crate::core::emit::anm::emit_mode(&ctx.w.anm, rec, vm, 0);
         }
     }
-    // ContinueMenu_Draw 0x4052B0 (12 §4): playfield viewport, capture VM, then VMs 0..3 (clock VM 3 only in a
+    // ContinueMenu::DrawContinueMenu 0x4052B0 (12 §4): playfield viewport, capture VM, then VMs 0..3 (clock VM 3 only in a
     // normal game below Extra), all Draw2DSnap. The port's menu is past state 0 after its first calc.
     if high && ctx.w.game.game_over != 0 && a.cont.open {
         rec.set_viewport(crate::out::drawlist::PLAYFIELD);
@@ -66,7 +66,7 @@ fn manager(a: &AsciiManager, ctx: &View, rec: &mut Recorder, tag: u8) {
     }
 }
 
-// Ascii_DrawStrings 0x402B20 (12 §2.9) emit: '\n' → y += 16·scale y, ' ' → advance only, other bytes Draw2DSnap.
+// AsciiText::DrawStrings 0x402B20 (12 §2.9) emit: '\n' → y += 16·scale y, ' ' → advance only, other bytes Draw2DSnap.
 pub fn emit_texts(ctx_anm: &crate::spritedraw::AnmManager, rec: &mut Recorder, items: &[Text]) {
     let o = ctx_anm.screen_offset;
     for t in items {
@@ -128,7 +128,7 @@ pub fn emit_texts(ctx_anm: &crate::spritedraw::AnmManager, rec: &mut Recorder, i
     }
 }
 
-// Ascii_DrawPopups 0x405420 popup part (13 §4) emit: small popups, the darkness mask (§4.1), then large ones, all
+// AsciiText::DrawPopups 0x405420 popup part (13 §4) emit: small popups, the darkness mask (§4.1), then large ones, all
 // Draw2DSnap in the playfield viewport. `pl`: the effect manager's player-position mirror; `off`: the shake offset
 // before the draw zeroes it. The glyph VMs are rebuilt per draw (locals of the original), so the emit owns them.
 fn popups_emit(
@@ -183,7 +183,7 @@ fn popups_emit(
     }
 }
 
-// Popup VMs Ascii +0x2A4 (sprite 0, 8×8) / +0x548 (sprite 0x88, 8×12) after Ascii_InitVms 0x402450; AnmVm_Init
+// Popup VMs Ascii +0x2A4 (sprite 0, 8×8) / +0x548 (sprite 0x88, 8×12) after AsciiText::Initialize 0x402450; AnmVm_Init
 // resets the flags to 7, so the 0x1800 anchor bits ORed in before are lost and the glyphs are centred (QUIRK, 13 §4).
 fn popup_vm(anm: &crate::spritedraw::AnmManager, sprite: i32, z: f32) -> AnmVm {
     let mut vm = AnmVm {

@@ -99,7 +99,7 @@ fn colorref(c: u32) -> [u8; 3] {
     [c as u8, (c >> 8) as u8, (c >> 16) as u8]
 }
 
-// VM +0x1F0 colour as D3DCOLOR 0xAARRGGBB, for `Ascii_SetColor`.
+// VM +0x1F0 colour as D3DCOLOR 0xAARRGGBB, for `AsciiText::SetColor`.
 fn vm_argb(vm: &AnmVm) -> u32 {
     D3dColor::from_bgra(vm.color).0
 }
