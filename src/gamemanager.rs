@@ -4,7 +4,7 @@
     clippy::disallowed_macros
 )]
 
-//! Game manager GM 0x160F508: stage start, GameMgr_Calc flow, rank, routing, scene state (11 §2–§7).
+//! Game manager GM 0x160F508: stage start, GameManager::OnUpdate flow, rank, routing, scene state (11 §2–§7).
 
 use crate::bullet::BulletManager;
 use crate::chain::Node;
@@ -24,7 +24,7 @@ bitflags::bitflags! {
     pub struct GameFlags: u32 {
         const PRACTICE = 1 << 0;
         const DEMO = 1 << 1;
-        // Recomputed at GameMgr_Calc step 7 (11 §4): not paused and no game-over menu.
+        // Recomputed at GameManager::OnUpdate step 7 (11 §4): not paused and no game-over menu.
         const RUNNING = 1 << 2;
         const REPLAY = 1 << 3;
         // Ending-eligible: final clear without running out of night.
@@ -93,7 +93,7 @@ const STAGE_START_CLEARS: GameFlags = GameFlags::LAST_SPELL
     .union(GameFlags::LAST_CAPTURED)
     .union(GameFlags::DAMAGE_BOX);
 
-// GM +0x3DBB2 paused byte: 1 pause menu opened, 2 once GameMgr_Draw has run with it.
+// GM +0x3DBB2 paused byte: 1 pause menu opened, 2 once GameManager::OnDraw has run with it.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Paused {
@@ -111,7 +111,7 @@ pub enum Loading {
     Failed = 2,
 }
 
-// GameMgr_Calc 0x439BC7 prio 2, draw 0x43AA03 prio 5.
+// GameManager::OnUpdate 0x439BC7 prio 2, draw 0x43AA03 prio 5.
 pub const CALC_PRIO: u16 = 2;
 pub const DRAW_PRIO: u16 = 5;
 
@@ -253,7 +253,7 @@ pub struct Game {
 
 impl Default for Game {
     fn default() -> Self {
-        // GameMgr_Ctor zeroes the GM, flags and rank included.
+        // GameManager::GameManager zeroes the GM, flags and rank included.
         Self {
             scene: SceneId::Boot,
             requested: SceneId::Boot,
@@ -453,7 +453,7 @@ impl Game {
         ok
     }
 
-    // ScoreDat_Save (Result removal): 2 RNG draws. `flush` = Result mode 2 (slow mode drops this run's card credit).
+    // SaveScoreDat (Result removal): 2 RNG draws. `flush` = Result mode 2 (slow mode drops this run's card credit).
     pub fn save_score(
         &mut self,
         rng: &mut crate::rng::Rng,
@@ -566,7 +566,7 @@ impl Game {
 }
 
 // GM rank, max, min, sub-counter (GM+0x3DE2C..0x3DE38); ECL var 10041 reads the rank directly.
-// Boot values 0, 0, 0, 0 (GameMgr_Ctor zeroes the GM) until the first GameMgr_InitRank.
+// Boot values 0, 0, 0, 0 (GameManager::GameManager zeroes the GM) until the first GameManager::SetRankForDifficulty.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Rank {
     pub rank: i32,
@@ -587,13 +587,13 @@ fn practice_power(spell: bool, stage: usize, card: i16) -> f32 {
 }
 
 impl Rank {
-    // GameMgr_InitRank 0x43B936: rank, min, max from the table; the sub-counter is left alone.
+    // GameManager::SetRankForDifficulty 0x43B936: rank, min, max from the table; the sub-counter is left alone.
     fn init(&mut self, d: usize) {
         let [init, min, max] = RANK[d];
         (self.rank, self.max, self.min) = (init, max, min);
     }
 
-    // RankAdd / RankSub 0x43BFC3 / 0x43C03F: ±1 rank per 100 sub-units, clamped to min..max.
+    // GameManager::AddSubRank / GameManager::SubSubRank 0x43BFC3 / 0x43C03F: ±1 rank per 100 sub-units, clamped to min..max.
     pub fn add(&mut self, d: i32) {
         let (mut r, mut sub) = (self.rank, self.sub + d);
         while sub >= 100 {
@@ -609,7 +609,7 @@ impl Rank {
     }
 }
 
-// Stage_Advance 0x43C4B3: stage 3 → 4A for teams 1, 2 and solos 6–9, else 4B; 6A/6B by route.
+// GameManager::AdvanceStage 0x43C4B3: stage 3 → 4A for teams 1, 2 and solos 6–9, else 4B; 6A/6B by route.
 pub fn next_stage(stage: usize, shot: u8, route: u8) -> usize {
     match stage {
         2 => match shot {
@@ -628,7 +628,7 @@ pub fn next_stage(stage: usize, shot: u8, route: u8) -> usize {
     }
 }
 
-// GameMgr_ClockAdvance 0x43C35F: stages 1–5 +2 if time < threshold else +1; 6A/6B 0; Extra 4.
+// GameManager::GetStageClearClockStep 0x43C35F: stages 1–5 +2 if time < threshold else +1; 6A/6B 0; Extra 4.
 pub fn clock_advance(stage: usize, time: i32, threshold: i32) -> i32 {
     match stage {
         0..=5 => {
@@ -691,7 +691,7 @@ impl GameManager {
             p.debug_invuln = ctx.core.invuln || ctx.w.game.noclip;
             p.debug_bomb = ctx.core.bomb;
         }
-        // GameManager_Register zeroes the gameplay frame counter 0x164D2C8.
+        // GameManager::AddedCallback zeroes the gameplay frame counter 0x164D2C8.
         ctx.w.game.frame_counter = 0;
         let t = Node::GameManager;
         task::add(ctx, Chain::Calc, CALC_PRIO, 0, t)?;
@@ -699,7 +699,7 @@ impl GameManager {
         Ok(t)
     }
 
-    // Test: a GM as GameManager_Register leaves it, with a replay object.
+    // Test: a GM as GameManager::AddedCallback leaves it, with a replay object.
     #[cfg(test)]
     pub(crate) fn for_test(replay: crate::replay::ReplayState) -> Self {
         GameManager {
@@ -712,7 +712,7 @@ impl GameManager {
         }
     }
 
-    // Test: GameMgr_Calc's per-frame part past loading and pause (11 §4 steps 3, 9, 11): deferred music start
+    // Test: GameManager::OnUpdate's per-frame part past loading and pause (11 §4 steps 3, 9, 11): deferred music start
     // taken, score roll, gameplay frame counter.
     #[cfg(test)]
     pub(crate) fn test_frame(&mut self, g: &mut Game, st: &mut Stats) {
@@ -821,7 +821,7 @@ impl GameManager {
         st.spells = 0;
     }
 
-    // GameManager_StageStart 0x43ABD7 with the subsystems registered synchronously (no loader thread).
+    // GameManager::LoadingThread 0x43ABD7 with the subsystems registered synchronously (no loader thread).
     fn stage_start(&mut self, ctx: &mut Ctx) -> Result<()> {
         let entries0 = ctx.w.anm.entries_loaded;
         let (fresh, hud_fresh, st) = Self::begin_stage(ctx);
@@ -1129,7 +1129,7 @@ impl Task<Ctx> for GameManagerTask {
 }
 
 impl GameManager {
-    // GM on-remove 0x43BE2C (11 §7): score clamped and shown, game speed 1, music stopped (unless reloading the
+    // GameManager::DeletedCallback 0x43BE2C (11 §7): score clamped and shown, game speed 1, music stopped (unless reloading the
     // same stage), subsystems torn down.
     fn on_remove(&mut self, ctx: &mut Ctx) {
         // 0x18B8A2C := 1 (13 §3).
@@ -1167,9 +1167,9 @@ impl GameManager {
         ctx.w.game.frame_counter = 0;
     }
 
-    // GameMgr_Calc 0x439BC7; Ret::StopFrame = return 3 (the rest of the calc chain does not run).
+    // GameManager::OnUpdate 0x439BC7; Ret::StopFrame = return 3 (the rest of the calc chain does not run).
     fn calc(&mut self, ctx: &mut Ctx) -> Ret {
-        // 0x164D09C += 1 at the top of GameMgr_Calc: HSCR play time in frames.
+        // 0x164D09C += 1 at the top of GameManager::OnUpdate: HSCR play time in frames.
         crate::pl!(ctx.w).stats.rec.frames += 1;
         self.continue_effects(ctx);
         let cleared = ctx.w.game.end_state() == 2;
@@ -1228,7 +1228,7 @@ impl GameManager {
         if g.has(GameFlags::DEMO) && Self::demo_step(ctx) {
             return Ret::StopFrame;
         }
-        // GameMgr_Calc's own z clear (11 §3.1), the previous frame left the viewport full-screen.
+        // GameManager::OnUpdate's own z clear (11 §3.1), the previous frame left the viewport full-screen.
         ctx.rec.set_viewport(crate::out::drawlist::FULLSCREEN);
         // Its ignored colour argument is the stage fog colour g_Stage+0xAF4 (0xFF000000 before the first fog op).
         let arg = ctx
@@ -1284,7 +1284,7 @@ impl GameManager {
         Ret::Next
     }
 
-    // GameMgr_Calc while loading ≠ 0 (11 §4 step 2); the caller returns 3.
+    // GameManager::OnUpdate while loading ≠ 0 (11 §4 step 2); the caller returns 3.
     fn loading_step(&mut self, ctx: &mut Ctx) {
         let g = &mut ctx.w.game;
         g.loading_frames += 1;
@@ -1381,7 +1381,7 @@ impl GameManager {
         false
     }
 
-    // GameMgr_Draw 0x43AA03: return 3 (nothing above prio 5) when the requested scene 0x17CE8B4 ≠ 2,
+    // GameManager::OnDraw 0x43AA03: return 3 (nothing above prio 5) when the requested scene 0x17CE8B4 ≠ 2,
     // bits 5–6 == 1 or loading ≠ 0, post-clear frames included. The port's in-calc release stands for the loader
     // thread's after this frame, so `loading_shown` keeps that frame a loading one. Step only: no write, no emit.
     fn draw_step(ctx: &mut Ctx) -> Ret {
@@ -1433,7 +1433,7 @@ fn spell_background_base(ctx: &mut Ctx) {
 }
 
 // 06 §2 +0x290: load (not play) BGM slot 0, and slots 1/2 unless their name starts with ' '; spell practice
-// loads slot 0 only, chosen by card id. Slot 0 is played by GameMgr_Calc step 3. Skipped on a same-stage reload.
+// loads slot 0 only, chosen by card id. Slot 0 is played by GameManager::OnUpdate step 3. Skipped on a same-stage reload.
 fn load_stage_bgm(ctx: &mut Ctx) {
     let names = crate::stg!(ctx.w).std.bgm.clone();
     if ctx.w.game.spell_practice() {
@@ -1640,7 +1640,7 @@ mod tests {
         assert_eq!(r.rank, 16);
     }
 
-    // 11 §3.1 / §3.2: GameMgr_InitRank writes rank / min / max only; every stage start zeroes the sub-counter.
+    // 11 §3.1 / §3.2: GameManager::SetRankForDifficulty writes rank / min / max only; every stage start zeroes the sub-counter.
     #[test]
     fn rank_init_keeps_sub() {
         let mut r = Rank {
@@ -1712,7 +1712,7 @@ mod tests {
         assert_eq!(g.diff(), Difficulty::Easy);
     }
 
-    // RANK_STATE before the first GameMgr_InitRank: GameMgr_Ctor zeroes the GM (11 §2).
+    // RANK_STATE before the first GameManager::SetRankForDifficulty: GameManager::GameManager zeroes the GM (11 §2).
 
     #[test]
     fn rank_boot_state() {

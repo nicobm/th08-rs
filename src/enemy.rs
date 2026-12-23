@@ -931,7 +931,7 @@ enum TlOp {
     WaitMsg,
     // Op 8: boss[slot].pending_interrupt := n (07 §5.5).
     InterruptBoss { slot: i32, n: i32 },
-    // Op 9 GameMgr_SetPower(n).
+    // Op 9 GameManager::SetPower(n).
     SetPower(i32),
     // Op 10: stall while boss[slot] exists and is alive.
     WaitBoss(i32),
@@ -1429,7 +1429,7 @@ impl EnemyManager {
                     self.enemies[b].pending_interrupt = n;
                 }
             }
-            // GameMgr_SetPower 0x406FA0: power := n, checksum (4 RNG draws) (09 §9.4).
+            // GameManager::SetPower 0x406FA0: power := n, checksum (4 RNG draws) (09 §9.4).
             TlOp::SetPower(n) => crate::pl!(sys).stats.set_power(n as f32, sys.rng),
             // A mode-0 boss stays in the table, so the alive bit is tested too (07 §10.3).
             TlOp::WaitBoss(slot) => {

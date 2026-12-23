@@ -281,13 +281,13 @@ impl ItemManager {
         match kind {
             POWER | BIG_POWER => {
                 if st.power < 128.0 {
-                    // Item::CollectPower 0x440CF0 (type 0 only): 0x164D0B0 := 0 before GameMgr_AddPower (11 §2).
+                    // Item::CollectPower 0x440CF0 (type 0 only): 0x164D0B0 := 0 before GameManager::AddPower (11 §2).
                     if kind == POWER {
                         st.d0b0 = 0;
                     }
                     let level = power_level(st.power);
                     st.power += if kind == POWER { 1.0 } else { 8.0 };
-                    // GameMgr_AddPower 0x441850 checksum (4 draws); reaching 128 adds SetPower's 4.
+                    // GameManager::AddPower 0x441850 checksum (4 draws); reaching 128 adds SetPower's 4.
                     Stats::checksum(sys.rng);
                     if st.power >= 128.0 {
                         st.set_power(128.0, sys.rng);

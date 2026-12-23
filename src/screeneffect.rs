@@ -118,7 +118,7 @@ impl Effects {
 
 pub const SCREEN_CALC_PRIO: u16 = 3;
 
-// ScreenEffect_Register from a calc node below prio 3 (`GameMgr_Calc`): the nodes are linked at once, so the first
+// ScreenEffect_Register from a calc node below prio 3 (`GameManager::OnUpdate`): the nodes are linked at once, so the first
 // calc runs in the same frame.
 pub fn screen_now(ctx: &mut Ctx, kind: u8, p0: i32, p1: i32, p2: i32, p3: i32, prio: u16) {
     link(

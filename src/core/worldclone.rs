@@ -809,7 +809,7 @@ mod stage {
         assert_eq!(
             w.rng.total,
             b.w.rng.total + 2,
-            "ScoreDat_Save draws twice (11 §1.5)"
+            "SaveScoreDat draws twice (11 §1.5)"
         );
         assert_eq!(b.host.read("score.dat"), Some(bytes));
         lockstep(&mut a, &mut b);

@@ -307,7 +307,7 @@ impl Bgm {
         self.out.push(SoundCmd::Se { id, pan, vol });
     }
 
-    // init.mid reset (02 §5): `Midi_Stop`, `Midi_Open(30)`, `Midi_Play` in mode 2 at main-menu Quit, GameMgr_OnRemove
+    // init.mid reset (02 §5): `Midi_Stop`, `Midi_Open(30)`, `Midi_Play` in mode 2 at main-menu Quit, GameManager::DeletedCallback
     // after its Music_Stop, the Supervisor teardown and the option BGM item's Left from mode 2 (15 §1.3).
     pub fn midi_reset(&mut self) {
         if self.path() == Path::Midi {

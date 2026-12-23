@@ -742,7 +742,7 @@ impl Player {
             if self.last_spell != 0 {
                 index = 1 - index + 2;
                 let b = self.stats.bombs;
-                // Forced or < 2 bombs: GameMgr_SetBombs(0) 0x406F30, no RNG; 2 bombs: AddBombs(−2), 4 draws.
+                // Forced or < 2 bombs: GameManager::SetBombs(0) 0x406F30, no RNG; 2 bombs: AddBombs(−2), 4 draws.
                 if forced || b < 2.0 {
                     self.bomb.used = b as i32;
                     self.stats.bombs = 0.0;
@@ -757,7 +757,7 @@ impl Player {
                 // HSCR +0x74, 0x164CFA8 (15 §2.3).
                 self.stats.rec.bombs += 1;
             }
-            // GameMgr_AddBombCount 0x44E2E0(1): stats +0x84 and a checksum.
+            // GameManager::AddBombsUsed 0x44E2E0(1): stats +0x84 and a checksum.
             self.stats.bombs_used += 1;
             Stats::checksum(rng);
         }
@@ -1571,7 +1571,7 @@ mod tests {
     }
 
     // 09 §7: last-spell bomb with < 2 bombs (or forced) → SetBombs(0), no RNG; 2 bombs → AddBombs(−2), 4 draws.
-    // GameMgr_AddBombCount adds 4 draws either way.
+    // GameManager::AddBombsUsed adds 4 draws either way.
     #[test]
     fn last_spell_bomb_cost() {
         let mut ts = crate::app::TestSys::default();

@@ -161,7 +161,7 @@ impl Hscr {
         h.0[0x166] = 1;
         h
     }
-    // ScoreDat_Save skips every node whose magic is not "HSCR".
+    // SaveScoreDat skips every node whose magic is not "HSCR".
     pub fn is_placeholder(&self) -> bool {
         &self.0[..4] != b"HSCR"
     }
@@ -388,7 +388,7 @@ impl Default for ScoreDat {
     }
 }
 
-// ScoreDat_Load 0x45A5E0 container: removes both layers (archive cipher, then the rolling XOR from byte 1),
+// LoadScoreDat 0x45A5E0 container: removes both layers (archive cipher, then the rolling XOR from byte 1),
 // checks the u16 checksum of bytes 4.., header size 0x1C and version 1, then LZSS-decompresses the body.
 pub fn decode_container(file: &[u8]) -> Result<Vec<u8>> {
     if file.len() < 0x1C {
@@ -415,7 +415,7 @@ pub fn decode_container(file: &[u8]) -> Result<Vec<u8>> {
     Ok(out)
 }
 
-// ScoreDat_Save 0x453D0D container: `r` are the random header bytes +0x01 and +0x06; the rolling XOR runs on the
+// SaveScoreDat 0x453D0D container: `r` are the random header bytes +0x01 and +0x06; the rolling XOR runs on the
 // plain bytes so that the decoder above recovers them.
 pub fn encode_container(body: &[u8], r: [u8; 2]) -> Vec<u8> {
     let comp = lzss_compress(body);
@@ -442,7 +442,7 @@ pub fn encode_container(body: &[u8], r: [u8; 2]) -> Vec<u8> {
 }
 
 impl ScoreDat {
-    // Chunk walk of ScoreDat_Get*: only chunks with matching magic and version are taken; a size-0 chunk or no
+    // Chunk walk of LoadScoreDat*: only chunks with matching magic and version are taken; a size-0 chunk or no
     // TH8K v1 rejects the file. `ver_list` is the boot-loaded version list, None = not loaded (pass).
     pub fn parse(file: &[u8], ver_list: Option<&[u8]>) -> Result<Self> {
         let d = decode_container(file)?;
@@ -602,7 +602,7 @@ impl ScoreDat {
         encode_container(&self.body(), r)
     }
 
-    // ScoreDat_GetHiscore 0x45A950: max(top entry of (shot, difficulty), 100000), ÷10 units.
+    // LoadHighScores 0x45A950: max(top entry of (shot, difficulty), 100000), ÷10 units.
     pub fn hiscore(&self, shot: usize, diff: usize) -> u32 {
         self.hscr
             .iter()
@@ -613,7 +613,7 @@ impl ScoreDat {
             .max(100_000)
     }
 
-    // ScoreDat_GetHiscore 4th argument: continues byte +0x26 of the top entry of (shot, difficulty), 0 when there is
+    // LoadHighScores 4th argument: continues byte +0x26 of the top entry of (shot, difficulty), 0 when there is
     // none; of equal scores the later file entry is on top.
     pub fn hiscore_continues(&self, shot: usize, diff: usize) -> u8 {
         self.hscr
@@ -648,7 +648,7 @@ impl ScoreDat {
     }
 
     // ResultScreen::AddedCallback 0x45964D list build: the default table, then the file's HSCR entries in file order,
-    // each with ScoreList_Insert (before every equal score); top 10 kept. Equal scores of one list end up in reverse
+    // each with InsertScore (before every equal score); top 10 kept. Equal scores of one list end up in reverse
     // file order, so each load/save cycle flips them. Port: `hscr` stands for the file (it is what the last save wrote).
     pub fn rebuild_lists(&mut self) {
         let file = std::mem::take(&mut self.hscr);
@@ -676,9 +676,9 @@ impl ScoreDat {
             .collect();
     }
 
-    // ScoreList_Insert 0x45A500: the new entry goes before every equal score (the walk passes a node only while
+    // InsertScore 0x45A500: the new entry goes before every equal score (the walk passes a node only while
     // the new score is strictly less); only the top 10 survive and default entries are never stored. Returns the rank.
-    pub fn insert_hscr(&mut self, h: Hscr) -> Option<usize> {
+    pub fn insert_score(&mut self, h: Hscr) -> Option<usize> {
         let (shot, diff) = (h.shot(), h.difficulty());
         let mut list = self.ranking(shot, diff);
         let rank = list.iter().filter(|e| e.score() > h.score()).count();
@@ -698,7 +698,7 @@ impl ScoreDat {
         self.hscr.iter_mut().find(|h| h.0[9] != 0)
     }
 
-    // ScoreDat_Save sets the in-memory entry's +9 := 0 before copying it (16 §2.3).
+    // SaveScoreDat sets the in-memory entry's +9 := 0 before copying it (16 §2.3).
     pub fn clear_new_flags(&mut self) {
         for h in &mut self.hscr {
             h.0[9] = 0;
@@ -818,7 +818,7 @@ mod tests {
         s.plst.bump(1, PL_PLAYS);
         let mut h = Hscr::new();
         h.set(5_000_000, 0, 1, 99, b"TEST", "10/18");
-        assert_eq!(s.insert_hscr(h), Some(0));
+        assert_eq!(s.insert_score(h), Some(0));
         let mut rng = crate::core::testdata::Counter(7, 0);
         let f = s.encode(&mut rng);
         assert_eq!(rng.1, 2);
@@ -854,14 +854,14 @@ mod tests {
         a.set(3_000_000, 0, 1, 2, b"FIRST", "10/18");
         let mut b = Hscr::new();
         b.set(3_000_000, 0, 1, 3, b"SECOND", "10/19");
-        assert_eq!(s.insert_hscr(a.clone()), Some(0));
-        assert_eq!(s.insert_hscr(b.clone()), Some(0));
+        assert_eq!(s.insert_score(a.clone()), Some(0));
+        assert_eq!(s.insert_score(b.clone()), Some(0));
         let r = s.ranking(0, 1);
         assert_eq!((&r[0], &r[1]), (&b, &a));
         let mut c = Hscr::new();
         c.set(90_000, 0, 1, 1, b"TIE", "10/20");
         // Default rows: 100000, 90000, …; with FIRST/SECOND on top the 90000 default is rank 3.
-        assert_eq!(s.insert_hscr(c), Some(3));
+        assert_eq!(s.insert_score(c), Some(3));
     }
 
     // Each ResultScreen::AddedCallback rebuild re-inserts the stored entries, flipping equal scores.
@@ -901,7 +901,7 @@ mod tests {
         }
         let mut h = Hscr::new();
         h.set(95_000, 3, 2, 4, b"X", "10/20");
-        assert_eq!(s.insert_hscr(h), Some(1));
+        assert_eq!(s.insert_score(h), Some(1));
         assert_eq!(s.hscr.len(), 1);
     }
 
@@ -1064,7 +1064,7 @@ impl VerList {
         self.0.as_deref()
     }
 
-    // ScoreDat_Load chunk walk (§2.1) with the boot-loaded version list.
+    // LoadScoreDat chunk walk (§2.1) with the boot-loaded version list.
     pub fn parse(&self, file: &[u8]) -> Result<ScoreDat> {
         ScoreDat::parse(file, self.get())
     }

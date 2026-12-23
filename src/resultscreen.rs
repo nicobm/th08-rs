@@ -1080,7 +1080,7 @@ impl ResultScreen {
         h.0[0x10..0x14].copy_from_slice(&0f32.to_le_bytes());
         // Port marker for the entry being named (Result list node byte +9, 16 §2.3); rank > 9 → state 0xF.
         h.0[9] = 1;
-        if g.score.insert_hscr(h).is_none() {
+        if g.score.insert_score(h).is_none() {
             // Rank > 9 (16 §2.2): the finish in the same call, no SE; interrupt 2 overwrites the pending d + 3 before
             // any VM ran. +0x58 := the entry's name (LSNM), and LSNM := +0x58 leaves it unchanged.
             self.interrupt_all(2);

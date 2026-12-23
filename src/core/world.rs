@@ -32,7 +32,7 @@ pub struct World {
     pub panel: crate::gui::Panel,
     // HUD impl block kept between Gui::DeletedCallback and the next Gui::LoadResources (12 §5.1a).
     pub hud_kept: Option<crate::gui::Kept>,
-    // Player 0x17D5EF8 (09 §1): created by GameManager_Register, dropped with the game manager by the scene switch;
+    // Player 0x17D5EF8 (09 §1): created by GameManager::AddedCallback, dropped with the game manager by the scene switch;
     // a `World` field next to the GM so `sys!` can lend it with the other fields.
     pub player: Option<Box<crate::player::Player>>,
     // Bullet manager 0xF54E90 (08 §2), with the item manager it holds: created by GameMgr's stage start (11 §3.1),
@@ -46,9 +46,9 @@ pub struct World {
     // dropped with the game manager.
     pub hud: Option<Box<crate::gui::Hud>>,
     pub gui: Option<Box<crate::spellcard::Gui>>,
-    // Dialogue state at HudImpl+0x21814 (10 §3), created with the HUD; read by the ECL (`Sys.msg`) and GameMgr_Calc.
+    // Dialogue state at HudImpl+0x21814 (10 §3), created with the HUD; read by the ECL (`Sys.msg`) and GameManager::OnUpdate.
     pub msg: Option<Box<crate::gui::msg::Dialogue>>,
-    // Game manager 0x164D0B0 (11 §2–§4) with its replay object: created by GameManager_Register, dropped by the
+    // Game manager 0x164D0B0 (11 §2–§4) with its replay object: created by GameManager::AddedCallback, dropped by the
     // scene switch (11 §7).
     pub gm: Option<Box<crate::gamemanager::GameManager>>,
     // Supervisor g_Supervisor 0x17CE758 (11 §7), registered at start-up and by a restart (00 §2); its chain
@@ -64,7 +64,7 @@ pub struct World {
     // Global freeze byte 0x160F534: native 26 sets it, Player::Die clears it, enemy timers and bullets read it live.
     pub timer_pause: i32,
     // Global 0x18B8A2C "frames since load" (13 §3): ECL native 30 (= arg), 2 at the end of StageStart, 1 by
-    // GameMgr_OnRemove, 0 by Result / MainMenu register; Supervisor_Calc decrements it once per frame while ≠ 0.
+    // GameManager::DeletedCallback, 0 by Result / MainMenu register; Supervisor_Calc decrements it once per frame while ≠ 0.
     // Read by screen effects 1 / 2 / 4, which are removed while it is ≠ 0.
     pub load_frames: i32,
     // g_Gui calls queued for SpellCard::Update (12 §5.8); cleared by SpellCard::RegisterChain.
@@ -117,7 +117,7 @@ impl World {
 }
 
 impl World {
-    // WinMain exit's file part (15 §2.2): ScoreDat_Save with Result mode 2 (2 RNG draws, 11 §1.5) and the th08.cfg
+    // WinMain exit's file part (15 §2.2): SaveScoreDat with Result mode 2 (2 RNG draws, 11 §1.5) and the th08.cfg
     // write; the score.dat bytes.
     pub(crate) fn save_files(&mut self, host: &mut dyn crate::core::host::Host) -> Vec<u8> {
         let bytes = self.game.save_score(&mut self.rng, true, host);

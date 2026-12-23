@@ -254,20 +254,20 @@ impl Stats {
         r.add(d);
     }
 
-    // GameMgr_UpdateChecksum 0x406E50: only the 2 × Rng_Range(100000) draws are kept (11 §1.5).
+    // GameManager::RerollChecksumKeys 0x406E50: only the 2 × Rng_Range(100000) draws are kept (11 §1.5).
     pub fn checksum(rng: &mut Rng) {
         rng.get_random_u32_in_range(100_000);
         rng.get_random_u32_in_range(100_000);
     }
 
-    // `s = g_Rng; GameMgr_UpdateChecksum; g_Rng = s`: state kept, the 4 draws still count in `rng_ctr` (11 §1.4).
+    // `s = g_Rng; GameManager::RerollChecksumKeys; g_Rng = s`: state kept, the 4 draws still count in `rng_ctr` (11 §1.4).
     pub fn checksum_restored(rng: &mut Rng) {
         let s = rng.state;
         Self::checksum(rng);
         rng.state = s;
     }
 
-    // GameMgr_ScrambleDecoys 0x44E160: 5 × Range + 3 × Float, draws only (11 §1.5).
+    // GameManager::RerollLifeChecksumKeys 0x44E160: 5 × Range + 3 × Float, draws only (11 §1.5).
     pub fn scramble(rng: &mut Rng) {
         for _ in 0..5 {
             rng.get_random_u32_in_range(100_000);
@@ -473,7 +473,7 @@ pub struct Player {
     pub deaths: u32,
     pub bombs_started: u32,
     // Port-only debug switches (TH08_INVULN = noclip probe, 09 §6.1; TH08_BOMB forced bomb index), set from
-    // `CoreConfig` by GameManager_Register.
+    // `CoreConfig` by GameManager::AddedCallback.
     pub debug_move: bool,
     pub debug_invuln: bool,
     pub debug_bomb: Option<usize>,
@@ -631,7 +631,7 @@ impl Player {
         }
     }
 
-    // Player::AddedCallback + the player's three nodes; the player itself is `ctx.w.player`, created by GameManager_Register.
+    // Player::AddedCallback + the player's three nodes; the player itself is `ctx.w.player`, created by GameManager::AddedCallback.
     pub fn register_chain(ctx: &mut Ctx, shot: u8) -> Result<crate::chain::Node> {
         let (anm, a, s) = crate::playershot::files(shot);
         let human = crate::playershot::parse(&ctx.archive.read(&a)?)?;
@@ -1474,7 +1474,7 @@ impl Task<Ctx> for PlayerTask {
     fn calc(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
         let inp = ctx.w.input.game_view();
         let p = ctx.w.player.as_deref_mut().expect("player");
-        // 0x164D2C8 gameplay frame counter (11 §2), read after GameMgr_Calc (prio 2) incremented it.
+        // 0x164D2C8 gameplay frame counter (11 §2), read after GameManager::OnUpdate (prio 2) incremented it.
         p.frames = ctx.w.game.frame_counter.cast_signed();
         // The dialogue state is read live: the previous frame's dialogue calc (prio 12) ran after the enemies.
         if ctx.w.enemies.is_some() {

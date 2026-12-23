@@ -417,7 +417,7 @@ impl Bullet {
         !self.bflags().contains(BulletFlags::NO_CANCEL)
     }
 
-    // GameMgr_IsOnScreen with the current main sprite's size.
+    // GameManager::IsInPlayArea with the current main sprite's size.
     fn on_screen(&self) -> bool {
         let (hw, hh) = (self.vms[0].sprite_w / 2.0, self.vms[0].sprite_h / 2.0);
         let [x, y, _] = self.pos;

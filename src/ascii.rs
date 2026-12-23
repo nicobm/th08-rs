@@ -438,7 +438,7 @@ impl Overlays {
         (self.darkness.alpha, self.darkness.radius) = (alpha, radius);
     }
 
-    // Alpha := 0 by `SpellCard::End`, `GameManager_StageStart` and `GameMgr_OnRemove` (13 §4.1); the radius is kept.
+    // Alpha := 0 by `SpellCard::End`, `GameManager::LoadingThread` and `GameManager::DeletedCallback` (13 §4.1); the radius is kept.
     pub fn clear_darkness(&mut self) {
         self.darkness.alpha = 0;
     }
@@ -1189,7 +1189,7 @@ pub(crate) struct ContinueMenu {
 }
 
 // 0x404890 early exits (11 §4.2): game_over := 0 and displayed score := score, no sound / VMs / capture /
-// play time; GameMgr_Calc later in the same pass then runs one more gameplay frame. `update` then returns true and
+// play time; GameManager::OnUpdate later in the same pass then runs one more gameplay frame. `update` then returns true and
 // the caller syncs the player's displayed score (nothing in between reads it).
 fn early_exit(g: &mut Game, scene: SceneId) {
     g.game_over = 0;
@@ -1312,7 +1312,7 @@ impl ContinueMenu {
             }
             1 if self.phase_frame >= 20 => {
                 // "No" at P+20 (12 §4 "Confirm timing"): game_over := 0, scene 6, the 4 VMs hidden, displayed
-                // score := score; GameMgr_Calc then runs one more gameplay frame (11 §4.2).
+                // score := score; GameManager::OnUpdate then runs one more gameplay frame (11 §4.2).
                 for vm in self.vms.iter_mut().chain([&mut self.clock_vm]) {
                     vm.flags &= !crate::spriteengine::F_VISIBLE;
                 }
@@ -1451,7 +1451,7 @@ impl AsciiManager {
         gauge_calc(&mut ctx.w.overlays.gauge, &mut ctx.w.anm, &mut ctx.w.rng);
         // The pause menu runs while paused, the continue menu while game_over; popups only otherwise (12 §3, 13 §4).
         if ctx.w.game.paused != 0 {
-            // 11 §2: paused = 2 once the menu was drawn (GameMgr_Calc opened it after this calc).
+            // 11 §2: paused = 2 once the menu was drawn (GameManager::OnUpdate opened it after this calc).
             ctx.w.game.paused = 2;
             let e = MenuEnv {
                 anm: &mut ctx.w.anm,

@@ -128,7 +128,7 @@ pub enum SceneId {
     Ending = 9,
     Retry = 10,
     Reload = 11,
-    // `Stage_Advance` + reload; never requested in the code (11 §7).
+    // `GameManager::AdvanceStage` + reload; never requested in the code (11 §7).
     Advance = 12,
 }
 

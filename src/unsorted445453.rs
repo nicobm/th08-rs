@@ -383,7 +383,7 @@ impl Supervisor {
             task::remove_task(ctx, t);
         }
         // The game manager with its replay object, and the player, the bullet and enemy managers, the stage, HUD,
-        // dialogue and g_Gui that go with it (dropped here, after GameMgr_OnRemove).
+        // dialogue and g_Gui that go with it (dropped here, after GameManager::DeletedCallback).
         ctx.w.player = None;
         ctx.w.bullets = None;
         ctx.w.enemies = None;
@@ -395,7 +395,7 @@ impl Supervisor {
         ctx.w.scene = Scene::None;
     }
 
-    // GameMgr_OnRegister 0x43AAF4: 0x44886F at (500, 440) + darken overlay (ScreenEffect type 5) after the main menu,
+    // GameManager::AddedCallback 0x43AAF4: 0x44886F at (500, 440) + darken overlay (ScreenEffect type 5) after the main menu,
     // else at (280, 430) (12 §1).
     fn start_game(&mut self, ctx: &mut Ctx) -> Result<()> {
         let gm = GameManager::register(ctx)?;
@@ -453,7 +453,7 @@ impl Supervisor {
         match (cur, req) {
             // Debug start (TH08_STAGE / TH08_REPLAY) from boot; the original always goes 0 → 1.
             (SceneId::Boot, SceneId::Game) => self.start_game(ctx)?,
-            // 1 / 2 → 9 (0 → 9: debug `TH08_ENDING`): unregister GM, Ending_Register 0x4296A0 (16 §1.1–§1.2).
+            // 1 / 2 → 9 (0 → 9: debug `TH08_ENDING`): unregister GM, Ending::RegisterChain 0x4296A0 (16 §1.1–§1.2).
             (_, SceneId::Ending) => {
                 self.drop_scene(ctx);
                 self.set_scene(

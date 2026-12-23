@@ -4,7 +4,7 @@
     clippy::disallowed_macros
 )]
 
-//! Ending object and `.end` script interpreter (16 §1.2–§1.7): Ending_Register 0x4296A0, calc prio 5, draw step prio 4.
+//! Ending object and `.end` script interpreter (16 §1.2–§1.7): Ending::RegisterChain 0x4296A0, calc prio 5, draw step prio 4.
 
 use crate::spriteengine::{self, AnmVm};
 use crate::out::drawlist::{TexId, TextCmd};
@@ -34,7 +34,7 @@ enum Step {
 
 #[derive(Clone)]
 pub struct Ending {
-    // Script buffer and read pointer (Ending_LoadScript 0x4295E0).
+    // Script buffer and read pointer (Ending::Load 0x4295E0).
     script: Script,
     // Surface slot 0 (`@b` picture); +8 / +0xC source x / y, +0x10 scroll speed (px per frame).
     pub(crate) picture: Option<TexId>,
@@ -124,7 +124,7 @@ impl Ending {
             line_min: 0,
             page_timer: 0,
             page_min: 0,
-            // Ending_Ctor: only +0x2A90 starts at 8; +0x2A94 and the colour are zero-filled (black).
+            // Ending::Ending: only +0x2A90 starts at 8; +0x2A94 and the colour are zero-filled (black).
             line_normal: 8,
             line_fast: 0,
             line: 0,
@@ -138,7 +138,7 @@ impl Ending {
         }
     }
 
-    // Ending_Init 0x429980.
+    // Ending::AddedCallback 0x429980.
     fn init(&mut self, ctx: &mut Ctx) -> Result<()> {
         // Step 1: AnmManager texture / texture-matrix caches reset (the blend and vertex-path cache resets only force the
         // next state set, the device state the port tracks is unchanged), then two white clear+Presents. The HUD flag
@@ -170,7 +170,7 @@ impl Ending {
         Ok(())
     }
 
-    // Ending_Init step 3: clear records by ending type (15 §2.4).
+    // Ending::AddedCallback step 3: clear records by ending type (15 §2.4).
     fn update_clear_records(&mut self, g: &mut gamemanager::Game) {
         let shot = g.shot as usize % 12;
         if g.flags & F_ENDING_OK == 0 {
@@ -201,7 +201,7 @@ impl Ending {
         g.score.plst.music[19] = 1;
     }
 
-    // Ending_LoadScript 0x4295E0: script := file, ip := start, per-line wait normal +0x2A90 := 8 (+0x2A94 keeps the
+    // Ending::Load 0x4295E0: script := file, ip := start, per-line wait normal +0x2A90 := 8 (+0x2A94 keeps the
     // last `@s` value), timers +0x2A70 / +0x2A64 reset (16 §1.2 step 6).
     fn load_script(&mut self, ctx: &mut Ctx, name: &str) -> Result<()> {
         self.set_script(ctx.archive.read(base_name(name))?);
@@ -531,7 +531,7 @@ impl Ending {
 
 use crate::textsurface::SjisString;
 
-// Script buffer and read pointer (Ending_LoadScript 0x4295E0).
+// Script buffer and read pointer (Ending::Load 0x4295E0).
 #[derive(Clone, Debug, Default)]
 pub struct Script {
     pub data: Vec<u8>,
@@ -694,7 +694,7 @@ mod tests {
         assert_eq!(base_name(&e.script.str_arg()), "staff00b.end");
     }
 
-    // Ending_Ctor zero-fills colour and +0x2A94; LoadScript resets only +0x2A90.
+    // Ending::Ending zero-fills colour and +0x2A94; LoadScript resets only +0x2A90.
     #[test]
     fn start_values() {
         let mut e = Ending::new();
