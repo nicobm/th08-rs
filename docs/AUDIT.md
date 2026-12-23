@@ -211,10 +211,11 @@ assets extracted from the local archive (`th08.dat` SHA-256
     crash-log reader/headline helpers from the removed launcher error dialog, and other unreferenced helpers;
     `testkit` is compiled only for tests (`cfg(test)`);
   - updated docs, deleted obsolete `docs/handover_prompt.md`; the upstream historical `docs/arch/` design/format
-    documents, `docs/UI_RULES.md` and i18n design notes were later restored as clearly marked historical
-    references (not current Linux-port behaviour), and unused dependencies were removed (`toml`, `serde_json`,
-    `swash`, `budoux-phf-rs`, `ruzstd`, `lewton`, `zstd`, `liblzma`); `.xz` draw-log/session support and its
-    `xz-tools` feature were removed, and the remaining tools use plain-text logs only;
+    documents and `docs/UI_RULES.md` were later restored as clearly marked historical references (not current
+    Linux-port behaviour), while kauri-off's i18n and mobile design notes were intentionally left out because
+    translation packs and mobile/web targets are not part of this port; unused dependencies were removed (`toml`, `serde_json`, `swash`,
+    `budoux-phf-rs`, `ruzstd`, `lewton`, `zstd`, `liblzma`); `.xz` draw-log/session support and its `xz-tools`
+    feature were removed, and the remaining tools use plain-text logs only;
   - removed the obsolete fork packaging `[profile.ship]`, the broken private-session test hooks that referenced the
     deleted `tools/private_sessions` script, and a stale score.txt reference test whose `.score.dat` fixture is absent.
 - **Verdict:** **Verified by `cargo check`, `cargo clippy -D warnings` and the test suite.**

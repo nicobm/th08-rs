@@ -14,14 +14,14 @@ Reference documents for the port. Behaviour itself is described only in the numb
 | [parity/](parity/README.md) | draw parity result and the accepted difference classes |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | the architecture as built: crates, frame flow, host interface, how determinism is checked |
 | [CIRNO_MODULES.md](CIRNO_MODULES.md) | Cirno-Labs `src/*.cpp` unit map, order and migration status |
-| [arch/](arch/ARCH_SUMMARY.md) | historical upstream design record: rewrite plan, mobile/web, packed data, i18n and UI notes |
+| [arch/](arch/ARCH_SUMMARY.md) | historical upstream design record: rewrite plan, packed data and UI notes |
 | [research/RE_SPEC_METHODS.md](research/RE_SPEC_METHODS.md) | historical research note comparing reverse-engineering documentation methods |
 
 The `arch/` documents and [`UI_RULES.md`](UI_RULES.md) are upstream design/research
 records restored from `kauri-off/th08-rs`; they describe features of the broader
-multi-platform lineage (mobile/web targets, launcher UI, translated packs, repacked
-game data) that are not part of this Linux-only Wayland port. The current behaviour
-and architecture are documented by [`specs/`](specs/) and the other live documents above.
+multi-platform lineage (launcher UI, repacked game data) that are not part of this
+Linux-only Wayland port. The current behaviour and architecture are documented by
+[`specs/`](specs/) and the other live documents above.
 
 Elsewhere in the repository:
 
