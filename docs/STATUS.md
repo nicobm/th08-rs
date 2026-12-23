@@ -19,9 +19,11 @@
 
 ## Known differences from the original
 
-- Dialogue and spell-card text uses a system Japanese font: the original's GDI MS Gothic pixels cannot be
-  reproduced (a `SPEC-GAP` in `src/textsurface.rs`; the other two, `src/enemyscript.rs` native 27 and
-  `src/enemy.rs`, are spec wording questions; every session and replay matches).
+- Dialogue and spell-card text uses free/open-source Linux CJK fonts (Noto Sans CJK, Droid Sans Fallback/Japanese,
+  WenQuanYi Micro Hei, IPA Gothic, VL Gothic, Takao, or M PLUS via `ab_glyph`): the original's GDI MS Gothic pixels
+  cannot be reproduced (a `SPEC-GAP` in `src/textsurface.rs`; the other two, `src/enemyscript.rs` native 27 and
+  `src/enemy.rs`, are spec wording questions; every session and replay matches). No proprietary Microsoft font is
+  required; `TH08_FONT` can point at another free CJK font if none of the packaged search paths exists.
 - Draw-log-only differences that are invisible on screen and accepted ([PARITY_POLICY.md](PARITY_POLICY.md)):
   sub-pixel float rounding of orbit stars, particles and glyph snapping; the frame on which a loader finishes; the
   host FPS digits; the HUD repaints the whole side panel instead of only the changed rows.

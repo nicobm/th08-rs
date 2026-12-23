@@ -29,7 +29,7 @@ It preserves deterministic core logic with pinned floating-point math, the origi
 
 ### Dependencies
 
-Rust + `gcc`/`cc`, a Wayland session, Vulkan, PipeWire/PulseAudio, and for keyboard input `libxkbcommon`; no C audio/input development libraries are required.
+Rust + `gcc`/`cc`, a Wayland session, Vulkan, PipeWire/PulseAudio, `libxkbcommon` for keyboard input, and a free/open-source Linux Japanese font (`Noto Sans CJK`, `Droid Sans Fallback`/`Japanese`, `WenQuanYi Micro Hei`, `IPA Gothic`, `VL Gothic`, `Takao`, or `M PLUS`; installed automatically when present, otherwise point `TH08_FONT` at a free font). No C audio/input development libraries are required.
 
 ```bash
 cargo build --release
@@ -54,7 +54,7 @@ th08
 th08 --assets "/path/to/TH08_folder"
 ```
 
-Useful flags: `TH08_NO_AUDIO=1`, `TH08_NO_GAMEPAD=1`, `TH08_FONT=/path/to/font.ttf`, `TH08_SOUNDFONT=/path/to/font.sf2`. Controls: `WASD` move, `J` shoot/confirm, `K` bomb/cancel, `L` focus, `I` skip dialogue, `F11`/`Alt+Enter` fullscreen, `Esc` pause; classic arrows/`Z`/`X`/`Shift` also work. Gamepads use the Xbox layout.
+Useful flags: `TH08_NO_AUDIO=1`, `TH08_NO_GAMEPAD=1`, `TH08_FONT=/path/to/free-font.ttf`, `TH08_SOUNDFONT=/path/to/font.sf2`. Controls: `WASD` move, `J` shoot/confirm, `K` bomb/cancel, `L` focus, `I` skip dialogue, `F11`/`Alt+Enter` fullscreen, `Esc` pause; classic arrows/`Z`/`X`/`Shift` also work. Gamepads use the Xbox layout.
 
 Automated Verification Ledger tests use `TH08_HEADLESS=1` and `TH08_FAST_FRAMES=1` through `verify_gameplay` (hidden Wayland window, fast logical frames, offscreen `TH08_SHOT` PNG captures). Do not set those variables for normal play, manual debugging or interactive playtests: the game then keeps its visible Wayland/fullscreen window and normal input.
 

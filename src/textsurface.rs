@@ -1,6 +1,8 @@
 //! SpriteEngine::RenderText 0x4663B0 rasteriser (10 §6): 2× work surface, 4-offset black outline, colour at the centre, exact D3DX TRIANGLE 2:1 into A4R4G4B4.
 //! Renderer side: `Gfx` runs it for `ResCmd::Text`; core never rasterises or reads fonts.
-//! SPEC-GAP: GDI "ＭＳ ゴシック" pixels are not reproducible; a system Japanese font is used.
+//! `ab_glyph` rasterises a free/open-source Linux CJK font (Noto Sans CJK, Droid Sans Fallback/Japanese,
+//! WenQuanYi Micro Hei, IPA Gothic, VL Gothic, Takao, or M PLUS). The original's GDI "ＭＳ ゴシック" pixels are a
+//! documented SPEC-GAP; no proprietary Microsoft font is required.
 
 // Port font metric, no spec section: baseline of the glyph cell as a fraction of the cell height (MS Gothic ascent ≈ 0.86 em).
 const BASELINE: f32 = 0.86;
@@ -11,17 +13,58 @@ pub struct Raster {
     font: Option<Face>,
 }
 
-// Port-only font search order; TH08_FONT overrides it.
+// Port-only search order for free/open-source Linux CJK fonts; TH08_FONT overrides it.
 pub const FONT_PATHS: &[&str] = &[
+    // Noto Sans CJK JP (SIL OFL 1.1): preferred proportional sans face.
+    "/usr/share/fonts/google-noto-sans-cjk-vf-fonts/NotoSansCJK-VF.ttc",
     "/usr/share/fonts/noto-cjk/NotoSansCJK-Medium.ttc",
     "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc",
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
     "/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc",
-    "/usr/share/fonts/google-noto-sans-cjk-vf-fonts/NotoSansCJK-VF.ttc",
-    "/usr/share/fonts/google-noto-serif-cjk-vf-fonts/NotoSerifCJK-VF.ttc",
-    "/usr/share/fonts/droid/DroidSansJapanese.ttf",
+    "/usr/share/fonts/google-noto-sans-cjk-fonts/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+    // Droid Sans Fallback / Japanese (Apache-2.0).
+    "/usr/share/fonts/google-droid-sans-fonts/DroidSansFallbackFull.ttf",
+    "/usr/share/fonts/google-droid-sans-fonts/DroidSansJapanese.ttf",
     "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+    "/usr/share/fonts/truetype/droid/DroidSansJapanese.ttf",
+    "/usr/share/fonts/droid/DroidSansFallbackFull.ttf",
+    "/usr/share/fonts/droid/DroidSansJapanese.ttf",
+    // WenQuanYi Micro Hei (free Linux CJK font).
+    "/usr/share/fonts/wqy-microhei-fonts/wqy-microhei.ttc",
+    "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+    "/usr/share/fonts/wenquanyi/wqy-microhei/wqy-microhei.ttc",
+    // IPA Gothic, VL Gothic, Takao and M PLUS (free Linux Japanese fonts).
+    "/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf",
+    "/usr/share/fonts/truetype/ipafont-gothic/ipag.ttf",
+    "/usr/share/fonts/ipa-gothic/ipag.ttf",
+    "/usr/share/fonts/vlgothic/VL-Gothic-Regular.ttf",
+    "/usr/share/fonts/truetype/vlgothic/VL-Gothic-Regular.ttf",
+    "/usr/share/fonts/takao-gothic/TakaoPGothic.ttf",
+    "/usr/share/fonts/takao-fonts/TakaoPGothic.ttf",
+    "/usr/share/fonts/mplus/mplus-1p-regular.ttf",
+    "/usr/share/fonts/truetype/mplus/mplus-1p-regular.ttf",
+    "/usr/share/fonts/mplus-outline-fonts/mplus-1p-regular.ttf",
+    // Serif is a last-resort fallback when no sans CJK face is installed.
+    "/usr/share/fonts/google-noto-serif-cjk-vf-fonts/NotoSerifCJK-VF.ttc",
+    "/usr/share/fonts/noto-cjk/NotoSerifCJK-Regular.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc",
+    "/usr/share/fonts/google-noto-cjk/NotoSerifCJK-Regular.ttc",
+];
+
+// Markers allowed in `FONT_PATHS`; tests enforce that only free Linux font families are searched.
+#[cfg(test)]
+const FREE_LINUX_FONT_MARKERS: &[&str] = &[
+    "notosanscjk",
+    "notoserifcjk",
+    "droidsansfallback",
+    "droidsansjapanese",
+    "wqy-microhei",
+    "ipag",
+    "vlgothic",
+    "takaopgothic",
+    "mplus-",
 ];
 
 // A parsed face; system fonts borrow the process-wide bytes.
@@ -649,6 +692,20 @@ mod font_tests {
     fn system_font_read_once() {
         if let Some(a) = super::system_font(None) {
             assert!(std::ptr::eq(a, super::system_font(None).unwrap()));
+        }
+    }
+
+    // The dialogue rasterizer must only search free/open-source Linux CJK font families.
+    #[test]
+    fn font_search_uses_free_linux_cjk_fonts() {
+        assert!(!super::FONT_PATHS.is_empty());
+        for path in super::FONT_PATHS {
+            assert!(path.starts_with("/usr/share/fonts/"), "not a Linux font path: {path}");
+            let lower = path.to_ascii_lowercase();
+            assert!(
+                super::FREE_LINUX_FONT_MARKERS.iter().any(|marker| lower.contains(marker)),
+                "font is not an allowed free Linux CJK family: {path}"
+            );
         }
     }
 }

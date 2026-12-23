@@ -46,7 +46,7 @@ Each C++ translation unit is mapped to one or more Rust targets in
 - `verified`: a Rust implementation exists and at least one mapped Rust target
   contains automated tests (`#[test]` or `#[cfg(test)]`). Notes may still
   record accepted platform/backend replacements or documented visual gaps
-  (for example Wayland/wgpu, pure-Rust audio, system-font text); verified means
+  (for example Wayland/wgpu, pure-Rust audio, free Linux CJK font text); verified means
   the port implementation is exercised by module tests, not that a replaced
   C++ back end is byte-identical.
 - `ported`: a Rust implementation exists and is wired, but the module does not
@@ -145,7 +145,7 @@ When C++ coverage changes, regenerate `tools/port-ledger/cxx-authored.csv` with
 | `archive.cpp` | `src/archive.rs`<br>`src/file.rs` | verified | 15 | 2,526 | DatArchive PBGZ header, entry table, lookup, decode and cipher helpers |
 | `unsorted43efef.cpp` | `src/unsorted43efef.rs`<br>`src/render/gfx.rs`<br>`src/textsurface.rs`<br>`src/out/builtin.rs` | verified | 15 | 2,449 | GdiSurface and text helpers replaced by the wgpu renderer and text rasterizer |
 | `chain.cpp` | `src/chain.rs`<br>`src/chain/task.rs` | verified | 14 | 2,322 | Priority calc/draw chains, callback dispatch and element lifetime |
-| `textsurface.cpp` | `src/textsurface.rs`<br>`src/out/builtin.rs` | verified | 4 | 1,666 | Text surface creation/release and text-to-texture rasterization; GDI MS Gothic glyph pixels remain a documented platform gap |
+| `textsurface.cpp` | `src/textsurface.rs`<br>`src/out/builtin.rs` | verified | 4 | 1,666 | Text surface creation/release and text-to-texture rasterization with free Linux CJK fonts (Noto/Droid/WenQuanYi/IPA/VL/Takao/M PLUS); GDI MS Gothic glyph pixels remain a documented platform gap |
 | `file.cpp` | `src/file.rs`<br>`src/core/host.rs`<br>`src/platform.rs`<br>`src/archive.rs` | verified | 15 | 1,388 | File/MakeFullPath I/O replaced by host/platform wrappers; byte cursors and archive parsing |
 | `log.cpp` | `src/log.rs`<br>`src/crashlog.rs` | verified | 2 | 680 | Log helpers routed through tested crashlog and th08.log/last_error.txt handling |
 | `mididevice.cpp` | `src/mididevice.rs`<br>`src/midi.rs`<br>`src/dsutil.rs` | verified | 6 | 345 | WinMM MidiDevice replaced by the in-process sequencer and MIDI output backend |

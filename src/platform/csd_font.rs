@@ -114,17 +114,29 @@ fn collect_cjk_font_candidates_in_dir(dir: &Path, out: &mut Vec<PathBuf>, depth:
 
 pub fn find_cjk_latin_font(title: &str) -> Option<PathBuf> {
     const FAST_CANDIDATES: &[&str] = &[
+        // Free/open-source Linux CJK font families only.
         "/usr/share/fonts/google-noto-sans-cjk-vf-fonts/NotoSansCJK-VF.ttc",
         "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
         "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
         "/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc",
         "/usr/share/fonts/google-noto-sans-cjk-fonts/NotoSansCJK-Regular.ttc",
         "/usr/share/fonts/google-droid-sans-fonts/DroidSansFallbackFull.ttf",
+        "/usr/share/fonts/google-droid-sans-fonts/DroidSansJapanese.ttf",
         "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+        "/usr/share/fonts/truetype/droid/DroidSansJapanese.ttf",
         "/usr/share/fonts/droid/DroidSansFallbackFull.ttf",
+        "/usr/share/fonts/droid/DroidSansJapanese.ttf",
         "/usr/share/fonts/wqy-microhei-fonts/wqy-microhei.ttc",
         "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
         "/usr/share/fonts/wenquanyi/wqy-microhei/wqy-microhei.ttc",
+        "/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf",
+        "/usr/share/fonts/truetype/ipafont-gothic/ipag.ttf",
+        "/usr/share/fonts/vlgothic/VL-Gothic-Regular.ttf",
+        "/usr/share/fonts/truetype/vlgothic/VL-Gothic-Regular.ttf",
+        "/usr/share/fonts/takao-gothic/TakaoPGothic.ttf",
+        "/usr/share/fonts/takao-fonts/TakaoPGothic.ttf",
+        "/usr/share/fonts/mplus/mplus-1p-regular.ttf",
+        "/usr/share/fonts/truetype/mplus/mplus-1p-regular.ttf",
         "/usr/share/fonts/google-noto-serif-cjk-vf-fonts/NotoSerifCJK-VF.ttc",
     ];
 

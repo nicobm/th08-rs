@@ -43,7 +43,7 @@ spellcard.cpp	src/spellcard.rs;src/core/emit/gui.rs;src/enemyscriptpattern/ops_s
 spritedraw.cpp	src/spritedraw.rs;src/render/gfx.rs;src/core/emit/anm.rs;src/out/drawlist.rs	verified	ANM/sprite draw modes, texture/surface loading, captures and draw pipeline
 spriteengine.cpp	src/spriteengine.rs;src/spritedraw.rs	verified	ANM script VM, timers, variables, opcodes, interrupts and loaded-sprite helpers
 stage.cpp	src/stage.rs;src/core/emit/stage.rs	verified	Stage .std VM, camera, fog, layers, spell backgrounds and draw emission
-textsurface.cpp	src/textsurface.rs;src/out/builtin.rs	verified	Text surface creation/release and text-to-texture rasterization; GDI MS Gothic glyph pixels remain a documented platform gap
+textsurface.cpp	src/textsurface.rs;src/out/builtin.rs	verified	Text surface creation/release and text-to-texture rasterization with free Linux CJK fonts (Noto/Droid/WenQuanYi/IPA/VL/Takao/M PLUS); GDI MS Gothic glyph pixels remain a documented platform gap
 unsorted.cpp	src/unsorted.rs;src/joystick.rs;src/platform.rs;src/platform/padmap.rs;src/platform/keymap.rs;src/archive.rs;src/sources.rs;src/core/host.rs	verified	Input mapping/repeat, Linux joystick host backend, file helpers and crypto routes
 unsorted18d7f68.cpp	-	excluded	Data-only original unit (unused tail word of the game .bss); no authored functions or runtime code
 unsorted43efef.cpp	src/unsorted43efef.rs;src/render/gfx.rs;src/textsurface.rs;src/out/builtin.rs	verified	GdiSurface and text helpers replaced by the wgpu renderer and text rasterizer
