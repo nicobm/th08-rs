@@ -30,7 +30,7 @@ pub struct World {
     pub overlays: crate::ascii::Overlays,
     // HUD dirty fields + full-repaint counter 0x17CE8CC (12 §5.3).
     pub panel: crate::gui::Panel,
-    // HUD impl block kept between Hud_OnRemove and the next Hud_Load (12 §5.1a).
+    // HUD impl block kept between Gui::DeletedCallback and the next Gui::LoadResources (12 §5.1a).
     pub hud_kept: Option<crate::gui::Kept>,
     // Player 0x17D5EF8 (09 §1): created by GameManager_Register, dropped with the game manager by the scene switch;
     // a `World` field next to the GM so `sys!` can lend it with the other fields.

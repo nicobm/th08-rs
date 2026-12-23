@@ -1580,7 +1580,7 @@ impl EnemyManager {
         sum
     }
 
-    // CancelBonus(8000, lasers) + KillAll(8000): score and Hud_ShowBonus (08 §7).
+    // CancelBonus(8000, lasers) + KillAll(8000): score and Gui::ShowBonusPopup (08 §7).
     fn cancel_and_kill_bonus(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
         let sum = sys.with_player(|p, sys| {
             sys.with_bullets(|b, sys| b.clear_all_with_bonus(anm, p, 8000, true, sys))
@@ -1588,7 +1588,7 @@ impl EnemyManager {
         let kills = self.clear_enemies_for_bonus(anm, sys);
         let p = crate::pl!(sys);
         p.stats.add_score(sum);
-        // Hud_ShowBonus only when CancelBonus + KillAll ≠ 0 (12 §5.5): else the previous popup keeps running.
+        // Gui::ShowBonusPopup only when CancelBonus + KillAll ≠ 0 (12 §5.5): else the previous popup keeps running.
         if sum + kills != 0 {
             p.stats
                 .popups
@@ -1818,7 +1818,7 @@ impl EnemyManager {
         }
     }
 
-    // Hud_StartMsg: Msg_Start plus its playfield side effects (10 §4 step 6).
+    // Gui::StartMsg: Gui::StartMsg plus its playfield side effects (10 §4 step 6).
     pub fn start_msg(&mut self, anm: &mut AnmManager, n: i32, sys: &mut Sys) {
         if sys.msg.is_none() {
             return;
@@ -1832,7 +1832,7 @@ impl EnemyManager {
         }
     }
 
-    // Msg_Start side effects (10 §4 step 6): cancel bullets, KillAll, attract items.
+    // Gui::StartMsg side effects (10 §4 step 6): cancel bullets, KillAll, attract items.
     pub fn msg_side_effects(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
         self.clear_all(anm, 1, sys);
         self.clear_enemies_for_bonus(anm, sys);
@@ -2118,7 +2118,7 @@ impl EnemyManager {
         }
     }
 
-    // Msg_IsActive on the HUD's dialogue lent in `sys` (10 §1); false without a HUD.
+    // Gui::IsMsgRunning on the HUD's dialogue lent in `sys` (10 §1); false without a HUD.
     pub fn dialogue_active(sys: &Sys) -> bool {
         sys.msg.as_deref().is_some_and(crate::gui::msg::Dialogue::active)
     }

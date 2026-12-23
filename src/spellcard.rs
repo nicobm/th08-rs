@@ -200,7 +200,7 @@ impl Gui {
         r: Req,
         sound: &mut crate::sound::Queue,
         panel: &mut crate::gui::Panel,
-        // The HUD's dialogue: Msg_Start(0) may have swapped the portrait file pointers (10 §4).
+        // The HUD's dialogue: Gui::StartMsg(0) may have swapped the portrait file pointers (10 §4).
         msg: Option<&crate::gui::msg::Dialogue>,
     ) {
         let v = &mut self.vms;
@@ -236,7 +236,7 @@ impl Gui {
                 name_only,
             } => {
                 if face >= 0 {
-                    // File pointer g_Gui+0x262C = portrait k = 2, swapped by Msg_Start(0) in 6B / Ex (10 §4).
+                    // File pointer g_Gui+0x262C = portrait k = 2, swapped by Gui::StartMsg(0) in 6B / Ex (10 §4).
                     let slot = msg.map_or(SPELL_FACE_SLOT, |m| m.face_slot[2]);
                     anm.set_script(rng, &mut v[1], slot, 0);
                     v[1].set_sprite(anm, face);

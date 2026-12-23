@@ -521,7 +521,7 @@ fn clone_continues_identically() {
     assert!(p.bombs_started > 0 && a.w.rng.total > 0, "{:?}", &t[..18]);
     let bm = a.w.bullets.as_deref().unwrap();
     assert!(bm.patterns > 15 && bm.frame == 900, "{}", bm.patterns);
-    // All five enemies spawned and fired (the patterns above); Msg_Start's KillAll at time 450 took the first four,
+    // All five enemies spawned and fired (the patterns above); Gui::StartMsg's KillAll at time 450 took the first four,
     // the time-600 spawn is still alive; each run wrote into its own copy of the ECL file.
     let (ma, mb) = (
         a.w.enemies.as_deref().unwrap(),

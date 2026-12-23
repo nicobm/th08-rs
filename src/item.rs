@@ -294,7 +294,7 @@ impl ItemManager {
                         if !spell {
                             cancel(self, anm, sys.rng, p);
                         }
-                        // Hud_ShowMessage(0, 1) "Full Power Mode!" (0x17CE8CC := 2 when the HUD takes the popup);
+                        // Gui::ShowFullPowerPopup(0, 1) "Full Power Mode!" (0x17CE8CC := 2 when the HUD takes the popup);
                         // the message is outside the spell-card test.
                         p.stats.popups.push(Popup::Message(1, 0));
                         self.convert_power_items(anm, sys.rng, idx, sys.fx);

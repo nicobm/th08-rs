@@ -1,4 +1,4 @@
-//! HUD emit: side panel, boss UI, dialogue (Msg_Draw) and stage-clear VMs (12 §5.3–§5.4, 10 §7).
+//! HUD emit: side panel, boss UI, dialogue (GuiImpl::DrawMsg) and stage-clear VMs (12 §5.3–§5.4, 10 §7).
 
 use crate::spritedraw::AnmManager;
 use crate::out::drawlist::{Blend, FULLSCREEN, PLAYFIELD, Recorder, Vertex};
@@ -33,7 +33,7 @@ pub fn node(ctx: &View, rec: &mut Recorder, tag: u8) {
     }
 }
 
-// Hud_Draw (12 §5.3) emit: Msg_Draw, Hud_DrawBoss, Hud_DrawPanel.
+// Gui::OnDraw (12 §5.3) emit: GuiImpl::DrawMsg, Gui::DrawBanners, Gui::DrawHud.
 fn hud(h: &Hud, ctx: &View, rec: &mut Recorder, _: u8) {
     if ctx.w.game.loading != 0 {
         return;
@@ -48,7 +48,7 @@ fn hud(h: &Hud, ctx: &View, rec: &mut Recorder, _: u8) {
     }
 }
 
-// Msg_Draw 0x43542B (10 §7): portrait pairs back-to-front by pos.z, text box, lines, boss card (Draw2DSnap).
+// GuiImpl::DrawMsg 0x43542B (10 §7): portrait pairs back-to-front by pos.z, text box, lines, boss card (Draw2DSnap).
 // Emit only: mode 0 writes no VM state (05 §9).
 fn msg(d: &Dialogue, anm: &AnmManager, rec: &mut Recorder) {
     if !d.active() {
@@ -99,7 +99,7 @@ fn bar_quad(rec: &mut Recorder, x0: f32, x1: f32, y0: f32, y1: f32, top: [u8; 4]
     rec.strip(rec.white(), Blend::Alpha, false, v);
 }
 
-// Hud_DrawBoss emit: unguarded VMs, the guarded bar part, the stage-clear VM last.
+// Gui::DrawBanners emit: unguarded VMs, the guarded bar part, the stage-clear VM last.
 fn boss(h: &Hud, ctx: &View, rec: &mut Recorder) {
     let anm = &ctx.w.anm;
     rec.set_viewport(PLAYFIELD);
@@ -179,7 +179,7 @@ fn bar(h: &Hud, ctx: &View, rec: &mut Recorder) {
     crate::core::emit::anm::emit_mode(&ctx.w.anm, rec, &h.front[12], 0);
 }
 
-// Hud_DrawPanel emit; flushes and sets the full-screen viewport first.
+// Gui::DrawHud emit; flushes and sets the full-screen viewport first.
 fn panel(h: &Hud, anm: &AnmManager, rec: &mut Recorder, st: &Stats) {
     rec.set_viewport(FULLSCREEN);
     // Tiles (scripts 13–15) keep z-write on; depths 0.49 / 0.48 / 0.46 (12 §5.3).

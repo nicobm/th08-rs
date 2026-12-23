@@ -1,4 +1,4 @@
-//! Dialogue interpreter of the HUD (Msg_Load / Msg_Start / Msg_Run, msg*.dat) (10 §1–§5, §8).
+//! Dialogue interpreter of the HUD (Gui::LoadMsg / Gui::StartMsg / GuiImpl::RunMsg, msg*.dat) (10 §1–§5, §8).
 
 use crate::spritedraw::AnmManager;
 use crate::spriteengine::{AnmVm, Timer};
@@ -97,7 +97,7 @@ fn arg_index(v: i16) -> usize {
     usize::from(v.cast_unsigned())
 }
 
-// Things the HUD / game manager must do after a Msg_Run.
+// Things the HUD / game manager must do after a GuiImpl::RunMsg.
 // Bgm op 7, BgmFade op 12, Flash op 14, StageEnd op 9, HaltFinal op 11, Route = GM flags bits 11–12 (ops 21/22),
 // Plate / SpellBase = entry-0 hooks.
 #[derive(Clone, Debug, PartialEq)]
@@ -113,7 +113,7 @@ pub enum Event {
     SpellBase(usize),
 }
 
-// Facts Msg_Start needs about the running game.
+// Facts Gui::StartMsg needs about the running game.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct StartInfo {
     pub stage: usize,
@@ -156,7 +156,7 @@ pub struct Dialogue {
     // +0x22D54 per-speaker COLORREF as RGB; outline style +0x22D64 is always 0 and not stored.
     text_colour: [[u8; 3]; 4],
     pub font_size: usize,
-    // +0x22D78: op 6 increments, each Msg_Run decrements; Msg_IsBlocking needs 0.
+    // +0x22D78: op 6 increments, each GuiImpl::RunMsg decrements; Gui::MsgHoldsTimeline needs 0.
     pub release_counter: i32,
     // +0x22D7C..+0x22D82: skippable, text_speaker, new_box, next_line, active_speaker (0xFF none), textbox, choice.
     skippable: bool,
@@ -171,7 +171,7 @@ pub struct Dialogue {
     // Port-only: pending Text_RenderToVm requests (line, text, colour) the HUD records as text commands (10 §6).
     pub texts: Vec<(usize, Text, [u8; 3])>,
     pub events: Vec<Event>,
-    // Port-only: set by Msg_Start; the caller then performs the playfield side effects of 10 §4 step 6.
+    // Port-only: set by Gui::StartMsg; the caller then performs the playfield side effects of 10 §4 step 6.
     pub side_effects: bool,
 }
 
@@ -248,7 +248,7 @@ impl Dialogue {
         self.active() && self.skippable
     }
 
-    // Msg_IsActive 0x4358BB / Msg_IsBlocking 0x43587E.
+    // Gui::IsMsgRunning 0x4358BB / Gui::MsgHoldsTimeline 0x43587E.
     pub fn active(&self) -> bool {
         self.file.is_some() && self.entry >= 0
     }
@@ -257,7 +257,7 @@ impl Dialogue {
         self.active() && self.release_counter == 0
     }
 
-    // Msg_Start; the caller performs the playfield side effects (10 §4 step 6) when `side_effects` is set.
+    // Gui::StartMsg; the caller performs the playfield side effects (10 §4 step 6) when `side_effects` is set.
     pub fn start(&mut self, n: i32) {
         let Some(file) = self.file.take() else { return };
         let (info, face_slot, events, texts) = (
@@ -609,7 +609,7 @@ impl Dialogue {
                     self.min_wait = 30;
                 }
             }
-            // Op 22: Msg_Start(choice + 1) and the new entry runs in the same frame.
+            // Op 22: Gui::StartMsg(choice + 1) and the new entry runs in the same frame.
             Op::ChoiceJump => {
                 self.events.push(Event::Route(self.choice));
                 return Exec::Choice(self.choice);
@@ -620,7 +620,7 @@ impl Dialogue {
         Exec::Next
     }
 
-    // Msg_Run; `dying` = player state 2. Returns true when items should be auto-collected.
+    // GuiImpl::RunMsg; `dying` = player state 2. Returns true when items should be auto-collected.
     pub fn run(
         &mut self,
         anm: &mut AnmManager,
@@ -838,7 +838,7 @@ impl MsgFile {
     // Text ops (3, 16, 19, 20) from `start` up to, not including, `at` in file order: the `nth` of a text key.
 }
 
-// One instruction decoded by opcode (10 §5.1, `Msg_Run` switch 0x433DB3); args in file order, raw.
+// One instruction decoded by opcode (10 §5.1, `GuiImpl::RunMsg` switch 0x433DB3); args in file order, raw.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Op {
     // 0 end: entry = −1.

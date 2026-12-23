@@ -867,7 +867,7 @@ impl GameManager {
             crate::em!(ctx.w).fast_forward = 0;
         }
         let effects = crate::effect::EffectTask::register_chain(ctx)?;
-        let hud = Hud::register(ctx, hud_fresh)?;
+        let hud = Hud::register_chain(ctx, hud_fresh)?;
         let gui = crate::spellcard::Gui::register_chain(ctx)?;
         spell_background_base(ctx);
         if fresh && !ctx.w.game.replay() {
@@ -899,7 +899,7 @@ impl GameManager {
     }
 
     // StageStart up to Player::AddedCallback: loading state, new game or continuing, rank sub-counter, play counters (15 §2.9);
-    // returns (fresh, Hud_Load's fresh flag, the stats taken out of `Game`).
+    // returns (fresh, Gui::LoadResources's fresh flag, the stats taken out of `Game`).
     fn begin_stage(ctx: &mut Ctx) -> (bool, bool, Stats) {
         let g = &mut ctx.w.game;
         g.set_loading(Loading::Active);
@@ -944,7 +944,7 @@ impl GameManager {
         }
         g.retrying = false;
         g.mark_play_time(ctx.host.ticks_ms());
-        // Hud_Load branches on the raw flag 0x17CE8BC, not on the StageStart fresh test (12 §5.1a).
+        // Gui::LoadResources branches on the raw flag 0x17CE8BC, not on the StageStart fresh test (12 §5.1a).
         let hud_fresh = g.fresh_start;
         g.fresh_start = false;
         (fresh, hud_fresh, st)
@@ -1026,7 +1026,7 @@ impl GameManager {
                         g.stage = s;
                         g.request(SceneId::NextStage);
                     }
-                    // 0x439BC7 writes scene := 7 directly; next_scene_after stays None (−1), so `Hud_StageTransition`
+                    // 0x439BC7 writes scene := 7 directly; next_scene_after stays None (−1), so `Gui::StartLoadingBar`
                     // still captures on this clear frame (11 §4 step 1).
                     None => g.request(SceneId::ReplayEnd),
                 }
@@ -1178,12 +1178,12 @@ impl GameManager {
             .input
             .pressed(crate::unsorted::SHOT | crate::unsorted::ENTER);
         let r = Self::stage_end(&mut ctx.w.game, &mut crate::pl!(ctx.w).stats, confirm);
-        // Clear frame with no next_scene_after (stage 1–5 advance, replay next stage): Hud_StageTransition (11 §4 step 1).
+        // Clear frame with no next_scene_after (stage 1–5 advance, replay next stage): Gui::StartLoadingBar (11 §4 step 1).
         if cleared
             && ctx.w.game.next_scene_after.is_none()
             && let Some(h) = ctx.w.hud.as_deref_mut()
         {
-            h.stage_transition(&mut ctx.w.anm, &mut ctx.w.rng);
+            h.start_loading_bar(&mut ctx.w.anm, &mut ctx.w.rng);
         }
         self.cleared |= cleared;
         if let Some(r) = r {

@@ -826,7 +826,7 @@ pub(crate) struct PauseMenu {
 }
 
 // What the pause and continue menus touch each calc (12 §3, §4): ANM, RNG, game state, this frame's input, music,
-// sound queue and the running game's HUD (Hud_StageTransition on the retry paths).
+// sound queue and the running game's HUD (Gui::StartLoadingBar on the retry paths).
 pub(crate) struct MenuEnv<'a> {
     pub anm: &'a mut crate::spritedraw::AnmManager,
     pub rng: &'a mut crate::rng::Rng,
@@ -1038,7 +1038,7 @@ impl PauseMenu {
             }
             _ => {
                 // State 10: spell practice / practice / Extra reload the stage (scene 11) after
-                // Hud_StageTransition, else scene 10 (12 §3).
+                // Gui::StartLoadingBar, else scene 10 (12 §3).
                 if g.practice() || g.spell_practice() || g.difficulty >= 4 {
                     // Music_Stop outside spell practice or for a card whose record flag is 1; else
                     // "UnPause" and the music keeps playing (12 §3 state 10).
@@ -1155,14 +1155,14 @@ pub fn queue_capture(anm: &mut crate::spritedraw::AnmManager, vm: &AnmVm) -> i32
     0
 }
 
-// Hud_StageTransition on the registered game's HUD (pause / continue retry paths, 12 §3).
+// Gui::StartLoadingBar on the registered game's HUD (pause / continue retry paths, 12 §3).
 fn stage_transition(
     hud: Option<&mut crate::gui::Hud>,
     anm: &mut crate::spritedraw::AnmManager,
     rng: &mut crate::rng::Rng,
 ) {
     if let Some(h) = hud {
-        h.stage_transition(anm, rng);
+        h.start_loading_bar(anm, rng);
     }
 }
 
@@ -1198,7 +1198,7 @@ fn early_exit(g: &mut Game, scene: SceneId) {
 
 impl ContinueMenu {
     // `now`: `Host::ticks_ms` for the play-time marks (15 §2.9); `enemies`: the running stage's enemy manager (spell
-    // flag bit 9, captured); `e.hud`: Hud_StageTransition on "Yes" in spell practice / Extra.
+    // flag bit 9, captured); `e.hud`: Gui::StartLoadingBar on "Yes" in spell practice / Extra.
     fn update(
         &mut self,
         e: MenuEnv,
@@ -1287,7 +1287,7 @@ impl ContinueMenu {
                     sound.queue_sound(crate::sound::OK);
                     if self.yes && (g.difficulty >= 4 || g.spell_practice()) {
                         // "Yes" in spell practice / Extra acts in the press call (12 §4): `Music_Stop`, or for a
-                        // non-restarting card "UnPause" + `Bgm_StartFadeInFromDip(1.0)`; scene 11, Hud_StageTransition,
+                        // non-restarting card "UnPause" + `Bgm_StartFadeInFromDip(1.0)`; scene 11, Gui::StartLoadingBar,
                         // game_over := 0, play-time timestamp; no VM run and no frame += 1.
                         if !g.spell_practice() || crate::practicebgm::get_practice_bgm_restarts(g.card) {
                             bgm.stop_bgm();

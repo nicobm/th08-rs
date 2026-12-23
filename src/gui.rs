@@ -4,7 +4,7 @@
     clippy::disallowed_macros
 )]
 
-//! HUD g_Hud 0x160F428 (Hud_Calc / Hud_Draw step): side panel, boss UI, popups, clear panel, dialogue host (12 §5, 10).
+//! HUD g_Hud 0x160F428 (Gui::OnUpdate / Gui::OnDraw step): side panel, boss UI, popups, clear panel, dialogue host (12 §5, 10).
 
 use crate::spritedraw::AnmManager;
 use crate::spriteengine::{self, AnmVm, table_index};
@@ -23,7 +23,7 @@ pub mod msg;
 use self::msg::{Dialogue, Event};
 use anyhow::Result;
 
-// Hud_Calc 0x4338CA prio 15, Hud_Draw 0x433927 prio 17; ANM slots front 10, loadingNN 12, stgNtxt 13, times 14 (12 §5.1).
+// Gui::OnUpdate 0x4338CA prio 15, Gui::OnDraw 0x433927 prio 17; ANM slots front 10, loadingNN 12, stgNtxt 13, times 14 (12 §5.1).
 pub const CALC_PRIO: u16 = 15;
 pub const DRAW_PRIO: u16 = 17;
 pub const FRONT_SLOT: usize = 10;
@@ -92,7 +92,7 @@ const POPUP_MSG: u32 = 0xFFC0_B0FF;
 const POPUP_SPELL: u32 = 0xFFFF_0000;
 const POPUP_SPELL_VALUE: u32 = 0xFFFF_8080;
 
-// Hud_ShowBonus / Hud_ShowMessage / Hud_ShowSpellBonus popup: timer t and slide x (12 §5.5).
+// Gui::ShowBonusPopup / Gui::ShowFullPowerPopup / Gui::ShowSpellCardBonus popup: timer t and slide x (12 §5.5).
 #[derive(Clone)]
 struct ActivePopup {
     kind: Popup,
@@ -118,7 +118,7 @@ impl ActivePopup {
         }
     }
 
-    // Hud_Update step 5: x from the timer before its tick, then the lifetime test (250 / 180 / 280), then the tick.
+    // Gui::UpdateInterface step 5: x from the timer before its tick, then the lifetime test (250 / 180 / 280), then the tick.
     // x from Timer_GetF in f32 per operation (05 §10); the tests on the integer cur. False = switched off.
     fn update(&mut self, gs: f32) -> bool {
         self.x = if self.t.cur < 30 {
@@ -150,7 +150,7 @@ struct ClearPanel {
     points: i32,
     graze: i32,
     time: i32,
-    // impl+0x22D84 = 1: bonus not computed yet; Hud_Update does it once, on the first frame after op 9 (12 §5.1b).
+    // impl+0x22D84 = 1: bonus not computed yet; Gui::UpdateInterface does it once, on the first frame after op 9 (12 §5.1b).
     pending: bool,
     // Night clock in minutes (660 + 30·clock) before / after the advance (impl+0x22E04 / +0x22E08), and the animated
     // value (impl+0x22E0C).
@@ -160,7 +160,7 @@ struct ClearPanel {
 }
 
 impl ClearPanel {
-    // Clear trigger then clock animation (12 §5.6), once per Hud_Update after the bonus step; `end` = GM flags bits
+    // Clear trigger then clock animation (12 §5.6), once per Gui::UpdateInterface after the bonus step; `end` = GM flags bits
     // 5–6, `fast` = SHOT or SKIP in g_Input. Returns true when the trigger sets bits 5–6 := 2.
     fn step(&mut self, end: u32, fast: bool) -> bool {
         // Tested before the step and without a 60-frame gate: fires the frame after `shown` reaches `to`, or on the
@@ -229,7 +229,7 @@ pub struct Hud {
 }
 
 // The HUD impl block survives a continuing stage (12 §5.1a): front VMs 0–15, the difficulty VM, the stored total;
-// HUD +0x24 / +0x28 are zeroed only by Hud_Register's fresh-start fill, so they carry over too (12 §5.1).
+// HUD +0x24 / +0x28 are zeroed only by Gui::RegisterChain's fresh-start fill, so they carry over too (12 §5.1).
 #[derive(Clone)]
 pub struct Kept {
     front: Vec<AnmVm>,
@@ -254,7 +254,7 @@ pub struct Panel {
     repaint: i32,
 }
 
-// One Hud_DrawPanel frame of the label latch (12 §5.3 steps 3, 4, 8): full repaint (tile VM 13 running or counter
+// One Gui::DrawHud frame of the label latch (12 §5.3 steps 3, 4, 8): full repaint (tile VM 13 running or counter
 // ≠ 0; cfg bit 12 is never set) sets the fields to 2; a lives/bombs repaint frame latches `cond`; every non-zero field
 // −1; Frame_Present decrements the counter once per frame while not paused.
 fn label_step(mut pn: Panel, vm13: bool, cond: bool, latch: bool, paused: bool) -> (Panel, bool) {
@@ -290,7 +290,7 @@ impl Panel {
     }
 }
 
-// Hud_Load continuing branch (12 §5.1a): tile (r, c) = capture.anm script 3 + ((r + c) & 1), I4 (+0x120) := r + 2c,
+// Gui::LoadResources continuing branch (12 §5.1a): tile (r, c) = capture.anm script 3 + ((r + c) & 1), I4 (+0x120) := r + 2c,
 // pos (32c − 0.5 + 16, 32r − 0.5 + 16, 0), uv offset (32c/512, 32r/512).
 fn stage_start_tiles(anm: &mut AnmManager, rng: &mut crate::rng::Rng) -> Vec<AnmVm> {
     let mut tiles = Vec::with_capacity(168);
@@ -314,7 +314,7 @@ fn stage_start_tiles(anm: &mut AnmManager, rng: &mut crate::rng::Rng) -> Vec<Anm
 }
 
 impl Hud {
-    pub fn register(ctx: &mut Ctx, fresh: bool) -> Result<crate::chain::Node> {
+    pub fn register_chain(ctx: &mut Ctx, fresh: bool) -> Result<crate::chain::Node> {
         ctx.w.msg = Some(Box::new(Dialogue::default()));
         ctx.w.hud = Some(Box::new(Hud::new(fresh)));
         let t = crate::chain::Node::Hud;
@@ -323,11 +323,11 @@ impl Hud {
         Ok(t)
     }
 
-    // The zero-filled HUD of Hud_Register (12 §5.1); Hud_Load fills it on registration.
+    // The zero-filled HUD of Gui::RegisterChain (12 §5.1); Gui::LoadResources fills it on registration.
     pub fn new(fresh: bool) -> Hud {
         Hud {
             frame: 0,
-            // Hud_Load replaces all 16 in both branches.
+            // Gui::LoadResources replaces all 16 in both branches.
             front: vec![AnmVm::default(); 16],
             title: Vec::new(),
             diff_vm: AnmVm::default(),
@@ -354,11 +354,11 @@ impl Hud {
         }
     }
 
-    // Hud_Update step 5 (12 §5.1b): show calls made earlier this frame restart their slot, then the popup timers at
+    // Gui::UpdateInterface step 5 (12 §5.1b): show calls made earlier this frame restart their slot, then the popup timers at
     // game speed `gs`.
     pub(crate) fn popup_step(&mut self, st: &mut Stats, panel: &mut Panel, gs: f32) {
         for p in st.popups.drain(..) {
-            // Hud_ShowBonus / Hud_ShowMessage / Hud_ShowSpellBonus: 0x17CE8CC := 2 (12 §5.3).
+            // Gui::ShowBonusPopup / Gui::ShowFullPowerPopup / Gui::ShowSpellCardBonus: 0x17CE8CC := 2 (12 §5.3).
             panel.set_repaint(2);
             self.popups[ActivePopup::slot(p)] = Some(ActivePopup::show(p));
         }
@@ -386,14 +386,14 @@ impl Hud {
         t
     }
 
-    // Hud_StageTransition 0x438F58 (12 §3, §5.7): VM impl+0x3CC0 := capture.anm script 1, then a playfield capture into
+    // Gui::StartLoadingBar 0x438F58 (12 §3, §5.7): VM impl+0x3CC0 := capture.anm script 1, then a playfield capture into
     // its sprite rect (the return value is ignored); overwrites the op-9 image that the next stage's tiles show.
-    pub fn stage_transition(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng) {
+    pub fn start_loading_bar(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng) {
         anm.file_set_script(rng, &mut self.cap_vm, crate::ascii::CAPTURE_SLOT, 1);
         crate::ascii::queue_capture(anm, &self.cap_vm);
     }
 
-    // Hud_Load + SpellCard::Initialize 0x414590 + Msg_Load 0x439710 (10 §1); no msg file in spell practice.
+    // Gui::LoadResources + SpellCard::Initialize 0x414590 + Gui::LoadMsg 0x439710 (10 §1); no msg file in spell practice.
     fn load(&mut self, ctx: &mut Ctx) -> Result<()> {
         Self::load_files(ctx)?;
         self.load_reset(ctx);
@@ -402,7 +402,7 @@ impl Hud {
         Ok(())
     }
 
-    // Hud_Load files: front / times / stgNtxt / loadingNN.anm, the face files, the msg file and Msg_Start's info.
+    // Gui::LoadResources files: front / times / stgNtxt / loadingNN.anm, the face files, the msg file and Gui::StartMsg's info.
     fn load_files(ctx: &mut Ctx) -> Result<()> {
         let g = &ctx.w.game;
         let (stage, shot) = (g.stage % 9, g.shot);
@@ -466,7 +466,7 @@ impl Hud {
         Ok(())
     }
 
-    // Hud_Load resets shared by both branches (12 §5.1a).
+    // Gui::LoadResources resets shared by both branches (12 §5.1a).
     fn load_reset(&mut self, ctx: &mut Ctx) {
         // The script-index shorts of VMs impl+0x3778 / +0x3A1C / +0x3CC0 := −1 and impl+0x21810 := 0 in both branches.
         self.load_vm.script_index = -1;
@@ -486,7 +486,7 @@ impl Hud {
         ctx.w.panel.set_repaint(0x10);
     }
 
-    // Hud_Load branch (12 §5.1a): a continuing stage keeps the front VMs and starts the tiles, a fresh one restarts them.
+    // Gui::LoadResources branch (12 §5.1a): a continuing stage keeps the front VMs and starts the tiles, a fresh one restarts them.
     fn load_front(&mut self, ctx: &mut Ctx) {
         let g = &ctx.w.game;
         let anm = &mut ctx.w.anm;
@@ -533,7 +533,7 @@ impl Hud {
         }
     }
 
-    // Hud_Load tail (12 §5.1a, §5.7): stage-title VMs, the hidden night clock, the stage-start clock.
+    // Gui::LoadResources tail (12 §5.1a, §5.7): stage-title VMs, the hidden night clock, the stage-start clock.
     fn load_title(&mut self, ctx: &mut Ctx) {
         let g = &ctx.w.game;
         let anm = &mut ctx.w.anm;
@@ -551,7 +551,7 @@ impl Hud {
                 vm
             })
             .collect();
-        // Hud_Load 0x4390D6: the night-clock VM starts hidden with alpha 0 (12 §5.7).
+        // Gui::LoadResources 0x4390D6: the night-clock VM starts hidden with alpha 0 (12 §5.7).
         self.night_vm = AnmVm::default();
         self.night_vm.color[spriteengine::A] = 0;
         // Clock sprite = clock counter stats+0x28 as it is now (12 §5.1a): the live player stats, since the
@@ -787,7 +787,7 @@ impl Hud {
         }
     }
 
-    // Hud_Update step 1 (12 §5.1b): boss-bar state machine; the caller skips it while a dialogue runs.
+    // Gui::UpdateInterface step 1 (12 §5.1b): boss-bar state machine; the caller skips it while a dialogue runs.
     pub(crate) fn boss_calc(&mut self, e: &EnemyManager) {
         let (req, target) = (e.g.hud_boss, e.g.hud_bar_target);
         self.bar_target = target;
@@ -812,7 +812,7 @@ impl Hud {
         [(c >> 16) as u8, (c >> 8) as u8, c as u8, a]
     }
 
-    // Hud_DrawBoss 0x43741D (12 §5.4), step: the mode-5 matrices of the op 9 VMs and tiles, then the bar's logic.
+    // Gui::DrawBanners 0x43741D (12 §5.4), step: the mode-5 matrices of the op 9 VMs and tiles, then the bar's logic.
     fn boss_step(&mut self, ctx: &mut Ctx) {
         let anm = &ctx.w.anm;
         if self.load_vm.script_index >= 0 {
@@ -830,7 +830,7 @@ impl Hud {
         }
     }
 
-    // Guard of the bar part of Hud_DrawBoss (12 §5.4): no dialogue (caller), +0x2C (read live) + bar state ≠ 0.
+    // Guard of the bar part of Gui::DrawBanners (12 §5.4): no dialogue (caller), +0x2C (read live) + bar state ≠ 0.
     pub(crate) fn bar_shown(&self, e: &EnemyManager) -> bool {
         e.g.hud_boss || self.bar_state != 0
     }
@@ -877,8 +877,8 @@ impl Hud {
         }
     }
 
-    // Hud_DrawPopups 0x438A89 (12 §5.5): every string with the clip flag (playfield viewport); bonus / message
-    // popups at the slide x of the last Hud_Update.
+    // Gui::DrawPopups 0x438A89 (12 §5.5): every string with the clip flag (playfield viewport); bonus / message
+    // popups at the slide x of the last Gui::UpdateInterface.
     fn draw_popups(&mut self, ctx: &mut Ctx) {
         for p in self.popups.iter().flatten() {
             match p.kind {
@@ -890,7 +890,7 @@ impl Hud {
                 Popup::Message(t, v) => {
                     let (s, small) = match t {
                         1 => ("Full Power Mode!".to_string(), false),
-                        // Types 2–4 have no caller and are never shown (12 §5.5 Hud_ShowMessage).
+                        // Types 2–4 have no caller and are never shown (12 §5.5 Gui::ShowFullPowerPopup).
                         2 => ("Supernatural Border!!".to_string(), true),
                         3 => ("CherryPoint Max!".to_string(), false),
                         4 => (format!("Border Bonus {v:7}"), true),
@@ -927,7 +927,7 @@ impl Hud {
         }
     }
 
-    // Hud_DrawClearPanel 0x43826B (12 §5.6): ASCII strings only, full-screen (clip flag 0); pen from (120, 96).
+    // Gui::DrawStageClear 0x43826B (12 §5.6): ASCII strings only, full-screen (clip flag 0); pen from (120, 96).
     fn draw_clear(&mut self, ctx: &mut Ctx) {
         let Some(c) = &self.clear else { return };
         // The clear panel exists only after msg op 9 of a stage with its player.
@@ -945,7 +945,7 @@ impl Hud {
         }
     }
 
-    // Hud_DrawPanel (12 §5.3), step: the panel strings and queue colour, the lives / bombs VM positions, the label latch.
+    // Gui::DrawHud (12 §5.3), step: the panel strings and queue colour, the lives / bombs VM positions, the label latch.
     fn panel_step(&mut self, ctx: &mut Ctx, st: &Stats) {
         let q = &mut ctx.w.ascii;
         // Score row (y 56) queued before the hiscore row (y 40) (12 §5.3 step 6). The panel strings take the current
@@ -1028,7 +1028,7 @@ impl Hud {
     }
 }
 
-// Msg_IsActive on the HUD's dialogue (10 §1).
+// Gui::IsMsgRunning on the HUD's dialogue (10 §1).
 pub(crate) fn dialogue_active(w: &World) -> bool {
     w.msg.as_deref().is_some_and(Dialogue::active)
 }
@@ -1047,38 +1047,38 @@ pub struct HudTask;
 
 impl Task<Ctx> for HudTask {
     fn on_register(&mut self, ctx: &mut Ctx, chain: Chain, tag: u8) -> Result<()> {
-        with_hud(ctx, |h, ctx| h.on_register(ctx, chain, tag)).unwrap_or(Ok(()))
+        with_hud(ctx, |h, ctx| h.added_callback(ctx, chain, tag)).unwrap_or(Ok(()))
     }
 
     fn on_remove(&mut self, ctx: &mut Ctx, chain: Chain, tag: u8) {
-        with_hud(ctx, |h, ctx| h.on_remove(ctx, chain, tag));
+        with_hud(ctx, |h, ctx| h.deleted_callback(ctx, chain, tag));
     }
 
     fn calc(&mut self, ctx: &mut Ctx, tag: u8) -> Ret {
-        with_hud(ctx, |h, ctx| h.calc(ctx, tag)).unwrap_or(Ret::Next)
+        with_hud(ctx, |h, ctx| h.on_update(ctx, tag)).unwrap_or(Ret::Next)
     }
 
     fn draw_step(&mut self, ctx: &mut Ctx, tag: u8) -> Ret {
-        with_hud(ctx, |h, ctx| h.draw_step(ctx, tag)).unwrap_or(Ret::Next)
+        with_hud(ctx, |h, ctx| h.on_draw(ctx, tag)).unwrap_or(Ret::Next)
     }
 }
 
 impl Hud {
-    fn on_register(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) -> Result<()> {
+    fn added_callback(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) -> Result<()> {
         if chain == Chain::Calc {
             self.load(ctx)?;
         }
         Ok(())
     }
 
-    fn on_remove(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) {
+    fn deleted_callback(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) {
         if chain == Chain::Calc {
             ctx.w.hud_kept = Some(Kept {
                 front: std::mem::take(&mut self.front),
                 diff_vm: std::mem::take(&mut self.diff_vm),
                 label_vm: std::mem::take(&mut self.label_vm),
                 clear_total: self.clear_total,
-                // Without an enemy manager the boss timer is 0 (Hud_Register's fresh-start value).
+                // Without an enemy manager the boss timer is 0 (Gui::RegisterChain's fresh-start value).
                 timer: ctx.w.enemies.as_deref().map_or(0, |e| e.g.hud_timer),
                 timer_last: self.timer_last,
             });
@@ -1091,9 +1091,9 @@ impl Hud {
         }
     }
 
-    // Hud_Calc 0x4338CA (12 §5.1b): Hud_Update, then Msg_Run, then the frame counter. Hud_Update runs first, so what
+    // Gui::OnUpdate 0x4338CA (12 §5.1b): Gui::UpdateInterface, then GuiImpl::RunMsg, then the frame counter. Gui::UpdateInterface runs first, so what
     // a msg op sets this frame (op 9 bonus, trigger, clock animation) is acted on the next frame.
-    fn calc(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
+    fn on_update(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
         // AnmManager_ApplyPendingCaptures runs right after the Present that follows op 9's calc (12 §3); the port
         // copies from that presented frame at the next calc.
         if std::mem::take(&mut self.capture_pending) {
@@ -1101,7 +1101,7 @@ impl Hud {
         }
         let inp = ctx.w.input.game_view();
         self.ecl_requests(ctx);
-        // Hud_Update 0x435900, steps 1–7 of 12 §5.1b.
+        // Gui::UpdateInterface 0x435900, steps 1–7 of 12 §5.1b.
         if !dialogue_active(&ctx.w)
             && let Some(e) = ctx.w.enemies.as_deref()
         {
@@ -1148,7 +1148,7 @@ impl Hud {
         }
     }
 
-    // Hud_Update step 1.x VM runs (12 §5.1b): front VMs, stage-title VMs, the stage-start clock, the stage-clear VM,
+    // Gui::UpdateInterface step 1.x VM runs (12 §5.1b): front VMs, stage-title VMs, the stage-start clock, the stage-clear VM,
     // the night clock and its fade, the label and difficulty VMs, the op 9 VMs, the stage-start tiles.
     fn run_vms(&mut self, ctx: &mut Ctx) {
         let anm = &mut ctx.w.anm;
@@ -1209,7 +1209,7 @@ impl Hud {
         }
     }
 
-    // Msg_Run (10 §5), including op 9, then its playfield side effects, the item attraction, the text renders and
+    // GuiImpl::RunMsg (10 §5), including op 9, then its playfield side effects, the item attraction, the text renders and
     // the dialogue events.
     fn msg_run(&mut self, ctx: &mut Ctx, inp: &crate::unsorted::Input) {
         let dying = crate::pl!(ctx.w).state == 2;
@@ -1226,7 +1226,7 @@ impl Hud {
         } else {
             (false, Vec::new(), false)
         };
-        // Msg_Start playfield side effects (10 §4 step 6): cancel bullets, kill killable enemies.
+        // Gui::StartMsg playfield side effects (10 §4 step 6): cancel bullets, kill killable enemies.
         if side {
             crate::em!(ctx.w).msg_side_effects(&mut ctx.w.anm, &mut crate::sys!(ctx.w));
         }
@@ -1239,10 +1239,10 @@ impl Hud {
         Self::flush_texts(ctx);
     }
 
-    // Hud_Draw (12 §5.3): clear panel strings, Msg_Draw, Hud_DrawBoss, Hud_DrawPanel, Hud_DrawPopups. Everything
-    // before Hud_DrawPanel inherits the playfield viewport set by Stage::OnDraw.
+    // Gui::OnDraw (12 §5.3): clear panel strings, GuiImpl::DrawMsg, Gui::DrawBanners, Gui::DrawHud, Gui::DrawPopups. Everything
+    // before Gui::DrawHud inherits the playfield viewport set by Stage::OnDraw.
     // Step: ASCII queue strings and colour, timer sounds / popup, label latch, VM positions and mode-5 matrices.
-    fn draw_step(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
+    fn on_draw(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
         if ctx.w.game.loading != 0 {
             return Ret::Next;
         }
@@ -1393,7 +1393,7 @@ fn len_i32(s: &str) -> i32 {
     s.len() as i32
 }
 
-// Hud_Update step 1 body (12 §5.1b) on (state, alpha, displayed, target); `irq` is the label VM's interrupt.
+// Gui::UpdateInterface step 1 body (12 §5.1b) on (state, alpha, displayed, target); `irq` is the label VM's interrupt.
 fn bar_step(
     req: bool,
     waiting: bool,
@@ -1477,7 +1477,7 @@ fn fmt_02d(v: i32) -> String {
     }
 }
 
-// Hud_SetStageNamePlate 0x438046 (12 §5.2 table); None = no call (the plate keeps its old picture, quirk).
+// CopyStageSprite 0x438046 (12 §5.2 table); None = no call (the plate keeps its old picture, quirk).
 fn stage_plate(stage: usize, g: &crate::gamemanager::Game) -> Option<usize> {
     let sp = g.spell_practice();
     Some(match stage {
@@ -1498,7 +1498,7 @@ fn stage_plate(stage: usize, g: &crate::gamemanager::Game) -> Option<usize> {
     })
 }
 
-// Hud_SetBossNamePlate 0x437F5C (12 §5.2): copies front.anm sprite n's pixels into sprite 10's rect (copy 0x467040).
+// CopySpriteToTexture 0x437F5C (12 §5.2): copies front.anm sprite n's pixels into sprite 10's rect (copy 0x467040).
 #[expect(clippy::cast_sign_loss, reason = "ftol of sprite uv / size in pixels")]
 #[expect(clippy::disallowed_methods, reason = "draw only")]
 pub fn set_boss_plate(anm: &AnmManager, rec: &mut Recorder, n: usize) {
@@ -1521,7 +1521,7 @@ pub fn set_boss_plate(anm: &AnmManager, rec: &mut Recorder, n: usize) {
     }
 }
 
-// Msg_Start's route byte during playback (GM flag bit 3): replay header byte +0x11C (10 §4 step 3).
+// Gui::StartMsg's route byte during playback (GM flag bit 3): replay header byte +0x11C (10 §4 step 3).
 fn replay_route(g: &crate::gamemanager::Game) -> Option<u8> {
     if g.replay() {
         g.rpy
