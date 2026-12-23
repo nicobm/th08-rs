@@ -2,10 +2,10 @@
 
 ## Source of truth
 
-- C++ behavioral reference: `Cirno-Labs/th08` (from-scratch matching v1.00d decompilation, verified byte-identical on Linux through Wine). It is external only: do not copy C++, Python, shell or other-language files from it into this repository.
-- The repository is licensed GPL-3.0-only, matching the `Cirno-Labs/th08` reference. Keep the license metadata (`Cargo.toml` and README) consistent.
+- Behavioral C++ references: `Cirno-Labs/th08` (primary, GPL-3.0-only), `N0zoM1z0/th08` and `GensokyoClub/th08` (MIT), all external only: do not copy C++, Python, shell or other-language files from them into this repository.
+- The repository is licensed GPL-3.0-only. Keep `Cargo.toml`, README, LICENSE and `THIRD_PARTY_NOTICES.md` consistent, including the MIT notices for `N0zoM1z0/th08` and `GensokyoClub/th08`.
 - This repository is a pure-safe-Rust port (`#![forbid(unsafe_code)]`); preserve its lint, architecture and platform rules. Keep the Cargo clippy denies `unwrap_used = "deny"` and `panic = "deny"` passing: production code must not use `unwrap()`/`panic!()` (tests are exempt via `clippy.toml` allow-in-tests settings).
-- `th08-rs` is a fork of an earlier Rust port (`kauri-off/th08-rs`) which originated from C++. Verify inherited behavior against the Cirno-Labs C++ reference; do not assume existing Rust code is correct or copy modules from another port.
+- `th08-rs` is a fork of an earlier Rust port (`kauri-off/th08-rs`) which originated from C++. Verify inherited behavior against the C++ references (primarily `Cirno-Labs/th08`, cross-checked against `N0zoM1z0/th08` and `GensokyoClub/th08`); do not assume existing Rust code is correct or copy modules from another port.
 - Compare behavior directly against the C++ reference. Do not invent, “fix” or “improve” game behavior. Keep names, structure and style consistent with the surrounding Rust code.
 - `docs/specs/` documents the ported behavior, but the C++ reconstruction remains the behavioral reference when they differ.
 - The bundled translation-ledger snapshot (`tools/port-ledger/cxx-authored.csv`) is still the legacy module inventory and `port-ledger --reference` validates that legacy layout. Re-derive the snapshot from `Cirno-Labs/th08` when updating coverage.

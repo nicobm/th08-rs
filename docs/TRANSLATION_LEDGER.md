@@ -8,15 +8,17 @@ this repository is Rust; do not add scripts in other languages.
 
 ## What the percentages mean
 
-The denominator is the set of **authored, byte-exact functions** recorded in the
-bundled snapshot `tools/port-ledger/cxx-authored.csv`. That snapshot is a legacy
-module inventory kept only until it is re-derived from the behavioral reference
-[`Cirno-Labs/th08`](https://github.com/Cirno-Labs/th08), a from-scratch matching
-v1.00d decompilation.
+The bundled snapshot `tools/port-ledger/cxx-authored.csv` comes from the
+`N0zoM1z0/th08` exact-source reconstruction (formerly continued from
+`GensokyoClub/th08`; both MIT-licensed, included in
+[`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)), kept until it is
+re-derived from the primary reference
+[`Cirno-Labs/th08`](https://github.com/Cirno-Labs/th08) (GPL-3.0-only).
 
 ### Reference ledger format and derivation
 
-The bundled legacy snapshot does not publish the same
+The bundled legacy snapshot comes from the `N0zoM1z0/th08` /
+`GensokyoClub/th08` reconstruction, which does not publish the same
 `functions.csv` / `function-origins.csv` files as newer reference releases. Its
 authoritative public inventory is:
 
