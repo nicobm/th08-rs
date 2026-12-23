@@ -16,7 +16,7 @@ mod imp {
     use crate::core::assets::{BoxFuture, DataSource, Source};
     use crate::app::{AudioOut, Ctx, Io};
     use std::path::PathBuf;
-    use crate::archive::Archive;
+    use crate::archive::DatArchive;
 
     pub use crate::testkit::game_dir;
 
@@ -34,10 +34,10 @@ mod imp {
             .map_or(exact, |e| e.path())
     }
 
-    pub fn archive() -> Option<Archive> {
+    pub fn archive() -> Option<DatArchive> {
         let path = find(&game_dir()?, "th08.dat");
         let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-        Some(Archive::from_bytes(bytes).expect("th08.dat"))
+        Some(DatArchive::from_bytes(bytes).expect("th08.dat"))
     }
 
     // Case-insensitive file lookup in the game directory.

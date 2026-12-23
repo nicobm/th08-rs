@@ -6,7 +6,7 @@
 
 //! App g_Supervisor 0x17CE758 (11 §7): scene switches, input poll, boot / loading screens; calc 0, draw step 0/2/16.
 
-use crate::spriteengine::AnmVm;
+use crate::spriteengine::Sprite;
 use crate::chain::Node;
 use crate::core::coreconfig::{CoreConfig, Ending};
 use crate::out::drawlist::TexId;
@@ -16,9 +16,9 @@ use crate::chain::task::{self, Chain, Ret, Task};
 use crate::core::types::SceneId;
 use anyhow::{Context, Result};
 
-// Owned by `Ctx.supervisor`; its chain nodes are `SupervisorTask`.
+// Owned by `Ctx.app`; its chain nodes are `AppTask`.
 #[derive(Clone)]
-pub struct Supervisor {
+pub struct App {
     script: Option<Vec<u16>>,
     frame: usize,
     // Chain node of the registered scene (`Node::Scene`, or `Node::GameManager` for the GM); the scene
@@ -27,7 +27,7 @@ pub struct Supervisor {
     // Full-screen surface slot 8 (logo, captured frame or result.jpg), drawn at prio 0 while loading (12 §1).
     pub(crate) logo: Option<TexId>,
     // The three nowloading.anm VMs (scripts 0–2) and their screen position (12 §1 state 1).
-    pub(crate) boot_vms: Vec<AnmVm>,
+    pub(crate) boot_vms: Vec<Sprite>,
     boot_frames: u32,
     pub(crate) load_pos: [f32; 2],
     // Loading state of a stage start: App::FinishLoadingSprites / App::StopLoadingSprites follow the GM loader (12 §1).
@@ -49,7 +49,7 @@ const MENU_LOAD_BOOT: u32 = 34;
 const MENU_LOAD: u32 = 33;
 
 pub fn register(ctx: &mut Ctx) -> Result<()> {
-    ctx.w.supervisor = Some(Box::new(Supervisor {
+    ctx.w.app = Some(Box::new(App {
         script: ctx
             .core
             .input
@@ -67,7 +67,7 @@ pub fn register(ctx: &mut Ctx) -> Result<()> {
         fps_frames: 0,
         prompt: Vec::new(),
     }));
-    let t = Node::Supervisor;
+    let t = Node::App;
     task::add(ctx, Chain::Calc, 0, 0, t)?;
     for prio in [0, 2, 16] {
         task::add(ctx, Chain::Draw, prio, prio as u8, t)?;
@@ -123,7 +123,7 @@ pub enum Scene {
     Menu(Box<crate::mainmenu::MainMenu>),
     Result(Box<crate::resultscreen::ResultScreen>),
     Ending(Box<crate::ending::Ending>),
-    MusicRoom(Box<crate::musicscreen::MusicRoom>),
+    MusicRoom(Box<crate::musicscreen::MusicScreen>),
 }
 
 // One call on whichever scene object is set; `$none` without one.
@@ -206,24 +206,24 @@ impl Task<Ctx> for SceneTask {
     }
 }
 
-// Chain nodes of `ctx.w.supervisor` (calc 0, draw 0 / 2 / 16): stateless forwarder.
-pub struct SupervisorTask;
+// Chain nodes of `ctx.w.app` (calc 0, draw 0 / 2 / 16): stateless forwarder.
+pub struct AppTask;
 
-impl Task<Ctx> for SupervisorTask {
+impl Task<Ctx> for AppTask {
     fn on_register(&mut self, ctx: &mut Ctx, chain: Chain, tag: u8) -> Result<()> {
-        Supervisor::with(ctx, |s, ctx| s.on_register(ctx, chain, tag))
+        App::with(ctx, |s, ctx| s.on_register(ctx, chain, tag))
     }
 
     fn calc(&mut self, ctx: &mut Ctx, tag: u8) -> Ret {
-        Supervisor::with(ctx, |s, ctx| s.calc(ctx, tag))
+        App::with(ctx, |s, ctx| s.calc(ctx, tag))
     }
 
     fn draw_step(&mut self, ctx: &mut Ctx, tag: u8) -> Ret {
-        Supervisor::with(ctx, |s, ctx| s.draw_step(ctx, tag))
+        App::with(ctx, |s, ctx| s.draw_step(ctx, tag))
     }
 }
 
-impl Supervisor {
+impl App {
     #[cfg(test)]
     pub(crate) fn trace(&self) -> Vec<u64> {
         let mut t = vec![
@@ -239,11 +239,11 @@ impl Supervisor {
         t
     }
 
-    // The App lent out of `ctx.w.supervisor` for one of its chain callbacks.
-    fn with<R>(ctx: &mut Ctx, f: impl FnOnce(&mut Supervisor, &mut Ctx) -> R) -> R {
-        let mut s = ctx.w.supervisor.take().expect("no supervisor");
+    // The App lent out of `ctx.w.app` for one of its chain callbacks.
+    fn with<R>(ctx: &mut Ctx, f: impl FnOnce(&mut App, &mut Ctx) -> R) -> R {
+        let mut s = ctx.w.app.take().expect("no app");
         let r = f(&mut s, ctx);
-        ctx.w.supervisor = Some(s);
+        ctx.w.app = Some(s);
         r
     }
 
@@ -300,7 +300,7 @@ impl Supervisor {
         self.load_pos = pos;
         self.boot_vms = (0..3)
             .map(|i| {
-                let mut vm = AnmVm::default();
+                let mut vm = Sprite::default();
                 ctx.w.anm.set_script(&mut ctx.w.rng, &mut vm, 2, i);
                 vm
             })
@@ -562,7 +562,7 @@ impl Supervisor {
     }
 }
 
-impl Supervisor {
+impl App {
     // App on-register 0x445FA3 (12 §1); score.dat and the unlock flags are loaded in Ctx::load_with.
     fn on_register(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) -> Result<()> {
         if chain == Chain::Calc {
@@ -574,7 +574,7 @@ impl Supervisor {
             // Boot loading screen (12 §1): th08logo.jpg full screen + nowloading.anm scripts 0–2 at (500, 440).
             self.begin_loading(ctx)?;
             let st = ctx.core.clone();
-            crate::ascii::AsciiManager::register_chain(ctx)?;
+            crate::ascii::AsciiText::register_chain(ctx)?;
             // Debug `TH08_REPLAY=<file | demoN>`: starts that replay; `TH08_REPLAY_SPEED=<0–2>`.
             if let Some(v) = &st.replay {
                 let bytes = match v.strip_prefix("demo") {
@@ -602,7 +602,7 @@ impl Supervisor {
     // App::OnUpdate 0x445453: input poll (OR-accumulated on a slow-mode skipped frame), loading VMs, then
     // the scene switch.
     fn calc(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
-        // AnmManager reset 0x44548A on every pass, also each restarted fast-forward pass: tint off
+        // SpriteEngine reset 0x44548A on every pass, also each restarted fast-forward pass: tint off
         // (06 §10.2), shake offset 0 (13 §3), texture caches (05 §12.5); the blend cache models D3D state, kept.
         ctx.w.anm.tint_off();
         ctx.w.anm.screen_offset = [0.0; 2];

@@ -156,10 +156,10 @@ const DEMO_LIMITS: [(i32, i32); 4] = [(6000, 6120), (4800, 4920), (4920, 5040), 
 #[derive(Clone)]
 #[expect(
     clippy::struct_excessive_bools,
-    reason = "independent GM / Supervisor bytes (11 §2, §7), not one mode"
+    reason = "independent GM / App bytes (11 §2, §7), not one mode"
 )]
 pub struct Game {
-    // Supervisor +0x158 current, +0x15C requested (0x17CE8B4), +0x160 previous scene (11 §7).
+    // App +0x158 current, +0x15C requested (0x17CE8B4), +0x160 previous scene (11 §7).
     pub scene: SceneId,
     pub requested: SceneId,
     pub previous: SceneId,
@@ -187,13 +187,13 @@ pub struct Game {
     // Port-only: loading screen drawn this frame; frames in App::FinishLoadingSprites (12 §1 "Press Shot Button").
     pub loading_shown: bool,
     pub loading_wait: u32,
-    // Supervisor+0x2FC 0x17CEA54 values ≥ 2: the "Press Shot Button" counter (12 §1); 0 stands for states 0 and 1.
+    // App+0x2FC 0x17CEA54 values ≥ 2: the "Press Shot Button" counter (12 §1); 0 stands for states 0 and 1.
     pub load_prompt: u32,
     // 0x164D2C8 = GM +0x3DDC0 gameplay frame counter.
     pub frame_counter: u32,
     pub cfg: crate::core::config::Config,
     // *(GM+4): the 60-byte gameplay config copy (15 §1); +0x1C lives, +0x25 slow mode. The rest of the
-    // game (SE, volumes, effect level) reads the Supervisor config `cfg`.
+    // game (SE, volumes, effect level) reads the App config `cfg`.
     pub cfg_game: [u8; 60],
     pub stats: Stats,
     // Clear masks per shot (12 = union) and difficulty: no-continue / any (15 CLRD).
@@ -206,7 +206,7 @@ pub struct Game {
     // App::AddPlayTime / UpdatePlayTime marks (15 §2.9), in `Host::ticks_ms`.
     run_clock: Option<u64>,
     pub play_clock: Option<u64>,
-    // Supervisor+0x360: the boot-loaded version list (15 §2.10).
+    // App+0x360: the boot-loaded version list (15 §2.10).
     pub ver_list: crate::scoredat::VerList,
     pub retrying: bool,
     // GM +0x3DBB4 demo index (3 at boot, 11 §4 step 6), +0x3DBB8 demo frame counter, +0x3DBAA shot bias.
@@ -225,7 +225,7 @@ pub struct Game {
     // GM+0x3DE08 frame-skip counter shared by playback slowdown (11 §4 step 5) and slow mode (step 10). Zeroed only
     // by the GM static constructor, so its phase carries over between games and between playback and live play.
     skip_ctr: u32,
-    // gm+0x2D slow-mode skipped frame (11 §4 step 10): while set the Supervisor OR-accumulates input (11 §7) and
+    // gm+0x2D slow-mode skipped frame (11 §4 step 10): while set the App OR-accumulates input (11 §7) and
     // ESC does not pause (step 4). Cleared by step 10, StageStart and the GM on-remove.
     pub slow_skip: u8,
     // 0x164D2C4 RNG state captured at stage start (11 §1.3).
@@ -673,7 +673,7 @@ pub struct GameManager {
     // Port-only: the stage-clear frame has run (11 §4 step 1 loading := 1 with no loader behind it).
     cleared: bool,
     // The replay object (15 §3.1) registered by StageStart, reached by its `ReplayTask` nodes.
-    pub replay: Option<crate::replay::ReplayState>,
+    pub replay: Option<crate::replay::ReplayManager>,
 }
 
 impl GameManager {
@@ -701,7 +701,7 @@ impl GameManager {
 
     // Test: a GM as GameManager::AddedCallback leaves it, with a replay object.
     #[cfg(test)]
-    pub(crate) fn for_test(replay: crate::replay::ReplayState) -> Self {
+    pub(crate) fn for_test(replay: crate::replay::ReplayManager) -> Self {
         GameManager {
             tasks: Vec::new(),
             gauge_at: None,
@@ -734,7 +734,7 @@ impl GameManager {
         t.extend(
             self.replay
                 .iter()
-                .flat_map(crate::replay::ReplayState::trace),
+                .flat_map(crate::replay::ReplayManager::trace),
         );
         t
     }
@@ -795,7 +795,7 @@ impl GameManager {
         st.max_point = crate::player::MAX_POINT[d];
         st.extends = 0;
         st.next_extend = crate::item::next_extend(diff as i32, 0);
-        // GameMgr_LoadScoreData: flush (Result mode 2), CATK stamp, hiscore, practice play count, CATK backup.
+        // LoadScoreFile: flush (Result mode 2), CATK stamp, hiscore, practice play count, CATK backup.
         g.save_score(rng, true, &mut *ctx.host);
         g.score.stamp_catk();
         let shot = g.shot as usize % 12;
@@ -858,7 +858,7 @@ impl GameManager {
         );
         let first = g.stages_started == 0;
         g.stages_started += 1;
-        // Register order Stage, Bullets, Enemies, Effects, HUD, Gui (0x43ABD7).
+        // Register order Stage, Bullets, Enemies, EffectManager, HUD, Gui (0x43ABD7).
         let stage_t = Stage::register_chain(ctx, stage)?;
         let bullets_t = BulletManager::register_chain(ctx)?;
         let enemies_t = EnemyManager::register_chain(ctx, stage, diff as i32)?;

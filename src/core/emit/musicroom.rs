@@ -3,10 +3,10 @@
 use crate::spriteengine;
 use crate::out::drawlist::{FULLSCREEN, Recorder};
 use crate::app::View;
-use crate::musicscreen::MusicRoom;
+use crate::musicscreen::MusicScreen;
 
 // MusicScreen::OnDraw 0x449487: surface, background, rows, comments, then the title at its forced pos / colour.
-pub fn music_room(m: &MusicRoom, ctx: &View, rec: &mut Recorder, _: u8) {
+pub fn music_room(m: &MusicScreen, ctx: &View, rec: &mut Recorder, _: u8) {
     if m.removed {
         return;
     }

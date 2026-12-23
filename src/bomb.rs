@@ -5,8 +5,8 @@
 )]
 
 //! Bombs: UpdateBombState, StartBomb, the 16 bombs + dissolve spell, tint, draw step (09 §7, 14 §1–§2; areas 09 §8).
-pub(crate) use crate::spritedraw::AnmManager;
-pub(crate) use crate::spriteengine::{self, AnmVm, Timer, table_index};
+pub(crate) use crate::spritedraw::SpriteEngine;
+pub(crate) use crate::spriteengine::{self, Sprite, Timer, table_index};
 pub(crate) use crate::out::builtin::Builtin;
 pub(crate) use crate::effect::{self, FxEnv, WHITE};
 pub(crate) use crate::app::Sys;
@@ -131,7 +131,7 @@ pub struct BombObj {
     // +0x1AC spin (Sakuya).
     pub spin: f32,
     // +0x1B8 sprite (player ANM file).
-    pub vm: AnmVm,
+    pub vm: Sprite,
     // +0x440 draw offset.
     pub offset: [f32; 3],
     // +0x16DC age (Sakuya).
@@ -156,7 +156,7 @@ pub struct Bomb {
     pub origin: [f32; 3],
     pub objs: Vec<BombObj>,
     // Object 0's +0x1B8 VM and the next ones' used as plain VM slots (Marisa beams, Yukari LS).
-    pub vms: [AnmVm; 5],
+    pub vms: [Sprite; 5],
     // Port-only: spell name and cut-in data for the GUI banner.
     pub name: Option<Builtin>,
     pub last_spell: bool,
@@ -465,7 +465,7 @@ pub(crate) fn flash(dur: i32, repeats: i32, colour: D3dColor, sys: &mut Sys) {
 
 // EffectManager::SpawnEffect (13 §2.2) of `n` effects; None = the dummy.
 pub(crate) fn spawn(
-    anm: &mut AnmManager,
+    anm: &mut SpriteEngine,
     sys: &mut Sys,
     kind: u8,
     pos: [f32; 3],
@@ -655,7 +655,7 @@ impl Player {
     // UpdateBombState 0x44C650.
     pub fn update_bomb_state(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         inp: &unsorted::Input,
         items: &mut Option<&mut ItemManager>,
         sys: &mut Sys,
@@ -725,7 +725,7 @@ impl Player {
 
     // Bomb start: index from focus / last-spell request, bomb cost, checksum (0x44E2E0), rank −200,
     // counter += 6 (cap sht +8). The statistics word bit is never read (15 §3).
-    fn start_bomb(&mut self, anm: &mut AnmManager, forced: bool, sys: &mut Sys) {
+    fn start_bomb(&mut self, anm: &mut SpriteEngine, forced: bool, sys: &mut Sys) {
         self.forced_bomb = 0;
         // HUD bombs field := 2 (12 §5.3 writers).
         sys.panel.mark_bombs(2);
@@ -779,7 +779,7 @@ impl Player {
 
     // StartBomb 0x40BE30: banner, duration, state 3 + invulnerability, ring, objects freed (other
     // fields kept), items attracted, origin = p.
-    fn bomb_begin(&mut self, anm: &mut AnmManager, spec: BombSpec, sys: &mut Sys) {
+    fn bomb_begin(&mut self, anm: &mut SpriteEngine, spec: BombSpec, sys: &mut Sys) {
         self.bomb.name = Some(spec.0);
         self.bomb.last_spell = spec.3;
         let face = if self.bomb.index == 4 {
@@ -808,7 +808,7 @@ impl Player {
     // Bomb calc fn dispatch (table 0x4C7AD0 fns 0–4); StartBomb runs on the T = 0 frame of each.
     fn bomb_calc(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         items: &mut Option<&mut ItemManager>,
         sys: &mut Sys,
     ) {
@@ -860,7 +860,7 @@ impl Player {
         b.adv && b.t == n
     }
 
-    pub(crate) fn obj_script(anm: &mut AnmManager, rng: &mut crate::rng::Rng, o: &mut BombObj, script: usize) {
+    pub(crate) fn obj_script(anm: &mut SpriteEngine, rng: &mut crate::rng::Rng, o: &mut BombObj, script: usize) {
         anm.set_script(rng, &mut o.vm, ANM_SLOT, script);
     }
 
@@ -887,7 +887,7 @@ impl Player {
     }
 
     // Runs an object's VM; true when its script has ended.
-    pub(crate) fn run_obj(anm: &mut AnmManager, rng: &mut crate::rng::Rng, o: &mut BombObj) -> bool {
+    pub(crate) fn run_obj(anm: &mut SpriteEngine, rng: &mut crate::rng::Rng, o: &mut BombObj) -> bool {
         o.vm.script.is_none() || o.vm.run(anm, rng)
     }
 
@@ -897,7 +897,7 @@ impl Player {
     }
 
     // Shared orb setup of Reimu's bombs.
-    fn reimu_orbs(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng) {
+    fn reimu_orbs(&mut self, anm: &mut SpriteEngine, rng: &mut crate::rng::Rng) {
         let p = self.pos;
         // Start angles are a running f32 sum (0x40C0F0 fld/fadd/fstp), not −π + i·π/8.
         let mut a = -PI;
@@ -919,7 +919,7 @@ impl Player {
     }
 
     // Orb impact, rates 64/15 and 128/15 exact. Quirk kept: the C circle is centred on the player, not the orb.
-    fn orb_explode(&mut self, anm: &mut AnmManager, i: usize, ls: bool, sys: &mut Sys) {
+    fn orb_explode(&mut self, anm: &mut SpriteEngine, i: usize, ls: bool, sys: &mut Sys) {
         self.areas_off(i);
         let p = xy(self.pos);
         let q = self.bomb.objs[i].pos;
@@ -942,7 +942,7 @@ impl Player {
     }
 
     // 14 §2.1 霊符「夢想妙珠」 0x40C010. (The original's discarded velocity/8 temporary has no effect.)
-    fn bomb_reimu(&mut self, anm: &mut AnmManager, b: Bf, sys: &mut Sys) {
+    fn bomb_reimu(&mut self, anm: &mut SpriteEngine, b: Bf, sys: &mut Sys) {
         let p = self.pos;
         if Self::at(b, 0) {
             spawn(anm, sys, 12, p, 1, START_FX);
@@ -1027,7 +1027,7 @@ impl Player {
     }
 
     // 14 §2.2 神霊「夢想封印　瞬」 0x40C910: orb i explodes at T ≥ dur − 40 − i; blasts every 20 frames from T = 40.
-    fn bomb_reimu_ls(&mut self, anm: &mut AnmManager, b: Bf, sys: &mut Sys) {
+    fn bomb_reimu_ls(&mut self, anm: &mut SpriteEngine, b: Bf, sys: &mut Sys) {
         if Self::at(b, 0) {
             spawn(anm, sys, 12, self.pos, 1, START_FX);
             self.reimu_orbs(anm, sys.rng);
@@ -1105,7 +1105,7 @@ impl Player {
     // Active objects 0..n at pos + offset + playfield origin, z 0, optional rotation z. Step: rotation / pos writes.
     pub(crate) fn step_objs(
         &mut self,
-        anm: &AnmManager,
+        anm: &SpriteEngine,
         n: usize,
         mode: i32,
         rot: impl Fn(&BombObj) -> Option<f32>,
@@ -1130,7 +1130,7 @@ impl Player {
     }
 
     // 14 §2.17 「ディゾルブスペル」 0x40D100: boss flag clearing is done by the enemy manager on DISSOLVE_BEGIN.
-    fn dissolve_start(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
+    fn dissolve_start(&mut self, anm: &mut SpriteEngine, sys: &mut Sys) {
         let p = self.pos;
         let practice = *sys.flags & F_SPELL_PRACTICE != 0;
         spawn(anm, sys, 12, p, 1, START_FX);
@@ -1157,7 +1157,7 @@ impl Player {
 
     // Background tint 0x40BC60: ramps over the first/last 60 frames, alpha 0x80; global tint off, then
     // a stage tint request for the next Stage::OnDraw and the +0x646C "bomb drew" flag.
-    fn tint(&self, anm: &mut AnmManager, c: D3dColor) {
+    fn tint(&self, anm: &mut SpriteEngine, c: D3dColor) {
         let (t, dur) = (self.bomb.timer.cur, self.bomb.duration);
         // Low byte of the ramped channel (the original masks with 0xFF).
         let ch = |v: u8| -> u8 {
@@ -1179,7 +1179,7 @@ impl Player {
 
     // Bomb draw functions (table 0x4C7AD0 fns 5–9), called from the player draw (prio 9). Step: tint requests
     // and VM writes; every tint call precedes the draws of its branch, so the emit sees the same tint.
-    pub fn step_bomb(&mut self, anm: &mut AnmManager) {
+    pub fn step_bomb(&mut self, anm: &mut SpriteEngine) {
         if !self.bombing {
             return;
         }
@@ -1297,7 +1297,7 @@ mod tests {
         i
     }
 
-    fn ready(shot: u8) -> (Player, AnmManager) {
+    fn ready(shot: u8) -> (Player, SpriteEngine) {
         let mut p = Player {
             state: 0,
             focus: 0,
@@ -1306,12 +1306,12 @@ mod tests {
             ..Player::default()
         };
         p.stats.bombs = 3.0;
-        (p, AnmManager::default())
+        (p, SpriteEngine::default())
     }
 
     fn shakes_at(
         p: &mut Player,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         ls: bool,
         t: i32,
         sys: &mut Sys,

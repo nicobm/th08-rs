@@ -182,7 +182,7 @@ pub enum MidiCmd {
 }
 
 // Streaming-object fade (02 §4): `mode` 1 `App::FadeOutMusic`, 2 `SoundPlayer::FadeInBgm`, 3 `SoundPlayer::FadeUpBgm`,
-// 4 `SoundPlayer::FadeDownBgm`; `n` counts down from N = trunc(secs·60) once per Supervisor calc.
+// 4 `SoundPlayer::FadeDownBgm`; `n` counts down from N = trunc(secs·60) once per App calc.
 #[derive(Clone, Debug)]
 pub(crate) struct Fade {
     mode: u8,
@@ -308,7 +308,7 @@ impl Bgm {
     }
 
     // init.mid reset (02 §5): `MidiPlayer::Stop`, `MidiPlayer::ParseFile(30)`, `MidiPlayer::Play` in mode 2 at main-menu Quit, GameManager::DeletedCallback
-    // after its App::StopMusic, the Supervisor teardown and the option BGM item's Left from mode 2 (15 §1.3).
+    // after its App::StopMusic, the App teardown and the option BGM item's Left from mode 2 (15 §1.3).
     pub fn midi_reset(&mut self) {
         if self.path() == Path::Midi {
             self.midi(MidiCmd::Reset);
@@ -378,7 +378,7 @@ impl Bgm {
     }
 
     // App::FadeOutMusic 0x4480F8 (02 §4): MIDI `MidiPlayer::FadeOut(trunc(1000·secs))` ms, no
-    // game-speed division. WAV: secs / `speed` (Supervisor+0x188) when 0 < speed ≤ 1, then command 5 with trunc(secs):
+    // game-speed division. WAV: secs / `speed` (App+0x188) when 0 < speed ≤ 1, then command 5 with trunc(secs):
     // linear in dB from 0 to −50 dB over trunc(secs)·60 frames, then stop. Music mode 0 queues nothing.
     pub fn fade_bgm(&mut self, secs: f32, speed: f32) {
         match self.path() {
@@ -424,7 +424,7 @@ impl Bgm {
         self.set_fade_p(-1000);
     }
 
-    // 0x447764, every Supervisor calc before the input poll, also while paused (02 §4): fade tick; mode 1 `Stop`s the
+    // 0x447764, every App calc before the input poll, also while paused (02 §4): fade tick; mode 1 `Stop`s the
     // buffer at the end with its position and last volume kept, so a later UnPause resumes it near-silent.
     pub fn tick_fade(&mut self) {
         let Some(f) = &mut self.fade else { return };

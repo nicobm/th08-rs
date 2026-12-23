@@ -18,7 +18,7 @@ pub mod musicroom;
 pub mod player;
 pub mod result;
 pub mod stage;
-pub mod supervisor;
+pub mod app;
 
 pub struct Emit;
 
@@ -26,8 +26,8 @@ impl Emit {
     // One draw node, right after its draw-phase step.
     pub fn node(&self, v: &View<'_>, node: Node, tag: u8, rec: &mut Recorder) {
         match node {
-            Node::Supervisor => supervisor::node(v, rec, tag),
-            Node::Scene => supervisor::scene_node(v, rec, tag),
+            Node::App => app::node(v, rec, tag),
+            Node::Scene => app::scene_node(v, rec, tag),
             Node::Ascii => ascii::node(v, rec, tag),
             Node::GameManager | Node::Replay => {}
             Node::Player => player::node(v, rec, tag),
@@ -36,7 +36,7 @@ impl Emit {
             Node::Stage => stage::node(v, rec, tag),
             Node::Hud => hud::node(v, rec, tag),
             Node::Gui => gui::node(v, rec, tag),
-            Node::Effects => effect::node(v, rec, tag),
+            Node::EffectManager => effect::node(v, rec, tag),
             Node::Screen { slot } => effect::screen_node(slot, v, rec, tag),
         }
     }

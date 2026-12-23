@@ -1,6 +1,6 @@
 //! HUD emit: side panel, boss UI, dialogue (GuiImpl::DrawMsg) and stage-clear VMs (12 §5.3–§5.4, 10 §7).
 
-use crate::spritedraw::AnmManager;
+use crate::spritedraw::SpriteEngine;
 use crate::out::drawlist::{Blend, FULLSCREEN, PLAYFIELD, Recorder, Vertex};
 use crate::app::View;
 use crate::gui::{
@@ -50,7 +50,7 @@ fn hud(h: &Hud, ctx: &View, rec: &mut Recorder, _: u8) {
 
 // GuiImpl::DrawMsg 0x43542B (10 §7): portrait pairs back-to-front by pos.z, text box, lines, boss card (Draw2DSnap).
 // Emit only: mode 0 writes no VM state (05 §9).
-fn msg(d: &Dialogue, anm: &AnmManager, rec: &mut Recorder) {
+fn msg(d: &Dialogue, anm: &SpriteEngine, rec: &mut Recorder) {
     if !d.active() {
         return;
     }
@@ -180,7 +180,7 @@ fn bar(h: &Hud, ctx: &View, rec: &mut Recorder) {
 }
 
 // Gui::DrawHud emit; flushes and sets the full-screen viewport first.
-fn panel(h: &Hud, anm: &AnmManager, rec: &mut Recorder, st: &Stats) {
+fn panel(h: &Hud, anm: &SpriteEngine, rec: &mut Recorder, st: &Stats) {
     rec.set_viewport(FULLSCREEN);
     // Tiles (scripts 13–15) keep z-write on; depths 0.49 / 0.48 / 0.46 (12 §5.3).
     let spr = |rec: &mut Recorder, i: usize, x: f32, y: f32, z: f32| {

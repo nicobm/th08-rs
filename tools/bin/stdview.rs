@@ -2,7 +2,7 @@
 
 fn main() -> anyhow::Result<()> {
     let a: Vec<String> = std::env::args().collect();
-    let ar = th08::archive::Archive::from_bytes(std::fs::read(&a[1])?)?;
+    let ar = th08::archive::DatArchive::from_bytes(std::fs::read(&a[1])?)?;
     let s = th08::stage::parse(&ar.read(&a[2])?)?;
     println!("quads {} bgm {:?}", s.quad_count, s.bgm);
     for o in &s.objects {

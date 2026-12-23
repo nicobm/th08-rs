@@ -11,7 +11,7 @@ use crate::player::Player;
 
 impl Player {
     // 14 §2.13 / §2.14 Yukari 0x410C40 / 0x410FE0: boundary rings (effects 0x24 / 0x25) and expanding circles.
-    pub(crate) fn bomb_yukari(&mut self, anm: &mut AnmManager, b: Bf, sys: &mut Sys) {
+    pub(crate) fn bomb_yukari(&mut self, anm: &mut SpriteEngine, b: Bf, sys: &mut Sys) {
         let ls = b.ls;
         let p = self.pos;
         if Self::at(b, 0) {

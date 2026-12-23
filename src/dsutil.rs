@@ -171,18 +171,18 @@ struct Mixer {
     // Streaming object +0x30 playing flag cleared by `Stop` with the position kept (command 6, mode-1 fade end).
     stopped: bool,
     // MIDI mode (02 §5): the sequencer + synth, driven by the output sample clock; not scaled by the BGM volume.
-    midi: Option<crate::midi::Player>,
+    midi: Option<crate::midi::MidiPlayer>,
     font: Option<Arc<rustysynth::SoundFont>>,
 }
 
 impl Mixer {
     // The MIDI player at the current output rate, (re)created from the SoundFont when the rate changed.
     #[expect(clippy::cast_sign_loss, reason = "device rates are positive")]
-    fn midi(&mut self) -> Option<&mut crate::midi::Player> {
+    fn midi(&mut self) -> Option<&mut crate::midi::MidiPlayer> {
         let rate = self.out_rate as u32;
         if self.midi.as_ref().is_none_or(|p| p.rate() != rate) {
             let font = self.font.as_ref()?;
-            let mut p = match crate::midi::Player::new(font, rate) {
+            let mut p = match crate::midi::MidiPlayer::new(font, rate) {
                 Ok(p) => p,
                 Err(e) => {
                     log::warn!("midi synth: {e:#}");
@@ -715,7 +715,7 @@ fn open_stream(mixer: Arc<Mutex<Mixer>>, lost: Arc<AtomicBool>) -> Result<Box<dy
 
 // th08.dat from TH08_DIR for the audio / MIDI tests (core's testdata.rs is test-only in core).
 #[cfg(test)]
-pub(crate) fn test_archive() -> Option<crate::archive::Archive> {
+pub(crate) fn test_archive() -> Option<crate::archive::DatArchive> {
     let dir = crate::testkit::game_dir()?;
     let path = std::fs::read_dir(&dir)
         .into_iter()
@@ -724,7 +724,7 @@ pub(crate) fn test_archive() -> Option<crate::archive::Archive> {
         .find(|e| e.file_name().eq_ignore_ascii_case("th08.dat"))
         .map_or(dir.join("th08.dat"), |e| e.path());
     let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    Some(crate::archive::Archive::from_bytes(bytes).expect("th08.dat"))
+    Some(crate::archive::DatArchive::from_bytes(bytes).expect("th08.dat"))
 }
 
 // A MIDI slot index (0..=31) as the open-slot field +0x10 holds it.

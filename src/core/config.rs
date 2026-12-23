@@ -47,7 +47,7 @@ fn curve(table: i32, v: u8, exp: i32) -> i32 {
     ((table + 5000) as f32 * k) as i32 - 5000
 }
 
-// th08.cfg image (15 §1): the 60-byte config at Supervisor+0x118 (0x17CE870), read by `App::LoadConfig` 0x4477B1.
+// th08.cfg image (15 §1): the 60-byte config at App+0x118 (0x17CE870), read by `App::LoadConfig` 0x4477B1.
 
 use crate::file::Reader;
 

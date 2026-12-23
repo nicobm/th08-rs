@@ -6,7 +6,7 @@
 
 //! Music room `MusicScreen::RegisterChain` 0x449254, scene 8 (16 §5.1–§5.3): musiccmt.txt list, heard flags, track selection, draw step.
 
-use crate::spriteengine::{self, AnmVm};
+use crate::spriteengine::{self, Sprite};
 use crate::ascii::Text;
 use crate::out::builtin::Builtin;
 use crate::out::drawlist::{TexId, TextCmd};
@@ -100,7 +100,7 @@ fn colorref(c: u32) -> [u8; 3] {
 }
 
 // VM +0x1F0 colour as D3DCOLOR 0xAARRGGBB, for `AsciiText::SetColor`.
-fn vm_argb(vm: &AnmVm) -> u32 {
+fn vm_argb(vm: &Sprite) -> u32 {
     D3dColor::from_bgra(vm.color).0
 }
 
@@ -112,7 +112,7 @@ fn int(v: usize) -> i32 {
 
 // SpriteEngine::RenderText (10 §6), font 15: the rasteriser gets x = u0 and the texture-row width and replaces the whole
 // 15-row strip; the outline is always black, `mode` only selects ±1 (−1) / ±2 px. Sets VM flag bit 0.
-fn render_vm(ctx: &mut Ctx, vm: &mut AnmVm, s: Txt, colour: u32, mode: i32) {
+fn render_vm(ctx: &mut Ctx, vm: &mut Sprite, s: Txt, colour: u32, mode: i32) {
     let slot = usize::from(vm.anm_slot.max(0).cast_unsigned());
     let Some(sp) = ctx
         .w
@@ -149,7 +149,7 @@ fn render_vm(ctx: &mut Ctx, vm: &mut AnmVm, s: Txt, colour: u32, mode: i32) {
 // The 0x6A28-byte music-room object at 0x17CF4C8 (structs.md). Zeroed at register: every VM is inert until
 // a script is set (§5.2).
 #[derive(Default, Clone)]
-pub struct MusicRoom {
+pub struct MusicScreen {
     entries: Vec<Entry>,
     // +0xC + 4i: heard flags copied from PLST+0x208 at init (15 §2).
     heard: [bool; MAX_ENTRIES],
@@ -160,20 +160,20 @@ pub struct MusicRoom {
     playing: i32,
     pub(crate) top: i32,
     // VM +0x88: music00.anm script 0.
-    pub(crate) bg: AnmVm,
+    pub(crate) bg: Sprite,
     // VM 0x32C + i·0x2A4: music00.anm script i + 1, one per entry.
-    pub(crate) rows: Vec<AnmVm>,
+    pub(crate) rows: Vec<Sprite>,
     // VM 0x5508 + k·0x2A4: text.anm script 10 + k from the first reveal.
-    pub(crate) comments: [AnmVm; COMMENT_LINES],
+    pub(crate) comments: [Sprite; COMMENT_LINES],
     // VM +0x6784 (8th VM of that array): playing title, text.anm script 0x11.
-    title: AnmVm,
+    title: Sprite,
     // Surface slot 0: music.jpg.
     pub(crate) surface: Option<TexId>,
     // Calc returned 0 on the exit frame; the on-remove also removes the draw node (16 §5.3 step 1).
     pub(crate) removed: bool,
 }
 
-impl MusicRoom {
+impl MusicScreen {
     fn n(&self) -> i32 {
         int(self.entries.len())
     }
@@ -188,7 +188,7 @@ impl MusicRoom {
     }
 
     // The title is drawn at a forced pos and colour 0xFFFFFFFF, both restored after (16 §5.2).
-    pub(crate) fn shown_title(&self) -> AnmVm {
+    pub(crate) fn shown_title(&self) -> Sprite {
         let mut t = self.title.clone();
         t.pos = [320.0, 52.0, 0.0];
         t.color = [255; 4];
@@ -209,7 +209,7 @@ impl MusicRoom {
     }
 
     // App::PlayMusic(entry[playing].file, 0) 0x447F21 (02 §4): marks flag 0 heard, not the chosen track, only in
-    // music mode 1/2 and not in replay playback or demo. The Supervisor flag 13 `Bgm_StreamStart` restart is part of
+    // music mode 1/2 and not in replay playback or demo. The App flag 13 `Bgm_StreamStart` restart is part of
     // `play_bgm`, which always restarts the stream.
     fn play(&mut self, ctx: &mut Ctx) {
         let Some(e) = self.entries.get(spriteengine::table_index(self.playing)) else {
@@ -290,7 +290,7 @@ impl MusicRoom {
             }
         }
         if mask_edge(&inp, BOMB | PAUSE) {
-            // The loading banner and screen capture (0x44886F) are done by the Supervisor's 8 → 1 switch.
+            // The loading banner and screen capture (0x44886F) are done by the App's 8 → 1 switch.
             ctx.w.game.request(crate::core::types::SceneId::Menu);
             return true;
         }
@@ -305,7 +305,7 @@ impl MusicRoom {
     }
 }
 
-impl MusicRoom {
+impl MusicScreen {
     // MusicScreen::AddedCallback 0x44970F.
     pub(crate) fn added_callback(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) -> anyhow::Result<()> {
         if chain != Chain::Calc {
@@ -329,7 +329,7 @@ impl MusicRoom {
             .anm
             .set_script(&mut ctx.w.rng, &mut self.bg, ANM_SLOT, 0);
         for i in 0..self.entries.len() {
-            let mut vm = AnmVm::default();
+            let mut vm = Sprite::default();
             ctx.w
                 .anm
                 .file_set_script(&mut ctx.w.rng, &mut vm, ANM_SLOT, i + 1);
@@ -385,7 +385,7 @@ impl MusicRoom {
         if self.removed {
             return Ret::Remove;
         }
-        let prep = |anm: &crate::spritedraw::AnmManager, vm: &mut AnmVm| {
+        let prep = |anm: &crate::spritedraw::SpriteEngine, vm: &mut Sprite| {
             let mode = vm.draw_mode;
             anm.prepare(vm, mode);
         };
@@ -577,7 +577,7 @@ mod tests {
     #[test]
     fn intro_and_input_sub_frames() {
         // Intro: state 1 on the 9th call (sub-frame 8), then the sub-frame restarts at 0 (16 §5.3).
-        let mut m = MusicRoom::default();
+        let mut m = MusicScreen::default();
         let mut calls = 0;
         while m.state == 0 {
             let s0 = m.state;

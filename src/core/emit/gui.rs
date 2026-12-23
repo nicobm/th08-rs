@@ -1,7 +1,7 @@
 //! Spell manager emit: name plates, cut-ins, streak strips and the bonus line (12 §5.8).
 
 use crate::spritedraw::Tint;
-use crate::spriteengine::AnmVm;
+use crate::spriteengine::Sprite;
 use crate::out::drawlist::{PLAYFIELD, Recorder};
 use crate::app::View;
 use crate::spellcard::Gui;
@@ -20,7 +20,7 @@ fn gui(g: &Gui, ctx: &View, rec: &mut Recorder, _: u8) {
     let v = &g.vms;
     // VMs 0–6 are drawn before the VM-7 block, under the global tint still on then.
     let pre = g.pre_tint;
-    let draw = |rec: &mut Recorder, vm: &AnmVm, mode| {
+    let draw = |rec: &mut Recorder, vm: &Sprite, mode| {
         crate::core::emit::anm::emit_tinted(anm, rec, vm, mode, vm.pos[2], pre);
     };
     // Boss strips (VM 2/4) are drawn only while the player cut-in VM 0 is visible: original quirk (step 1).
@@ -43,7 +43,7 @@ fn gui(g: &Gui, ctx: &View, rec: &mut Recorder, _: u8) {
     if Gui::shown(&v[7]) {
         // Tint +0x2620 (step 4), turned off by the step; the alpha-0 skip tests the untinted colour.
         let t = Some(Tint(g.tint));
-        let draw = |rec: &mut Recorder, vm: &AnmVm, mode| {
+        let draw = |rec: &mut Recorder, vm: &Sprite, mode| {
             crate::core::emit::anm::emit_tinted(anm, rec, vm, mode, vm.pos[2], t);
         };
         draw(rec, &v[11], 0);

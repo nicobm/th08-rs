@@ -50,7 +50,7 @@ const TAG_HOOK: u8 = 2;
 // Runtime replay object (15 §3.1): mode 0 records, mode 1 plays back. The data lives in `Game::rpy`; owned by
 // `GameManager.replay`, its chain nodes are `ReplayTask`.
 #[derive(Clone)]
-pub struct ReplayState {
+pub struct ReplayManager {
     play: bool,
     stage: usize,
     // +0x50 input cursor (in words), +0 frame counter, +4 clear-bonus frame counter, fps cursor q (+0xA0).
@@ -70,13 +70,13 @@ pub fn register_chain(
     ctx: &mut crate::app::Ctx,
     play: bool,
     st: &crate::player::Stats,
-) -> anyhow::Result<(crate::chain::Node, ReplayState)> {
+) -> anyhow::Result<(crate::chain::Node, ReplayManager)> {
     use crate::chain::task::{self, Chain};
     // ReplayManager::RegisterChain 0x451F90 sets g_Input and g_InputPrev to 0.
     ctx.w.input.game = [0; crate::core::host::MAX_PLAYERS];
     ctx.w.input.game_prev = [0; crate::core::host::MAX_PLAYERS];
     let debug = play && ctx.w.game.rpy.as_ref().is_some_and(|r| r.debug != 0);
-    let mut rt = ReplayState::new(play, ctx.w.game.stage % 9, debug);
+    let mut rt = ReplayManager::new(play, ctx.w.game.stage % 9, debug);
     if !play || debug {
         rt.record_on_update2(&mut ctx.w.rng);
     }
@@ -451,9 +451,9 @@ fn next_frame(words: &[u16], tail: &[u8], cursor: usize, debug: bool) -> (u16, u
     (w, cursor + if debug { 3 } else { 1 })
 }
 
-impl ReplayState {
+impl ReplayManager {
     pub(crate) fn new(play: bool, stage: usize, debug: bool) -> Self {
-        ReplayState {
+        ReplayManager {
             play,
             stage,
             cursor: 0,
@@ -492,7 +492,7 @@ impl ReplayState {
         }
         i.game_prev = i.game;
         i.game[0] = i.held;
-        // Step 2: slow mode records nothing (Supervisor+0x1A4 bit 3 is never set in retail code).
+        // Step 2: slow mode records nothing (App+0x1A4 bit 3 is never set in retail code).
         // The slow byte is +0x25 of the gameplay config copy `*(GM+4)`.
         if g.game_slow() != 0 {
             return;
@@ -1066,7 +1066,7 @@ mod tests {
     // 11 §1.4: the hook stores the RNG state at +0xD8 and resets the call counter, leaving the state.
     #[test]
     fn frame_hook_snapshots_rng() {
-        let mut t = ReplayState {
+        let mut t = ReplayManager {
             play: false,
             stage: 0,
             cursor: 0,
@@ -1150,7 +1150,7 @@ mod tests {
         );
     }
 
-    // 11 §3.4: all 60 config bytes go over the gameplay copy unclamped; the Supervisor config is untouched.
+    // 11 §3.4: all 60 config bytes go over the gameplay copy unclamped; the App config is untouched.
     #[test]
     fn stage_load_copies_config() {
         let mut g = crate::gamemanager::Game::default();
@@ -1347,7 +1347,7 @@ mod tests {
         let mut g = crate::gamemanager::Game::default();
         assert_eq!(g.replay_fps, 0);
         record_added_callback(&mut g, &crate::player::Stats::default());
-        let mut t = ReplayState {
+        let mut t = ReplayManager {
             play: false,
             stage: 0,
             cursor: 0,

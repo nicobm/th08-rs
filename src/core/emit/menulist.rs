@@ -1,6 +1,6 @@
 //! Main-menu list screen emits: spell practice pies and percent glyphs, card list, replay card name (16 §6.4).
 
-use crate::spriteengine::AnmVm;
+use crate::spriteengine::Sprite;
 use crate::ascii::{percent_glyphs, uidx};
 use crate::out::drawlist::{Blend, Recorder, Vertex};
 use crate::core::fmath;
@@ -62,7 +62,7 @@ pub fn replay(m: &MainMenu, ctx: &View, rec: &mut Recorder) {
     }
 }
 
-fn emit0(ctx: &View, rec: &mut Recorder, vm: &AnmVm) {
+fn emit0(ctx: &View, rec: &mut Recorder, vm: &Sprite) {
     crate::core::emit::anm::emit_mode(&ctx.w.anm, rec, vm, 0);
 }
 

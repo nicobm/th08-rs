@@ -6,8 +6,8 @@
 
 //! Bullet manager 0xF54E90: templates, patterns, ex commands, lasers, cancels, draw step (08 §1–§7, 07 §9).
 
-use crate::spritedraw::AnmManager;
-use crate::spriteengine::{self, AnmVm, Timer};
+use crate::spritedraw::SpriteEngine;
+use crate::spriteengine::{self, Sprite, Timer};
 use crate::core::fmath::{self, polar, sin_cos_f};
 use crate::app::{Ctx, Sys};
 use crate::item::ItemManager;
@@ -252,7 +252,7 @@ pub struct LaserDesc {
 #[derive(Clone, Debug, Default)]
 pub struct Template {
     // VM0 main sprite, VM1–3 spawn effects (flags 2/4/8), VM4 cancel animation.
-    pub vms: [AnmVm; 5],
+    pub vms: [Sprite; 5],
     // +0xD34 px (width = height).
     pub hitbox: f32,
     // +0xD42 size class (draw bucket).
@@ -290,7 +290,7 @@ pub struct ExState {
 // Bullet object 0x10B8; the first 0xD44 bytes are a template copy.
 #[derive(Clone, Debug, Default)]
 pub struct Bullet {
-    pub vms: [AnmVm; 5],
+    pub vms: [Sprite; 5],
     pub hitbox: f32,
     pub class: u8,
     pub height: u8,
@@ -433,8 +433,8 @@ impl Bullet {
 // Laser object 0x59C; lengths in px along the laser from the origin, times in frames.
 #[derive(Clone, Debug, Default)]
 pub struct Laser {
-    pub body: AnmVm,
-    pub emitter: AnmVm,
+    pub body: Sprite,
+    pub emitter: Sprite,
     pub origin: [f32; 3],
     pub angle: f32,
     pub tail: f32,
@@ -476,7 +476,7 @@ impl Laser {
         size: [f32; 2],
         graze: bool,
         env: &GrazeEnv,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         sys: &mut Sys,
     ) -> u8 {
         let len = self.head - self.tail;
@@ -514,13 +514,13 @@ pub struct BulletManager {
 
 impl BulletManager {
     // BulletManager::AddedCallback 0x433070: one template per type with its 5 VMs (etama.anm in ANM_SLOT).
-    pub fn added_callback(anm: &mut AnmManager, rng: &mut crate::rng::Rng) -> Self {
+    pub fn added_callback(anm: &mut SpriteEngine, rng: &mut crate::rng::Rng) -> Self {
         let templates = (0..TYPES)
             .map(|t| {
                 let s = MAIN_SCRIPTS[t];
                 let e = effect_scripts(t);
                 let vms = [s, e[0], e[1], e[2], e[3]].map(|sc| {
-                    let mut vm = AnmVm::default();
+                    let mut vm = Sprite::default();
                     anm.set_script(rng, &mut vm, ANM_SLOT, sc);
                     vm.flags |= spriteengine::F_ZWRITE_OFF;
                     vm
@@ -578,7 +578,7 @@ impl BulletManager {
     // BulletManager::FirePattern 0x430E10: stops at the first failed placement.
     pub fn fire_pattern(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         d: &BulletDesc,
         ppos: [f32; 3],
         sys: &mut Sys,
@@ -658,7 +658,7 @@ impl BulletManager {
         (speed, angle)
     }
 
-    fn recolor(anm: &AnmManager, vm: &mut AnmVm, base: &AnmVm, k: i32) {
+    fn recolor(anm: &SpriteEngine, vm: &mut Sprite, base: &Sprite, k: i32) {
         *vm = base.clone();
         vm.set_sprite(anm, i32::from(base.sprite_index) + k);
     }
@@ -681,7 +681,7 @@ impl BulletManager {
     // BulletManager::SpawnBullet 0x42F5F0.
     fn spawn_bullet(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         env: &PatternEnv,
         i: i32,
         j: i32,
@@ -760,7 +760,7 @@ impl BulletManager {
     }
 
     // RunBulletCommands 0x42FFC0: the slot loop; `cont` true = "→ continue" commands of the table.
-    fn run_bullet_commands(&mut self, anm: &mut AnmManager, idx: BulletIdx, ppos: [f32; 3], sys: &mut Sys) {
+    fn run_bullet_commands(&mut self, anm: &mut SpriteEngine, idx: BulletIdx, ppos: [f32; 3], sys: &mut Sys) {
         let gs = anm.speed;
         loop {
             let b = &mut self.bullets[idx.idx()];
@@ -872,7 +872,7 @@ impl BulletManager {
     }
 
     // Ex 0x4000: template c copied over the bullet's first 0xD44 bytes; VM0 sprite += d.
-    fn retype(&mut self, anm: &AnmManager, idx: BulletIdx, s: ExCmd) {
+    fn retype(&mut self, anm: &SpriteEngine, idx: BulletIdx, s: ExCmd) {
         let t = &self.templates[template_idx(s.c)];
         let b = &mut self.bullets[idx.idx()];
         b.vms = t.vms.clone();
@@ -887,7 +887,7 @@ impl BulletManager {
     // this bullet into state 5, which ends the slot loop.
     fn sub_pattern(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         idx: BulletIdx,
         s: ExCmd,
         k: i32,
@@ -1042,7 +1042,7 @@ impl BulletManager {
     // Bomb drop: item type player+0xE2A90; 9 → two time orbs, −1 → none; item mode 1.
     fn bomb_drop(
         items: &mut ItemManager,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         p: &Player,
         pos: [f32; 3],
@@ -1068,7 +1068,7 @@ impl BulletManager {
     // State 1; returns false when the bullet was freed.
     fn update_normal(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         idx: BulletIdx,
         p: &mut Player,
         sys: &mut Sys,
@@ -1160,7 +1160,7 @@ impl BulletManager {
 
     fn update_bullet(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         idx: BulletIdx,
         p: &mut Player,
         sys: &mut Sys,
@@ -1220,7 +1220,7 @@ impl BulletManager {
     // Laser spawn 0x430F20: first free of 256 slots; aimed unless op 114 (`fixed`).
     pub fn spawn_laser(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         d: &LaserDesc,
         ppos: [f32; 3],
@@ -1264,7 +1264,7 @@ impl BulletManager {
         let sp = i32::from(l.body.sprite_index) + i32::from(d.colour);
         l.body.set_sprite(anm, sp);
         // Emitter: AnmLoaded::InitSprite 0x4068A0 = Sprite::Initialize + sprite 0x92 + n, no script.
-        l.emitter = AnmVm::default();
+        l.emitter = Sprite::default();
         l.emitter.init();
         // vm+0x204 is an i16 (05 §2); slot 6.
         l.emitter.anm_slot = (ANM_SLOT as u16).cast_signed();
@@ -1287,7 +1287,7 @@ impl BulletManager {
     }
 
     // Per-frame laser update.
-    fn update_laser(&mut self, anm: &mut AnmManager, k: LaserIdx, p: &mut Player, sys: &mut Sys) {
+    fn update_laser(&mut self, anm: &mut SpriteEngine, k: LaserIdx, p: &mut Player, sys: &mut Sys) {
         let gs = anm.speed;
         let env = self.env;
         let mut orbs = 0;
@@ -1391,7 +1391,7 @@ impl BulletManager {
     // skips them. `bonus` (CancelBonus) drops the flag-bit-2 test and adds an item at the origin.
     fn cancel_lasers(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         p: &Player,
         mode: i32,
@@ -1436,7 +1436,7 @@ impl BulletManager {
     // `mode`; bomb-area bullets drop the raw bomb item. Sets the 10-frame cancel guard.
     pub fn clear_all(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         p: &mut Player,
         mode: i32,
@@ -1468,7 +1468,7 @@ impl BulletManager {
     // Bomb-area item of the cancels: the raw player+0xE2A90 with mode 1, without the bomb drop's 9/−1 mapping.
     fn cancel_drop(
         items: &mut ItemManager,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         p: &Player,
         pos: [f32; 3],
@@ -1487,7 +1487,7 @@ impl BulletManager {
     // returns their sum. Every alive laser is cancelled (no flag-bit-2 test); sets the cancel guard.
     pub fn clear_all_with_bonus(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         p: &mut Player,
         max_value: i32,
         lasers_too: bool,
@@ -1526,7 +1526,7 @@ impl BulletManager {
     // BulletManager::ConvertBulletsToItems 0x430D30: |pos − c|² ≤ r².
     pub fn convert_bullets_to_items(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         p: &Player,
         c: [f32; 3],
@@ -1546,7 +1546,7 @@ impl BulletManager {
         }
     }
 
-    // EclNative_4 / _7 / _21 (07 §12): a bullet whose pos and previous pos (pos − vel) lie in different zones is
+    // BounceBulletsAtZones / BounceBulletsAtZones3 / BounceBulletsAtZones2 (07 §12): a bullet whose pos and previous pos (pos − vel) lie in different zones is
     // reversed and scaled about the centre across the ring between the inner and outer rectangles.
     pub fn warp(&mut self, w: &Warp) {
         for b in self.bullets[..MAX_BULLETS].iter_mut().filter(|b| !b.free()) {
@@ -1580,7 +1580,7 @@ impl BulletManager {
 
     // ECL native 28 (07 §12): every live bullet's velocity × `k` (the new game speed 1/arg) and VM0 +0x218 :=
     // its sprite; only sprites 0x60–0x6F become 0x6F.
-    pub fn slow_down(&mut self, anm: &mut AnmManager, k: f32) {
+    pub fn slow_down(&mut self, anm: &mut SpriteEngine, k: f32) {
         for b in self.bullets[..MAX_BULLETS].iter_mut().filter(|b| !b.free()) {
             for v in &mut b.vel {
                 *v *= k;
@@ -1595,7 +1595,7 @@ impl BulletManager {
 
     // ECL native 29 (07 §12): every live bullet's velocity × `f` (1 / the slowed game speed); only sprites
     // 0x60–0x6F are set back to +0x218, so a bullet spawned while slowed gets its template's base sprite.
-    pub fn slow_down_restore(&mut self, anm: &mut AnmManager, f: f32) {
+    pub fn slow_down_restore(&mut self, anm: &mut SpriteEngine, f: f32) {
         for b in self.bullets[..MAX_BULLETS].iter_mut().filter(|b| !b.free()) {
             for v in &mut b.vel {
                 *v *= f;
@@ -1610,14 +1610,14 @@ impl BulletManager {
     // `mask` (var 10000); native 14 cycles 1 → 0 → 2 (fade-in) → 1. `angle`/`speed` = vars 10016/10017.
     pub fn toggle_ghost(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         mask: u32,
         angle: f32,
         speed: f32,
         native14: bool,
     ) {
         let gs = anm.speed;
-        let set_blend = |vm: &mut AnmVm, b: u32| {
+        let set_blend = |vm: &mut Sprite, b: u32| {
             vm.flags = (vm.flags & !(3 << spriteengine::F_BLEND_SHIFT)) | (b << spriteengine::F_BLEND_SHIFT);
         };
         for b in &mut self.bullets[..MAX_BULLETS] {
@@ -1657,7 +1657,7 @@ impl BulletManager {
     }
 
     // BulletManager::OnUpdate 0x431240.
-    pub fn on_update(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
+    pub fn on_update(&mut self, anm: &mut SpriteEngine, sys: &mut Sys) {
         // Port plumbing: bomb areas registered by other tasks this frame become visible here.
         crate::pl!(sys).take_queued_areas(sys.areas);
         if self.frozen || crate::pl!(sys).freeze_bullets(*sys.flags) {
@@ -1703,7 +1703,7 @@ impl BulletManager {
     }
 
     // Laser draw step: body pos at the middle; emitter scale / colour / pos at the tail; +(32, 16) origin.
-    fn lasers_draw_step(&mut self, anm: &AnmManager) {
+    fn lasers_draw_step(&mut self, anm: &SpriteEngine) {
         for l in self.lasers.iter_mut().filter(|l| l.alive) {
             // SinCos (05 §10).
             let (s, c) = sin_cos_f(l.angle);
@@ -1745,7 +1745,7 @@ impl BulletManager {
 
     // BulletManager::OnDraw 0x432B50, draw-phase step: tint, then items, lasers and bullets by size class (each
     // list in reverse visiting order), then tint off; the emit draws the same order plus effect list D.
-    pub fn on_draw(&mut self, anm: &mut AnmManager, p: &Player, flags: u32) {
+    pub fn on_draw(&mut self, anm: &mut SpriteEngine, p: &Player, flags: u32) {
         // Tint 0xFFF01010 only while bullets are frozen (06 §10.2).
         let frozen = p.freeze_bullets(flags);
         if frozen {
@@ -1839,9 +1839,9 @@ mod tests {
     use crate::player::Player;
 
     // A manager and a player far off the playfield (no graze / hit); tests lend the player to their `Sys`.
-    fn mgr() -> (AnmManager, BulletManager, Player) {
+    fn mgr() -> (SpriteEngine, BulletManager, Player) {
         let mut rng = crate::rng::Rng::default();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut p = Player {
             pos: [-1000.0, -1000.0, 0.0],
             ..Player::default()
@@ -1877,7 +1877,7 @@ mod tests {
         }
     }
 
-    fn spawn(anm: &mut AnmManager, b: &mut BulletManager, d: &BulletDesc, sys: &mut Sys) -> usize {
+    fn spawn(anm: &mut SpriteEngine, b: &mut BulletManager, d: &BulletDesc, sys: &mut Sys) -> usize {
         let before: Vec<bool> = b.bullets.iter().map(Bullet::free).collect();
         b.fire_pattern(anm, d, [-1000.0, -1000.0, 0.0], sys);
         (0..MAX_BULLETS)

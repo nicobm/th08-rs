@@ -5,8 +5,8 @@
 )]
 
 //! Player bullets, shot functions, options and the player laser; their draw steps (09 §4–§5, 14 §3–§5).
-use crate::spritedraw::AnmManager;
-use crate::spriteengine::{self, AnmVm, Timer};
+use crate::spritedraw::SpriteEngine;
+use crate::spriteengine::{self, Sprite, Timer};
 use crate::core::fmath;
 use crate::app::Sys;
 use crate::gamemanager::F_13;
@@ -55,7 +55,7 @@ pub enum OptKind {
 // Option 0x2F4 at player +0x40C + k·0x2F4.
 #[derive(Clone, Debug, Default)]
 pub struct Opt {
-    pub vm: AnmVm,
+    pub vm: Sprite,
     // +0x2A4 playfield px (shot origin), +0x2B0 anchor, +0x2BC velocity.
     pub pos: [f32; 3],
     pub anchor: [f32; 3],
@@ -76,7 +76,7 @@ pub struct Opt {
 // Player bullet 0x484.
 #[derive(Clone, Debug, Default)]
 pub struct PBullet {
-    pub vm: AnmVm,
+    pub vm: Sprite,
     // +0x2A4 playfield px.
     pub pos: [f32; 3],
     // +0x430 hitbox w, h.
@@ -363,7 +363,7 @@ impl Player {
     }
 
     // Solos get their set at load.
-    pub fn spawn_options(&mut self, _anm: &mut AnmManager, _solo: bool) {
+    pub fn spawn_options(&mut self, _anm: &mut SpriteEngine, _solo: bool) {
         match self.shot() {
             ShotType::Yukari => self.set_option(0, OptKind::Yukari),
             ShotType::Alice => self.set_option(0, OptKind::Alice),
@@ -376,7 +376,7 @@ impl Player {
 
     // Teams: focus rewrites all 4 slots from the youkai table; unfocus sends the youkai options away and
     // gives team 3 Youmu's half in slot 2 (trail reset to the player).
-    pub fn swap_options(&mut self, _anm: &mut AnmManager, f: u8) {
+    pub fn swap_options(&mut self, _anm: &mut SpriteEngine, f: u8) {
         let (kind, n) = self.youkai_set();
         let team3 = self.shot().team() == 3;
         if f == 1 {
@@ -391,7 +391,7 @@ impl Player {
     }
 
     // Calc-fn init per kind: script, start position / anchor, orbit, facing.
-    fn init_option(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng, k: usize) {
+    fn init_option(&mut self, anm: &mut SpriteEngine, rng: &mut crate::rng::Rng, k: usize) {
         let p = self.pos;
         let trail = self.trail[15];
         let bombing = self.bombing;
@@ -442,7 +442,7 @@ impl Player {
 
     // Option calc functions; positions in playfield space. One fn per calc fn of the 14 §3 table;
     // each returns the colour of its effect 0x2F sparkle, spawned after the calc.
-    fn place_option(&mut self, anm: &mut AnmManager, k: usize, shot_held: bool, sys: &mut Sys) {
+    fn place_option(&mut self, anm: &mut SpriteEngine, k: usize, shot_held: bool, sys: &mut Sys) {
         let env = OptEnv {
             p: [self.pos[0], self.pos[1]],
             shooting: self.shot_timer.cur >= 0,
@@ -481,7 +481,7 @@ impl Player {
     }
 
     // Generic option loop in HandleInput: calc fn, then VM run and timer tick every frame.
-    pub fn update_options(&mut self, anm: &mut AnmManager, shot_held: bool, sys: &mut Sys) {
+    pub fn update_options(&mut self, anm: &mut SpriteEngine, shot_held: bool, sys: &mut Sys) {
         let gs = anm.speed;
         for k in 0..4 {
             match self.options[k].state {
@@ -516,7 +516,7 @@ impl Player {
     }
 
     // Option draw fn 0x44E9E0: VM at pos + playfield origin, z 0.49, Draw2DRot. Step: the VM pos write.
-    pub fn step_options(&mut self, anm: &AnmManager) {
+    pub fn step_options(&mut self, anm: &SpriteEngine) {
         for o in self
             .options
             .iter_mut()
@@ -537,7 +537,7 @@ impl Player {
     }
 
     // Shot timer (0x451500): fires on frames where the timer value changed; t > 19 → −1.
-    pub fn update_firing(&mut self, anm: &mut AnmManager, inp: &unsorted::Input, sys: &mut Sys) {
+    pub fn update_firing(&mut self, anm: &mut SpriteEngine, inp: &unsorted::Input, sys: &mut Sys) {
         let special = self.bombing && self.bomb.index == 4;
         if self.frames >= 20 && self.shot_timer.cur >= 0 && !special {
             let t = self.shot_timer.cur;
@@ -572,7 +572,7 @@ impl Player {
     }
 
     // Firing (0x450F60): free slots in index order paired with the entries; a used slot advances.
-    pub fn fire_shots(&mut self, anm: &mut AnmManager, t: i32, sys: &mut Sys) {
+    pub fn fire_shots(&mut self, anm: &mut SpriteEngine, t: i32, sys: &mut Sys) {
         let sht = if self.focus == 1 {
             &self.sht_youkai
         } else {
@@ -603,7 +603,7 @@ impl Player {
     }
 
     // Default spawn 0x44FB70: z 0.495, VM script = entry script + 10, VM flag 0x2000.
-    fn spawn_bullet(&mut self, anm: &mut AnmManager, slot: usize, e: &ShotEntry, sys: &mut Sys) {
+    fn spawn_bullet(&mut self, anm: &mut SpriteEngine, slot: usize, e: &ShotEntry, sys: &mut Sys) {
         if e.sound >= 0 {
             sys.sound.queue_sound_panned(i32::from(e.sound), self.pos[0]);
         }
@@ -637,7 +637,7 @@ impl Player {
     // Init 0 0x44FD80: fire on phase match.
     fn default_init(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         slot: usize,
         t: i32,
         e: &ShotEntry,
@@ -659,7 +659,7 @@ impl Player {
     // Init functions (table 0x4C7EE0, 09 §2.1); true when the slot was used.
     fn init_bullet(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         slot: usize,
         t: i32,
         e: &ShotEntry,
@@ -847,7 +847,7 @@ impl Player {
     }
 
     // Player bullets update (0x451150): update fn, move, off-screen (08 §4.3) unless types 4/5, VM, timer.
-    pub fn update_bullets(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
+    pub fn update_bullets(&mut self, anm: &mut SpriteEngine, sys: &mut Sys) {
         let gs = anm.speed;
         for i in 0..MAX_BULLETS {
             if self.bullets[i].state == 0 {
@@ -887,7 +887,7 @@ impl Player {
     // Hit filters (table 0x4C7F24, 09 §2.1); true skips this hit.
     fn hit_filter(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         i: usize,
         enemy: [f32; 3],
         sys: &mut Sys,
@@ -946,7 +946,7 @@ impl Player {
     )]
     pub fn calc_damage(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         mut items: Option<&mut ItemManager>,
         pos: [f32; 3],
         size: [f32; 2],
@@ -1043,7 +1043,7 @@ impl Player {
 
     // Player draw: flying bullets (state 1) at z 0.4 with their extra draw fn, or hit bullets (state 2) at z 0.2.
     // Step: the VM writes of the draw (rotation, red, pos), then the trail's lasting writes.
-    pub fn step_bullets(&mut self, anm: &AnmManager, state: u8) {
+    pub fn step_bullets(&mut self, anm: &SpriteEngine, state: u8) {
         let youkai_max = self.stats.youkai_max();
         for b in self
             .bullets
@@ -1083,10 +1083,10 @@ impl Player {
 
     // Trail draw 0x450AD0: every second trail point, alpha fading from 3/4 of the VM alpha; `draw` per point.
     pub(crate) fn trail_points(
-        vm: &mut AnmVm,
+        vm: &mut Sprite,
         b: &PBullet,
         youkai_max: bool,
-        mut draw: impl FnMut(&AnmVm, f32),
+        mut draw: impl FnMut(&Sprite, f32),
     ) {
         let n = b.trail_n.max(1);
         let alpha = vm.color[spriteengine::A];
@@ -1386,7 +1386,7 @@ mod tests {
     fn yukari_animation_test_overrides_attack() {
         let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut p = Player::default();
         yukari(&mut p);
         p.shot_timer.set(0);
@@ -1408,7 +1408,7 @@ mod tests {
     fn yukari_sub3_moves_on_exit_frame() {
         let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut p = Player::default();
         yukari(&mut p);
         p.options[0].sub = 3;
@@ -1462,7 +1462,7 @@ mod tests {
     #[test]
     fn alice_init_while_bombing_stays_at_origin() {
         let mut rng = crate::rng::Rng::default();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut p = Player {
             pos: [192.0, 400.0, 0.0],
             bombing: true,
@@ -1507,7 +1507,7 @@ mod tests {
     fn laser_init_refused_with_bit13() {
         let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut p = Player::default();
         let e = laser_entry();
         *sys.flags = F_13;
@@ -1523,7 +1523,7 @@ mod tests {
     fn laser_focus_change_restarts() {
         let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut p = Player::default();
         let e = laser_entry();
         let human = EntryId::default();
@@ -1546,7 +1546,7 @@ mod tests {
     fn laser_update_ends_on_bit13() {
         let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut p = Player::default();
         let e = laser_entry();
         p.options[0].state = 2;
@@ -1565,7 +1565,7 @@ mod tests {
     }
 
     // Player anm slot with 12 scripts: 10 (flight) sets zwrite_off; 11 (hit) sets it only if asked.
-    fn hit_scripts(anm: &mut AnmManager, hit_zwrite: bool) {
+    fn hit_scripts(anm: &mut SpriteEngine, hit_zwrite: bool) {
         let ins = |op: i16, args: &[u32]| {
             let mut v = Vec::new();
             v.extend(op.to_le_bytes());
@@ -1603,7 +1603,7 @@ mod tests {
         let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         for hit_zwrite in [false, true] {
-            let mut anm = AnmManager::default();
+            let mut anm = SpriteEngine::default();
             hit_scripts(&mut anm, hit_zwrite);
             let mut p = Player {
                 pos: [192.0, 400.0, 0.0],
@@ -1654,7 +1654,7 @@ mod tests {
         let sys = &mut ts.sys();
         let bx = 3.688_634_f32;
         for (ex, hit) in [(23.688_635_f32, false), (bx + 20.0, true)] {
-            let mut anm = AnmManager::default();
+            let mut anm = SpriteEngine::default();
             hit_scripts(&mut anm, false);
             let mut p = Player::default();
             let e = ShotEntry {
@@ -1685,7 +1685,7 @@ mod tests {
     fn yukari_aim_uses_base_pos() {
         let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut p = Player {
             pos: [192.0, 400.0, 0.0],
             aimed: Some(6),
@@ -1712,7 +1712,7 @@ mod tests {
     fn orbit_angle_wraps() {
         let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         for kind in [OptKind::Yuyuko, OptKind::RemiliaSolo, OptKind::YoumuSolo] {
             let mut p = Player::default();
             p.options[0].kind = kind;

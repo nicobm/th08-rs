@@ -40,7 +40,7 @@ The snapshot is regenerated with the Rust ledger tool rather than hand-edited:
 cargo run --release --bin port-ledger -- --reference /path/to/cirno-th08 --write-snapshot
 ```
 
-Each C++ module is mapped to one or more Rust targets in
+Each C++ translation unit is mapped to one or more Rust targets in
 `tools/port-ledger/ledger.tsv` with one of four conservative statuses:
 
 - `verified`: a Rust implementation exists and at least one mapped Rust target
@@ -101,9 +101,9 @@ When C++ coverage changes, regenerate `tools/port-ledger/cxx-authored.csv` with
 | Rust partial / approximate | 0 / 1116 (0.00%) | 0 / 459,958 (0.00%) |
 | Excluded (debug-only C++ code) | 0 / 1116 (0.00%) | 0 / 459,958 (0.00%) |
 
-### Per-module ledger
+### Per-unit ledger
 
-| C++ module | Rust target(s) | Status | Functions | Bytes | Notes |
+| C++ unit | Rust target(s) | Status | Functions | Bytes | Notes |
 | :--- | :--- | :--- | ---: | ---: | :--- |
 | `enemyscript.cpp` | `src/enemyscript.rs`<br>`src/enemyscript/vars.rs`<br>`src/enemyscriptpattern.rs`<br>`src/enemy.rs`<br>`src/bullet.rs` | verified | 54 | 42,640 | ECL loading, contexts, operands, dispatcher, movement and shooting callbacks |
 | `mainmenu.cpp` | `src/mainmenu.rs`<br>`src/mainmenu/menulist.rs`<br>`src/core/emit/menu.rs`<br>`src/core/emit/menulist.rs` | verified | 35 | 41,624 | Title/main menu, difficulty/character select, options, key config and submenu state machines |

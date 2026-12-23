@@ -6,14 +6,14 @@
 
 //! ANM script VM `SpriteEngine::Step` 0x45EA00: timers, variables, opcodes, per-frame POST (05 §1–§8).
 
-use crate::spritedraw::AnmManager;
+use crate::spritedraw::SpriteEngine;
 use crate::core::types::D3dColor;
 use crate::spritedraw::{
     AnmOff, Arg, Arith, Cmp, FlowOp, Ins, InterpOp, MathFn, Op, SpriteOp, VarOp, signature,
 };
 
 bitflags::bitflags! {
-    // AnmVm flags at vm+0x1F8 (05 §2.1), the original's bit positions.
+    // Sprite flags at vm+0x1F8 (05 §2.1), the original's bit positions.
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VmFlags: u32 {
         const VISIBLE = 1 << 0;
@@ -124,7 +124,7 @@ impl Timer {
         }
     }
 
-    // Timer::operator--(1), with the extra step of App flag 0x20 (`restore`, AnmManager field) first (05 §12.6).
+    // Timer::operator--(1), with the extra step of App flag 0x20 (`restore`, SpriteEngine field) first (05 §12.6).
     pub fn dec(&mut self, speed: f32, restore: bool) {
         if restore {
             self.cur -= 1;
@@ -279,9 +279,9 @@ struct Clock {
     restore: bool,
 }
 
-// AnmVm, 0x2A4 bytes in the original; base/tex matrices are derived at draw time by the port.
+// Sprite, 0x2A4 bytes in the original; base/tex matrices are derived at draw time by the port.
 #[derive(Clone, Debug)]
-pub struct AnmVm {
+pub struct Sprite {
     // +0x000 radians; 2D draws use z only.
     pub rotation: [f32; 3],
     // +0x00C, added each frame × game speed.
@@ -350,7 +350,7 @@ pub struct AnmVm {
     pub sprite_set_time: i32,
 }
 
-impl Default for AnmVm {
+impl Default for Sprite {
     fn default() -> Self {
         Self {
             rotation: [0.0; 3],
@@ -400,11 +400,11 @@ impl Default for AnmVm {
     }
 }
 
-impl AnmVm {
+impl Sprite {
     // Sprite::Initialize: zero the first 0x208 bytes (fields before `pos`), scale 1, colour 0xFFFFFFFF, flags 7, time 0.
     pub fn init(&mut self) {
         let keep = std::mem::take(self);
-        *self = AnmVm {
+        *self = Sprite {
             pos: keep.pos,
             sprite_index: keep.sprite_index,
             has_sprite: keep.has_sprite,
@@ -426,7 +426,7 @@ impl AnmVm {
             color2_end: keep.color2_end,
             pos_offset: keep.pos_offset,
             sprite_set_time: keep.sprite_set_time,
-            ..AnmVm::default()
+            ..Sprite::default()
         };
         self.scale = [1.0, 1.0];
         self.color = D3dColor(0xFFFF_FFFF).to_bgra();
@@ -481,7 +481,7 @@ impl AnmVm {
     }
 
     // AnmLoaded::SetSprite 0x45E430: no change when the file or sprite is missing.
-    pub fn set_sprite(&mut self, anm: &AnmManager, idx: i32) {
+    pub fn set_sprite(&mut self, anm: &SpriteEngine, idx: i32) {
         let slot = table_index(i32::from(self.anm_slot));
         let Some(s) = anm.sprite(slot, table_index(idx)) else {
             return;
@@ -558,7 +558,7 @@ impl AnmVm {
     }
 
     // Literal destinations write into the shared script bytes, so the write persists for every user.
-    fn write(&mut self, anm: &mut AnmManager, ip: AnmOff, d: Dest, bits: u32, is_float: bool) {
+    fn write(&mut self, anm: &mut SpriteEngine, ip: AnmOff, d: Dest, bits: u32, is_float: bool) {
         match d {
             Dest::I(i) => {
                 self.ivars[i] = if is_float {
@@ -650,7 +650,7 @@ impl AnmVm {
     }
 
     // SpriteEngine::Step 0x45EA00: runs every instruction with time ≤ clock, then POST; returns true when finished.
-    pub fn run(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng) -> bool {
+    pub fn run(&mut self, anm: &mut SpriteEngine, rng: &mut crate::rng::Rng) -> bool {
         let Some(mut ip) = self.ip else { return true };
         if self.has(VmFlags::PAUSED) {
             return false;
@@ -709,7 +709,7 @@ impl AnmVm {
     // One instruction of the 05 §5 table at `ip`.
     fn exec_op(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         ip: AnmOff,
         op: Op,
@@ -733,7 +733,7 @@ impl AnmVm {
     }
 
     // Flow ops: −1, 0–2, 4, 5, 20, 21, 23, 67–79, 89.
-    fn ops_flow(&mut self, anm: &mut AnmManager, ip: AnmOff, op: FlowOp, clk: Clock) -> Step {
+    fn ops_flow(&mut self, anm: &mut SpriteEngine, ip: AnmOff, op: FlowOp, clk: Clock) -> Step {
         match op {
             // Ops −1 / 1.
             FlowOp::End => {
@@ -817,7 +817,7 @@ impl AnmVm {
     }
 
     // Direct state ops: 3, 6–14, 16, 22, 24–28, 30, 31, 80–85, 88.
-    fn ops_sprite(&mut self, anm: &AnmManager, op: SpriteOp) {
+    fn ops_sprite(&mut self, anm: &SpriteEngine, op: SpriteOp) {
         match op {
             // Op 3.
             SpriteOp::Sprite(a) => {
@@ -1024,7 +1024,7 @@ impl AnmVm {
     }
 
     // Variable ops 37–66; the destination is arg 0 of the instruction at `ip`.
-    fn ops_var(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng, ip: AnmOff, op: VarOp) {
+    fn ops_var(&mut self, anm: &mut SpriteEngine, rng: &mut crate::rng::Rng, ip: AnmOff, op: VarOp) {
         match op {
             // Odd ops 37–57.
             VarOp::Arith {
@@ -1088,18 +1088,18 @@ impl AnmVm {
     }
 
     // The script bytes of this VM's (slot, script), if loaded.
-    fn script_data<'a>(&self, anm: &'a AnmManager) -> Option<&'a [u8]> {
+    fn script_data<'a>(&self, anm: &'a SpriteEngine) -> Option<&'a [u8]> {
         let (slot, idx) = self.script?;
         Some(&anm.script(slot, idx)?.data)
     }
 
-    fn ins_at(&self, anm: &AnmManager, ip: AnmOff) -> Option<Ins> {
+    fn ins_at(&self, anm: &SpriteEngine, ip: AnmOff) -> Option<Ins> {
         Ins::read(self.script_data(anm)?, ip)
     }
 
     // Clears the request; returns the ip after the matching label or after the last catch-all seen.
     // Scan from the script start for op 21 with the id, stopping at op −1; a −1 label is the catch-all.
-    fn find_label(&mut self, anm: &AnmManager) -> Option<AnmOff> {
+    fn find_label(&mut self, anm: &SpriteEngine) -> Option<AnmOff> {
         let want = i32::from(self.pending_interrupt.cast_signed());
         self.pending_interrupt = 0;
         self.remove(VmFlags::WAIT_INT);
@@ -1266,14 +1266,14 @@ mod tests {
         assert_eq!((t.prev, t.cur, t.frac), (9, 9, 0.0));
     }
 
-    fn vm_with(script: Vec<u8>) -> (AnmManager, AnmVm) {
+    fn vm_with(script: Vec<u8>) -> (SpriteEngine, Sprite) {
         let mut rng = crate::rng::Rng::default();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let chunk = crate::spritedraw::Chunk {
             name: "t".into(),
             width: 256,
             height: 256,
-            sprites: vec![crate::spritedraw::Sprite {
+            sprites: vec![crate::spritedraw::AnmSprite {
                 id: 0,
                 x: 0.0,
                 y: 0.0,
@@ -1287,7 +1287,7 @@ mod tests {
             has_texture: false,
         };
         anm.insert(0, "t", vec![chunk], |_| crate::out::drawlist::TexId(0));
-        let mut vm = AnmVm::default();
+        let mut vm = Sprite::default();
         anm.set_script(&mut rng, &mut vm, 0, 0);
         (anm, vm)
     }
@@ -1413,11 +1413,11 @@ mod tests {
                     }
                 }
             }
-            let mut anm = AnmManager::default();
+            let mut anm = SpriteEngine::default();
             let total = chunks.iter().map(|c| c.scripts.len()).sum::<usize>();
             anm.insert(0, n, chunks, |_| crate::out::drawlist::TexId(0));
             for k in 0..total {
-                let mut vm = AnmVm::default();
+                let mut vm = Sprite::default();
                 anm.set_script(&mut rng, &mut vm, 0, k);
                 for frame in 0..600 {
                     if frame % 97 == 50 {

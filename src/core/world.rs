@@ -1,6 +1,6 @@
 //! Deterministic game state of the original's globals: everything a frame's calc and draw chains read and write.
 
-use crate::spritedraw::AnmManager;
+use crate::spritedraw::SpriteEngine;
 use crate::unsorted::Input;
 use crate::chain::task::Tasks;
 
@@ -11,7 +11,7 @@ pub(crate) const SKIP_START: i8 = -4;
 pub struct World {
     pub input: Input,
     // ANM manager (03 §2.4); its clone shares the parsed scripts (`Arc`, copy on write) and texture handles.
-    pub anm: AnmManager,
+    pub anm: SpriteEngine,
     // The game RNG g_Rng 0x164D520 (11 §1); every draw site keeps the original's order.
     pub rng: crate::rng::Rng,
     // funcChain (00 §2) of `Node` payloads.
@@ -25,7 +25,7 @@ pub struct World {
     // Sound manager BGM state + the frame's `SoundCmd` output (13 §1.3), executed by `Ctx.audio`.
     pub bgm: crate::sound::Bgm,
     // Effect manager g_EffectMgr 0x4ECE60 (13 §2).
-    pub effects: crate::effect::Effects,
+    pub effects: crate::effect::EffectManager,
     // Ascii manager popups, darkness mask, gauge readout and boss markers (13 §4, 12 §5.9–§5.10).
     pub overlays: crate::ascii::Overlays,
     // HUD dirty fields + full-repaint counter 0x17CE8CC (12 §5.3).
@@ -51,14 +51,14 @@ pub struct World {
     // Game manager 0x164D0B0 (11 §2–§4) with its replay object: created by GameManager::AddedCallback, dropped by the
     // scene switch (11 §7).
     pub gm: Option<Box<crate::gamemanager::GameManager>>,
-    // Supervisor g_Supervisor 0x17CE758 (11 §7), registered at start-up and by a restart (00 §2); its chain
-    // nodes are `SupervisorTask`.
-    pub supervisor: Option<Box<crate::unsorted445453::Supervisor>>,
+    // App g_Supervisor 0x17CE758 (11 §7), registered at start-up and by a restart (00 §2); its chain
+    // nodes are `AppTask`.
+    pub app: Option<Box<crate::unsorted445453::App>>,
     // The registered menu-side scene object (MainMenu, Result, Ending, MusicRoom; 11 §7), switched by the
-    // Supervisor; its chain nodes are `SceneTask`. The game scene's GM is `gm`.
+    // App; its chain nodes are `SceneTask`. The game scene's GM is `gm`.
     pub scene: crate::unsorted445453::Scene,
-    // ASCII manager (13 §4, 12 §3–§4), registered by Supervisor on-register; chain nodes `AsciiTask`.
-    pub ascii_mgr: Option<Box<crate::ascii::AsciiManager>>,
+    // ASCII manager (13 §4, 12 §3–§4), registered by App on-register; chain nodes `AsciiTask`.
+    pub ascii_mgr: Option<Box<crate::ascii::AsciiText>>,
     // Port queue of bomb areas created by effects (14 §2.13).
     pub bomb_areas: crate::bomb::AreaQueue,
     // Global freeze byte 0x160F534: native 26 sets it, Player::Die clears it, enemy timers and bullets read it live.
@@ -82,7 +82,7 @@ impl World {
     pub(crate) fn new(bgm: crate::sound::Bgm) -> Self {
         World {
             input: Input::default(),
-            anm: AnmManager::default(),
+            anm: SpriteEngine::default(),
             rng: crate::rng::Rng::default(),
             tasks: Tasks::default(),
             frame: 0,
@@ -90,7 +90,7 @@ impl World {
             ascii: crate::ascii::Queue::default(),
             sound: crate::sound::Queue::default(),
             bgm,
-            effects: crate::effect::Effects::default(),
+            effects: crate::effect::EffectManager::default(),
             overlays: crate::ascii::Overlays::default(),
             panel: crate::gui::Panel::default(),
             hud_kept: None,
@@ -102,7 +102,7 @@ impl World {
             gui: None,
             msg: None,
             gm: None,
-            supervisor: None,
+            app: None,
             scene: crate::unsorted445453::Scene::default(),
             ascii_mgr: None,
             bomb_areas: Vec::new(),

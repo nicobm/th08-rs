@@ -8,7 +8,7 @@ use crate::gui::Hud;
 use crate::unsorted::{self, Input};
 use crate::gui::msg::Dialogue;
 use crate::player::Player;
-use crate::replay::ReplayState;
+use crate::replay::ReplayManager;
 use crate::stage::Stage;
 use crate::core::world::World;
 use crate::stage::{Record, Std};
@@ -25,7 +25,7 @@ struct Run {
     gui_reqs: u32,
     // The frame's SE ids with their pans, as SoundPlayer::PlayQueuedSounds drains them (13 §1.2).
     se: Vec<(i32, i32)>,
-    // Stand-in for the screen effects' calc nodes (prio 3, link order): their `Effects::screen_fx` slots.
+    // Stand-in for the screen effects' calc nodes (prio 3, link order): their `EffectManager::screen_fx` slots.
     screen: Vec<usize>,
     // Screen-effect calcs run and most effects live at once, to check the run exercised them.
     screen_runs: u32,
@@ -70,7 +70,7 @@ impl Run {
         (w.game.shot, w.game.difficulty) = (2, 1);
         w.game.flags |= crate::gamemanager::F_RUNNING;
         crate::replay::record_added_callback(&mut w.game, &crate::pl!(w).stats);
-        let mut rp = ReplayState::new(false, 0, false);
+        let mut rp = ReplayManager::new(false, 0, false);
         rp.record_on_update2(&mut w.rng);
         w.hud = Some(Box::new(Hud::new(true)));
         w.gui = Some(Box::new(Gui::new(2)));
@@ -240,7 +240,7 @@ impl Run {
 }
 
 // A World's state as raw bits: RNG (state + counter), game and ANM globals, player with its shots, bullets, effects,
-// items, enemies, stage, dialogue, HUD, g_Gui, GM, Supervisor, ascii manager and scene (present ones only).
+// items, enemies, stage, dialogue, HUD, g_Gui, GM, App, ascii manager and scene (present ones only).
 pub(crate) fn world_trace(w: &World) -> Vec<u64> {
     let g = &w.game;
     let mut t = vec![
@@ -336,13 +336,13 @@ pub(crate) fn world_trace(w: &World) -> Vec<u64> {
     t.extend(opt(w.gui.as_deref().map(Gui::trace)));
     t.extend(opt(w.gm.as_deref().map(GameManager::trace)));
     t.extend(opt(w
-        .supervisor
+        .app
         .as_deref()
-        .map(crate::unsorted445453::Supervisor::trace)));
+        .map(crate::unsorted445453::App::trace)));
     t.extend(opt(w
         .ascii_mgr
         .as_deref()
-        .map(crate::ascii::AsciiManager::trace)));
+        .map(crate::ascii::AsciiText::trace)));
     t.extend(w.scene.trace());
     t
 }
@@ -352,7 +352,7 @@ pub(crate) fn world_trace(w: &World) -> Vec<u64> {
 #[derive(Clone)]
 struct Playback {
     game: Game,
-    rp: ReplayState,
+    rp: ReplayManager,
     inp: Input,
 }
 
@@ -388,7 +388,7 @@ fn ins(time: i32, op: i16, args: &[i32]) -> Vec<u8> {
 // A stage ECL with one timeline of five `spawn_randx` (op 2, an RNG draw each) and one enemy sub: a random
 // move (op 67, RNG), a write into the file itself (op 6 to a raw destination: the clone copies the shared file),
 // an aimed two-row ring (op 98), a stage section request (op 147), then a jump back to time 0 (op 4).
-fn ecl() -> crate::enemyscript::Ecl {
+fn ecl() -> crate::enemyscript::EnemyScripts {
     let f = |x: f32| x.to_bits().cast_signed();
     let mut data = vec![0u8; 0x48];
     let sub = data.len();
@@ -423,7 +423,7 @@ fn ecl() -> crate::enemyscript::Ecl {
     }
     data.extend((-1i32).to_le_bytes());
     data.extend([0u8; 4]);
-    crate::enemyscript::Ecl {
+    crate::enemyscript::EnemyScripts {
         data,
         subs: vec![sub],
         timelines: vec![tl],
@@ -541,7 +541,7 @@ fn clone_continues_identically() {
         a.msg_texts,
         a.gui_reqs
     );
-    // Effects lived and the screen shakes ran (each type 7 / 1 calc draws the RNG twice).
+    // The effect manager lived and the screen shakes ran (each type 7 / 1 calc draws the RNG twice).
     assert!(
         a.fx_peak > 0 && a.screen_runs > 100,
         "{} {}",
@@ -557,7 +557,7 @@ fn clone_continues_identically() {
     game.flags |= crate::gamemanager::F_REPLAY;
     let mut pa = Playback {
         game,
-        rp: ReplayState::new(true, 0, false),
+        rp: ReplayManager::new(true, 0, false),
         inp: Input::default(),
     };
     let mut pb: Option<Playback> = None;
@@ -623,14 +623,14 @@ mod scene {
         }
     }
 
-    // One GameWindow::RunFrame with the scripted keys; the trace of the scene, Supervisor and ascii manager, the RNG and the
+    // One GameWindow::RunFrame with the scripted keys; the trace of the scene, App and ascii manager, the RNG and the
     // frame's draw commands.
     fn ctx_frame(c: &mut crate::app::Ctx, f: u32) -> Vec<u64> {
         crate::core::testdata::mem_host(c).keys[0] = menu_keys(f);
         assert_eq!(c.calc(), crate::chain::task::Flow::Continue);
         c.draw();
         let mut t = c.w.scene.trace();
-        t.extend(c.w.supervisor.as_deref().unwrap().trace());
+        t.extend(c.w.app.as_deref().unwrap().trace());
         t.extend(c.w.ascii_mgr.as_deref().unwrap().trace());
         t.extend([
             u64::from(c.w.rng.state),
@@ -645,7 +645,7 @@ mod scene {
         t
     }
 
-    // The menu scene, the Supervisor and the ascii manager cloned mid-run (in the option screen's entry wait), chain
+    // The menu scene, the App and the ascii manager cloned mid-run (in the option screen's entry wait), chain
     // included, continue exactly like the original: same state, RNG and draw commands every frame.
     #[test]
     fn scene_clone_continues_identically() {

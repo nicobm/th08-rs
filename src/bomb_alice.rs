@@ -12,7 +12,7 @@ use std::f32::consts::*;
 
 impl Player {
     // 14 §2.3 / §2.4 Alice 0x40D430 / 0x40D970: the doll is option 0.
-    pub(crate) fn bomb_alice(&mut self, anm: &mut AnmManager, b: Bf, sys: &mut Sys) {
+    pub(crate) fn bomb_alice(&mut self, anm: &mut SpriteEngine, b: Bf, sys: &mut Sys) {
         let ls = b.ls;
         let centre = [192.0, 224.0, 0.0];
         if Self::at(b, 0) {

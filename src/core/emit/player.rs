@@ -1,7 +1,7 @@
 //! Player draw emit: shots, options, the sprite and the bomb draw functions (09 §1, 14 §2–§5).
 
-use crate::spritedraw::{AnmManager, Tint};
-use crate::spriteengine::{self, AnmVm};
+use crate::spritedraw::{SpriteEngine, Tint};
+use crate::spriteengine::{self, Sprite};
 use crate::bomb::{OBJS, ObjState, RGB_RED, RGB_WHITE};
 use crate::out::drawlist::{PLAYFIELD, Recorder};
 use crate::app::View;
@@ -22,13 +22,13 @@ pub fn node(ctx: &View, rec: &mut Recorder, tag: u8) {
     }
 }
 
-fn sprite(p: &Player, anm: &AnmManager, rec: &mut Recorder, game_over: bool) {
+fn sprite(p: &Player, anm: &SpriteEngine, rec: &mut Recorder, game_over: bool) {
     if p.vm.script.is_some() && !game_over {
         crate::core::emit::anm::emit_mode_z(anm, rec, &p.vm, 0, 0.1);
     }
 }
 
-fn options(p: &Player, anm: &AnmManager, rec: &mut Recorder) {
+fn options(p: &Player, anm: &SpriteEngine, rec: &mut Recorder) {
     for o in p
         .options
         .iter()
@@ -40,9 +40,9 @@ fn options(p: &Player, anm: &AnmManager, rec: &mut Recorder) {
 
 // Emit of `step_bullets`. `tint`: the global tint the flying bullets were drawn under when a later write of the
 // same draw node (the bomb's tint off, 14 §1.3) turned it off (05 §12.1).
-fn bullets(p: &Player, anm: &AnmManager, rec: &mut Recorder, state: u8, tint: Option<Tint>) {
+fn bullets(p: &Player, anm: &SpriteEngine, rec: &mut Recorder, state: u8, tint: Option<Tint>) {
     let youkai_max = p.stats.youkai_max();
-    let emit = |rec: &mut Recorder, vm: &AnmVm, mode: i32, z: f32| {
+    let emit = |rec: &mut Recorder, vm: &Sprite, mode: i32, z: f32| {
         crate::core::emit::anm::emit_tinted(anm, rec, vm, mode, z, tint);
     };
     for b in p
@@ -68,7 +68,7 @@ fn bullets(p: &Player, anm: &AnmManager, rec: &mut Recorder, state: u8, tint: Op
     }
 }
 
-fn objs(p: &Player, anm: &AnmManager, rec: &mut Recorder, n: usize, mode: i32) {
+fn objs(p: &Player, anm: &SpriteEngine, rec: &mut Recorder, n: usize, mode: i32) {
     for o in p.bomb.objs[..n]
         .iter()
         .filter(|o| o.state != ObjState::Free)
@@ -90,7 +90,7 @@ fn playfield_rect(rec: &mut Recorder, rgb: D3dColor, a: i32) {
 }
 
 // Emit of `step_bomb`. Quirk kept: Sakuya LS draws only knives 0–95 (96–127 are invisible but damage).
-fn bomb(p: &Player, anm: &AnmManager, rec: &mut Recorder) {
+fn bomb(p: &Player, anm: &SpriteEngine, rec: &mut Recorder) {
     if !p.bombing || p.bomb.index == 4 {
         return;
     }

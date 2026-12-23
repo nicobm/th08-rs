@@ -1,20 +1,20 @@
-//! ANM emit half: DrawByMode, EmitQuad, Draw3DWorld and ring-strip / billboard draws over `&AnmManager` (05 §9).
+//! ANM emit half: DrawByMode, EmitQuad, Draw3DWorld and ring-strip / billboard draws over `&SpriteEngine` (05 §9).
 
-use crate::spritedraw::{AnmManager, Fog, SlotSprite, Tint, length3};
-use crate::spriteengine::{self, AnmVm};
+use crate::spritedraw::{SpriteEngine, Fog, SpriteData, Tint, length3};
+use crate::spriteengine::{self, Sprite};
 use crate::stage::Camera;
 use crate::out::drawlist::{self, Blend, Recorder, Vertex};
 
-pub fn emit(anm: &AnmManager, rec: &mut Recorder, vm: &AnmVm) {
+pub fn emit(anm: &SpriteEngine, rec: &mut Recorder, vm: &Sprite) {
     emit_mode_z(anm, rec, vm, vm.draw_mode, vm.pos[2]);
 }
 
-pub fn emit_mode(anm: &AnmManager, rec: &mut Recorder, vm: &AnmVm, mode: i32) {
+pub fn emit_mode(anm: &SpriteEngine, rec: &mut Recorder, vm: &Sprite, mode: i32) {
     emit_mode_z(anm, rec, vm, mode, vm.pos[2]);
 }
 
 // Colour or colour2 (bit 17), then the global tint; returns RGBA.
-fn vm_color(anm: &AnmManager, vm: &AnmVm) -> [u8; 4] {
+fn vm_color(anm: &SpriteEngine, vm: &Sprite) -> [u8; 4] {
     use spriteengine::*;
     let c = if vm.has(VmFlags::COLOR2) {
         vm.color2
@@ -26,9 +26,9 @@ fn vm_color(anm: &AnmManager, vm: &AnmVm) -> [u8; 4] {
 
 // Emit of `vm` under the tint a draw-phase step saw before it turned the global tint off (None: as is).
 pub fn emit_tinted(
-    anm: &AnmManager,
+    anm: &SpriteEngine,
     rec: &mut Recorder,
-    vm: &AnmVm,
+    vm: &Sprite,
     mode: i32,
     z: f32,
     t: Option<Tint>,
@@ -43,7 +43,7 @@ pub fn emit_tinted(
 }
 
 // Blend bits 4–5: 0 alpha, 1 additive, 2/3 set nothing.
-pub fn blend_for(rec: &mut Recorder, vm: &AnmVm) -> Blend {
+pub fn blend_for(rec: &mut Recorder, vm: &Sprite) -> Blend {
     let blend = match vm.blend() {
         0 => Blend::Alpha,
         1 => Blend::Add,
@@ -57,9 +57,9 @@ pub fn blend_for(rec: &mut Recorder, vm: &AnmVm) -> Blend {
 // fog; the screen-shake offset is added to the translation.
 #[expect(clippy::disallowed_methods, reason = "draw only")]
 pub fn emit_3d_world(
-    anm: &AnmManager,
+    anm: &SpriteEngine,
     rec: &mut Recorder,
-    vm: &AnmVm,
+    vm: &Sprite,
     cam: &Camera,
     fog: Option<Fog>,
 ) {
@@ -137,9 +137,9 @@ pub fn emit_3d_world(
 // SpriteEngine::FillVerticalStripVertices (07 §10.6 trail, flag 8): one triangle strip of (pos, uv, alpha) vertices with the VM's
 // texture, blend and colour, emitted as consecutive 4-vertex strips.
 pub fn draw_ring_strip(
-    anm: &AnmManager,
+    anm: &SpriteEngine,
     rec: &mut Recorder,
-    vm: &AnmVm,
+    vm: &Sprite,
     v: &[([f32; 2], [f32; 2], u8)],
 ) {
     use spriteengine::*;
@@ -176,15 +176,15 @@ pub fn draw_ring_strip(
 
 // Emit half of SpriteEngine::DrawSprite 0x45E960: skip unless visible, enabled and primary alpha ≠ 0; `z` is the
 // vertex depth (projected depth for stage billboards, 0 otherwise); mode 5 uses the world matrix `prepare` left.
-pub fn emit_mode_z(anm: &AnmManager, rec: &mut Recorder, vm: &AnmVm, mode: i32, z: f32) {
+pub fn emit_mode_z(anm: &SpriteEngine, rec: &mut Recorder, vm: &Sprite, mode: i32, z: f32) {
     emit_mode_z_at(anm, rec, vm, mode, z, anm.screen_offset);
 }
 
 // As `emit_mode_z` with the EmitQuad global offset `off` the draw saw (a step zeroed `screen_offset` since).
 pub fn emit_mode_z_at(
-    anm: &AnmManager,
+    anm: &SpriteEngine,
     rec: &mut Recorder,
-    vm: &AnmVm,
+    vm: &Sprite,
     mode: i32,
     z: f32,
     off: [f32; 2],
@@ -214,7 +214,7 @@ pub fn emit_mode_z_at(
     // Mode 4 sizes the quad from the projection; both 3D modes carry the projected z as vertex depth.
     let mut depth = [z; 4];
     let stage_cam = vm.has(VmFlags::STAGE_CAM);
-    let cam = |anm: &AnmManager, vp| match (stage_cam, anm.stage_camera) {
+    let cam = |anm: &SpriteEngine, vp| match (stage_cam, anm.stage_camera) {
         (true, Some(c)) => c,
         _ => Camera::set_2d(vp),
     };
@@ -265,7 +265,7 @@ pub fn emit_mode_z_at(
 
 // DrawBillboard 0x463CF0 (13 §2.6c) from an already projected point `s` and the 3D length `len` of
 // project(pos + right) − s; list B moves `s` in screen space (callback 0x428310) between the two.
-pub fn draw_billboard(anm: &AnmManager, rec: &mut Recorder, vm: &AnmVm, s: [f32; 3], len: f32) {
+pub fn draw_billboard(anm: &SpriteEngine, rec: &mut Recorder, vm: &Sprite, s: [f32; 3], len: f32) {
     let Some(spr) = anm.drawable(vm) else {
         return;
     };
@@ -281,10 +281,10 @@ pub fn draw_billboard(anm: &AnmManager, rec: &mut Recorder, vm: &AnmVm, s: [f32;
 }
 
 fn emit_quad(
-    anm: &AnmManager,
+    anm: &SpriteEngine,
     rec: &mut Recorder,
-    vm: &AnmVm,
-    spr: SlotSprite,
+    vm: &Sprite,
+    spr: SpriteData,
     corners: [[f32; 2]; 4],
     depth: [f32; 4],
     snap: bool,
@@ -295,10 +295,10 @@ fn emit_quad(
 #[allow(clippy::too_many_arguments)]
 #[expect(clippy::disallowed_methods, reason = "draw only")]
 fn emit_quad_at(
-    anm: &AnmManager,
+    anm: &SpriteEngine,
     rec: &mut Recorder,
-    vm: &AnmVm,
-    spr: SlotSprite,
+    vm: &Sprite,
+    spr: SpriteData,
     corners: [[f32; 2]; 4],
     depth: [f32; 4],
     snap: bool,
@@ -341,7 +341,7 @@ fn emit_quad_at(
 }
 
 // Billboard corners (13 §2.6c): half size ((len·0.5)·sprite_w)·scale.x, rotated by rotation.z about s.
-fn billboard_corners(vm: &AnmVm, s: [f32; 3], len: f32) -> [[f32; 2]; 4] {
+fn billboard_corners(vm: &Sprite, s: [f32; 3], len: f32) -> [[f32; 2]; 4] {
     let hw = ((len * 0.5) * vm.sprite_w) * vm.scale[0];
     let hh = ((len * 0.5) * vm.sprite_h) * vm.scale[1];
     let (sn, cs) = crate::core::fmath::sin_cos_f(vm.rotation[2]);
@@ -361,12 +361,12 @@ mod tests {
     // with colour2 and a tint alpha that zeroes a small primary alpha (the skip tests the untinted colour).
     #[test]
     fn saved_tint_equals_global_tint() {
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let chunk = crate::spritedraw::Chunk {
             name: "t".into(),
             width: 256,
             height: 256,
-            sprites: vec![crate::spritedraw::Sprite {
+            sprites: vec![crate::spritedraw::AnmSprite {
                 id: 0,
                 x: 0.0,
                 y: 0.0,
@@ -377,7 +377,7 @@ mod tests {
             has_texture: false,
         };
         anm.insert(0, "t", vec![chunk], |_| crate::out::drawlist::TexId(0));
-        let mut vm = AnmVm::default();
+        let mut vm = Sprite::default();
         vm.init();
         vm.set_sprite(&anm, 0);
         vm.pos = [100.0, 100.0, 0.0];
@@ -405,7 +405,7 @@ mod tests {
     // 13 §2.6c: half size ((len·0.5)·sprite_w)·scale.x around the projected point, unrotated.
     #[test]
     fn billboard_half_size() {
-        let mut vm = AnmVm::default();
+        let mut vm = Sprite::default();
         (vm.sprite_w, vm.sprite_h, vm.scale) = (32.0, 16.0, [2.0, 0.5]);
         let c = billboard_corners(&vm, [100.0, 50.0, 0.5], 1.5);
         assert_eq!(c[0], [100.0 - 48.0, 50.0 - 6.0]);

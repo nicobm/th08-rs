@@ -6,8 +6,8 @@
 
 //! Spell manager g_Gui (12 §5.8), calc and draw step: spell-name plates, cut-ins, streak strips, the bonus line.
 
-use crate::spritedraw::{AnmManager, Tint};
-use crate::spriteengine::{self, AnmVm, table_index};
+use crate::spritedraw::{SpriteEngine, Tint};
+use crate::spriteengine::{self, Sprite, table_index};
 use crate::out::builtin::Builtin;
 use crate::out::drawlist::TextCmd;
 use crate::enemy::EnemyManager;
@@ -79,7 +79,7 @@ pub type Queue = Vec<Req>;
 #[derive(Clone)]
 pub struct Gui {
     // VMs at +0x120 + k·0x2A4, roles in the §5.8 table; 3 and 5 never get a script.
-    pub(crate) vms: [AnmVm; 14],
+    pub(crate) vms: [Sprite; 14],
     // Pending SpriteEngine::RenderText requests: (VM, text, colour, x inside the strip).
     texts: Vec<(usize, Text, [u8; 3], f32)>,
     // Spell flag bit 10: name-only show (native 22), no bonus line and no VM 13 interrupts.
@@ -149,7 +149,7 @@ impl Gui {
             .load(&mut ctx.rec, &ctx.archive, CDBG_SLOT, "face_cdbg.anm")?;
         let anm = &mut ctx.w.anm;
         for vm in &mut self.vms[..8] {
-            *vm = AnmVm::default();
+            *vm = Sprite::default();
             vm.flags &= !spriteengine::F_VISIBLE;
         }
         anm.set_script(&mut ctx.w.rng, &mut self.vms[6], TEXT_SLOT, 4);
@@ -195,7 +195,7 @@ impl Gui {
 
     pub(crate) fn handle(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         r: Req,
         sound: &mut crate::sound::Queue,
@@ -315,7 +315,7 @@ impl Gui {
         }
     }
 
-    pub(crate) fn shown(vm: &AnmVm) -> bool {
+    pub(crate) fn shown(vm: &Sprite) -> bool {
         vm.script.is_some() && vm.visible()
     }
 
@@ -374,7 +374,7 @@ impl Gui {
     }
 
     // VM 12 with the sprite and position of one stamp.
-    pub(crate) fn stamp(vm: &mut AnmVm, anm: &AnmManager, (x, y, d): (f32, f32, u32)) {
+    pub(crate) fn stamp(vm: &mut Sprite, anm: &SpriteEngine, (x, y, d): (f32, f32, u32)) {
         vm.set_sprite(anm, DIGIT_SPRITE + d.cast_signed());
         vm.pos = [x, y, 0.0];
     }

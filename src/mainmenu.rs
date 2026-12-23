@@ -6,7 +6,7 @@
 
 //! Main menu `SetUpTitleScene` 0x47146D (12 §2), calc and draw step: top menu, difficulty / character select, options.
 
-use crate::spriteengine::{self, AnmVm};
+use crate::spriteengine::{self, Sprite};
 use crate::ascii::{int, lo16, short, uidx};
 use crate::out::builtin::Builtin;
 use crate::core::config::Config;
@@ -277,15 +277,15 @@ pub(crate) struct Pending {
 #[derive(Clone)]
 pub struct MainMenu {
     // +0xC2B8: VM i runs title01.anm script i; `base` = each script's own (selected) sprite.
-    pub(crate) vms: Vec<AnmVm>,
+    pub(crate) vms: Vec<Sprite>,
     pub(crate) base: Vec<i32>,
     // Surface slot 0 (title00.png / select00.png), copied before everything (12 §2.2).
     pub(crate) surface: Option<(TexId, &'static str)>,
     // The 14 description VMs and the current one, pointer +0xC2BC (None = 0), run and drawn while set (12 §2.2).
-    pub(crate) desc: Vec<AnmVm>,
+    pub(crate) desc: Vec<Sprite>,
     pub(crate) desc_cur: Option<usize>,
     // Scratch VM menu+0xE7B8 (final-route notice, replay card name).
-    pub(crate) notice: AnmVm,
+    pub(crate) notice: Sprite,
     // +0x14428 screen, +0x68 previous screen, +0x1442C frames on this screen.
     pub(crate) screen: i32,
     pub(crate) prev_screen: i32,
@@ -326,7 +326,7 @@ impl MainMenu {
             surface: None,
             desc: Vec::new(),
             desc_cur: None,
-            notice: AnmVm::default(),
+            notice: Sprite::default(),
             screen: TOP,
             prev_screen: TOP,
             frames: 0,
@@ -1239,7 +1239,7 @@ impl MainMenu {
             .overlays
             .gauge_setup(&mut ctx.w.anm, &mut ctx.w.rng, l.min, l.max);
         for i in 0..VM_COUNT {
-            let mut vm = AnmVm::default();
+            let mut vm = Sprite::default();
             ctx.w.anm.set_script(&mut ctx.w.rng, &mut vm, ANM_SLOT, i);
             self.base.push(if vm.has_sprite {
                 i32::from(vm.sprite_index)
@@ -1268,7 +1268,7 @@ impl MainMenu {
         // The 14 description VMs start script 9 (fade-in by itself); the loader ends with +0xC2BC := VM 0 (12 §2.2).
         self.desc = (0..DESC_VMS)
             .map(|i| {
-                let mut vm = AnmVm::default();
+                let mut vm = Sprite::default();
                 ctx.w.anm.set_script(&mut ctx.w.rng, &mut vm, 0, 9);
                 vm.set_sprite(&ctx.w.anm, 21 + int(i));
                 vm
@@ -1326,7 +1326,7 @@ impl MainMenu {
     pub(crate) fn on_update(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
         // Session tool hook: screen/+0x00 at every MainMenu::OnUpdate entry (trace cols 29/30).
         ctx.w.game.trace_menu = Some((self.screen, self.trace_cursor()));
-        // The menu starts when its loader has finished (Supervisor loading screen, 12 §1).
+        // The menu starts when its loader has finished (App loading screen, 12 §1).
         if ctx.w.game.menu_loading > 0 {
             return Ret::Next;
         }

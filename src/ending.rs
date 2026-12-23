@@ -6,7 +6,7 @@
 
 //! Ending object and `.end` script interpreter (16 §1.2–§1.7): Ending::RegisterChain 0x4296A0, calc prio 5, draw step prio 4.
 
-use crate::spriteengine::{self, AnmVm};
+use crate::spriteengine::{self, Sprite};
 use crate::out::drawlist::{TexId, TextCmd};
 use crate::app::Ctx;
 use crate::gamemanager::{self, F_ENDING_OK};
@@ -41,7 +41,7 @@ pub struct Ending {
     pub(crate) pic_x: f32,
     pub(crate) pic_y: f32,
     speed: f32,
-    pub(crate) vms: Vec<AnmVm>,
+    pub(crate) vms: Vec<Sprite>,
     // +0x2A58 skip-allowed (Ctrl fast-forward), +0x2A5C skip-allowed for the next `@F` file.
     skip_allowed: bool,
     skip_next: bool,
@@ -87,7 +87,7 @@ pub fn script_name(g: &gamemanager::Game) -> String {
     format!("end{:02}{k}.end", team(g.shot))
 }
 
-// Archive lookups ignore directories (01 §5): "data/end/end00.jpg" → "end00.jpg".
+// DatArchive lookups ignore directories (01 §5): "data/end/end00.jpg" → "end00.jpg".
 fn base_name(s: &str) -> &str {
     s.rsplit(['/', '\\']).next().unwrap_or(s)
 }
@@ -140,7 +140,7 @@ impl Ending {
 
     // Ending::AddedCallback 0x429980.
     fn init(&mut self, ctx: &mut Ctx) -> Result<()> {
-        // Step 1: AnmManager texture / texture-matrix caches reset (the blend and vertex-path cache resets only force the
+        // Step 1: SpriteEngine texture / texture-matrix caches reset (the blend and vertex-path cache resets only force the
         // next state set, the device state the port tracks is unchanged), then two white clear+Presents. The HUD flag
         // 0x17CE8D0 has no effect here because the GM (and its HUD) is already unregistered (11 §7, 2 → 9).
         ctx.rec.anm.reset();
@@ -152,7 +152,7 @@ impl Ending {
         // Step 4: text VMs i = 0..14 at (64, 16·i + 400); the owner's pos overrides the script's time-0 op 6 (05 §8).
         self.vms = (0..LINES)
             .map(|i| {
-                let mut vm = AnmVm::default();
+                let mut vm = Sprite::default();
                 ctx.w
                     .anm
                     .set_script(&mut ctx.w.rng, &mut vm, 0, TEXT_SCRIPT + i);
@@ -430,7 +430,7 @@ impl Ending {
 }
 
 // SpriteEngine::RenderText (10 §6) into the VM's text.anm strip, font size 15 (VM+0x298), then visible.
-fn render_vm(ctx: &mut Ctx, vm: &mut AnmVm, s: Text, rgb: [u8; 3]) {
+fn render_vm(ctx: &mut Ctx, vm: &mut Sprite, s: Text, rgb: [u8; 3]) {
     let Some(sp) = ctx
         .w
         .anm

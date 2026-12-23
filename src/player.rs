@@ -5,9 +5,9 @@
 )]
 
 //! Player 0x17D5EF8, stats block, draw step (09 §1–§3, §6, §9; 11 §5); shots in playershot.rs, bombs in bomb.rs.
-use crate::spritedraw::AnmManager;
-use crate::spriteengine::{self, AnmVm, Timer};
-use crate::effect::Effects;
+use crate::spritedraw::SpriteEngine;
+use crate::spriteengine::{self, Sprite, Timer};
+use crate::effect::EffectManager;
 use crate::app::{Ctx, Sys};
 use crate::gamemanager::{self, F_LAST_CAPTURED, F_LAST_SPELL, F_SPELL_PRACTICE};
 use crate::unsorted;
@@ -388,7 +388,7 @@ pub struct Player {
     // Gauge-max aura effect 25 alive.
     pub gauge_aura: bool,
     // +0x10 sprite VM.
-    pub vm: AnmVm,
+    pub vm: Sprite,
     // +0x2B4 playfield px.
     pub pos: [f32; 3],
     // +0x2CC previous positions, shifted only on frames with movement.
@@ -493,7 +493,7 @@ impl Default for Player {
             dissolve_req: 0,
             focus_age: 0,
             gauge_aura: false,
-            vm: AnmVm::default(),
+            vm: Sprite::default(),
             pos: START,
             trail: [START; 16],
             last_disp: [0.0; 2],
@@ -603,7 +603,7 @@ impl Player {
     // with timer 120, or 10 in spell practice (GM +0x3DBAC bit 14).
     pub fn added_callback(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         human: Sht,
         youkai: Sht,
@@ -699,7 +699,7 @@ impl Player {
         p: [f32; 3],
         size: [f32; 2],
         env: &GrazeEnv,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         sys: &mut Sys,
     ) -> (u8, u8) {
         self.cancel_item = 6;
@@ -717,7 +717,7 @@ impl Player {
         &mut self,
         p: [f32; 3],
         size: [f32; 2],
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         sys: &mut Sys,
     ) -> u8 {
         self.cancel_item = 6;
@@ -733,7 +733,7 @@ impl Player {
 
     // Hit path of bullets/lasers/enemies (09 §6.1 steps 5–6): state check, ScrambleDecoys, then Player::Die.
     // Quirk kept: the state ≠ 0 return comes before the scramble, so invulnerable hits draw no RNG.
-    pub fn hit(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
+    pub fn hit(&mut self, anm: &mut SpriteEngine, sys: &mut Sys) {
         if self.state != 0 {
             return;
         }
@@ -744,7 +744,7 @@ impl Player {
 
     // Player::Die 0x44AB40; `debug_invuln` returns at its start like the noclip probe.
     // Both paths end with ItemManager::RecycleCollectedItems, requested through `drop_attracted`.
-    fn die(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
+    fn die(&mut self, anm: &mut SpriteEngine, sys: &mut Sys) {
         if self.debug_invuln {
             return;
         }
@@ -822,7 +822,7 @@ impl Player {
         p: [f32; 3],
         laser: bool,
         env: &GrazeEnv,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         sys: &mut Sys,
     ) -> u8 {
         self.grazes += 1;
@@ -905,7 +905,7 @@ impl Player {
         &mut self,
         p: [f32; 3],
         size: [f32; 2],
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         sys: &mut Sys,
     ) -> bool {
         self.cancel_item = 6;
@@ -928,7 +928,7 @@ impl Player {
         a: f32,
         graze: bool,
         env: &GrazeEnv,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         sys: &mut Sys,
     ) -> (u8, u8) {
         // Rotate2D by −a: sin/cos rounded once to f32 (05 §10).
@@ -956,7 +956,7 @@ impl Player {
     }
 
     // Restarts the sprite VM keeping its position (the player sprite is placed at draw time).
-    pub(crate) fn set_script(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng, s: usize) {
+    pub(crate) fn set_script(&mut self, anm: &mut SpriteEngine, rng: &mut crate::rng::Rng, s: usize) {
         let pos = self.vm.pos;
         anm.set_script(rng, &mut self.vm, ANM_SLOT, s);
         self.vm.pos = pos;
@@ -984,7 +984,7 @@ impl Player {
     }
 
     // HandleInput.
-    fn handle_input(&mut self, anm: &mut AnmManager, inp: &unsorted::Input, sys: &mut Sys) {
+    fn handle_input(&mut self, anm: &mut SpriteEngine, inp: &unsorted::Input, sys: &mut Sys) {
         let gs = anm.speed;
         let bits = inp.held;
         let (u, d, l, r) = (
@@ -1155,7 +1155,7 @@ impl Player {
     // UpdateDyingState 0x44CBF0; true when the respawn starts.
     fn update_dying_state(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         items: &mut Option<&mut ItemManager>,
         sys: &mut Sys,
     ) -> bool {
@@ -1208,7 +1208,7 @@ impl Player {
     // through `deaths`.
     fn real_death(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         items: &mut Option<&mut ItemManager>,
         sys: &mut Sys,
     ) {
@@ -1301,7 +1301,7 @@ impl Player {
     }
 
     // UpdateInvulnerability 0x44D2C0: colour 0xFFF02020 when t mod 8 < 2; the ring follows the player.
-    fn update_invulnerability(&mut self, gs: f32, sr: bool, fx: &mut Effects) {
+    fn update_invulnerability(&mut self, gs: f32, sr: bool, fx: &mut EffectManager) {
         // +0xE2A70 counts down here (60 more frames after the respawn), full-screen clear, item −1.
         // The respawn clear runs first, before the state-3 step.
         if self.respawn_clear != 0 {
@@ -1338,7 +1338,7 @@ impl Player {
     // Player::OnUpdate 0x44C390; `items` is the item manager when the bullet manager exists.
     pub fn on_update(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         inp: &unsorted::Input,
         mut items: Option<&mut ItemManager>,
         sys: &mut Sys,
@@ -1430,7 +1430,7 @@ impl Player {
     }
 
     // Standalone step without a bullet manager (tests).
-    pub fn step(&mut self, anm: &mut AnmManager, inp: &unsorted::Input, sys: &mut Sys) {
+    pub fn step(&mut self, anm: &mut SpriteEngine, inp: &unsorted::Input, sys: &mut Sys) {
         self.on_update(anm, inp, None, sys);
     }
 
@@ -1443,7 +1443,7 @@ impl Player {
     }
 
     // 14 §5 (3): sprite at pos + playfield origin, z 0.1, Draw2DSnap; hidden while the continue menu is up.
-    fn step_sprite(&mut self, anm: &AnmManager, game_over: bool) {
+    fn step_sprite(&mut self, anm: &SpriteEngine, game_over: bool) {
         if self.vm.script.is_none() || game_over {
             return;
         }
@@ -1564,14 +1564,14 @@ mod tests {
         assert_eq!(st.score10, 1_000_000_090);
     }
 
-    fn ready() -> (Player, AnmManager) {
+    fn ready() -> (Player, SpriteEngine) {
         let mut p = Player {
             state: 0,
             focus: 0,
             ..Player::default()
         };
         p.stats.limits = GaugeLimits::default();
-        (p, AnmManager::default())
+        (p, SpriteEngine::default())
     }
 
     fn input(bits: u16) -> unsorted::Input {
@@ -1590,7 +1590,7 @@ mod tests {
         p.state = 3;
         p.state_timer.set(1);
         p.state_timer.prev = 5;
-        p.update_invulnerability(0.5, false, &mut Effects::default());
+        p.update_invulnerability(0.5, false, &mut EffectManager::default());
         assert_eq!(p.state, 0);
         assert_eq!(
             (p.state_timer.cur, p.state_timer.prev, p.state_timer.frac),
@@ -1615,7 +1615,7 @@ mod tests {
         let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, _) = ready();
-        let mut rng = AnmManager::default();
+        let mut rng = SpriteEngine::default();
         p.state = 1;
         p.pos = [170.0, 50.0, 0.0];
         p.hit_box = [140.0, 0.0, 200.0, 100.0];
@@ -1699,7 +1699,7 @@ mod tests {
         let sys = &mut ts.sys();
         let (mut p, mut anm) = ready();
         p.step(&mut anm, &input(0), sys);
-        let mut rng = AnmManager::default();
+        let mut rng = SpriteEngine::default();
         let env = GrazeEnv::default();
         let q = p.pos;
         assert_eq!(
@@ -1744,7 +1744,7 @@ mod tests {
         let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, _) = ready();
-        let mut rng = AnmManager::default();
+        let mut rng = SpriteEngine::default();
         p.hit(&mut rng, sys);
         assert!(p.drop_attracted);
         let (mut p, _) = ready();
@@ -1760,7 +1760,7 @@ mod tests {
         let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, mut anm) = ready();
-        let mut rng = AnmManager::default();
+        let mut rng = SpriteEngine::default();
         p.stats.bombs = 1.0;
         p.vm.color = [0x20, 0x40, 0x60, 0x80];
         p.hit(&mut rng, sys);
@@ -1827,7 +1827,7 @@ mod tests {
         let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let (mut p, _) = ready();
-        let mut rng = AnmManager::default();
+        let mut rng = SpriteEngine::default();
         let env = |spell| GrazeEnv {
             boss: true,
             spell,
@@ -1855,7 +1855,7 @@ mod tests {
         p.stats.time = 1000;
         p.stats.time_threshold = 5000;
         p.stats.d0b0 = 7;
-        let mut rng = AnmManager::default();
+        let mut rng = SpriteEngine::default();
         p.hit(&mut rng, sys);
         assert_eq!((p.state, p.deathbomb), (2, 15 * 9 / 5));
         p.shot_type = 2;
@@ -1896,7 +1896,7 @@ mod tests {
     fn spell_death_freeze_flag() {
         let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
-        let mut rng = AnmManager::default();
+        let mut rng = SpriteEngine::default();
         let (mut p, _) = ready();
         p.shot_type = 2;
         p.env.spell = true;
@@ -1928,7 +1928,7 @@ mod tests {
             crate::effect::FIX_GAUGE,
             0xFFFF_FFFF,
         );
-        let paused = |fx: &Effects| fx.peek(aura, |e| e.vm.flags & spriteengine::F_PAUSED != 0);
+        let paused = |fx: &EffectManager| fx.peek(aura, |e| e.vm.flags & spriteengine::F_PAUSED != 0);
         *sys.timer_pause = 1;
         let (pos, t) = (p.pos, p.state_timer.cur);
         p.step(&mut anm, &input(unsorted::LEFT), sys);
@@ -1984,11 +1984,11 @@ mod tests {
         let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
         let ring = crate::effect::FIXED_BASE + crate::effect::FIX_DEATH;
-        let active = |fx: &Effects| fx.peek(ring, |e| e.active);
+        let active = |fx: &EffectManager| fx.peek(ring, |e| e.active);
         sys.fx.clear();
         let (mut p, mut anm) = ready();
         p.stats.bombs = 1.0;
-        let mut rng = AnmManager::default();
+        let mut rng = SpriteEngine::default();
         p.hit(&mut rng, sys);
         let n = p.deathbomb;
         for _ in 0..n - 1 {
@@ -2012,7 +2012,7 @@ mod tests {
         p.shot_type = 2;
         p.deathbomb = 10;
         p.stats.bombs = 2.0;
-        let mut rng = AnmManager::default();
+        let mut rng = SpriteEngine::default();
         p.hit(&mut rng, sys);
         p.step(&mut anm, &input(0), sys);
         p.step(&mut anm, &input(unsorted::BOMB), sys);
@@ -2030,7 +2030,7 @@ mod tests {
         let (mut p, mut anm) = ready();
         p.stats.lives = 0.0;
         p.stats.power = 100.0;
-        let mut rng = AnmManager::default();
+        let mut rng = SpriteEngine::default();
         p.stats.bombs = 0.0;
         p.hit(&mut rng, sys);
         assert_eq!(p.deathbomb, 2);

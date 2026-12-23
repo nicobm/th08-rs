@@ -11,7 +11,7 @@ use crate::player::Player;
 
 impl Player {
     // 14 §2.5 / §2.6 Marisa 0x40E3B0 / 0x40E780: five beam VMs in object 0's memory.
-    pub(crate) fn bomb_marisa(&mut self, anm: &mut AnmManager, b: Bf, sys: &mut Sys) {
+    pub(crate) fn bomb_marisa(&mut self, anm: &mut SpriteEngine, b: Bf, sys: &mut Sys) {
         let p = self.pos;
         if Self::at(b, 0) {
             if b.ls {
@@ -62,7 +62,7 @@ impl Player {
 
     // Ring effect 0x35 in fixed slot 4 + n % 4: radius/amplitude, width, fade, white → red;
     // `alt` = Marisa LS odd n → script 0x5C. `width` None = constant 64 (Remilia's 64 → 64 interpolation).
-    pub(crate) fn spark_ring(&mut self, anm: &mut AnmManager, s: SparkRing, sys: &mut Sys) {
+    pub(crate) fn spark_ring(&mut self, anm: &mut SpriteEngine, s: SparkRing, sys: &mut Sys) {
         let p = self.pos;
         let slot = 4 + table_index(s.n.rem_euclid(4));
         let i = sys

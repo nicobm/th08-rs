@@ -12,7 +12,7 @@ use std::f32::consts::*;
 
 impl Player {
     // 14 §2.7 / §2.8 Sakuya 0x40FCD0 / 0x4103F0: knives k and k + per appear together every second frame.
-    pub(crate) fn bomb_sakuya(&mut self, anm: &mut AnmManager, b: Bf, sys: &mut Sys) {
+    pub(crate) fn bomb_sakuya(&mut self, anm: &mut SpriteEngine, b: Bf, sys: &mut Sys) {
         let ls = b.ls;
         let p = self.pos;
         let (count, per, window) = if ls { (128, 64, 148) } else { (96, 48, 116) };

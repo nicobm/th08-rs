@@ -2,7 +2,7 @@
 
 fn main() -> anyhow::Result<()> {
     let a: Vec<String> = std::env::args().collect();
-    let ar = th08::archive::Archive::from_bytes(std::fs::read(&a[1])?)?;
+    let ar = th08::archive::DatArchive::from_bytes(std::fs::read(&a[1])?)?;
     if a[3] == "--dis" {
         let (mut spr, mut scr) = (0, 0);
         for (i, c) in th08::spritedraw::parse(&ar.read(&a[2])?)?

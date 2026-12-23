@@ -1,6 +1,6 @@
 //! Main-menu list screens (calc, draw step): practice stage (12 §2.5), spell practice (16 §6), replay (12 §2.8, 15 §3.8).
 
-use crate::spriteengine::{self, AnmVm};
+use crate::spriteengine::{self, Sprite};
 use crate::ascii::{Text, int, percent_glyphs, short, uidx};
 use crate::out::builtin::Builtin;
 use crate::out::drawlist::TextCmd;
@@ -215,13 +215,13 @@ const PC: usize = 5;
 #[derive(Default, Clone)]
 pub struct Lists {
     // Scratch VMs from menu+0xE7B8 (screen 16: E7B8 / EA5C / ED00; screen 17: 15 row VMs) and the screen they belong to.
-    pub(crate) scratch: Vec<AnmVm>,
+    pub(crate) scratch: Vec<Sprite>,
     scratch_for: i32,
     // Screen-17 header VM menu+0x10F54 and the 7 info VMs menu+0x11F2C (16 §6.3, §6.5).
-    pub(crate) header: AnmVm,
-    pub(crate) info: Vec<AnmVm>,
+    pub(crate) header: Sprite,
+    pub(crate) info: Vec<Sprite>,
     // ascii.anm VM for AsciiText::DrawPercent.
-    pub(crate) glyph: AnmVm,
+    pub(crate) glyph: Sprite,
     // Eased pie values +0xC2A0..+0xC2AC (16 §6.4).
     pub(crate) pies: [f32; 4],
     // Spell-practice stage row (g_StageIdx on screens 16/17).
@@ -281,8 +281,8 @@ fn fullwidth_digits(n: usize) -> String {
 }
 
 // Sprite::Initialize + sprite, top-left anchor (unless centred), white.
-fn scratch(w: &World, slot: usize, sprite: i32, centred: bool) -> AnmVm {
-    let mut vm = AnmVm::default();
+fn scratch(w: &World, slot: usize, sprite: i32, centred: bool) -> Sprite {
+    let mut vm = Sprite::default();
     vm.init();
     vm.anm_slot = short(slot);
     vm.set_sprite(&w.anm, sprite);
@@ -307,22 +307,22 @@ pub(crate) fn pct(v: f32) -> i32 {
 }
 
 // Step half of a mode-0 draw at (x, y): only the position is written (mode 0 prepares nothing, 05 §9).
-fn place(vm: &mut AnmVm, x: f32, y: f32) {
+fn place(vm: &mut Sprite, x: f32, y: f32) {
     vm.pos = [x, y, 0.0];
 }
 
-fn set_alpha(vm: &mut AnmVm, a: u8) {
+fn set_alpha(vm: &mut Sprite, a: u8) {
     vm.color[spriteengine::A] = a;
 }
 
-fn set_rgb(vm: &mut AnmVm, argb: u32) {
+fn set_rgb(vm: &mut Sprite, argb: u32) {
     vm.color[spriteengine::R] = (argb >> 16) as u8;
     vm.color[spriteengine::G] = (argb >> 8) as u8;
     vm.color[spriteengine::B] = argb as u8;
 }
 
 // VM colour as D3DCOLOR 0xAARRGGBB (05 §2 byte order B, G, R, A).
-fn vm_argb(vm: &AnmVm) -> u32 {
+fn vm_argb(vm: &Sprite) -> u32 {
     D3dColor::from_bgra(vm.color).0
 }
 
@@ -335,7 +335,7 @@ fn text(x: f32, y: f32, s: impl Into<String>, argb: u32, hl: bool) -> Text {
     clippy::cast_sign_loss,
     reason = "texture row of v0 ≥ 0, rounded as before"
 )]
-pub(crate) fn render_strip(ctx: &mut Ctx, vm: &mut AnmVm, s: Txt) {
+pub(crate) fn render_strip(ctx: &mut Ctx, vm: &mut Sprite, s: Txt) {
     let slot = uidx(i32::from(vm.anm_slot));
     let Some(sp) = ctx
         .w
@@ -473,7 +473,7 @@ impl MainMenu {
 
     // ---- screen 16 (16 §6.1, §6.4) ----
 
-    // Screen 16 offers shots whose team has a Final A clear (Clear_TeamFinalA); solo shots always pass (16 §6.1).
+    // Screen 16 offers shots whose team has a Final A clear (GameManager::HasClearedFinalA); solo shots always pass (16 §6.1).
     pub(crate) fn sp_shot_ok(w: &World, unlock: bool, s: i32) -> bool {
         s >= 4 || crate::mainmenu::team_final_a(&w.game, unlock, uidx(s))
     }
@@ -942,7 +942,7 @@ impl MainMenu {
             }
             self.lists.info_counter = 21;
         }
-        // SpellPractice_DrawInfo (16 §6.3): staggered re-render, all lines shown at counter 3, so the panel is blank for
+        // MainMenu::UpdateCardDetails 0x46D7F9 (16 §6.3): staggered re-render, all lines shown at counter 3, so the panel is blank for
         // 18 frames after a move.
         if self.lists.info_counter != 0 {
             match self.lists.info_counter {
@@ -1439,7 +1439,7 @@ mod tests {
     #[test]
     fn speed_plates_spell_replay() {
         let mut m = crate::mainmenu::MainMenu::new();
-        m.vms = (0..142).map(|_| AnmVm::default()).collect();
+        m.vms = (0..142).map(|_| Sprite::default()).collect();
         m.vms[110].color[spriteengine::A] = 96;
         m.cursor = 1;
         m.rpy_speed_vms(true);

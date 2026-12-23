@@ -6,8 +6,8 @@
 
 //! HUD g_Hud 0x160F428 (Gui::OnUpdate / Gui::OnDraw step): side panel, boss UI, popups, clear panel, dialogue host (12 §5, 10).
 
-use crate::spritedraw::AnmManager;
-use crate::spriteengine::{self, AnmVm, table_index};
+use crate::spritedraw::SpriteEngine;
+use crate::spriteengine::{self, Sprite, table_index};
 use crate::ascii::Text;
 use crate::out::drawlist::{Recorder, TexId, TextCmd};
 use crate::enemy::EnemyManager;
@@ -188,19 +188,19 @@ impl ClearPanel {
 pub struct Hud {
     frame: u32,
     // front.anm VMs 0–15 (impl+i·0x2A4, 12 §5.2).
-    pub(crate) front: Vec<AnmVm>,
+    pub(crate) front: Vec<Sprite>,
     // stgNtxt.anm scripts 0–3 at impl+0x2A44 (stage title, song-title card = script 3).
-    pub(crate) title: Vec<AnmVm>,
+    pub(crate) title: Vec<Sprite>,
     // ascii.anm script 0x19 at impl+0x22E14 (difficulty name), script 3 at impl+0x212C8 (stage clear).
-    pub(crate) diff_vm: AnmVm,
+    pub(crate) diff_vm: Sprite,
     // ascii.anm script 0x1A at impl+0x5484: last-spell label over the lives/bombs rows (12 §5.3 step 4).
-    pub(crate) label_vm: AnmVm,
+    pub(crate) label_vm: Sprite,
     // Label latch for a panel repainted every frame (12 §5.3 step 4); recomputed on lives/bombs repaint frames.
     pub(crate) label_latch: bool,
-    pub(crate) clear_vm: AnmVm,
+    pub(crate) clear_vm: Sprite,
     // times.anm night clock impl+0x2156C (ECL 179/181) and the stage-start clock impl+0x34D4 (12 §5.1).
-    pub(crate) night_vm: AnmVm,
-    pub(crate) start_clock_vm: AnmVm,
+    pub(crate) night_vm: Sprite,
+    pub(crate) start_clock_vm: Sprite,
     // +0x1C boss bar alpha (i32) and impl+0x2A40 bar state: 0 off, 1 fading in, 2 shown, 3 fading out (12 §5.1b).
     pub(crate) bar_alpha: i32,
     bar_state: u8,
@@ -218,13 +218,13 @@ pub struct Hud {
     fresh: bool,
     // Msg op 9 stage-clear VMs (10 §9): impl+0x3778 loadingNN.anm (its script index +0x398C ≥ 0 gates all of them),
     // impl+0x3CC0 capture.anm script 1 and the 8 ghosts impl+0x3F64 + k·0x2A4.
-    pub(crate) load_vm: AnmVm,
-    pub(crate) cap_vm: AnmVm,
-    pub(crate) ghosts: Vec<AnmVm>,
+    pub(crate) load_vm: Sprite,
+    pub(crate) cap_vm: Sprite,
+    pub(crate) ghosts: Vec<Sprite>,
     // Capture queued by op 9; applied after the next Present (12 §3).
     capture_pending: bool,
     // 168 stage-start tiles impl+0x5728 (r·12 + c) and the live count impl+0x21810 (12 §5.1a, §5.7).
-    pub(crate) tiles: Vec<AnmVm>,
+    pub(crate) tiles: Vec<Sprite>,
     pub(crate) tiles_live: u32,
 }
 
@@ -232,16 +232,16 @@ pub struct Hud {
 // HUD +0x24 / +0x28 are zeroed only by Gui::RegisterChain's fresh-start fill, so they carry over too (12 §5.1).
 #[derive(Clone)]
 pub struct Kept {
-    front: Vec<AnmVm>,
-    diff_vm: AnmVm,
-    label_vm: AnmVm,
+    front: Vec<Sprite>,
+    diff_vm: Sprite,
+    label_vm: Sprite,
     clear_total: i32,
     timer: i32,
     timer_last: i32,
 }
 
 // FUN_00437d87 HUD cover (06 §10.2): impl+0x398C ≥ 0 and VM impl+0x3778 waits for an interrupt (flag bit 14).
-fn hud_cover(load_vm: &AnmVm) -> bool {
+fn hud_cover(load_vm: &Sprite) -> bool {
     load_vm.script_index >= 0 && load_vm.flags & spriteengine::F_WAIT_INT != 0
 }
 
@@ -292,11 +292,11 @@ impl Panel {
 
 // Gui::LoadResources continuing branch (12 §5.1a): tile (r, c) = capture.anm script 3 + ((r + c) & 1), I4 (+0x120) := r + 2c,
 // pos (32c − 0.5 + 16, 32r − 0.5 + 16, 0), uv offset (32c/512, 32r/512).
-fn stage_start_tiles(anm: &mut AnmManager, rng: &mut crate::rng::Rng) -> Vec<AnmVm> {
+fn stage_start_tiles(anm: &mut SpriteEngine, rng: &mut crate::rng::Rng) -> Vec<Sprite> {
     let mut tiles = Vec::with_capacity(168);
     for r in 0..14u8 {
         for c in 0..12u8 {
-            let mut vm = AnmVm::default();
+            let mut vm = Sprite::default();
             anm.set_script(
                 rng,
                 &mut vm,
@@ -328,14 +328,14 @@ impl Hud {
         Hud {
             frame: 0,
             // Gui::LoadResources replaces all 16 in both branches.
-            front: vec![AnmVm::default(); 16],
+            front: vec![Sprite::default(); 16],
             title: Vec::new(),
-            diff_vm: AnmVm::default(),
-            label_vm: AnmVm::default(),
+            diff_vm: Sprite::default(),
+            label_vm: Sprite::default(),
             label_latch: false,
-            clear_vm: AnmVm::default(),
-            night_vm: AnmVm::default(),
-            start_clock_vm: AnmVm::default(),
+            clear_vm: Sprite::default(),
+            night_vm: Sprite::default(),
+            start_clock_vm: Sprite::default(),
             bar_alpha: 0,
             bar_state: 0,
             bar_target: 0.0,
@@ -345,8 +345,8 @@ impl Hud {
             clear: None,
             clear_total: 0,
             fresh,
-            load_vm: AnmVm::default(),
-            cap_vm: AnmVm::default(),
+            load_vm: Sprite::default(),
+            cap_vm: Sprite::default(),
             ghosts: Vec::new(),
             capture_pending: false,
             tiles: Vec::new(),
@@ -388,7 +388,7 @@ impl Hud {
 
     // Gui::StartLoadingBar 0x438F58 (12 §3, §5.7): VM impl+0x3CC0 := capture.anm script 1, then a playfield capture into
     // its sprite rect (the return value is ignored); overwrites the op-9 image that the next stage's tiles show.
-    pub fn start_loading_bar(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng) {
+    pub fn start_loading_bar(&mut self, anm: &mut SpriteEngine, rng: &mut crate::rng::Rng) {
         anm.file_set_script(rng, &mut self.cap_vm, crate::ascii::CAPTURE_SLOT, 1);
         crate::ascii::queue_capture(anm, &self.cap_vm);
     }
@@ -511,7 +511,7 @@ impl Hud {
         } else {
             self.front = (0..16)
                 .map(|i| {
-                    let mut vm = AnmVm::default();
+                    let mut vm = Sprite::default();
                     anm.set_script(&mut ctx.w.rng, &mut vm, FRONT_SLOT, i);
                     vm
                 })
@@ -540,7 +540,7 @@ impl Hud {
         let title_on = !g.reload_same || crate::practicebgm::get_practice_bgm_restarts(g.card);
         self.title = (0..4)
             .map(|i| {
-                let mut vm = AnmVm::default();
+                let mut vm = Sprite::default();
                 if !g.spell_practice() {
                     anm.set_script(&mut ctx.w.rng, &mut vm, TXT_SLOT, i);
                 } else if i == 0 && title_on {
@@ -552,7 +552,7 @@ impl Hud {
             })
             .collect();
         // Gui::LoadResources 0x4390D6: the night-clock VM starts hidden with alpha 0 (12 §5.7).
-        self.night_vm = AnmVm::default();
+        self.night_vm = Sprite::default();
         self.night_vm.color[spriteengine::A] = 0;
         // Clock sprite = clock counter stats+0x28 as it is now (12 §5.1a): the live player stats, since the
         // game-manager copy was taken at the stage start. The clamp is a port guard.
@@ -567,9 +567,9 @@ impl Hud {
         reason = "ftol of the strip's v0 in pixels (10 §6)"
     )]
     fn line_texture(
-        anm: &AnmManager,
+        anm: &SpriteEngine,
         rec: &Recorder,
-        vm: &AnmVm,
+        vm: &Sprite,
     ) -> Option<(TexId, u32, u32, f32)> {
         let sp = anm.sprite(
             msg::TEXT_SLOT,
@@ -694,7 +694,7 @@ impl Hud {
             );
             self.ghosts = (0..8)
                 .map(|k| {
-                    let mut vm = AnmVm::default();
+                    let mut vm = Sprite::default();
                     anm.set_script(&mut ctx.w.rng, &mut vm, crate::ascii::CAPTURE_SLOT, 2);
                     vm.ivars[4] = 4 * k + 3;
                     vm.color[spriteengine::A] = lo8(64 - 2 * k);
@@ -1501,9 +1501,9 @@ fn stage_plate(stage: usize, g: &crate::gamemanager::Game) -> Option<usize> {
 // CopySpriteToTexture 0x437F5C (12 §5.2): copies front.anm sprite n's pixels into sprite 10's rect (copy 0x467040).
 #[expect(clippy::cast_sign_loss, reason = "ftol of sprite uv / size in pixels")]
 #[expect(clippy::disallowed_methods, reason = "draw only")]
-pub fn set_boss_plate(anm: &AnmManager, rec: &mut Recorder, n: usize) {
+pub fn set_boss_plate(anm: &SpriteEngine, rec: &mut Recorder, n: usize) {
     if let (Some(&src), Some(&dst)) = (anm.sprite(FRONT_SLOT, n), anm.sprite(FRONT_SLOT, 10)) {
-        let px = |s: &crate::spritedraw::SlotSprite, rec: &Recorder| {
+        let px = |s: &crate::spritedraw::SpriteData, rec: &Recorder| {
             let t = rec.texture(s.tex);
             [
                 (s.uv[0] * t.width as f32).round() as u32,
@@ -1640,7 +1640,7 @@ mod tests {
     // 06 §10.2 FUN_00437d87: the cover needs both the started VM impl+0x3778 and its wait-for-interrupt flag.
     #[test]
     fn hud_cover_condition() {
-        let mut vm = AnmVm::default();
+        let mut vm = Sprite::default();
         vm.flags |= spriteengine::F_WAIT_INT;
         assert!(!hud_cover(&vm));
         vm.script_index = 0;
@@ -1682,7 +1682,7 @@ mod tests {
     #[test]
     fn stage_start_tile_layout() {
         let mut rng = crate::rng::Rng::default();
-        let tiles = stage_start_tiles(&mut AnmManager::default(), &mut rng);
+        let tiles = stage_start_tiles(&mut SpriteEngine::default(), &mut rng);
         assert_eq!(tiles.len(), 168);
         let t = &tiles[13 * 12 + 11];
         assert_eq!(t.ivars[4], 13 + 22);

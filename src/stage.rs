@@ -6,8 +6,8 @@
 
 //! Stage background g_Stage 0x4E4030: .std script VM, 3D camera, fog, layers, spell background, draw step (06, 13 §5).
 
-use crate::spritedraw::{AnmManager, Fog};
-use crate::spriteengine::{self, AnmVm, Timer};
+use crate::spritedraw::{SpriteEngine, Fog};
+use crate::spriteengine::{self, Sprite, Timer};
 
 use crate::out::drawlist::{PLAYFIELD, Rect, Vertex};
 use crate::app::{Ctx, Sys};
@@ -264,11 +264,11 @@ pub struct Stage {
     // Object +3 runtime flags: bit 0 script running, bit 1 drawn.
     obj_flags: Vec<u8>,
     // +0x000 one VM per quad.
-    vms: Vec<AnmVm>,
+    vms: Vec<Sprite>,
     // +0x004 / +0x2A8 / +0x54C background VMs A / B / C (ops 29 / 30 / 34).
-    vm_a: AnmVm,
-    vm_b: AnmVm,
-    vm_c: AnmVm,
+    vm_a: Sprite,
+    vm_b: Sprite,
+    vm_c: Sprite,
     // +0x80C script clock, +0x818 instruction index.
     clock: Timer,
     ip: usize,
@@ -299,7 +299,7 @@ pub struct Stage {
     // Port-only: TH08_STAGE_FRAME debug fast-forward.
     pub fast_forward: u32,
     // +0x844 overlay/tint VM, +0x834 youkai latch, +0x838 switch timer.
-    overlay: AnmVm,
+    overlay: Sprite,
     overlay_mode: u8,
     overlay_timer: Timer,
     // +0xB24: 0 off, 1 spell bg starting, 2 stage layers hidden.
@@ -311,7 +311,7 @@ pub struct Stage {
     // +0xB30 count, +0xB34 first script, +0xB38 VMs.
     pub spell_count: usize,
     pub spell_first: usize,
-    spell_vms: Vec<AnmVm>,
+    spell_vms: Vec<Sprite>,
     // +0x625C mask callback 0x4235A0 set (07 §12.1).
     pub spell_mask: bool,
     // HUD cover FUN_00437d87: impl+0x398C ≥ 0 and VM impl+0x3778 waiting for an interrupt.
@@ -339,19 +339,19 @@ pub(crate) enum Item {
     Fade([u8; 4]),
     // DrawByMode `mode` at vertex depth `z`.
     Vm {
-        vm: AnmVm,
+        vm: Sprite,
         mode: i32,
         z: f32,
     },
     // Draw3DWorld through the stage camera with the tinted fog.
     World {
-        vm: AnmVm,
+        vm: Sprite,
         cam: Camera,
         fog: Fog,
     },
     // DrawCustomQuad: `vm` gives blend and z-write.
     Ribbon {
-        vm: AnmVm,
+        vm: Sprite,
         tex: crate::out::drawlist::TexId,
         v: [Vertex; 4],
     },
@@ -382,11 +382,11 @@ impl Stage {
         Self {
             index,
             obj_flags: vec![1; std.objects.len()],
-            vms: vec![AnmVm::default(); std.quad_count],
+            vms: vec![Sprite::default(); std.quad_count],
             std: Arc::new(std),
-            vm_a: AnmVm::default(),
-            vm_b: AnmVm::default(),
-            vm_c: AnmVm::default(),
+            vm_a: Sprite::default(),
+            vm_b: Sprite::default(),
+            vm_c: Sprite::default(),
             clock: Timer::default(),
             ip: 0,
             frame: 0,
@@ -416,7 +416,7 @@ impl Stage {
             sparkle_on: false,
             drawn: [Vec::new(), Vec::new()],
             fast_forward: 0,
-            overlay: AnmVm::default(),
+            overlay: Sprite::default(),
             overlay_mode: 0,
             overlay_timer: Timer::default(),
         }
@@ -424,7 +424,7 @@ impl Stage {
 
     // Stage::Load steps 1, 3 and 4 (files already loaded).
     // The overlay VM (step 4) is started before the quad scripts (step 3): no script draws RNG, order is moot.
-    pub fn start(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng) {
+    pub fn start(&mut self, anm: &mut SpriteEngine, rng: &mut crate::rng::Rng) {
         anm.set_script(rng, &mut self.overlay, OVERLAY_SLOT, OVERLAY_SCRIPT);
         self.overlay.pending_interrupt = 2;
         self.overlay_mode = 0;
@@ -462,7 +462,7 @@ impl Stage {
     }
 
     // Ops 29 / 30 / 34: start a script on VM A / B / C, or disable it (sprite index −1).
-    fn bg_vm(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng, which: u8, script: i32) {
+    fn bg_vm(&mut self, anm: &mut SpriteEngine, rng: &mut crate::rng::Rng, which: u8, script: i32) {
         let vm = match which {
             0 => &mut self.vm_a,
             1 => &mut self.vm_b,
@@ -488,7 +488,7 @@ impl Stage {
 
     // One record of the Stage::OnUpdate switch, decoded by `stdfile::Op`; false when processing stops for this
     // frame (op 3).
-    fn exec(&mut self, anm: &mut AnmManager, r: Record, sys: &mut Sys) -> bool {
+    fn exec(&mut self, anm: &mut SpriteEngine, r: Record, sys: &mut Sys) -> bool {
         let cam = &mut self.cam;
         match Op::decode(&r) {
             // Op 0.
@@ -579,7 +579,7 @@ impl Stage {
     }
 
     // Stage::OnUpdate head for g_StageIdx 7: spawn the ring, else drive it with section requests 1–4.
-    fn ring_6b_step(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
+    fn ring_6b_step(&mut self, anm: &mut SpriteEngine, sys: &mut Sys) {
         let Some(i) = self.ring_6b else {
             let i = sys
                 .fx
@@ -684,7 +684,7 @@ impl Stage {
     }
 
     // Stage::StepObjects 0x409F40: the overlay VM follows the player mode byte (human blue, youkai white).
-    fn step_objects(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng, mode: u8) {
+    fn step_objects(&mut self, anm: &mut SpriteEngine, rng: &mut crate::rng::Rng, mode: u8) {
         if (mode != 0) != (self.overlay_mode != 0) {
             self.overlay_mode = u8::from(mode != 0);
             self.overlay.pending_interrupt = if mode != 0 { 1 } else { 2 };
@@ -727,7 +727,7 @@ impl Stage {
     }
 
     // Stage::OnUpdate body.
-    pub fn on_update(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
+    pub fn on_update(&mut self, anm: &mut SpriteEngine, sys: &mut Sys) {
         // GameFlags bit 10 (bullets frozen): nothing runs, the sparkle flag is not set and the frame counter holds.
         if sys
             .player
@@ -834,13 +834,13 @@ impl Stage {
     }
 
     // Stage::StartSpellCard 0x415CE0: spell VMs run scripts first..first+count of the slot-9 file.
-    pub fn start_spell_card(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng) {
+    pub fn start_spell_card(&mut self, anm: &mut SpriteEngine, rng: &mut crate::rng::Rng) {
         self.spell_state = 1;
         self.spell_frames = 0;
         self.spell_mask = false;
         self.spell_vms = (0..self.spell_count)
             .map(|i| {
-                let mut vm = AnmVm::default();
+                let mut vm = Sprite::default();
                 anm.set_script(rng, &mut vm, crate::effect::BG_SLOT, self.spell_first + i);
                 vm
             })
@@ -851,8 +851,8 @@ impl Stage {
     // inside it the spell background redrawn mirrored.
     fn spell_mask_callback(
         &mut self,
-        anm: &AnmManager,
-        fx: &crate::effect::Effects,
+        anm: &SpriteEngine,
+        fx: &crate::effect::EffectManager,
         out: &mut Vec<Item>,
     ) {
         let ra = fx.peek(crate::effect::FIXED_BASE + 9, |e| (e.vm.pos[0], e.pos));
@@ -912,7 +912,7 @@ impl Stage {
     }
 
     #[cfg(test)]
-    pub fn spell_vms_mut(&mut self) -> &mut Vec<AnmVm> {
+    pub fn spell_vms_mut(&mut self) -> &mut Vec<Sprite> {
         &mut self.spell_vms
     }
 
@@ -923,7 +923,7 @@ impl Stage {
     }
 
     // Stage::OnDraw step 6: fog colour × global ANM tint when active.
-    fn fog_params(&self, anm: &AnmManager) -> Fog {
+    fn fog_params(&self, anm: &SpriteEngine) -> Fog {
         let c = self.fog.color.to_le_bytes();
         let [r, g, b, _] = anm.tinted([c[2], c[1], c[0], c[3]]);
         Fog {
@@ -935,7 +935,7 @@ impl Stage {
 
     // Stage::DrawLayer 0x40A1B0, draw-phase step. The viewport is the playfield: DrawLow sets it and
     // DrawHigh (prio 7) follows it with no draw node between (screen effects draw at prio 1 / 0x10 / 0x15).
-    fn draw_layer(&mut self, anm: &mut AnmManager, layer: u8, out: &mut Vec<Item>) {
+    fn draw_layer(&mut self, anm: &mut SpriteEngine, layer: u8, out: &mut Vec<Item>) {
         let vp = PLAYFIELD;
         let cam = self.cam.camera(vp);
         anm.stage_camera = Some(cam);
@@ -1060,7 +1060,7 @@ impl View<'_> {
     }
 
     // Billboard sprite, tag & 0xF == 2.
-    fn billboard(&mut self, anm: &AnmManager, vm: &mut AnmVm, w: f32, out: &mut Vec<Item>) {
+    fn billboard(&mut self, anm: &SpriteEngine, vm: &mut Sprite, w: f32, out: &mut Vec<Item>) {
         let s = self.project(vm.pos);
         let ww = if w == 0.0 { vm.sprite_w } else { w };
         // Quirk kept (06 §13): uses the previous frame's billboard scale.x (feedback); 3D length of s2 − s.
@@ -1103,8 +1103,8 @@ impl View<'_> {
     #[allow(clippy::too_many_arguments)]
     fn ribbon(
         &mut self,
-        anm: &AnmManager,
-        vm: &AnmVm,
+        anm: &SpriteEngine,
+        vm: &Sprite,
         slots: &mut [[u8; 4]; 4],
         a: Vec3,
         b: Vec3,
@@ -1205,7 +1205,7 @@ impl Stage {
     // Tag 0 = Stage::OnDraw, tag 1 = Stage::OnDraw2, tag 2 = DrawHigh's last writes (tint off, stage-camera reset): its
     // draws read the tint, so tag 2, linked right after tag 1 at the same prio, runs after tag 1's emit and before any
     // other draw node. Not implemented: DrawLow step 2 (+0xB2C clear).
-    pub fn on_draw(&mut self, anm: &mut AnmManager, fx: &mut crate::effect::Effects, tag: u8) {
+    pub fn on_draw(&mut self, anm: &mut SpriteEngine, fx: &mut crate::effect::EffectManager, tag: u8) {
         if tag == 2 {
             self.sparkle_on = false;
             // +0x646C: the tint stays on while a bomb drew last frame.
@@ -1884,7 +1884,7 @@ mod tests {
             rec(20, 4, [3, 0, 0]),
             rec(-1, 0, [0; 3]),
         ]);
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         st.on_update(&mut anm, sys);
         assert_eq!(st.cam.v[POS], [0.0, 10.0, 0.0]);
         for _ in 0..9 {
@@ -1903,7 +1903,7 @@ mod tests {
     #[test]
     fn ribbon_sets_projection_vector() {
         let mut out = Vec::new();
-        let anm = AnmManager::default();
+        let anm = SpriteEngine::default();
         let mut c = StageCamera::default();
         c.v[FACING] = [0.0, 500.0, -100.0];
         c.v[UP] = [0.0, 0.0, 1.0];
@@ -1918,9 +1918,9 @@ mod tests {
             points: None,
             pv: [0.0; 3],
         };
-        let vm = AnmVm {
+        let vm = Sprite {
             sprite_w: 16.0,
-            ..AnmVm::default()
+            ..Sprite::default()
         };
         let mut slots = [[0; 4]; 4];
         let (a, b) = ([0.0, 300.0, 0.0], [50.0, 400.0, 0.0]);
@@ -1943,7 +1943,7 @@ mod tests {
         let sys = &mut ts.sys();
         let mut st = synthetic(vec![rec(-1, 0, [0; 3])]);
         st.index = 7;
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         st.section_request = 3;
         st.on_update(&mut anm, sys);
         let i = st.ring_6b.unwrap();
@@ -1986,7 +1986,7 @@ mod tests {
             rec(50, 13, [2, 0, 0]),
             rec(-1, 0, [0; 3]),
         ]);
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         for _ in 0..5 {
             st.on_update(&mut anm, sys);
         }
@@ -2008,7 +2008,7 @@ mod tests {
             rec(0, 1, [0xFF40_8000, 100f32.to_bits(), 300f32.to_bits()]),
             rec(-1, 0, [0; 3]),
         ]);
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         st.on_update(&mut anm, sys);
         assert_eq!(st.fog.near, 175.0);
         assert_eq!(st.fog.color, 0xFF10_2000);
@@ -2032,7 +2032,7 @@ mod tests {
         let sys = &mut ts.sys();
         let mut st = synthetic(vec![rec(0, 13, [7, 0, 0]), rec(-1, 0, [0; 3])]);
         crate::pl!(sys).set_freeze_bullets(sys.flags, true);
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         st.on_update(&mut anm, sys);
         assert_eq!((st.ip, st.frame, st.clear_color), (0, 0, 0));
         assert!(!st.sparkle_on);
@@ -2117,7 +2117,7 @@ mod tests {
         for (index, sp) in (0..9).flat_map(|i| [(i, false), (i, true)]) {
             let (std_name, bg) = files(index, sp);
             let std = parse(&ar.read(&std_name).unwrap()).unwrap();
-            let mut anm = AnmManager::default();
+            let mut anm = SpriteEngine::default();
             anm.insert(
                 ANM_SLOT,
                 &bg,

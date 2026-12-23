@@ -1,6 +1,6 @@
 //! Result screen emit (16 §2.4).
 
-use crate::spriteengine::{self, AnmVm, table_index};
+use crate::spriteengine::{self, Sprite, table_index};
 use crate::out::drawlist::{FULLSCREEN, Recorder};
 use crate::app::View;
 use crate::resultscreen::{ResultScreen, State, VM_ANCHOR};
@@ -53,7 +53,7 @@ fn cards(r: &ResultScreen, ctx: &View, rec: &mut Recorder) {
 }
 
 // Mode-0 draw of a copy at (x, y): the original's draws of these VMs leave no persistent write.
-fn emit_at(ctx: &View, rec: &mut Recorder, vm: &AnmVm, x: f32, y: f32) {
+fn emit_at(ctx: &View, rec: &mut Recorder, vm: &Sprite, x: f32, y: f32) {
     let mut vm = vm.clone();
     vm.pos = [x, y, 0.0];
     crate::core::emit::anm::emit_mode(&ctx.w.anm, rec, &vm, 0);

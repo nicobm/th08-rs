@@ -6,11 +6,11 @@
 
 //! Screen effects (`ScreenEffect::StartEffect` 0x45B8B0): types, calc/draw nodes and node registration.
 
-use crate::spritedraw::AnmManager;
+use crate::spritedraw::SpriteEngine;
 use crate::spriteengine::Timer;
 use crate::app::Ctx;
 use crate::chain::task::{self, Chain, Ret, Task};
-use crate::effect::Effects;
+use crate::effect::EffectManager;
 use anyhow::Result;
 
 pub(crate) fn screen_fx(kind: u8, p0: i32, p1: i32, p2: i32, p3: i32) -> ScreenEffect {
@@ -78,7 +78,7 @@ impl ScreenEnv {
 }
 
 // 0x4489CA(0) `App::StartLoadingScreenEffect`: the loading darken overlay (type 5, 60 frames, black, draw prio 1), released when
-// loading ends. Called from an on-register callback inside the Supervisor calc (prio 0), so it is linked at once.
+// loading ends. Called from an on-register callback inside the App calc (prio 0), so it is linked at once.
 pub fn loading_overlay(ctx: &mut Ctx) {
     ctx.w.effects.loading_release = false;
     link(
@@ -91,7 +91,7 @@ pub fn loading_overlay(ctx: &mut Ctx) {
     );
 }
 
-impl Effects {
+impl EffectManager {
     // 0x45C160 from App::FinishLoadingSprites / App::StopLoadingSprites.
     pub fn release_loading_overlay(&mut self) {
         self.loading_release = true;
@@ -150,7 +150,7 @@ fn link_slot(ctx: &mut Ctx, slot: usize) {
     }
 }
 
-impl Effects {
+impl EffectManager {
     // First free pool slot (else a new one); the slot number has no effect on chain order.
     pub fn alloc_screen(&mut self, mut s: ScreenEffect) -> usize {
         s.timer.set(0);
@@ -176,7 +176,7 @@ impl Effects {
     pub fn screen_calc(
         &mut self,
         slot: usize,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         env: ScreenEnv,
     ) -> Ret {
@@ -241,7 +241,7 @@ impl ScreenEffect {
     }
 
     // Offsets x then y, each one of {0, +a, −a} by Rng::GetRandomU32InRange(3): 2 RNG draws per frame.
-    fn shake(anm: &mut AnmManager, rng: &mut crate::rng::Rng, a: f32) {
+    fn shake(anm: &mut SpriteEngine, rng: &mut crate::rng::Rng, a: f32) {
         let mut pick = || match rng.get_random_u32_in_range(3) {
             0 => 0.0,
             1 => a,
@@ -262,7 +262,7 @@ impl ScreenEffect {
     // Per-type calc: alpha / amplitude from Timer::AsFloat (cur + frac), end / range tests on the integer cur.
     pub(crate) fn step(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         env: ScreenEnv,
         loading_release: &mut bool,

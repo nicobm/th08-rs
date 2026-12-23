@@ -1,6 +1,6 @@
 //! Enemy draw emit: trail copies / ring strip and the main / sub VMs per layer (07 §10.6).
 
-use crate::spritedraw::{AnmManager, Tint};
+use crate::spritedraw::{SpriteEngine, Tint};
 use crate::spriteengine::{self, table_index};
 use crate::bullet::FROZEN_TINT;
 use crate::out::drawlist::{PLAYFIELD, Recorder};
@@ -18,7 +18,7 @@ pub fn node(ctx: &View, rec: &mut Recorder, tag: u8) {
 // Enemy drawing emit: Draw2DRot with the VM z (0.25 main / 0.3 sub) as the vertex depth (05 §9).
 fn layer(
     m: &EnemyManager,
-    anm: &AnmManager,
+    anm: &SpriteEngine,
     rec: &mut Recorder,
     p: &Player,
     high: bool,
@@ -47,7 +47,7 @@ fn layer(
 
 // Trail emit: the sprite copies replayed on a copy of the (restored) main VM, or the ring strip.
 #[expect(clippy::disallowed_methods, reason = "draw only")]
-fn draw_trail(anm: &AnmManager, rec: &mut Recorder, e: &Enemy, tint: Option<Tint>) {
+fn draw_trail(anm: &SpriteEngine, rec: &mut Recorder, e: &Enemy, tint: Option<Tint>) {
     let (f, n) = (e.trail[0], e.trail_len());
     let b = e.trail[3].max(1);
     let ring = e.trail_ring;

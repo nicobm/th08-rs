@@ -1,9 +1,9 @@
 //! ECL boss and spell-card ops: boss slots, life thresholds, timeouts, death, spell cards (07 §7, §10.2, §11).
 
 use crate::enemyscript::{Exec, Flow, at_mut};
-use crate::spritedraw::AnmManager;
+use crate::spritedraw::SpriteEngine;
 use crate::enemy::{
-    A_BOSS, A_DEATH_SHIFT, A_FIXED_BONUS, A_LAST_SPELL, EnemyManager, Spell, Thread,
+    A_BOSS, A_DEATH_SHIFT, A_FIXED_BONUS, A_LAST_SPELL, EnemyManager, SpellCard, Thread,
 };
 use crate::app::Sys;
 use crate::gamemanager::{F_13, F_LAST_CAPTURED, F_LAST_SPELL, F_SPELL_PRACTICE};
@@ -163,7 +163,7 @@ impl Exec<'_> {
     fn with_self_in_slot(
         &mut self,
         t: &mut Thread,
-        f: impl FnOnce(&mut EnemyManager, &mut AnmManager, &mut Sys),
+        f: impl FnOnce(&mut EnemyManager, &mut SpriteEngine, &mut Sys),
     ) -> Flow {
         let in_main = self.e.running_thread.is_none();
         let local_ip = t.ctx.ip;
@@ -196,7 +196,7 @@ impl Exec<'_> {
         } else {
             bonus.cast_signed()
         };
-        let spell = Spell {
+        let spell = SpellCard {
             face: i32::from(b.face),
             id: i32::from(b.id),
             bonus: bonus.cast_signed(),

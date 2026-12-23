@@ -1,17 +1,17 @@
 //! Core content views: logic reads game data only through `LogicView`, presentation-only data through `PresentView`.
 
 use crate::core::assets::Source;
-use crate::archive::{Archive, Result};
+use crate::archive::{DatArchive, Result};
 
 // The loaded th08.dat archive.
 pub struct Content {
-    archive: Archive,
+    archive: DatArchive,
 }
 
 impl Content {
     pub async fn load(source: &Source) -> anyhow::Result<Self> {
         Ok(Self {
-            archive: Archive::from_bytes(source.read("th08.dat").await?)?,
+            archive: DatArchive::from_bytes(source.read("th08.dat").await?)?,
         })
     }
 
@@ -24,8 +24,8 @@ impl Content {
     }
 }
 
-impl From<Archive> for Content {
-    fn from(archive: Archive) -> Self {
+impl From<DatArchive> for Content {
+    fn from(archive: DatArchive) -> Self {
         Self { archive }
     }
 }

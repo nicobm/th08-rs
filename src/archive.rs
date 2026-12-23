@@ -118,7 +118,7 @@ struct Entry {
     end: usize,
 }
 
-pub struct Archive {
+pub struct DatArchive {
     data: Vec<u8>,
     entries: HashMap<String, Entry>,
     names: Vec<String>,
@@ -129,7 +129,7 @@ const COUNT_BIAS: u32 = 123_456;
 const TABLE_OFF_BIAS: u32 = 345_678;
 const TABLE_SIZE_BIAS: u32 = 567_891;
 
-impl Archive {
+impl DatArchive {
     pub fn from_bytes(data: Vec<u8>) -> Result<Self> {
         if data.len() < 16 || &data[0..4] != b"PBGZ" {
             return Err(ArchiveError::NotPbgz);
@@ -275,11 +275,11 @@ mod tests {
     #[test]
     fn header_checks() {
         let f: &[(&str, &[u8])] = &[("a.txt", b"hello")];
-        assert!(super::Archive::from_bytes(build(1, 0, f)).is_ok());
-        assert!(super::Archive::from_bytes(build(0, 0, f)).is_err());
+        assert!(super::DatArchive::from_bytes(build(1, 0, f)).is_ok());
+        assert!(super::DatArchive::from_bytes(build(0, 0, f)).is_err());
         // Count −1.
-        assert!(super::Archive::from_bytes(build(u32::MAX, 0, f)).is_err());
-        assert!(super::Archive::from_bytes(build(1, 0x10000, f)).is_err());
+        assert!(super::DatArchive::from_bytes(build(u32::MAX, 0, f)).is_err());
+        assert!(super::DatArchive::from_bytes(build(1, 0x10000, f)).is_err());
     }
 
     // Header and table built by hand so entry offsets and counts can be anything.
@@ -315,18 +315,18 @@ mod tests {
     #[test]
     fn hostile_lengths_are_errors() {
         // A count of 2^31-1 with a one-entry table: no huge allocation, just a table error.
-        let a = super::Archive::from_bytes(raw_archive(0x7FFF_FFFF, &[("a", 16, 4)], 4));
+        let a = super::DatArchive::from_bytes(raw_archive(0x7FFF_FFFF, &[("a", 16, 4)], 4));
         assert!(matches!(
             a,
             Err(super::ArchiveError::BadTable | super::ArchiveError::Truncated(_))
         ));
         // Entry ranges past the file or reversed.
         let a =
-            super::Archive::from_bytes(raw_archive(2, &[("a", 0xFFFF_0000, 4), ("b", 16, 4)], 4))
+            super::DatArchive::from_bytes(raw_archive(2, &[("a", 0xFFFF_0000, 4), ("b", 16, 4)], 4))
                 .unwrap();
         assert!(matches!(a.read("a"), Err(super::ArchiveError::BadTable)));
         assert!(a.read_stored("b").is_ok());
-        let a = super::Archive::from_bytes(raw_archive(1, &[("a", 0x7FFF_FFFF, 4)], 4)).unwrap();
+        let a = super::DatArchive::from_bytes(raw_archive(1, &[("a", 0x7FFF_FFFF, 4)], 4)).unwrap();
         assert!(matches!(a.read("a"), Err(super::ArchiveError::BadTable)));
         // A 4 GiB size hint over a few input bytes reserves only what the input can expand to.
         let out = super::lzss_decompress(&[0x80, 0x40, 0x00, 0x00], usize::MAX);
@@ -347,7 +347,7 @@ mod tests {
             ("odd.bin", b"edzQrest"),
             ("x", b"ed"),
         ];
-        let a = super::Archive::from_bytes(build(f.len() as u32, 0, f)).unwrap();
+        let a = super::DatArchive::from_bytes(build(f.len() as u32, 0, f)).unwrap();
         assert_eq!(a.read("W.TXT").unwrap(), body);
         assert_eq!(a.read("plain.bin").unwrap(), b"no wrapper here");
         assert_eq!(a.read("odd.bin").unwrap(), b"edzQrest");
@@ -361,7 +361,7 @@ mod tests {
         let w = super::wrap_edz(b'J', &body).unwrap();
         assert!(super::wrap_edz(b'Q', &body).is_none());
         let f: &[(&str, &[u8])] = &[("Data.ANM", &w), ("plain.txt", b"plain"), ("e.bin", b"")];
-        let a = super::Archive::from_bytes(super::pack(f)).unwrap();
+        let a = super::DatArchive::from_bytes(super::pack(f)).unwrap();
         assert_eq!(a.names(), ["data.anm", "plain.txt", "e.bin"]);
         assert_eq!(a.read("data.anm").unwrap(), body);
         assert_eq!(a.read_stored("data.anm").unwrap(), w);
@@ -391,7 +391,7 @@ mod tests {
             .copied()
             .zip(stored.iter().map(Vec::as_slice))
             .collect();
-        let b = super::Archive::from_bytes(super::pack(&f)).unwrap();
+        let b = super::DatArchive::from_bytes(super::pack(&f)).unwrap();
         for n in names {
             assert_eq!(b.read_stored(n).unwrap(), ar.read_stored(n).unwrap(), "{n}");
             assert_eq!(b.read(n).unwrap(), ar.read(n).unwrap(), "{n}");

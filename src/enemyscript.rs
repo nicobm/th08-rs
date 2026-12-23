@@ -8,7 +8,7 @@
 
 mod vars;
 
-use crate::spritedraw::AnmManager;
+use crate::spritedraw::SpriteEngine;
 use crate::spriteengine;
 use crate::enemy::{A_NO_PUSH, Enemy, EnemyManager, Thread, V_ARGI};
 use crate::app::Sys;
@@ -35,13 +35,13 @@ pub(crate) enum End {
 }
 
 // EnemyScripts::RunEnemy: the enemy is taken out of the manager while it runs; returns −1 when op 1 executed.
-pub fn ecl_run(m: &mut EnemyManager, anm: &mut AnmManager, idx: usize, sys: &mut Sys) -> i32 {
+pub fn ecl_run(m: &mut EnemyManager, anm: &mut SpriteEngine, idx: usize, sys: &mut Sys) -> i32 {
     m.with_taken(idx, |m, e| run_enemy(m, anm, e, idx, sys))
 }
 
 fn run_enemy(
     m: &mut EnemyManager,
-    anm: &mut AnmManager,
+    anm: &mut SpriteEngine,
     e: &mut Enemy,
     idx: usize,
     sys: &mut Sys,
@@ -131,7 +131,7 @@ pub(crate) fn lo16(v: i32) -> u16 {
 
 pub(crate) struct Exec<'a> {
     pub(crate) m: &'a mut EnemyManager,
-    pub(crate) anm: &'a mut AnmManager,
+    pub(crate) anm: &'a mut SpriteEngine,
     pub(crate) e: &'a mut Enemy,
     pub(crate) idx: usize,
     pub(crate) sys: Sys<'a>,
@@ -403,7 +403,7 @@ pub const MAGIC: u32 = 0x800;
 pub const SUB_HEADER: usize = 12;
 
 #[derive(Clone)]
-pub struct Ecl {
+pub struct EnemyScripts {
     pub data: Vec<u8>,
     // Sub offsets from file start (table at 0x48).
     pub subs: Vec<usize>,
@@ -466,7 +466,7 @@ fn count(v: i16, lo: i16, hi: i16) -> usize {
 }
 
 // Loader 0x418330: offsets stay file-relative instead of being relocated to pointers.
-pub fn parse(data: Vec<u8>) -> EclResult<Ecl> {
+pub fn parse(data: Vec<u8>) -> EclResult<EnemyScripts> {
     if data.len() < 0x48 || u32_at(&data, 0) != Some(MAGIC) {
         return Err(EclError::NotEcl);
     }
@@ -490,14 +490,14 @@ pub fn parse(data: Vec<u8>) -> EclResult<Ecl> {
         }
         subs.push(o as usize);
     }
-    Ok(Ecl {
+    Ok(EnemyScripts {
         data,
         subs,
         timelines,
     })
 }
 
-impl Ecl {
+impl EnemyScripts {
     pub fn ins(&self, off: usize) -> Option<Ins> {
         let d = &self.data;
         // A negative i16 size sign-extends (huge), as the original's pointer add would run off the file.
@@ -1119,7 +1119,7 @@ pub enum Op {
     Unknown(i16),
 }
 
-// Argument reader over the whole file (`Ecl::arg`: reads are not bounded by the instruction size).
+// Argument reader over the whole file (`EnemyScripts::arg`: reads are not bounded by the instruction size).
 struct Rd<'a> {
     d: &'a [u8],
     ins: &'a Ins,
@@ -1623,7 +1623,7 @@ impl BossOp {
     }
 }
 
-// --- instruction blocks (bounded by the instruction's own bytes, `Ecl::bytes`) ---
+// --- instruction blocks (bounded by the instruction's own bytes, `EnemyScripts::bytes`) ---
 
 fn blk_u32(b: &[u8], o: usize) -> u32 {
     u32_at(b, o).unwrap_or(0)
@@ -1987,7 +1987,7 @@ mod ecl_format_tests {
                 let v = 100 + u32::try_from(k).unwrap();
                 data[SUB_HEADER + 4 * k..SUB_HEADER + 4 * k + 4].copy_from_slice(&v.to_le_bytes());
             }
-            let ecl = Ecl {
+            let ecl = EnemyScripts {
                 data,
                 subs: vec![0],
                 timelines: Vec::new(),
@@ -2067,7 +2067,7 @@ mod tests {
     }
 
     // Subs placed after a zeroed 0x48-byte header; each ends with an op −1 marker.
-    fn manager(subs: &[&[Vec<u8>]]) -> (AnmManager, EnemyManager) {
+    fn manager(subs: &[&[Vec<u8>]]) -> (SpriteEngine, EnemyManager) {
         let mut data = vec![0u8; 0x48];
         let mut offs = Vec::new();
         for sub in subs {
@@ -2077,12 +2077,12 @@ mod tests {
             }
             data.extend(ins(0, -1, &[]));
         }
-        let ecl = crate::enemyscript::Ecl {
+        let ecl = crate::enemyscript::EnemyScripts {
             data,
             subs: offs,
             timelines: Vec::new(),
         };
-        let anm = AnmManager::default();
+        let anm = SpriteEngine::default();
         let mut player = crate::player::Player::default();
         (anm, EnemyManager::new(ecl, &mut player, 1))
     }
@@ -2193,7 +2193,7 @@ mod tests {
         };
         m.g.spell_captured = true;
         assert_eq!(read(&mut m), 1);
-        m.g.spell = Some(Spell {
+        m.g.spell = Some(SpellCard {
             capture: false,
             ..Default::default()
         });
@@ -2210,7 +2210,7 @@ mod tests {
         let sys = &mut ts.sys();
         let (mut anm, mut m) = manager(&[&[ins(0, 155, &[0])]]);
         spawn(&mut m, 0, 0, -1, 0);
-        m.g.spell = Some(Spell {
+        m.g.spell = Some(SpellCard {
             bonus: 33_000_000,
             max: 33_000_000,
             ..Default::default()
@@ -2526,7 +2526,7 @@ mod tests {
     #[test]
     fn native7_prev_bound_quirk() {
         let mut bm = crate::bullet::BulletManager::added_callback(
-            &mut AnmManager::default(),
+            &mut SpriteEngine::default(),
             &mut crate::rng::Rng::default(),
         );
         let x = &mut bm.bullets[0];
@@ -3105,7 +3105,7 @@ mod tests {
         ecl_run(&mut m, &mut anm, 1, sys);
         let fx = m.enemies[1].fx_aura;
         assert_ne!(fx, crate::effect::NONE);
-        let spin = |m: &EnemyManager, fx: &mut crate::effect::Effects| {
+        let spin = |m: &EnemyManager, fx: &mut crate::effect::EffectManager| {
             let mut r = (0, 0.0, 0);
             fx.get(m.enemies[1].fx_aura, |x| {
                 r = (
@@ -3327,7 +3327,7 @@ mod tests {
             script: Vec::new(),
         };
         let mut st = crate::stage::Stage::new(0, std);
-        *st.spell_vms_mut() = vec![crate::spriteengine::AnmVm::default(); 2];
+        *st.spell_vms_mut() = vec![crate::spriteengine::Sprite::default(); 2];
         ts.stage = Some(Box::new(st));
     }
 
@@ -3414,9 +3414,9 @@ mod tests {
     }
 
     // Bullet VM0s of slot 0 get a file with 0x70 sprites so `AnmLoaded::SetSprite` succeeds.
-    fn sprite_file(anm: &mut AnmManager) {
+    fn sprite_file(anm: &mut SpriteEngine) {
         let sprites = (0..0x70)
-            .map(|id| crate::spritedraw::Sprite {
+            .map(|id| crate::spritedraw::AnmSprite {
                 id,
                 x: 0.0,
                 y: 0.0,
@@ -3437,7 +3437,7 @@ mod tests {
 
     // 07 §12 natives 28 / 29: 28 sets speed 1/arg first, interrupt 2, live velocities × the new speed, +0x218 :=
     // sprite and sprites 0x60–0x6F → 0x6F; 29 scales by 1/speed, restores only sprites in 0x60–0x6F from +0x218
-    // (a bullet spawned while slowed gets its template sprite), sets Supervisor flag 0x20 when 1/arg < 1, speed 1,
+    // (a bullet spawned while slowed gets its template sprite), sets App flag 0x20 when 1/arg < 1, speed 1,
     // interrupt 1.
     #[test]
     fn native28_29_slow_down_and_undo() {
@@ -3479,9 +3479,9 @@ mod tests {
         assert_eq!(got(b, 1), ([2.0, 4.0, 0.5], 0x20, 0x20));
         assert_eq!(got(b, 3), ([4.0, 0.0, 0.0], 0x22, 0x22));
 
-        // 1/arg = 1 is not < 1: the Supervisor flag stays as it was.
+        // 1/arg = 1 is not < 1: the App flag stays as it was.
         for arg in [1, 0x7FFF] {
-            let mut anm = AnmManager::default();
+            let mut anm = SpriteEngine::default();
             anm.speed = 0.5;
             let (_, mut m) = manager(&[&[ins(0, 136, &[29, arg])]]);
             spawn(&mut m, 0, 0, -1, 0);

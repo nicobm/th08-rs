@@ -105,13 +105,13 @@ slot_idx! {
     EnemyIdx(u16);
     ItemIdx(u16);
     EffectIdx(u16);
-    // ANM file slot of the AnmManager.
+    // ANM file slot of the SpriteEngine.
     AnmSlot(u8);
     // Sound-effect id.
     SeId(u8);
 }
 
-// Supervisor scene numbers (11 §7: +0x158 current / +0x15C requested); −1 quits.
+// App scene numbers (11 §7: +0x158 current / +0x15C requested); −1 quits.
 #[repr(i32)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SceneId {

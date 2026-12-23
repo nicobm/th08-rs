@@ -60,7 +60,7 @@ impl Exec<'_> {
                 let k = self.anm.speed;
                 crate::bm!(self.sys).slow_down(self.anm, k);
             }
-            // Undo 28 0x425290: velocities × 1/speed, sprites 0x60–0x6F := +0x218; Supervisor flag 0x20
+            // Undo 28 0x425290: velocities × 1/speed, sprites 0x60–0x6F := +0x218; App flag 0x20
             // when 1/arg < 1; then speed 1 and interrupt 1.
             29 => {
                 let f = 1.0 / self.anm.speed;
@@ -104,7 +104,7 @@ impl Exec<'_> {
     }
 
     // Bounce: vars 10022 / 10023 are the gravity step and the fall-speed cap.
-    // EclNative_2: no direction tests, so an enemy still past an edge flips back next
+    // BounceOffSides: no direction tests, so an enemy still past an edge flips back next
     // frame; the angle is recomputed when any branch ran, the gravity add included.
     fn bounce(&mut self, t: &Thread) {
         let e = &mut *self.e;

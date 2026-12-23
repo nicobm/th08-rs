@@ -705,7 +705,7 @@ impl ScoreDat {
         }
     }
 
-    // GameMgr_LoadScoreData 0x43BBE1: the CATK block is zeroed and all 222 records stamped (magic, size,
+    // LoadScoreFile 0x43BBE1: the CATK block is zeroed and all 222 records stamped (magic, size,
     // version 3, id) before the file is loaded. With the blocks kept in memory, a record that is in the file
     // (`present`) already equals its file copy; the others become zero records with the magic.
     pub fn stamp_catk(&mut self) {

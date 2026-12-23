@@ -45,7 +45,7 @@ async fn failed(e: anyhow::Error) -> UserEvent {
     }
 }
 
-struct App {
+struct WindowApp {
     shell: Shell,
     // Created at the first `Resumed`, with the event loop's display handle (every device's wgpu instance gets it).
     window: Option<Arc<Window>>,
@@ -119,7 +119,7 @@ enum Frame {
     Restarted(bool),
 }
 
-impl ApplicationHandler<UserEvent> for App {
+impl ApplicationHandler<UserEvent> for WindowApp {
     fn resumed(&mut self, el: &ActiveEventLoop) {
         if self.window.is_some() {
             return;
@@ -210,10 +210,10 @@ impl ApplicationHandler<UserEvent> for App {
     }
 }
 
-impl App {
+impl WindowApp {
     fn new(source: Source, s: Settings) -> Self {
         let headless = s.headless;
-        App {
+        WindowApp {
             shell: Shell::Loading,
             window: None,
             step: None,
@@ -612,7 +612,7 @@ fn run_app(source: Source, s: Settings) {
 }
 
 fn run_on(el: EventLoop<UserEvent>, source: Source, s: Settings) {
-    let mut app = App::new(source, s);
+    let mut app = WindowApp::new(source, s);
     el.run_app(&mut app).expect("run");
 }
 

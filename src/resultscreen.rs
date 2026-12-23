@@ -6,7 +6,7 @@
 
 //! Result object `ResultScreen::RegisterChain(mode)` 0x4582A0 (16 §2): name entry, ranking, end panel, result viewer; calc and draw step.
 
-use crate::spriteengine::{self, AnmVm, table_index};
+use crate::spriteengine::{self, Sprite, table_index};
 use crate::ascii::Text;
 use crate::out::builtin::Builtin;
 use crate::out::drawlist::TexId;
@@ -152,11 +152,11 @@ pub struct ResultScreen {
     name_pos: i32,
     char_cursor: i32,
     // 72 result00.anm VMs at +0x1A0, VM i runs script i.
-    pub(crate) vms: Vec<AnmVm>,
+    pub(crate) vms: Vec<Sprite>,
     // 28 SpriteEngine::RenderText targets: k 0–13 text.anm sprites 21–34, k 14–27 resulttext.anm sprites 2–15.
-    pub(crate) text_vms: Vec<AnmVm>,
+    pub(crate) text_vms: Vec<Sprite>,
     // VM +0x1119C: result00.anm sprite 32, the 256×16 separator bar (centred anchor).
-    pub(crate) bar: AnmVm,
+    pub(crate) bar: Sprite,
     // Surface slot 0: result/result.jpg.
     pub(crate) surface: Option<TexId>,
     // Calc node removed (16 §2.4 exit, P+20): the draw node stays until the scene switch and draws nothing.
@@ -185,8 +185,8 @@ struct NameKeys {
 
 // Sprite::Initialize + sprite, top-left anchor unless centred, white (16 §2.4 text VMs).
 #[expect(clippy::cast_possible_wrap, reason = "ANM slots 0, 0x15, 0x16 (16 §2)")]
-fn text_vm(w: &World, slot: usize, sprite: i32, centred: bool) -> AnmVm {
-    let mut vm = AnmVm::default();
+fn text_vm(w: &World, slot: usize, sprite: i32, centred: bool) -> Sprite {
+    let mut vm = Sprite::default();
     vm.init();
     vm.anm_slot = slot as _;
     vm.set_sprite(&w.anm, sprite);
@@ -197,7 +197,7 @@ fn text_vm(w: &World, slot: usize, sprite: i32, centred: bool) -> AnmVm {
     vm
 }
 
-fn vm_argb(vm: &AnmVm) -> u32 {
+fn vm_argb(vm: &Sprite) -> u32 {
     D3dColor::from_bgra(vm.color).0
 }
 
@@ -246,7 +246,7 @@ impl ResultScreen {
             char_cursor: 0,
             vms: Vec::new(),
             text_vms: Vec::new(),
-            bar: AnmVm::default(),
+            bar: Sprite::default(),
             surface: None,
             removed: false,
             captured: [[0; 13]; 6],
@@ -861,7 +861,7 @@ impl ResultScreen {
         host: &mut dyn crate::core::host::Host,
     ) {
         if self.frame == 10 {
-            // Slow mode (Supervisor+0x1A4 bit 3, the no-record flag, is never set in retail code, 15 §3.2).
+            // Slow mode (App+0x1A4 bit 3, the no-record flag, is never set in retail code, 15 §3.2).
             let i = if g.game_slow() != 0 {
                 0x13
             } else if g.stats.continues != 0 {
@@ -1385,7 +1385,7 @@ impl ResultScreen {
             .anm
             .load(&mut ctx.rec, &ctx.archive, RT_SLOT, "resulttext.anm")?;
         for i in 0..VM_COUNT {
-            let mut vm = AnmVm::default();
+            let mut vm = Sprite::default();
             ctx.w.anm.set_script(&mut ctx.w.rng, &mut vm, ANM_SLOT, i);
             self.vms.push(vm);
         }
@@ -1954,8 +1954,8 @@ mod tests {
         let mut g = gamemanager::Game::default();
         g.stats.continues = 1;
         let mut r = ResultScreen::new(1);
-        r.vms = vec![AnmVm::default(); VM_COUNT];
-        r.text_vms = vec![AnmVm::default(); 28];
+        r.vms = vec![Sprite::default(); VM_COUNT];
+        r.text_vms = vec![Sprite::default(); 28];
         r.state = State::Save;
         r.frame = 10;
         r.handle_replay_saving(
@@ -2194,8 +2194,8 @@ mod tests {
         let mut host = crate::core::host::MemHost::default();
         let g = gamemanager::Game::default();
         let mut r = ResultScreen::new(1);
-        r.vms = vec![AnmVm::default(); VM_COUNT];
-        r.text_vms = vec![AnmVm::default(); 28];
+        r.vms = vec![Sprite::default(); VM_COUNT];
+        r.text_vms = vec![Sprite::default(); 28];
         let confirm = Input {
             held: SHOT,
             ..Default::default()
@@ -2231,8 +2231,8 @@ mod tests {
         host.files.insert("replay/th8_01.rpy".into(), bad);
         let g = gamemanager::Game::default();
         let mut r = ResultScreen::new(1);
-        r.vms = vec![AnmVm::default(); VM_COUNT];
-        r.text_vms = vec![AnmVm::default(); 28];
+        r.vms = vec![Sprite::default(); VM_COUNT];
+        r.text_vms = vec![Sprite::default(); 28];
         let confirm = Input {
             held: SHOT,
             ..Default::default()

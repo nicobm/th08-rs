@@ -1,9 +1,9 @@
 //! Effect manager and screen-effect emit: lists A / C / D / E, list B background draws, rings, overlays (13 §2–§3).
 
-use crate::spritedraw::AnmManager;
-use crate::spriteengine::{self, AnmVm};
+use crate::spritedraw::SpriteEngine;
+use crate::spriteengine::{self, Sprite};
 use crate::out::drawlist::{FULLSCREEN, PLAYFIELD, Recorder, Vertex};
-use crate::effect::{BgDraw, Effect, Effects, ftol_u8, is_ring};
+use crate::effect::{BgDraw, Effect, EffectManager, ftol_u8, is_ring};
 use crate::screeneffect::ScreenEffect;
 use crate::core::fmath::{cos_f, sin_cos_f, sin_f};
 use crate::app::View;
@@ -23,7 +23,7 @@ pub fn screen_node(slot: usize, ctx: &View, rec: &mut Recorder, _: u8) {
 
 // Lists A/D/E: 2D rotated sprite at pos + playfield origin + pos offset, or the ring renderer.
 // The original sets pos / pos_offset around the draw and restores them; the emit draws a copy instead.
-fn one(fx: &Effects, anm: &AnmManager, rec: &mut Recorder, i: EffectIdx, z: f32) {
+fn one(fx: &EffectManager, anm: &SpriteEngine, rec: &mut Recorder, i: EffectIdx, z: f32) {
     let e = &fx[i];
     if is_ring(e.kind) {
         draw_ring(anm, rec, e);
@@ -40,7 +40,7 @@ fn one(fx: &Effects, anm: &AnmManager, rec: &mut Recorder, i: EffectIdx, z: f32)
 }
 
 // EffectManager::OnDraw (prio 12): list A, then C, then E; A/E at z 0.07.
-pub fn main(fx: &Effects, anm: &AnmManager, rec: &mut Recorder) {
+pub fn main(fx: &EffectManager, anm: &SpriteEngine, rec: &mut Recorder) {
     rec.set_viewport(PLAYFIELD);
     for list in [0, 2, 4] {
         for &i in &fx.lists[list] {
@@ -56,7 +56,7 @@ pub fn main(fx: &Effects, anm: &AnmManager, rec: &mut Recorder) {
 // List C: `SpriteEngine::Draw` (05 §9 mode 4) at the effect pos as-is (no playfield origin, no
 // pos offset), projected through `Stage::SetupFixedCamera` on the playfield viewport left by `Stage::OnDraw2`, whatever
 // the VM's camera bit; sized by the stage camera's right vector, vertex z = projected z.
-fn billboard_c(fx: &Effects, anm: &AnmManager, rec: &mut Recorder, i: EffectIdx) {
+fn billboard_c(fx: &EffectManager, anm: &SpriteEngine, rec: &mut Recorder, i: EffectIdx) {
     let e = &fx[i];
     let mut vm = e.vm.clone();
     vm.pos = e.pos;
@@ -65,7 +65,7 @@ fn billboard_c(fx: &Effects, anm: &AnmManager, rec: &mut Recorder, i: EffectIdx)
 }
 
 // List D, drawn at the end of BulletManager::OnDraw (prio 13), z 0.04.
-pub fn over_bullets(fx: &Effects, anm: &AnmManager, rec: &mut Recorder) {
+pub fn over_bullets(fx: &EffectManager, anm: &SpriteEngine, rec: &mut Recorder) {
     for &i in &fx.lists[3] {
         one(fx, anm, rec, i, 0.04);
     }
@@ -74,9 +74,9 @@ pub fn over_bullets(fx: &Effects, anm: &AnmManager, rec: &mut Recorder) {
 // List D under BulletManager::OnDraw's frozen tint (06 §10.2), already off at emit time: `tint` maps each sprite VM
 // copy; rings ignore the global tint anyway.
 pub fn over_bullets_with(
-    fx: &Effects,
-    tint: impl Fn(&AnmVm) -> AnmVm,
-    anm: &AnmManager,
+    fx: &EffectManager,
+    tint: impl Fn(&Sprite) -> Sprite,
+    anm: &SpriteEngine,
     rec: &mut Recorder,
 ) {
     for &i in &fx.lists[3] {
@@ -97,7 +97,7 @@ pub fn over_bullets_with(
 }
 
 // Emit of one list-B draw. Layer 4: the original sets VM pos := effect pos around the draw; a copy here.
-pub fn background(fx: &Effects, anm: &AnmManager, rec: &mut Recorder, d: &BgDraw) {
+pub fn background(fx: &EffectManager, anm: &SpriteEngine, rec: &mut Recorder, d: &BgDraw) {
     match *d {
         BgDraw::Flat(i) => {
             let e = &fx[i];
@@ -113,12 +113,12 @@ pub fn background(fx: &Effects, anm: &AnmManager, rec: &mut Recorder, d: &BgDraw
 
 // Stage 6B ring draw from `Stage::OnDraw` step 4 (06 §5.1): calls the slot's draw fn through the stored pointer,
 // with no active check.
-pub fn ring_at(fx: &Effects, anm: &AnmManager, rec: &mut Recorder, idx: usize) {
+pub fn ring_at(fx: &EffectManager, anm: &SpriteEngine, rec: &mut Recorder, idx: usize) {
     draw_ring(anm, rec, &fx.fx[idx]);
 }
 
 // Ring renderer 0x427450: strip of 2(n+1) vertices, v along the ring, u across the band, WRAP sampling.
-fn draw_ring(anm: &AnmManager, rec: &mut Recorder, e: &Effect) {
+fn draw_ring(anm: &SpriteEngine, rec: &mut Recorder, e: &Effect) {
     let vm = &e.vm;
     if vm.flags & (spriteengine::F_VISIBLE | spriteengine::F_ENABLED) != (spriteengine::F_VISIBLE | spriteengine::F_ENABLED)
         || vm.color[spriteengine::A] == 0

@@ -1,7 +1,7 @@
 //! Dialogue interpreter of the HUD (Gui::LoadMsg / Gui::StartMsg / GuiImpl::RunMsg, msg*.dat) (10 §1–§5, §8).
 
-use crate::spritedraw::AnmManager;
-use crate::spriteengine::{AnmVm, Timer};
+use crate::spritedraw::SpriteEngine;
+use crate::spriteengine::{Sprite, Timer};
 use crate::unsorted::{self, Input};
 use crate::textsurface::Text;
 use crate::core::types::{D3dColor, lo8};
@@ -150,9 +150,9 @@ pub struct Dialogue {
     wait_count: i32,
     min_wait: i32,
     // face[k] +0x21834, line[l] +0x222C4 (text.anm strips), boss_card +0x2280C; VM +0x22AB0 is not modelled (unused).
-    pub faces: [AnmVm; 4],
-    pub lines: [AnmVm; 2],
-    pub boss_card: AnmVm,
+    pub faces: [Sprite; 4],
+    pub lines: [Sprite; 2],
+    pub boss_card: Sprite,
     // +0x22D54 per-speaker COLORREF as RGB; outline style +0x22D64 is always 0 and not stored.
     text_colour: [[u8; 3]; 4],
     pub font_size: usize,
@@ -196,7 +196,7 @@ impl Default for Dialogue {
             min_wait: 0,
             faces: Default::default(),
             lines: Default::default(),
-            boss_card: AnmVm::default(),
+            boss_card: Sprite::default(),
             text_colour: COLOURS,
             font_size: 15,
             release_counter: 0,
@@ -332,7 +332,7 @@ impl Dialogue {
 
     // Op 16 line VM at +0x222C4 + line·0x2A4 with no clamp: line 2 is boss_card (+0x2280C).
     // Line 3 (+0x22AB0, not modelled) never occurs: the data has at most three op-16 lines per box.
-    pub fn line_vm(&self, line: usize) -> Option<&AnmVm> {
+    pub fn line_vm(&self, line: usize) -> Option<&Sprite> {
         match line {
             0 | 1 => Some(&self.lines[line]),
             2 => Some(&self.boss_card),
@@ -340,7 +340,7 @@ impl Dialogue {
         }
     }
 
-    fn line_vm_mut(&mut self, line: usize) -> Option<&mut AnmVm> {
+    fn line_vm_mut(&mut self, line: usize) -> Option<&mut Sprite> {
         match line {
             0 | 1 => Some(&mut self.lines[line]),
             2 => Some(&mut self.boss_card),
@@ -351,7 +351,7 @@ impl Dialogue {
     // Starts text.anm script `line` on the line VM and queues SpriteEngine::RenderText (10 §6).
     fn render(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         line: usize,
         s: Text,
@@ -391,7 +391,7 @@ impl Dialogue {
         self.active_speaker = who;
     }
 
-    fn set_face_sprite(&mut self, anm: &AnmManager, k: usize, s: i32) {
+    fn set_face_sprite(&mut self, anm: &SpriteEngine, k: usize, s: i32) {
         if s >= 0 && k < 4 {
             self.faces[k].set_sprite(anm, s);
         }
@@ -401,7 +401,7 @@ impl Dialogue {
     fn exec(
         &mut self,
         f: &MsgFile,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         inp: &Input,
         ins: Ins,
@@ -430,7 +430,7 @@ impl Dialogue {
     }
 
     // Portrait ops 1, 2, 5, 8, 15, 17.
-    fn exec_portrait(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng, op: &Op) {
+    fn exec_portrait(&mut self, anm: &mut SpriteEngine, rng: &mut crate::rng::Rng, op: &Op) {
         match *op {
             // Op 1. The pos_offset writes of ops 1/2 are omitted: they have no visible effect.
             Op::FaceScript { face, script } => {
@@ -484,7 +484,7 @@ impl Dialogue {
     }
 
     // Text ops 3, 13, 16, 18, 19, 20.
-    fn exec_text(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng, op: Op) {
+    fn exec_text(&mut self, anm: &mut SpriteEngine, rng: &mut crate::rng::Rng, op: Op) {
         match op {
             // Op 3.
             Op::TextLine {
@@ -529,7 +529,7 @@ impl Dialogue {
 
     fn text_on_line(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         line: usize,
         s: Text,
@@ -623,7 +623,7 @@ impl Dialogue {
     // GuiImpl::RunMsg; `dying` = player state 2. Returns true when items should be auto-collected.
     pub fn run(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         inp: &Input,
         dying: bool,
@@ -1132,7 +1132,7 @@ mod tests {
     fn halt_final_trigger_by_stage() {
         let mut rng = crate::rng::Rng::default();
         let f = parse(vec![1, 0, 0, 0, 8, 0, 0, 0, 0, 0, 11, 0]).unwrap();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         for stage in 0..9 {
             let mut d = Dialogue::default();
             d.info.stage = stage;
@@ -1158,7 +1158,7 @@ mod tests {
             data.extend(text(c));
         }
         let f = parse(data).unwrap();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut d = Dialogue {
             new_box: true,
             ..Dialogue::default()
@@ -1184,7 +1184,7 @@ mod tests {
             file: Some(parse(ar.read("msg1a.dat").unwrap()).unwrap().into()),
             ..Dialogue::default()
         };
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         d.start(0);
         assert!(d.blocking() && d.side_effects);
         let idle = Input::default();
@@ -1248,7 +1248,7 @@ mod tests {
     #[test]
     fn op10_halt_stalls_forever() {
         let mut rng = crate::rng::Rng::default();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let data = vec![
             1, 0, 0, 0, 8, 0, 0, 0, 0, 0, 13, 4, 1, 0, 0, 0, 2, 0, 10, 0, 0, 0, 0, 0,
         ];

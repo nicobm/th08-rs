@@ -6,10 +6,10 @@
 
 //! Item manager 0x1653648: spawn, per-frame calc, collection, draw step (08 §8).
 
-use crate::spritedraw::AnmManager;
-use crate::spriteengine::{self, AnmVm, Timer};
+use crate::spritedraw::SpriteEngine;
+use crate::spriteengine::{self, Sprite, Timer};
 use crate::bullet::ANM_SLOT;
-use crate::effect::Effects;
+use crate::effect::EffectManager;
 use crate::app::Sys;
 use crate::player::{Player, Popup, Stats};
 use crate::core::types::{ItemIdx, ShotType, angle_to_player, lo8};
@@ -40,7 +40,7 @@ const POWER_LEVELS: [f32; 6] = [8.0, 24.0, 48.0, 80.0, 128.0, 999.0];
 // Item object 0x2E4.
 #[derive(Clone, Debug, Default)]
 pub struct Item {
-    pub vm: AnmVm,
+    pub vm: Sprite,
     // +0x2A4 playfield px.
     pub pos: [f32; 3],
     // +0x2B0 px/frame; in state 2 it holds the start position instead.
@@ -90,7 +90,7 @@ impl Default for ItemManager {
 
 // Mode-1 cancel of all bullets to items (full power), run by the bullet manager.
 type Cancel<'a> =
-    dyn FnMut(&mut ItemManager, &mut AnmManager, &mut crate::rng::Rng, &mut Player) + 'a;
+    dyn FnMut(&mut ItemManager, &mut SpriteEngine, &mut crate::rng::Rng, &mut Player) + 'a;
 
 // Index from an i32: the value of `as usize` for ≥ 0; a negative one is out of every table.
 fn uidx(v: i32) -> usize {
@@ -163,7 +163,7 @@ impl ItemManager {
     // No type check: type −1 is stored as byte 0xFF, script 0x3C, collected with no effect.
     pub fn spawn_item(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         player: &Player,
         pos: [f32; 3],
@@ -240,10 +240,10 @@ impl ItemManager {
     // Power reached 128: every other type 0/2 item becomes type 8 (effect 0, script 0x45).
     fn convert_power_items(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         except: ItemIdx,
-        fx: &mut Effects,
+        fx: &mut EffectManager,
     ) {
         for (i, it) in self.items.iter_mut().enumerate().take(MAX_ITEMS) {
             if i == except.idx() || !it.alive || !(it.kind == POWER || it.kind == BIG_POWER) {
@@ -266,7 +266,7 @@ impl ItemManager {
     fn collect(
         &mut self,
         idx: ItemIdx,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         p: &mut Player,
         spell: bool,
         cancel: &mut Cancel,
@@ -408,10 +408,10 @@ impl ItemManager {
     // middle of the loop, as the original does from inside the collection handler.
     pub fn update_items(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         p: &mut Player,
         spell: bool,
-        mut cancel: impl FnMut(&mut ItemManager, &mut AnmManager, &mut crate::rng::Rng, &mut Player),
+        mut cancel: impl FnMut(&mut ItemManager, &mut SpriteEngine, &mut crate::rng::Rng, &mut Player),
         sys: &mut Sys,
     ) {
         let gs = anm.speed;
@@ -554,7 +554,7 @@ impl ItemManager {
     }
 
     // Item draw, draw-phase step: sprite / colour / pos and the `shown` latch, in list order.
-    pub fn draw_items(&mut self, anm: &AnmManager) {
+    pub fn draw_items(&mut self, anm: &SpriteEngine) {
         for k in 0..self.order.len() {
             let it = &mut self.items[self.order[k].idx()];
             if !it.alive {
@@ -634,7 +634,7 @@ mod tests {
     fn collected_item_occupied_during_cancel() {
         let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut p = Player::default();
         p.update_boxes();
         let mut m = ItemManager::default();
@@ -663,7 +663,7 @@ mod tests {
     fn negative_type_spawned() {
         let mut ts = crate::app::TestSys::default();
         let sys = &mut ts.sys();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut p = Player::default();
         p.update_boxes();
         let mut m = ItemManager::default();

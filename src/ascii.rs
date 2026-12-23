@@ -6,7 +6,7 @@
 
 //! ASCII manager 0x4CCE20 calc / draw step: string queue, popups, gauge, markers, pause / continue (12 §2.9, §3–§5; 13 §4).
 
-use crate::spriteengine::{self, AnmVm};
+use crate::spriteengine::{self, Sprite};
 use crate::out::drawlist::Recorder;
 use crate::app::Ctx;
 use crate::gamemanager::{self, Game};
@@ -429,7 +429,7 @@ pub(crate) fn popup_alpha(pos: [f32; 2], player: [f32; 3]) -> u8 {
 pub(crate) struct Darkness {
     pub(crate) alpha: i32,
     pub(crate) radius: f32,
-    pub(crate) vm: AnmVm,
+    pub(crate) vm: Sprite,
 }
 
 impl Overlays {
@@ -477,7 +477,7 @@ pub(crate) fn darkness_rects(p: [f32; 2], r: f32, s: [f32; 2]) -> Vec<[f32; 4]> 
 // Step: the script set (runs the VM, RNG) and the VM writes; no draw precedes them that reads state.
 fn darkness_step(
     d: &mut Darkness,
-    anm: &mut crate::spritedraw::AnmManager,
+    anm: &mut crate::spritedraw::SpriteEngine,
     rng: &mut crate::rng::Rng,
     player: [f32; 3],
 ) {
@@ -494,10 +494,10 @@ fn darkness_step(
 // VMs G0–G4 at ASCII manager +0x7EC.. and the stored interrupt +0x827C (12 §5.9).
 #[derive(Clone, Default)]
 pub(crate) struct Gauge {
-    pub(crate) vms: Vec<AnmVm>,
+    pub(crate) vms: Vec<Sprite>,
     id: i32,
     // Boss "ENEMY" markers M_k at +0x17C4 + k·0x2A4, k = boss slot (12 §5.10).
-    pub(crate) markers: Vec<AnmVm>,
+    pub(crate) markers: Vec<Sprite>,
     // +0x2254[slot]: 0 plain, 1 hit flash, 2–4 low-life blink (warning level + 1), written by EnemyManager::OnUpdate.
     marker_mode: [u8; 4],
     // +0x8284: incremented at the end of every AsciiText::OnUpdate, never reset, starts at 0 (12 §5.10).
@@ -523,7 +523,7 @@ impl Overlays {
     // The restart of +0x1520 (script 9) is skipped: that VM is run but never drawn (12 §5.9 step 1).
     pub fn gauge_setup(
         &mut self,
-        anm: &mut crate::spritedraw::AnmManager,
+        anm: &mut crate::spritedraw::SpriteEngine,
         rng: &mut crate::rng::Rng,
         min: i32,
         max: i32,
@@ -531,8 +531,8 @@ impl Overlays {
         {
             let g = &mut self.gauge;
             if g.vms.is_empty() {
-                g.vms = vec![AnmVm::default(); 5];
-                g.markers = vec![AnmVm::default(); 4];
+                g.vms = vec![Sprite::default(); 5];
+                g.markers = vec![Sprite::default(); 4];
             }
             for (k, script) in [
                 (G_BAR, 5),
@@ -584,7 +584,7 @@ impl Overlays {
 }
 
 // Run every frame by AsciiText::OnUpdate, also while paused (12 §5.9, §5.10).
-fn gauge_calc(g: &mut Gauge, anm: &mut crate::spritedraw::AnmManager, rng: &mut crate::rng::Rng) {
+fn gauge_calc(g: &mut Gauge, anm: &mut crate::spritedraw::SpriteEngine, rng: &mut crate::rng::Rng) {
     {
         g.vms
             .iter_mut()
@@ -661,7 +661,7 @@ fn marker_alpha(d: f32) -> u32 {
     if d < 64.0 { (d + 96.0) as u32 } else { 160 }
 }
 
-pub(crate) fn marker_shown(m: &AnmVm) -> bool {
+pub(crate) fn marker_shown(m: &Sprite) -> bool {
     (56.0..=392.0).contains(&m.pos[0])
 }
 
@@ -679,7 +679,7 @@ pub(crate) struct GaugeDraw {
 // Step: G3 x, G0 colour, and G4's sprite / pos / scale / colour as the last glyph left them.
 fn gauge_step(
     g: &mut Gauge,
-    anm: &crate::spritedraw::AnmManager,
+    anm: &crate::spritedraw::SpriteEngine,
     player: Option<&crate::player::Player>,
     fallback: &crate::player::Stats,
 ) -> Option<GaugeDraw> {
@@ -733,10 +733,10 @@ fn gauge_step(
 
 // G4's glyph sequence: percent text, then the stamps; `each` sees each glyph (a no-op in the step, a draw in the emit).
 pub(crate) fn gauge_glyphs(
-    anm: &crate::spritedraw::AnmManager,
-    vm: &mut AnmVm,
+    anm: &crate::spritedraw::SpriteEngine,
+    vm: &mut Sprite,
     d: &GaugeDraw,
-    mut each: impl FnMut(&AnmVm),
+    mut each: impl FnMut(&Sprite),
 ) {
     percent_glyphs(anm, vm, d.gv, [d.at[0], d.at[1], 0.0], d.colour, &mut each);
     vm.color = d.colour;
@@ -753,12 +753,12 @@ pub(crate) fn gauge_glyphs(
 // 11 '.', 12 '-'), decimals at 0.8×, the integer part centred around x = at[0]. `each` sees the VM after each
 // glyph's writes: a draw-phase step passes a no-op, an emit draws (on a copy: every field read is rewritten per glyph).
 pub fn percent_glyphs(
-    anm: &crate::spritedraw::AnmManager,
-    vm: &mut AnmVm,
+    anm: &crate::spritedraw::SpriteEngine,
+    vm: &mut Sprite,
     value: i32,
     at: [f32; 3],
     colour: [u8; 4],
-    mut each: impl FnMut(&AnmVm),
+    mut each: impl FnMut(&Sprite),
 ) {
     let [cx, cy, z] = at;
     vm.color = colour;
@@ -801,14 +801,14 @@ pub fn percent_glyphs(
 }
 
 // Sets R, G, B of the VM colour from 0x..RRGGBB; alpha is untouched.
-pub(crate) fn set_rgb(vm: &mut AnmVm, argb: u32) {
+pub(crate) fn set_rgb(vm: &mut Sprite, argb: u32) {
     vm.color[spriteengine::R] = (argb >> 16) as u8;
     vm.color[spriteengine::G] = (argb >> 8) as u8;
     vm.color[spriteengine::B] = argb as u8;
 }
 
 // Whole-dword store into VM +0x1F0, alpha included (12 §3, §4).
-fn set_argb(vm: &mut AnmVm, argb: u32) {
+fn set_argb(vm: &mut Sprite, argb: u32) {
     set_rgb(vm, argb);
     vm.color[spriteengine::A] = (argb >> 24) as u8;
 }
@@ -819,16 +819,16 @@ fn set_argb(vm: &mut AnmVm, argb: u32) {
 pub(crate) struct PauseMenu {
     pub(crate) state: u8,
     frame: u32,
-    pub(crate) vms: Vec<AnmVm>,
+    pub(crate) vms: Vec<Sprite>,
     shown: [bool; 10],
     // Capture VM +0x1A70 (capture.anm script 0, 12 §3).
-    pub(crate) cap_vm: AnmVm,
+    pub(crate) cap_vm: Sprite,
 }
 
 // What the pause and continue menus touch each calc (12 §3, §4): ANM, RNG, game state, this frame's input, music,
 // sound queue and the running game's HUD (Gui::StartLoadingBar on the retry paths).
 pub(crate) struct MenuEnv<'a> {
-    pub anm: &'a mut crate::spritedraw::AnmManager,
+    pub anm: &'a mut crate::spritedraw::SpriteEngine,
     pub rng: &'a mut crate::rng::Rng,
     pub g: &'a mut Game,
     pub inp: &'a Input,
@@ -895,7 +895,7 @@ impl PauseMenu {
             // unless the gameplay copy's slow byte ≠ 0 (12 §3, 0x406700 clears flag bit 0).
             self.vms = (12..22)
                 .map(|s| {
-                    let mut vm = AnmVm::default();
+                    let mut vm = Sprite::default();
                     ctx_anm.set_script(rng, &mut vm, ANM_SLOT, s);
                     vm
                 })
@@ -1060,7 +1060,7 @@ impl PauseMenu {
         g.mark_play_time(host.ticks_ms());
         self.state = 0;
         self.vms.clear();
-        self.cap_vm = AnmVm::default();
+        self.cap_vm = Sprite::default();
     }
 
     // Whole-dword colour stores at the top of the cursor states, before the input test (12 §3): selected
@@ -1107,8 +1107,8 @@ pub(crate) fn difficulty_sprite(g: &Game) -> i32 {
 }
 
 // Capture VM: capture.anm script 0 (sprite 0, scale 3 × 3.5 = 384×448), then pos := (32, 16, 0) (12 §3).
-fn start_capture(anm: &mut crate::spritedraw::AnmManager, rng: &mut crate::rng::Rng, vm: &mut AnmVm) {
-    *vm = AnmVm::default();
+fn start_capture(anm: &mut crate::spritedraw::SpriteEngine, rng: &mut crate::rng::Rng, vm: &mut Sprite) {
+    *vm = Sprite::default();
     anm.set_script(rng, vm, CAPTURE_SLOT, 0);
     vm.pos = [32.0, 16.0, 0.0];
 }
@@ -1116,7 +1116,7 @@ fn start_capture(anm: &mut crate::spritedraw::AnmManager, rng: &mut crate::rng::
 // SpriteEngine::SetPendingCopy 0x406A30 (12 §3): playfield (32, 16, 384, 448) into slot 3 entry 0 at the VM's sprite rect
 // (u0, v0 in texture pixels, width, height, truncated). The port copies at once from the last presented frame, so no
 // request is ever pending and the "close at once" failure path cannot happen.
-pub fn apply_capture(anm: &crate::spritedraw::AnmManager, rec: &mut Recorder, vm: &AnmVm) {
+pub fn apply_capture(anm: &crate::spritedraw::SpriteEngine, rec: &mut Recorder, vm: &Sprite) {
     if let Some(sp) = anm.sprite(
         CAPTURE_SLOT,
         usize::from(vm.sprite_index.max(0).cast_unsigned()),
@@ -1129,7 +1129,7 @@ pub fn apply_capture(anm: &crate::spritedraw::AnmManager, rec: &mut Recorder, vm
     clippy::cast_sign_loss,
     reason = "ftol of the sprite rect (12 §3), as the original"
 )]
-fn capture_into(rec: &mut Recorder, sp: &crate::spritedraw::SlotSprite) {
+fn capture_into(rec: &mut Recorder, sp: &crate::spritedraw::SpriteData) {
     let t = rec.texture(sp.tex);
     let to = [
         (sp.uv[0] * t.width as f32) as u32,
@@ -1141,7 +1141,7 @@ fn capture_into(rec: &mut Recorder, sp: &crate::spritedraw::SlotSprite) {
 
 // SpriteEngine::SetPendingCopy 0x406A30 (12 §3): stores the request only if none is pending (else −1); the destination is
 // the VM's sprite rect at queue time. Applied by `apply_pending_captures` after the next Present.
-pub fn queue_capture(anm: &mut crate::spritedraw::AnmManager, vm: &AnmVm) -> i32 {
+pub fn queue_capture(anm: &mut crate::spritedraw::SpriteEngine, vm: &Sprite) -> i32 {
     if anm.capture_req.is_some() {
         return -1;
     }
@@ -1158,7 +1158,7 @@ pub fn queue_capture(anm: &mut crate::spritedraw::AnmManager, vm: &AnmVm) -> i32
 // Gui::StartLoadingBar on the registered game's HUD (pause / continue retry paths, 12 §3).
 fn stage_transition(
     hud: Option<&mut crate::gui::Hud>,
-    anm: &mut crate::spritedraw::AnmManager,
+    anm: &mut crate::spritedraw::SpriteEngine,
     rng: &mut crate::rng::Rng,
 ) {
     if let Some(h) = hud {
@@ -1167,7 +1167,7 @@ fn stage_transition(
 }
 
 // SpriteEngine::DoPendingCopy 0x443B60 (12 §3): right after Present, the playfield (32, 16, 384, 448) is copied.
-pub fn apply_pending_captures(anm: &mut crate::spritedraw::AnmManager, rec: &mut Recorder) {
+pub fn apply_pending_captures(anm: &mut crate::spritedraw::SpriteEngine, rec: &mut Recorder) {
     if let Some(sp) = anm.capture_req.take() {
         capture_into(rec, &sp);
     }
@@ -1182,10 +1182,10 @@ pub(crate) struct ContinueMenu {
     frame: u32,
     phase: u8,
     phase_frame: u32,
-    pub(crate) vms: Vec<AnmVm>,
-    pub(crate) clock_vm: AnmVm,
+    pub(crate) vms: Vec<Sprite>,
+    pub(crate) clock_vm: Sprite,
     // Capture VM menu +0xFE0 (12 §4).
-    pub(crate) cap_vm: AnmVm,
+    pub(crate) cap_vm: Sprite,
 }
 
 // 0x404890 early exits (11 §4.2): game_over := 0 and displayed score := score, no sound / VMs / capture /
@@ -1247,7 +1247,7 @@ impl ContinueMenu {
             }
             self.vms = (22..25)
                 .map(|s| {
-                    let mut vm = AnmVm::default();
+                    let mut vm = Sprite::default();
                     ctx_anm.set_script(rng, &mut vm, ANM_SLOT, s);
                     vm.pending_interrupt = 1;
                     vm
@@ -1358,7 +1358,7 @@ impl ContinueMenu {
 
 // ASCII manager (calc 1, draw 14/20; slots 1 ascii.anm, 3 capture.anm): text queue, pause and continue menus.
 #[derive(Default, Clone)]
-pub struct AsciiManager {
+pub struct AsciiText {
     pub(crate) pause: PauseMenu,
     pub(crate) cont: ContinueMenu,
     // Draw-phase results the emit reads: shake offset before the prio-14 zeroing, gauge readout, the drained strings
@@ -1368,7 +1368,7 @@ pub struct AsciiManager {
     pub(crate) texts: [Vec<Text>; 2],
 }
 
-impl AsciiManager {
+impl AsciiText {
     pub fn is_paused(&self) -> bool {
         self.pause.state != 0
     }
@@ -1399,7 +1399,7 @@ impl AsciiManager {
     }
 
     // The manager lent out of `ctx.w.ascii_mgr` for one of its chain callbacks.
-    fn with<R>(ctx: &mut Ctx, f: impl FnOnce(&mut AsciiManager, &mut Ctx) -> R) -> R {
+    fn with<R>(ctx: &mut Ctx, f: impl FnOnce(&mut AsciiText, &mut Ctx) -> R) -> R {
         let mut a = ctx.w.ascii_mgr.take().expect("no ascii manager");
         let r = f(&mut a, ctx);
         ctx.w.ascii_mgr = Some(a);
@@ -1412,19 +1412,19 @@ pub struct AsciiTask;
 
 impl Task<Ctx> for AsciiTask {
     fn on_register(&mut self, ctx: &mut Ctx, chain: Chain, tag: u8) -> Result<()> {
-        AsciiManager::with(ctx, |a, ctx| a.added_callback(ctx, chain, tag))
+        AsciiText::with(ctx, |a, ctx| a.added_callback(ctx, chain, tag))
     }
 
     fn calc(&mut self, ctx: &mut Ctx, tag: u8) -> Ret {
-        AsciiManager::with(ctx, |a, ctx| a.on_update(ctx, tag))
+        AsciiText::with(ctx, |a, ctx| a.on_update(ctx, tag))
     }
 
     fn draw_step(&mut self, ctx: &mut Ctx, tag: u8) -> Ret {
-        AsciiManager::with(ctx, |a, ctx| a.on_draw(ctx, tag))
+        AsciiText::with(ctx, |a, ctx| a.on_draw(ctx, tag))
     }
 }
 
-impl AsciiManager {
+impl AsciiText {
     pub(crate) fn added_callback(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) -> Result<()> {
         if chain == Chain::Calc {
             ctx.w
@@ -1553,7 +1553,7 @@ mod tests {
     #[test]
     fn continue_menu_colours_before_input() {
         let mut rng = crate::rng::Rng::default();
-        let mut anm = crate::spritedraw::AnmManager::default();
+        let mut anm = crate::spritedraw::SpriteEngine::default();
         let mut bgm = crate::sound::Bgm::default();
         let mut g = Game::default();
         g.game_over = 1;
@@ -1596,7 +1596,7 @@ mod tests {
     #[test]
     fn continue_menu_opens_next_calc() {
         let mut rng = crate::rng::Rng::default();
-        let mut anm = crate::spritedraw::AnmManager::default();
+        let mut anm = crate::spritedraw::SpriteEngine::default();
         let mut g = Game::default();
         let mut p = crate::player::Player {
             game_over: true,
@@ -1623,7 +1623,7 @@ mod tests {
     #[test]
     fn continue_menu_replay_early_exit() {
         let mut rng = crate::rng::Rng::default();
-        let mut anm = crate::spritedraw::AnmManager::default();
+        let mut anm = crate::spritedraw::SpriteEngine::default();
         let mut g = Game::default();
         g.flags |= gamemanager::F_REPLAY;
         g.game_over = 1;
@@ -1645,7 +1645,7 @@ mod tests {
     // One ContinueMenu calc with a throwaway sound queue and panel, no HUD / enemies, time 0.
     fn cont(
         m: &mut ContinueMenu,
-        anm: &mut crate::spritedraw::AnmManager,
+        anm: &mut crate::spritedraw::SpriteEngine,
         rng: &mut crate::rng::Rng,
         g: &mut Game,
         bgm: &mut crate::sound::Bgm,
@@ -1666,7 +1666,7 @@ mod tests {
     // One PauseMenu calc with a throwaway sound queue and host, no HUD.
     fn pause(
         m: &mut PauseMenu,
-        anm: &mut crate::spritedraw::AnmManager,
+        anm: &mut crate::spritedraw::SpriteEngine,
         rng: &mut crate::rng::Rng,
         g: &mut Game,
         bgm: &mut crate::sound::Bgm,
@@ -1696,7 +1696,7 @@ mod tests {
     #[test]
     fn continue_menu_confirm_timing() {
         let mut rng = crate::rng::Rng::default();
-        let mut anm = crate::spritedraw::AnmManager::default();
+        let mut anm = crate::spritedraw::SpriteEngine::default();
         let mut bgm = crate::sound::Bgm::default();
         let mut g = Game::default();
         g.difficulty = 4;
@@ -1783,7 +1783,7 @@ mod tests {
     #[test]
     fn pause_menu_interrupts() {
         let mut rng = crate::rng::Rng::default();
-        let mut anm = crate::spritedraw::AnmManager::default();
+        let mut anm = crate::spritedraw::SpriteEngine::default();
         let mut bgm = crate::sound::Bgm::default();
         let mut g = Game::default();
         g.flags |= gamemanager::F_REPLAY;

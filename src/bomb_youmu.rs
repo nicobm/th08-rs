@@ -11,7 +11,7 @@ use crate::player::Player;
 
 impl Player {
     // 14 §2.11 / §2.12 Youmu 0x411B10 / 0x4123D0: dash down, slashes from the top, dash back.
-    pub(crate) fn bomb_youmu(&mut self, anm: &mut AnmManager, b: Bf, sys: &mut Sys) {
+    pub(crate) fn bomb_youmu(&mut self, anm: &mut SpriteEngine, b: Bf, sys: &mut Sys) {
         let ls = b.ls;
         if Self::at(b, 0) {
             sys.sound.queue_sound(0xD);

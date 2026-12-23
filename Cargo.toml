@@ -39,6 +39,7 @@ license = "GPL-3.0-only"
 edition = "2024"
 rust-version = "1.98"
 description = "Clean-room reimplementation of 東方永夜抄　～ Imperishable Night."
+repository = "https://github.com/nicobm/th08-rs"
 default-run = "th08"
 
 [lib]

@@ -33,7 +33,7 @@ into this repository.
 
 - Repository: <https://github.com/N0zoM1z0/th08>
 - License: **MIT**
-- Role: behavioral reference and historical translation-ledger inventory.
+- Role: behavioral reference and Linux source-port reference.
 
 ```text
 MIT License
@@ -64,7 +64,7 @@ SOFTWARE.
 
 - Repository: <https://github.com/GensokyoClub/th08>
 - License: **MIT**
-- Role: behavioral reference and predecessor of the N0zoM1z0/th08 inventory.
+- Role: predecessor decompilation and behavioral reference.
 
 ```text
 MIT License

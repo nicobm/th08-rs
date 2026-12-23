@@ -1,12 +1,12 @@
-//! Supervisor and scene emits: loading screen and loading VMs; scene draw nodes forwarded per scene.
+//! App and scene emits: loading screen and loading VMs; scene draw nodes forwarded per scene.
 
 use crate::out::drawlist::Recorder;
 use crate::app::View;
-use crate::unsorted445453::{Scene, Supervisor};
+use crate::unsorted445453::{Scene, App};
 
 pub fn node(ctx: &View, rec: &mut Recorder, tag: u8) {
-    if let Some(s) = ctx.w.supervisor.as_deref() {
-        supervisor(s, ctx, rec, tag);
+    if let Some(s) = ctx.w.app.as_deref() {
+        app(s, ctx, rec, tag);
     }
 }
 
@@ -21,7 +21,7 @@ pub fn scene_node(ctx: &View, rec: &mut Recorder, tag: u8) {
 }
 
 // Tag 0 the loading surface and prompt, tag 2 the loading VMs.
-fn supervisor(s: &Supervisor, ctx: &View, rec: &mut Recorder, tag: u8) {
+fn app(s: &App, ctx: &View, rec: &mut Recorder, tag: u8) {
     match tag {
         0 => {
             if let Some(t) = s.logo {

@@ -6,8 +6,8 @@
 
 //! Effect manager g_EffectMgr 0x4ECE60, screen effects ScreenEffect::StartEffect 0x45B8B0: calc, draw step (13 §2–§3).
 
-use crate::spritedraw::{self, AnmManager};
-use crate::spriteengine::{self, AnmVm, Timer};
+use crate::spritedraw::{self, SpriteEngine};
+use crate::spriteengine::{self, Sprite, Timer};
 use crate::stage::Camera;
 use crate::core::d3dx;
 use crate::out::drawlist::PLAYFIELD;
@@ -87,7 +87,7 @@ pub struct Ring {
     reason = "separate original bytes +0x350 / +0x352 / +0x355 / +0x357, written by enemy / eclvm"
 )]
 pub struct Effect {
-    pub vm: AnmVm,
+    pub vm: Sprite,
     // +0x2A4 position (playfield px; world position for the 3D particles, +0x2D4 in the original).
     pub pos: [f32; 3],
     // +0x2B0 spawn parameter, +0x2BC velocity, +0x2C8 acceleration.
@@ -136,7 +136,7 @@ pub struct View {
 }
 
 #[derive(Clone)]
-pub struct Effects {
+pub struct EffectManager {
     pub fx: Vec<Effect>,
     // +0 ring cursor (0..511).
     cursor: usize,
@@ -161,7 +161,7 @@ pub struct Effects {
     pub screen_fx: Vec<Option<ScreenEffect>>,
 }
 
-impl Default for Effects {
+impl Default for EffectManager {
     fn default() -> Self {
         Self {
             fx: vec![Effect::default(); TOTAL],
@@ -181,7 +181,7 @@ impl Default for Effects {
     }
 }
 
-impl Effects {
+impl EffectManager {
     pub fn get(&mut self, idx: usize, f: impl FnOnce(&mut Effect)) {
         if let Some(x) = self.fx.get_mut(idx).filter(|x| x.active) {
             f(x);
@@ -254,22 +254,22 @@ impl Effects {
     // Manager reset at EffectManager register / remove; the port's player-position mirror and the screen effects (own
     // chain nodes) survive.
     pub fn clear(&mut self) {
-        *self = Effects {
+        *self = EffectManager {
             player: self.player,
             screen_fx: std::mem::take(&mut self.screen_fx),
-            ..Effects::default()
+            ..EffectManager::default()
         };
     }
 }
 
-impl Index<EffectIdx> for Effects {
+impl Index<EffectIdx> for EffectManager {
     type Output = Effect;
     fn index(&self, i: EffectIdx) -> &Effect {
         &self.fx[i.idx()]
     }
 }
 
-impl IndexMut<EffectIdx> for Effects {
+impl IndexMut<EffectIdx> for EffectManager {
     fn index_mut(&mut self, i: EffectIdx) -> &mut Effect {
         &mut self.fx[i.idx()]
     }
@@ -342,7 +342,7 @@ impl Effect {
     }
 }
 
-impl Effects {
+impl EffectManager {
     // EffectManager::SpawnEffect / EffectManager::SpawnEffectWithVelocity loop: one 512-slot search budget for the whole call, every examined slot
     // advances the cursor; count is decremented per spawn and the loop ends at exactly 0, so count ≤ 0 fills free slots
     // until the budget ends. Returns the last slot taken (even if its init freed it), or NONE once the budget runs out.
@@ -536,7 +536,7 @@ impl Effects {
     // The script runs its t = 0 step here, so its RNG draws precede the type init's.
     fn start_script(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         i: EffectIdx,
         colour: D3dColor,
@@ -572,7 +572,7 @@ impl Effects {
 
     fn init_start(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         i: EffectIdx,
         f: FxEnv,
@@ -591,7 +591,7 @@ impl Effects {
     // EffectManager::SpawnEffect 0x425430 / EffectManager::SpawnEffectWithVelocity 0x425650 (`zoff` false: no VM flag 0x2000); None = the dummy.
     pub fn spawn_at(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         f: FxEnv,
         count: i32,
@@ -602,7 +602,7 @@ impl Effects {
     // EffectManager::SpawnEffect2 0x425B70: layer 0.
     pub fn spawn_effect2(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         kind: u8,
         pos: [f32; 3],
@@ -619,7 +619,7 @@ impl Effects {
     // EffectManager::SpawnReservedEffect 0x425870 / EffectManager::SpawnReservedWithVelocity 0x4259E0: always slot 640 + k (overwrites).
     pub fn spawn_reserved_with_velocity(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         f: FxEnv,
         k: usize,
@@ -784,7 +784,7 @@ impl Effects {
     // survivors are linked in slot order (not spawn order); type 0x40 is never linked.
     pub fn on_update(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         flags: u32,
         areas: &mut crate::bomb::AreaQueue,
@@ -832,7 +832,7 @@ impl Effects {
     // List B from Stage::OnDraw2: only effect level 2 draws; no fog. Layer 4 at raw coordinates.
     // Layer 3 / ≥ 5 would be a 3D quad, unreachable (no writer sets them); the port billboards them.
     // Draw-phase step: the projections and the pull / push `disp` updates; `out` gets the draws in order.
-    pub fn background_step(&mut self, anm: &AnmManager, level: u8, out: &mut Vec<BgDraw>) {
+    pub fn background_step(&mut self, anm: &SpriteEngine, level: u8, out: &mut Vec<BgDraw>) {
         if level < 2 {
             return;
         }
@@ -1039,10 +1039,10 @@ fn boundary_sides(
     }
 }
 
-impl Effects {
+impl EffectManager {
     pub fn spawn_effect(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         kind: u8,
         pos: [f32; 3],
@@ -1058,7 +1058,7 @@ impl Effects {
     )]
     pub fn spawn_effect_with_velocity(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         kind: u8,
         pos: [f32; 3],
@@ -1076,7 +1076,7 @@ impl Effects {
 
     pub fn spawn_reserved_effect(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         kind: u8,
         pos: [f32; 3],
@@ -1091,7 +1091,7 @@ impl Effects {
     // frames (ease 6); SpellCard::Update turns pos.y into the wave amplitude while waves ≠ 0.
     pub fn spell_ring(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         rng: &mut crate::rng::Rng,
         pos: [f32; 3],
         special: bool,
@@ -1147,7 +1147,7 @@ pub struct EffectTask;
 impl EffectTask {
     // EffectManager::RegisterChain: calc prio 13 + draw prio 12, the effect level copied from the config.
     pub fn register_chain(ctx: &mut Ctx) -> Result<crate::chain::Node> {
-        let t = crate::chain::Node::Effects;
+        let t = crate::chain::Node::EffectManager;
         task::add(ctx, Chain::Calc, CALC_PRIO, 0, t)?;
         task::add(ctx, Chain::Draw, DRAW_PRIO, 0, t)?;
         Ok(t)
@@ -1191,8 +1191,8 @@ impl Task<Ctx> for EffectTask {
 // Player death ring (type 59, slot 11, colour DEATH_RING 0xFFF0404F): radius 128 → 8 over the deathbomb window (ease 4,
 // 13 §2.7). +0x357 (keeps running while bullets are frozen) is set only for this ring.
 pub fn death_ring(
-    e: &mut Effects,
-    anm: &mut AnmManager,
+    e: &mut EffectManager,
+    anm: &mut SpriteEngine,
     rng: &mut crate::rng::Rng,
     pos: [f32; 3],
     frames: i32,
@@ -1210,8 +1210,8 @@ pub fn death_ring(
 // Invulnerability ring at bomb start (SpawnBombAura 0x40BF00, type 23, slot 0): I0 := invulnerability
 // frames (14 §1.2). `frames` is the player timer +0xE2AF4 just set by StartBomb.
 pub fn invuln_ring(
-    fx: &mut Effects,
-    anm: &mut AnmManager,
+    fx: &mut EffectManager,
+    anm: &mut SpriteEngine,
     rng: &mut crate::rng::Rng,
     pos: [f32; 3],
     frames: i32,
@@ -1250,8 +1250,8 @@ mod tests {
     #[test]
     fn invuln_and_spell_ring_spawn() {
         let mut rng = crate::rng::Rng::default();
-        let mut fx = Effects::default();
-        let mut anm = AnmManager::default();
+        let mut fx = EffectManager::default();
+        let mut anm = SpriteEngine::default();
         invuln_ring(&mut fx, &mut anm, &mut rng, [1.0, 2.0, 0.0], 90);
         fx.peek(FIXED_BASE + FIX_INVULN, |e| {
             assert_eq!((e.vm.ivars[0], e.vm.interp_duration[4].cur), (90, 90));
@@ -1267,7 +1267,7 @@ mod tests {
     #[test]
     fn sakuya_follow_write_skips_3d_particles() {
         let i = 3;
-        let mut e = Effects::default();
+        let mut e = EffectManager::default();
         let ix = EffectIdx(3);
         e.fx[i] = Effect {
             active: true,
@@ -1288,7 +1288,7 @@ mod tests {
     // 13 §2.6 row 64: update 0x427B50 takes radius from F1 and the centre from the VM pos, amplitude stays 0.
     #[test]
     fn stage_6b_ring_update() {
-        let mut fx = Effects::default();
+        let mut fx = EffectManager::default();
         let i = slot(FIXED_BASE + 12);
         let e = &mut fx[i];
         (e.active, e.kind) = (true, 64);
@@ -1320,8 +1320,8 @@ mod tests {
     #[test]
     fn ring_init_defaults() {
         let mut rng = crate::rng::Rng::default();
-        let mut fx = Effects::default();
-        let mut anm = AnmManager::default();
+        let mut fx = EffectManager::default();
+        let mut anm = SpriteEngine::default();
         let pos = [10.0, 20.0, 0.0];
         for (kind, n) in [
             (35, 24),
@@ -1353,8 +1353,8 @@ mod tests {
     #[test]
     fn converge_angle_minus_pi() {
         for kind in [17, 18, 27] {
-            let mut fx = Effects::default();
-            let mut anm = AnmManager::default();
+            let mut fx = EffectManager::default();
+            let mut anm = SpriteEngine::default();
             let mut rng = crate::rng::Rng::seeded(0x1234);
             let mut probe = crate::rng::Rng::seeded(0x1234);
             let i = fx
@@ -1373,8 +1373,8 @@ mod tests {
     #[test]
     fn spark_init_uses_spawn_speed() {
         let spark = |gs: f32| {
-            let mut fx = Effects::default();
-            let mut anm = AnmManager::default();
+            let mut fx = EffectManager::default();
+            let mut anm = SpriteEngine::default();
             let mut rng = crate::rng::Rng::seeded(0x59);
             anm.speed = gs;
             let i = fx
@@ -1408,7 +1408,7 @@ mod tests {
     #[test]
     fn flash_alpha_uses_timer_getf() {
         let (mut anm, mut rng, mut rel) =
-            (AnmManager::default(), crate::rng::Rng::default(), false);
+            (SpriteEngine::default(), crate::rng::Rng::default(), false);
         let env = ScreenEnv::default();
         let mut f = screen_fx(3, 30, 1, WHITE.0.cast_signed(), 0);
         let mut seen = Vec::new();
@@ -1433,8 +1433,8 @@ mod tests {
     #[test]
     fn spawn_shares_budget() {
         let mut rng = crate::rng::Rng::default();
-        let mut fx = Effects::default();
-        let mut anm = AnmManager::default();
+        let mut fx = EffectManager::default();
+        let mut anm = SpriteEngine::default();
         for x in &mut fx.fx[..RING_POOL - 3] {
             x.active = true;
         }
@@ -1452,9 +1452,9 @@ mod tests {
             3
         );
         // count ≤ 0 fills every free slot until the budget ends.
-        let mut fx = Effects {
+        let mut fx = EffectManager {
             cursor: 7,
-            ..Effects::default()
+            ..EffectManager::default()
         };
         assert_eq!(
             fx.spawn_at(&mut anm, &mut rng, fx_env(4, [0.0; 3]), 0),
@@ -1463,7 +1463,7 @@ mod tests {
         assert!(fx.fx[..RING_POOL].iter().all(|x| x.active));
         assert_eq!(fx.cursor, 7);
         // Success returns the last slot taken.
-        let mut fx = Effects::default();
+        let mut fx = EffectManager::default();
         assert_eq!(
             fx.spawn_at(&mut anm, &mut rng, fx_env(4, [0.0; 3]), 3),
             Some(EffectIdx(2))

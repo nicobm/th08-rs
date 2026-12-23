@@ -6,7 +6,7 @@
 
 //! ANM manager: file slots, script start, tint, DrawByMode / Draw3DWorld world-matrix prepare (03 §2.4; 05 §8–§9, §12; 06 §11.2).
 
-use crate::spriteengine::{self, AnmVm, VmFlags};
+use crate::spriteengine::{self, Sprite, VmFlags};
 use crate::core::content::LogicView;
 use crate::core::types::D3dColor;
 
@@ -34,36 +34,36 @@ fn lo16_index(v: usize) -> i16 {
 
 // Runtime sprite record, reduced to texture, normalised UV rect (u0, v0, u1, v1) and logical size.
 #[derive(Clone, Copy, Debug)]
-pub struct SlotSprite {
+pub struct SpriteData {
     pub tex: TexId,
     pub uv: [f32; 4],
     pub w: f32,
     pub h: f32,
 }
 
-// Loaded-file record at AnmManager + 0x24 + slot × 0x1C: cumulative sprite and script arrays.
+// Loaded-file record at SpriteEngine + 0x24 + slot × 0x1C: cumulative sprite and script arrays.
 // Clone shares the parsed scripts (`Arc`, copied on the first literal-destination write, 05 §3); `textures` are
 // handles only, so a clone's unload frees the renderer textures of both copies.
 #[derive(Clone)]
-pub struct LoadedAnm {
+pub struct AnmLoaded {
     pub name: String,
-    pub sprites: Vec<SlotSprite>,
+    pub sprites: Vec<SpriteData>,
     pub scripts: Vec<Arc<Script>>,
     textures: Vec<TexId>,
 }
 
 #[derive(Clone)]
-pub struct AnmManager {
-    slots: [Option<LoadedAnm>; SLOTS],
+pub struct SpriteEngine {
+    slots: [Option<AnmLoaded>; SLOTS],
     // Global game speed used by the VM timers, 1.0 in normal play.
     pub speed: f32,
     // App flag 0x20 (App+0x1A4): set by ECL native 29, never cleared (the App survives a
     // restart, 00 §2); every Timer::operator-- reads it next to `speed`.
     pub slowdown_restore: bool,
     pub vm_counter: u32,
-    // Global screen offset AnmManager +0x1C/+0x20, written by the screen-shake effect.
+    // Global screen offset SpriteEngine +0x1C/+0x20, written by the screen-shake effect.
     pub screen_offset: [f32; 2],
-    // Global tint D3DCOLOR at AnmManager+0, enabled by +4; 0x80 per channel is neutral.
+    // Global tint D3DCOLOR at SpriteEngine+0, enabled by +4; 0x80 per channel is neutral.
     pub tint: u32,
     pub tint_on: bool,
     // Stage tint request +0x6468 (06 §10.2 step 3), applied at the next Stage::OnDraw.
@@ -78,7 +78,7 @@ pub struct AnmManager {
     // Port-only: texture entries loaded so far; paces the loading screen (gamemgr `loading_total`).
     pub entries_loaded: u32,
     // Pending SpriteEngine::SetPendingCopy request +0x2A252C (12 §3): the destination sprite rect at queue time.
-    pub capture_req: Option<SlotSprite>,
+    pub capture_req: Option<SpriteData>,
 }
 
 // A global tint D3DCOLOR a draw-phase step drew under and turned off (or replaced) before its emit runs;
@@ -104,7 +104,7 @@ impl Tint {
 
     // A copy that draws under this tint while the global tint is off: EmitQuad's colour (colour2 with bit 17, else
     // colour), tinted, goes into colour2 + bit 17, so the alpha-0 skip still tests the untinted primary colour.
-    pub fn vm(self, vm: &AnmVm) -> AnmVm {
+    pub fn vm(self, vm: &Sprite) -> Sprite {
         use spriteengine::*;
         let c = if vm.has(VmFlags::COLOR2) {
             vm.color2
@@ -119,7 +119,7 @@ impl Tint {
     }
 }
 
-impl Default for AnmManager {
+impl Default for SpriteEngine {
     fn default() -> Self {
         Self {
             slots: std::array::from_fn(|_| None),
@@ -139,7 +139,7 @@ impl Default for AnmManager {
     }
 }
 
-impl AnmManager {
+impl SpriteEngine {
     // SpriteEngine::PreloadAnmFile 0x465860 + SpriteEngine::LoadAnmSprites 0x465CC0; the port uploads all entries at once.
     // Sprites / scripts come from the LogicView, THTX pixels from its PresentView: core keeps no pixels,
     // the recorder gets them with the create command and `TexSource::Anm { file, entry }` as provenance.
@@ -193,7 +193,7 @@ impl AnmManager {
             let tex = make_tex(&c);
             textures.push(tex);
             let (tw, th) = (c.width.max(1) as f32, c.height.max(1) as f32);
-            sprites.extend(c.sprites.iter().map(|s| SlotSprite {
+            sprites.extend(c.sprites.iter().map(|s| SpriteData {
                 tex,
                 // Normalised by the header's logical size, not the THTX size (03 §2.2).
                 uv: [s.x / tw, s.y / th, (s.x + s.w) / tw, (s.y + s.h) / th],
@@ -202,7 +202,7 @@ impl AnmManager {
             }));
             scripts.extend(c.scripts.into_iter().map(Arc::new));
         }
-        self.slots[slot] = Some(LoadedAnm {
+        self.slots[slot] = Some(AnmLoaded {
             name: name.to_string(),
             sprites,
             scripts,
@@ -216,11 +216,11 @@ impl AnmManager {
         }
     }
 
-    pub fn get(&self, slot: usize) -> Option<&LoadedAnm> {
+    pub fn get(&self, slot: usize) -> Option<&AnmLoaded> {
         self.slots.get(slot)?.as_ref()
     }
 
-    pub fn sprite(&self, slot: usize, index: usize) -> Option<&SlotSprite> {
+    pub fn sprite(&self, slot: usize, index: usize) -> Option<&SpriteData> {
         self.get(slot)?.sprites.get(index)
     }
 
@@ -246,7 +246,7 @@ impl AnmManager {
     pub fn set_script(
         &mut self,
         rng: &mut crate::rng::Rng,
-        vm: &mut AnmVm,
+        vm: &mut Sprite,
         slot: usize,
         index: usize,
     ) {
@@ -260,7 +260,7 @@ impl AnmManager {
     pub fn file_set_script(
         &mut self,
         rng: &mut crate::rng::Rng,
-        vm: &mut AnmVm,
+        vm: &mut Sprite,
         slot: usize,
         index: usize,
     ) {
@@ -272,14 +272,14 @@ impl AnmManager {
     pub fn start_script(
         &mut self,
         rng: &mut crate::rng::Rng,
-        vm: &mut AnmVm,
+        vm: &mut Sprite,
         slot: usize,
         index: usize,
     ) {
         if self.script(slot, index).is_none() {
-            *vm = AnmVm {
+            *vm = Sprite {
                 script_index: 0,
-                ..AnmVm::default()
+                ..Sprite::default()
             };
             return;
         }
@@ -294,14 +294,14 @@ impl AnmManager {
 
     // The VM write of a draw (draw-phase step): DrawByMode mode 5 and Draw3DWorld rebuild the cached world matrix
     // behind the same visibility / sprite guards; every other mode writes nothing.
-    pub fn prepare(&self, vm: &mut AnmVm, mode: i32) {
+    pub fn prepare(&self, vm: &mut Sprite, mode: i32) {
         if mode == 5 && self.drawable(vm).is_some() {
             Self::update_world_matrix(vm);
         }
     }
 
     // Visible, enabled, primary alpha ≠ 0, has a sprite, and the sprite exists.
-    pub(crate) fn drawable(&self, vm: &AnmVm) -> Option<SlotSprite> {
+    pub(crate) fn drawable(&self, vm: &Sprite) -> Option<SpriteData> {
         use spriteengine::*;
         if !vm.vm_flags().contains(VmFlags::VISIBLE | VmFlags::ENABLED)
             || vm.color[A] == 0
@@ -317,7 +317,7 @@ impl AnmManager {
     }
 
     // Mode-5 world matrix: base (w/256, h/256) × scale, then × RotX × RotY × RotZ (each only if ≠ 0).
-    fn update_world_matrix(vm: &mut AnmVm) {
+    fn update_world_matrix(vm: &mut Sprite) {
         use spriteengine::*;
         if vm.has(VmFlags::ROT_DIRTY | VmFlags::SCALE_DIRTY) && !vm.has(VmFlags::FREEZE_MATRIX) {
             let mut m = Mat4::scale(
@@ -358,7 +358,7 @@ impl AnmManager {
         });
     }
 
-    // Global tint: D3DCOLOR at AnmManager+0, enabled by +4; every channel including alpha.
+    // Global tint: D3DCOLOR at SpriteEngine+0, enabled by +4; every channel including alpha.
     pub fn tinted(&self, rgba: [u8; 4]) -> [u8; 4] {
         match self.tint_state() {
             Some(t) => t.rgba(rgba),
@@ -391,9 +391,9 @@ pub enum AnmError {
 
 pub type AnmResult<T> = std::result::Result<T, AnmError>;
 
-// Sprite record, 20 bytes at entry_start + sprite_offset; x, y, w, h in logical texture pixels.
+// AnmSprite record, 20 bytes at entry_start + sprite_offset; x, y, w, h in logical texture pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Sprite {
+pub struct AnmSprite {
     // Always the file-wide cumulative sprite index; the loader ignores it.
     pub id: u32,
     pub x: f32,
@@ -426,7 +426,7 @@ pub struct Chunk {
     // Logical size at +0x0C/+0x10: sprite UVs are normalised by it, not by the THTX size.
     pub width: u32,
     pub height: u32,
-    pub sprites: Vec<Sprite>,
+    pub sprites: Vec<AnmSprite>,
     pub scripts: Vec<Script>,
     // THTX offset +0x30 is non-zero: the pixels come from `textures`, not from this logic record.
     pub has_texture: bool,
@@ -538,7 +538,7 @@ fn entry(b: &[u8], base: usize) -> AnmResult<Chunk> {
     let sprites = (0..n_spr)
         .map(|i| {
             let o = u32at(c, 0x40 + 4 * i) as usize;
-            Sprite {
+            AnmSprite {
                 id: u32at(c, o),
                 x: f32at(c, o + 4),
                 y: f32at(c, o + 8),
@@ -1174,7 +1174,7 @@ mod img_tests {
 mod anm_tests {
     use super::*;
 
-    type LegacyEntry = (String, u32, u32, Vec<Sprite>, Vec<Script>, Option<Thtx>);
+    type LegacyEntry = (String, u32, u32, Vec<AnmSprite>, Vec<Script>, Option<Thtx>);
 
     // Single-pass reference parser (sprites, scripts and decoded THTX together) for the split test.
     fn legacy(b: &[u8]) -> Vec<LegacyEntry> {
@@ -1192,7 +1192,7 @@ mod anm_tests {
                 .map(|i| {
                     let o = u32at(c, 0x40 + 4 * i) as usize;
                     let f = |k| f32at(c, o + k);
-                    Sprite {
+                    AnmSprite {
                         id: u32at(c, o),
                         x: f(4),
                         y: f(8),
@@ -1255,7 +1255,7 @@ mod anm_tests {
             assert_eq!((chunks.len(), pixels.len()), (old.len(), old.len()), "{n}");
             for ((c, p), (name, w, h, spr, scr, t)) in chunks.iter().zip(&pixels).zip(&old) {
                 assert_eq!((&c.name, c.width, c.height), (name, *w, *h), "{n}");
-                let bits = |v: &[Sprite]| -> Vec<[u32; 5]> {
+                let bits = |v: &[AnmSprite]| -> Vec<[u32; 5]> {
                     v.iter()
                         .map(|s| {
                             [
@@ -1345,7 +1345,7 @@ mod anm_tests {
 mod tests {
     use super::*;
 
-    // AnmManager::clone mid-animation: both copies step to the same VM state, RNG and draws; a
+    // SpriteEngine::clone mid-animation: both copies step to the same VM state, RNG and draws; a
     // literal-destination write (05 §3) copies the clone's script instead of writing into the shared one.
     #[test]
     fn clone_mid_animation_steps_identically() {
@@ -1359,8 +1359,8 @@ mod tests {
             v
         }
         fn step(
-            anm: &mut AnmManager,
-            vms: &mut [AnmVm],
+            anm: &mut SpriteEngine,
+            vms: &mut [Sprite],
             rng: &mut crate::rng::Rng,
             frames: usize,
         ) -> String {
@@ -1384,7 +1384,7 @@ mod tests {
             name: "t".into(),
             width: 256,
             height: 256,
-            sprites: vec![Sprite {
+            sprites: vec![AnmSprite {
                 id: 0,
                 x: 0.0,
                 y: 0.0,
@@ -1403,14 +1403,14 @@ mod tests {
                 ));
             }
         }
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut rng = crate::rng::Rng::seeded(0x1234);
         let mut vms = Vec::new();
         for (slot, (name, chunks)) in files.into_iter().enumerate() {
             let n = chunks.iter().map(|c| c.scripts.len()).sum::<usize>();
             anm.insert(slot, &name, chunks, |_| crate::out::drawlist::TexId(slot as u32));
             for k in 0..n {
-                let mut vm = AnmVm::default();
+                let mut vm = Sprite::default();
                 anm.set_script(&mut rng, &mut vm, slot, k);
                 vms.push(vm);
             }

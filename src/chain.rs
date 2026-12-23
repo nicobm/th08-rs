@@ -16,7 +16,7 @@ use anyhow::Result;
 // the chain node's tag. The state is the matching `Ctx` field.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Node {
-    Supervisor,
+    App,
     Scene,
     Ascii,
     GameManager,
@@ -27,7 +27,7 @@ pub enum Node {
     Stage,
     Hud,
     Gui,
-    Effects,
+    EffectManager,
     // ScreenEffect in pool slot `ctx.w.effects.screen_fx[slot]` (13 §3).
     Screen { slot: usize },
 }
@@ -36,7 +36,7 @@ impl Node {
     // The single dispatch: the forwarder of this node.
     fn with<R>(self, f: impl FnOnce(&mut dyn Task<Ctx>) -> R) -> R {
         match self {
-            Node::Supervisor => f(&mut crate::unsorted445453::SupervisorTask),
+            Node::App => f(&mut crate::unsorted445453::AppTask),
             Node::Scene => f(&mut crate::unsorted445453::SceneTask),
             Node::Ascii => f(&mut crate::ascii::AsciiTask),
             Node::GameManager => f(&mut crate::gamemanager::GameManagerTask),
@@ -47,7 +47,7 @@ impl Node {
             Node::Stage => f(&mut crate::stage::StageTask),
             Node::Hud => f(&mut crate::gui::HudTask),
             Node::Gui => f(&mut crate::spellcard::GuiTask),
-            Node::Effects => f(&mut crate::effect::EffectTask),
+            Node::EffectManager => f(&mut crate::effect::EffectTask),
             Node::Screen { slot } => f(&mut crate::screeneffect::ScreenTask { slot }),
         }
     }

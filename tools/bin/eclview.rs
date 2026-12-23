@@ -4,7 +4,7 @@ use th08::enemyscript as ecl;
 
 fn main() -> anyhow::Result<()> {
     let a: Vec<String> = std::env::args().collect();
-    let ar = th08::archive::Archive::from_bytes(std::fs::read(&a[1])?)?;
+    let ar = th08::archive::DatArchive::from_bytes(std::fs::read(&a[1])?)?;
     let e = ecl::parse(ar.read(&a[2])?)?;
     let only: Option<usize> = a.get(3).and_then(|s| s.parse().ok());
     let show_op = a.iter().skip(3).any(|s| s == "-o");

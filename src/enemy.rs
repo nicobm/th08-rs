@@ -6,8 +6,8 @@
 
 //! Enemy manager 0x577F20: timelines, enemy objects, update, damage, death, draw step (07 §3, §4, §8, §10, §11).
 
-use crate::spritedraw::AnmManager;
-use crate::spriteengine::{self, AnmVm, Timer, table_index};
+use crate::spritedraw::SpriteEngine;
+use crate::spriteengine::{self, Sprite, Timer, table_index};
 use crate::bullet::{BulletDesc, FROZEN_TINT, LaserDesc};
 use crate::app::{Ctx, Sys};
 use crate::player::Player;
@@ -15,7 +15,7 @@ use crate::chain::task::{self, Chain, Ret, Task};
 use crate::core::types::{EnemyIdx, lo8};
 use anyhow::Result;
 use crate::enemyscript as ecl;
-use crate::enemyscript::Ecl;
+use crate::enemyscript::EnemyScripts;
 
 pub const CALC_PRIO: u16 = 11;
 // Draw prio 8 → layers 0–1, prio 11 → layers 2–3.
@@ -248,7 +248,7 @@ impl Context {
     }
 
     // EnemyScripts::StartSub: ip = sub start, clock 0, wait 0, sub id; variables and slots kept.
-    pub fn enter(&mut self, ecl: &Ecl, sub: i32) -> bool {
+    pub fn enter(&mut self, ecl: &EnemyScripts, sub: i32) -> bool {
         let Some(ip) = ecl.sub_start(sub) else {
             return false;
         };
@@ -298,8 +298,8 @@ impl Thread {
 )]
 pub struct Enemy {
     // e+0xC main VM, e+0x2B0 / e+0x554 sub VMs (ops 57/61).
-    pub vm: AnmVm,
-    pub sub_vms: [AnmVm; 2],
+    pub vm: Sprite,
+    pub sub_vms: [Sprite; 2],
     // e+0x7F8 main context + e+0xA20 call stack.
     pub main: Thread,
     // e+0x2CEA working depth as left by the last `EnemyScripts::RunEnemy` (the last context run) or a phase-change reset;
@@ -506,8 +506,8 @@ impl Default for Enemy {
     // EnemyManager::EnemyManager template defaults.
     fn default() -> Self {
         Self {
-            vm: AnmVm::default(),
-            sub_vms: [AnmVm::default(), AnmVm::default()],
+            vm: Sprite::default(),
+            sub_vms: [Sprite::default(), Sprite::default()],
             main: Thread::default(),
             work_depth: 0,
             threads: Default::default(),
@@ -797,7 +797,7 @@ impl Enemy {
     clippy::struct_excessive_bools,
     reason = "spell flag bits 2 / 3 / 5 / 7 (07 §11.1), split with `Globals`; written by eclvm ops_spell"
 )]
-pub struct Spell {
+pub struct SpellCard {
     pub id: i32,
     // +0x0C portrait/face parameter.
     pub face: i32,
@@ -843,7 +843,7 @@ pub struct Globals {
     pub player_char: i32,
     // Player byte +5 (var 10097).
     pub player_mode: i32,
-    pub spell: Option<Spell>,
+    pub spell: Option<SpellCard>,
     // g_Gui +0x108 remaining card time (var 10100): set at SpellCard::Start, decremented at game speed by every
     // SpellCard::Update, also after the card; zero-filled at stage start.
     pub spell_remaining: Timer,
@@ -1003,7 +1003,7 @@ pub struct EnemyManager {
     // mgr+0 template enemy, copied into every spawned slot.
     template: Box<Enemy>,
     // Stage ECL file; shared between clones, copied on the first write into the file by a clone (07 §6).
-    pub ecl: std::sync::Arc<Ecl>,
+    pub ecl: std::sync::Arc<EnemyScripts>,
     // 0xF54CC0[4] boss table.
     pub bosses: [Option<EnemyIdx>; 4],
     // mgr+0x9DCDD0 + 16·i: {clock, ip} per timeline.
@@ -1024,7 +1024,7 @@ pub struct EnemyManager {
 }
 
 impl EnemyManager {
-    pub fn new(ecl: Ecl, player: &mut Player, difficulty: i32) -> Self {
+    pub fn new(ecl: EnemyScripts, player: &mut Player, difficulty: i32) -> Self {
         let timelines = ecl
             .timelines
             .iter()
@@ -1134,7 +1134,7 @@ impl EnemyManager {
     }
 
     // Player collision: graze box hitbox/0.7, contact box hitbox/1.5, shot/bomb damage.
-    fn player_collision(&mut self, idx: usize, anm: &mut AnmManager, sys: &mut Sys) {
+    fn player_collision(&mut self, idx: usize, anm: &mut SpriteEngine, sys: &mut Sys) {
         // Graze, contact death and the explosion hit filter read the card flag live (09 §2.1): a card
         // ended earlier in this calc (step 4) already counts as none.
         crate::pl!(sys).env.spell = self.g.spell.is_some();
@@ -1326,7 +1326,7 @@ impl EnemyManager {
     )]
     pub(crate) fn spawn_finish(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         idx: usize,
         life: i32,
         item: i32,
@@ -1356,7 +1356,7 @@ impl EnemyManager {
     }
 
     // EnemyManager::Spawn 0x42A4E0.
-    pub fn spawn(&mut self, anm: &mut AnmManager, at: Spawn, sys: &mut Sys) -> Option<usize> {
+    pub fn spawn(&mut self, anm: &mut SpriteEngine, at: Spawn, sys: &mut Sys) -> Option<usize> {
         let idx = self.spawn_prepare(at.sub, at.pos, at.life, at.mirror)?;
         self.spawn_finish(anm, idx, at.life, at.item, at.score, false, sys)
     }
@@ -1367,7 +1367,7 @@ impl EnemyManager {
     }
 
     // EnemyTimeline::RunTimeline 0x42A8A0: late instructions are skipped, not stalled.
-    fn run_timelines(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
+    fn run_timelines(&mut self, anm: &mut SpriteEngine, sys: &mut Sys) {
         let gs = anm.speed;
         let dmask = self.rank_mask(0);
         for i in 0..self.timelines.len() {
@@ -1397,7 +1397,7 @@ impl EnemyManager {
     }
 
     // Timeline ops. Returns false to stall.
-    fn timeline_op(&mut self, anm: &mut AnmManager, ins: &ecl::TlIns, sys: &mut Sys) -> bool {
+    fn timeline_op(&mut self, anm: &mut SpriteEngine, ins: &ecl::TlIns, sys: &mut Sys) -> bool {
         let args: [u32; 7] = std::array::from_fn(|k| self.ecl.tl_arg(ins, k));
         match TlOp::decode(ins.op, args) {
             TlOp::Spawn { at, force } => {
@@ -1541,7 +1541,7 @@ impl EnemyManager {
     // EnemyManager::ClearEnemiesForBonus(8000, 0) 0x42EFB0 (07 §7 op 95), slot order, alive non-boss without flags B bit 6: life 0; flag
     // A bit 7 → item 6 + popup at the recomputed final pos and every 6th trail entry (v = 2000, then min(v + 30,
     // 8000)); ChainUnlink; SetSub to the death sub (consumed). No self test: the ECL caller must be back in its slot.
-    pub(crate) fn clear_enemies_for_bonus(&mut self, anm: &mut AnmManager, sys: &mut Sys) -> i32 {
+    pub(crate) fn clear_enemies_for_bonus(&mut self, anm: &mut SpriteEngine, sys: &mut Sys) -> i32 {
         const MAX: i32 = 8000;
         let (mut v, mut sum) = (2000, 0);
         for j in 0..self.enemies.len() {
@@ -1581,7 +1581,7 @@ impl EnemyManager {
     }
 
     // CancelBonus(8000, lasers) + KillAll(8000): score and Gui::ShowBonusPopup (08 §7).
-    fn cancel_and_kill_bonus(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
+    fn cancel_and_kill_bonus(&mut self, anm: &mut SpriteEngine, sys: &mut Sys) {
         let sum = sys.with_player(|p, sys| {
             sys.with_bullets(|b, sys| b.clear_all_with_bonus(anm, p, 8000, true, sys))
         });
@@ -1616,7 +1616,7 @@ impl EnemyManager {
     pub(crate) fn kill_chain(
         &mut self,
         idx: usize,
-        mut anm: Option<&mut AnmManager>,
+        mut anm: Option<&mut SpriteEngine>,
         sys: &mut Sys,
     ) {
         if let Some(anm) = anm.as_deref_mut()
@@ -1680,7 +1680,7 @@ impl EnemyManager {
         kids: &[EnemyIdx],
         mut n: i32,
         colour: u32,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         sys: &mut Sys,
     ) {
         let cancel = if self.enemies[idx].has(EnemyFlags::BOSS) {
@@ -1729,7 +1729,7 @@ impl EnemyManager {
     }
 
     // Boss chain kill (13 §4): popup of e+0x3380 at scale 2, 2·count time orbs within 128 px.
-    fn boss_chain_reward(&mut self, idx: usize, anm: &mut AnmManager, sys: &mut Sys) {
+    fn boss_chain_reward(&mut self, idx: usize, anm: &mut SpriteEngine, sys: &mut Sys) {
         let e = &self.enemies[idx];
         let (pos, count) = (e.final_pos, e.children);
         sys.ov.popup_large(pos, count, 0, 0xFFF0_F00F, 2.0);
@@ -1750,7 +1750,7 @@ impl EnemyManager {
     }
 
     // Single-kill path of 0x42ADB0 (08 §8.4): gauge −gauge/12, gauge lock 50, one time orb.
-    fn kill_single(&mut self, idx: usize, anm: &mut AnmManager, sys: &mut Sys) {
+    fn kill_single(&mut self, idx: usize, anm: &mut SpriteEngine, sys: &mut Sys) {
         {
             let p = crate::pl!(sys);
             // GaugeAdd(−gauge/12, not forced), so nothing while bombing; clamped.
@@ -1819,7 +1819,7 @@ impl EnemyManager {
     }
 
     // Gui::StartMsg: Gui::StartMsg plus its playfield side effects (10 §4 step 6).
-    pub fn start_msg(&mut self, anm: &mut AnmManager, n: i32, sys: &mut Sys) {
+    pub fn start_msg(&mut self, anm: &mut SpriteEngine, n: i32, sys: &mut Sys) {
         if sys.msg.is_none() {
             return;
         }
@@ -1833,14 +1833,14 @@ impl EnemyManager {
     }
 
     // Gui::StartMsg side effects (10 §4 step 6): cancel bullets, KillAll, attract items.
-    pub fn msg_side_effects(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
+    pub fn msg_side_effects(&mut self, anm: &mut SpriteEngine, sys: &mut Sys) {
         self.clear_all(anm, 1, sys);
         self.clear_enemies_for_bonus(anm, sys);
         crate::bm!(sys).items.collect_all();
     }
 
     // SpellCard::End 0x4161B0; the payout is queued and made 130 frames later in `step`.
-    pub fn finish_spell(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
+    pub fn finish_spell(&mut self, anm: &mut SpriteEngine, sys: &mut Sys) {
         // 0x4E3D28 (darkness mask alpha) := 0 first, every call; then, with the card active, SpellCard::EndSpellCardName.
         sys.ov.clear_darkness();
         self.end_active_spell(anm, sys);
@@ -1854,7 +1854,7 @@ impl EnemyManager {
     }
 
     // Card-active block of SpellCard::End 0x4161B0.
-    fn end_active_spell(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
+    fn end_active_spell(&mut self, anm: &mut SpriteEngine, sys: &mut Sys) {
         use crate::gamemanager::{F_LAST_CAPTURED, F_LAST_SPELL};
         let Some(s) = self.g.spell.take() else { return };
         self.keep_bonus(&s);
@@ -1971,7 +1971,7 @@ impl EnemyManager {
     }
 
     // The spell object keeps +0xFC / +0x2638 / +0x100 after the card ends.
-    fn keep_bonus(&mut self, s: &Spell) {
+    fn keep_bonus(&mut self, s: &SpellCard) {
         self.g.spell_left = Some(SpellBonus {
             bonus: s.bonus,
             max: s.max,
@@ -1982,7 +1982,7 @@ impl EnemyManager {
 
     // Card-active part of SpellCard::Update 0x416B90 (steps 1.1 and 1.3–1.7); the caller skips it while bit 10 /
     // the freeze byte is set and does step 1.2 (bonus-line tint). Returns true when step 1.1 ended the card.
-    pub fn spell_step(&mut self, anm: &AnmManager, sys: &mut Sys) -> bool {
+    pub fn spell_step(&mut self, anm: &SpriteEngine, sys: &mut Sys) -> bool {
         let Some(mut s) = self.g.spell.take() else {
             return false;
         };
@@ -2050,7 +2050,7 @@ impl EnemyManager {
     }
 
     // Capture-ring part of SpellCard::Update 0x416B90; the caller skips it while bit 10 / the freeze byte is set.
-    pub fn capture_ring_step(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
+    pub fn capture_ring_step(&mut self, anm: &mut SpriteEngine, sys: &mut Sys) {
         if self.g.spell.is_some() || self.g.payout.is_none() {
             return;
         }
@@ -2125,7 +2125,7 @@ impl EnemyManager {
 
     pub fn spawn_item(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         pos: [f32; 3],
         kind: i32,
         mode: u8,
@@ -2141,14 +2141,14 @@ impl EnemyManager {
         p.stats.add_score(v);
     }
 
-    pub fn clear_all(&mut self, anm: &mut AnmManager, mode: i32, sys: &mut Sys) {
+    pub fn clear_all(&mut self, anm: &mut SpriteEngine, mode: i32, sys: &mut Sys) {
         let p = crate::pl!(sys);
         crate::bm!(sys).clear_all(anm, sys.rng, p, mode);
     }
 
     // Enemy::DropItems 0x42BEA0: mode 1 (auto-collected) when hitByBomb; extras always mode 0.
     // RNG order: sparks (effect), then extras x then y per item, then the items themselves.
-    fn drop_items(&mut self, idx: usize, anm: &mut AnmManager, mode: Option<u8>, sys: &mut Sys) {
+    fn drop_items(&mut self, idx: usize, anm: &mut SpriteEngine, mode: Option<u8>, sys: &mut Sys) {
         let e = &mut self.enemies[idx];
         let p = e.final_pos;
         let mut items = Vec::new();
@@ -2189,7 +2189,7 @@ impl EnemyManager {
     // Threshold / timeout switch cleanup.
     fn cleanup_after_jump(
         &mut self,
-        anm: &mut AnmManager,
+        anm: &mut SpriteEngine,
         idx: usize,
         reward: bool,
         sys: &mut Sys,
@@ -2243,7 +2243,7 @@ impl EnemyManager {
     }
 
     // Enemy::CheckLifeCallback 0x42B490: first k with life < threshold[k] wins; max life unchanged.
-    fn check_life_callback(&mut self, anm: &mut AnmManager, idx: usize, sys: &mut Sys) -> bool {
+    fn check_life_callback(&mut self, anm: &mut SpriteEngine, idx: usize, sys: &mut Sys) -> bool {
         self.enemies[idx].remove_b(EnemyFlagsB::WARN);
         let e = &self.enemies[idx];
         let mut level = 0;
@@ -2279,7 +2279,7 @@ impl EnemyManager {
     }
 
     // Enemy::CheckTimerCallback 0x42B930: the largest active threshold becomes life; timeout sub := death sub.
-    fn check_timer_callback(&mut self, anm: &mut AnmManager, idx: usize, sys: &mut Sys) -> bool {
+    fn check_timer_callback(&mut self, anm: &mut SpriteEngine, idx: usize, sys: &mut Sys) -> bool {
         let e = &mut self.enemies[idx];
         // EnemyManager::OnUpdate calls 0x42B930 only while timeout ≥ 0, so the HUD timer is frozen after −1 (12 §5.1).
         if e.timeout < 0 {
@@ -2395,7 +2395,7 @@ impl EnemyManager {
     }
 
     // Death processing: runs after this frame's EnemyScripts::RunEnemy, so the death sub starts next frame.
-    fn death(&mut self, idx: usize, anm: &mut AnmManager, sys: &mut Sys) {
+    fn death(&mut self, idx: usize, anm: &mut SpriteEngine, sys: &mut Sys) {
         let e = &self.enemies[idx];
         if e.life >= 1 || e.has_b(EnemyFlagsB::DEATH_LATCH | EnemyFlagsB::CANNOT_DIE) || !e.alive()
         {
@@ -2507,7 +2507,7 @@ impl EnemyManager {
     }
 
     // A finished sub VM is disabled.
-    fn run_vms(&mut self, idx: usize, anm: &mut AnmManager, rng: &mut crate::rng::Rng) {
+    fn run_vms(&mut self, idx: usize, anm: &mut SpriteEngine, rng: &mut crate::rng::Rng) {
         let e = &mut self.enemies[idx];
         // Colour copy: the main VM runs with colour := e+0x2E20 and saves it back, so its colour
         // survives later script starts; sub VMs have no copy.
@@ -2518,13 +2518,13 @@ impl EnemyManager {
         e.main_color = e.vm.color;
         for vm in &mut e.sub_vms {
             if vm.script.is_some() && vm.run(anm, rng) {
-                *vm = AnmVm::default();
+                *vm = Sprite::default();
             }
         }
     }
 
     // Enemy::UpdateYoukaiState 0x42C420, using the stored bit 11 at entry.
-    fn update_youkai_state(&mut self, idx: usize, anm: &mut AnmManager, sys: &mut Sys) {
+    fn update_youkai_state(&mut self, idx: usize, anm: &mut SpriteEngine, sys: &mut Sys) {
         let youkai = self.g.player_mode != 0;
         let e = &mut self.enemies[idx];
         let p = e.final_pos;
@@ -2551,7 +2551,7 @@ impl EnemyManager {
     }
 
     // EnemyManager::OnUpdate per enemy.
-    fn update(&mut self, idx: usize, anm: &mut AnmManager, sys: &mut Sys) {
+    fn update(&mut self, idx: usize, anm: &mut SpriteEngine, sys: &mut Sys) {
         if self.enemies[idx].has(EnemyFlags::CHAIN_KILLED) {
             let e = &mut self.enemies[idx];
             e.life = 0;
@@ -2588,7 +2588,7 @@ impl EnemyManager {
     }
 
     // Steps 3–6; false when the enemy was freed (op 1 delete, off screen).
-    fn update_body(&mut self, idx: usize, anm: &mut AnmManager, sys: &mut Sys) -> bool {
+    fn update_body(&mut self, idx: usize, anm: &mut SpriteEngine, sys: &mut Sys) -> bool {
         if self.enemies[idx].has(EnemyFlags::MODE_REACT) {
             self.update_youkai_state(idx, anm, sys);
         }
@@ -2704,7 +2704,7 @@ impl EnemyManager {
     }
 
     // EnemyManager::OnUpdate 0x42C660.
-    pub fn on_update(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
+    pub fn on_update(&mut self, anm: &mut SpriteEngine, sys: &mut Sys) {
         {
             let p = crate::pl!(sys);
             self.g.player = p.pos;
@@ -2809,7 +2809,7 @@ impl EnemyManager {
     // One sprite copy: rotation (flag A bit 25), x scale (flag 2) and alpha (flag 4) from the main VM's
     // own `scale` / alpha `a`; pos = entry + pos offset + playfield origin at z 0.3.
     pub(crate) fn trail_copy(
-        vm: &mut AnmVm,
+        vm: &mut Sprite,
         e_flags: EnemyFlags,
         f: i32,
         (i, t): (i32, TrailEntry),
@@ -2833,7 +2833,7 @@ impl EnemyManager {
 
     // Trail draw step, before the main VM: the copies' writes on the main VM, then its scale and colour restored.
     // Returns the last copy's draw pos (quirk kept: the main VM keeps it), None when no copy was drawn.
-    fn trail_step(anm: &AnmManager, e: &mut Enemy) -> Option<[f32; 3]> {
+    fn trail_step(anm: &SpriteEngine, e: &mut Enemy) -> Option<[f32; 3]> {
         let (f, n) = (e.trail[0], e.trail_len());
         // Flag 8: the ring strip writes nothing.
         if f & 8 != 0 {
@@ -2853,7 +2853,7 @@ impl EnemyManager {
 
     // GameFlags bit 13 with boss slot 0 set (07 §7 op 176): Player::CalcDamage over the whole playfield with the
     // boss's time-orb accumulator; the damage and hitByBomb are discarded, so every shot only counts as a hit.
-    fn last_spell_box(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
+    fn last_spell_box(&mut self, anm: &mut SpriteEngine, sys: &mut Sys) {
         let Some(boss) = self.bosses[0] else {
             return;
         };
@@ -2907,7 +2907,7 @@ impl EnemyManager {
     }
 
     // Enemy drawing step, all Draw2DRot: frozen tint, VM pos / rotation writes, trail writes.
-    fn draw_enemies(&mut self, anm: &mut AnmManager, p: &Player, high: bool, flags: u32) {
+    fn draw_enemies(&mut self, anm: &mut SpriteEngine, p: &Player, high: bool, flags: u32) {
         // Prio 11 draws with tint 0xFFF01010 while bullets are frozen.
         let frozen = p.freeze_bullets(flags);
         if high && frozen {
@@ -3009,9 +3009,9 @@ mod tests {
     fn death_freeze_skips_manager() {
         let mut ts = crate::app::TestSys::with_player(0);
         let sys = &mut ts.sys();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         *crate::bm!(sys) = crate::bullet::BulletManager::added_callback(&mut anm, sys.rng);
-        let ecl = ecl::Ecl {
+        let ecl = ecl::EnemyScripts {
             data: Vec::new(),
             subs: Vec::new(),
             timelines: Vec::new(),
@@ -3166,7 +3166,7 @@ mod tests {
 
     // Its player and bullet manager are `TestSys::with_player(1)`'s.
     fn empty_manager() -> EnemyManager {
-        let ecl = ecl::Ecl {
+        let ecl = ecl::EnemyScripts {
             data: Vec::new(),
             subs: Vec::new(),
             timelines: Vec::new(),
@@ -3200,7 +3200,7 @@ mod tests {
     fn held_enemy_skips_body() {
         let mut ts = crate::app::TestSys::with_player(1);
         let sys = &mut ts.sys();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut m = empty_manager();
         for (b7, bombing) in [(true, false), (false, true)] {
             crate::pl!(sys).bombing = bombing;
@@ -3225,7 +3225,7 @@ mod tests {
     fn held_enemy_updates_orbit_effects() {
         let mut ts = crate::app::TestSys::with_player(1);
         let sys = &mut ts.sys();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut m = empty_manager();
         sys.fx.clear();
         let i = sys.fx.spawn_effect(&mut anm, sys.rng, 4, [0.0; 3], 1, 0);
@@ -3243,7 +3243,7 @@ mod tests {
     fn free_ends_aura_without_freeing() {
         let mut ts = crate::app::TestSys::with_player(1);
         let sys = &mut ts.sys();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut m = empty_manager();
         sys.fx.clear();
         let i = sys.fx.spawn_effect(&mut anm, sys.rng, 4, [0.0; 3], 1, 0);
@@ -3286,7 +3286,7 @@ mod tests {
     fn death_before_timer_tick() {
         let mut ts = crate::app::TestSys::with_player(1);
         let sys = &mut ts.sys();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut m = empty_manager();
         let e = &mut m.enemies[0];
         (e.flags, e.life, e.timeout) = (A_ALIVE | A_ON_SCREEN, 0, 600);
@@ -3305,7 +3305,7 @@ mod tests {
     fn boss_hud_timer_and_target() {
         let mut ts = crate::app::TestSys::with_player(1);
         let sys = &mut ts.sys();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut m = empty_manager();
         let e = &mut m.enemies[0];
         (e.flags, e.boss_slot, e.timeout) = (A_ALIVE | A_BOSS, 0, 600);
@@ -3325,7 +3325,7 @@ mod tests {
     fn hud_timer_frozen_after_timeout() {
         let mut ts = crate::app::TestSys::with_player(1);
         let sys = &mut ts.sys();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut m = empty_manager();
         m.g.hud_timer = 5;
         let e = &mut m.enemies[0];
@@ -3340,15 +3340,15 @@ mod tests {
     fn spell_left_keeps_capture_flag() {
         let mut ts = crate::app::TestSys::with_player(1);
         let sys = &mut ts.sys();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut m = empty_manager();
-        m.g.spell = Some(Spell {
+        m.g.spell = Some(SpellCard {
             bonus: 0,
             max: 110_000,
             capture: false,
             timed_out: true,
             duration: 600,
-            ..Spell::default()
+            ..SpellCard::default()
         });
         m.finish_spell(&mut anm, sys);
         m.spell_add_bonus(8000);
@@ -3361,7 +3361,7 @@ mod tests {
     // 07 §7 op 95: popups 2000, then +30 each, at the final pos and every 6th trail entry; every victim unlinked.
     #[test]
     fn kill_all_popups_and_unlink() {
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut m = empty_manager();
         for e in m.enemies.iter_mut().take(4) {
             e.flags = A_ALIVE;
@@ -3463,7 +3463,7 @@ mod tests {
         let mut ts = crate::app::TestSys::with_player(1);
         let sys = &mut ts.sys();
         for bit13 in [false, true] {
-            let mut anm = AnmManager::default();
+            let mut anm = SpriteEngine::default();
             let mut m = empty_manager();
             m.enemies[0].flags = A_ALIVE | A_BOSS;
             m.enemies[0].life = 1000;
@@ -3492,7 +3492,7 @@ mod tests {
     fn spell_end_tail_clears_fixed_bonus() {
         let mut ts = crate::app::TestSys::with_player(1);
         let sys = &mut ts.sys();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut m = empty_manager();
         m.enemies[2].flags |= A_FIXED_BONUS;
         m.g.spell_boss = Some(EnemyIdx(2));
@@ -3509,17 +3509,17 @@ mod tests {
     fn spell_end_sets_bomb_cooldown() {
         let mut ts = crate::app::TestSys::with_player(1);
         let sys = &mut ts.sys();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut m = empty_manager();
         sys.ov.set_darkness(200, 288.0);
         m.finish_spell(&mut anm, sys);
         assert_eq!(crate::pl!(sys).bomb_cooldown, 0);
         // 0x4E3D28 := 0 even with no card active.
         assert_eq!(sys.ov.darkness_alpha(), 0);
-        m.g.spell = Some(Spell {
+        m.g.spell = Some(SpellCard {
             timed_out: true,
             duration: 600,
-            ..Spell::default()
+            ..SpellCard::default()
         });
         m.finish_spell(&mut anm, sys);
         assert_eq!(crate::pl!(sys).bomb_cooldown, 16);
@@ -3530,14 +3530,14 @@ mod tests {
     fn bonus_outlives_spell_end() {
         let mut ts = crate::app::TestSys::with_player(1);
         let sys = &mut ts.sys();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut m = empty_manager();
-        m.g.spell = Some(Spell {
+        m.g.spell = Some(SpellCard {
             bonus: 100_000,
             max: 110_000,
             timed_out: true,
             duration: 600,
-            ..Spell::default()
+            ..SpellCard::default()
         });
         m.finish_spell(&mut anm, sys);
         assert!(m.g.spell.is_none());
@@ -3556,7 +3556,7 @@ mod tests {
     // 12 §5.5: no bonus popup when CancelBonus + KillAll = 0.
     #[test]
     fn zero_bonus_shows_no_popup() {
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut m = empty_manager();
         let mut ts = crate::app::TestSys::with_player(1);
         m.cancel_and_kill_bonus(&mut anm, &mut ts.sys());
@@ -3567,7 +3567,7 @@ mod tests {
     #[test]
     fn main_vm_colour_through_main_color() {
         let mut rng = crate::rng::Rng::default();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut m = empty_manager();
         let e = &mut m.enemies[0];
         e.main_color = [0xFF, 0xFF, 0xFF, 0x80];
@@ -3585,7 +3585,7 @@ mod tests {
     fn aimed_offer_needs_shot_flag() {
         let mut ts = crate::app::TestSys::with_player(1);
         let sys = &mut ts.sys();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut m = empty_manager();
         crate::pl!(sys).pos = [192.0, 400.0, 0.0];
         for (f, want) in [(A_ALIVE, None), (A_ALIVE | A_SHOT_HIT, Some(0))] {
@@ -3602,12 +3602,12 @@ mod tests {
     fn time_rank_on_slowed_clock() {
         let mut ts = crate::app::TestSys::with_player(1);
         let sys = &mut ts.sys();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         let mut m = empty_manager();
         crate::pl!(sys).stats.lives = 8.0;
         anm.speed = 0.5;
         let r0 = crate::pl!(sys).stats.rank_delta;
-        let mut delta = |n: usize, m: &mut EnemyManager, anm: &mut AnmManager| {
+        let mut delta = |n: usize, m: &mut EnemyManager, anm: &mut SpriteEngine| {
             for _ in 0..n {
                 m.on_update(anm, sys);
             }
@@ -3624,9 +3624,9 @@ mod tests {
     fn human_rate_after_clock_15() {
         let mut ts = crate::app::TestSys::with_player(0);
         let sys = &mut ts.sys();
-        let mut anm = AnmManager::default();
+        let mut anm = SpriteEngine::default();
         *crate::bm!(sys) = crate::bullet::BulletManager::added_callback(&mut anm, sys.rng);
-        let ecl = ecl::Ecl {
+        let ecl = ecl::EnemyScripts {
             data: Vec::new(),
             subs: Vec::new(),
             timelines: Vec::new(),
@@ -3657,7 +3657,7 @@ mod tests {
             let index = [0, 1, 2, 4][shot as usize % 4];
             let (ecl_name, enm) = files(index, None);
             let ecl = ecl::parse(ar.read(&ecl_name).unwrap()).unwrap();
-            let mut anm = AnmManager::default();
+            let mut anm = SpriteEngine::default();
             anm.insert(
                 ANM_ENEMY,
                 "enemy.anm",
@@ -3771,7 +3771,7 @@ mod tests {
             for diff in [0, 3] {
                 let (ecl_name, enm) = files(index, spell);
                 let ecl = ecl::parse(ar.read(&ecl_name).unwrap()).unwrap();
-                let mut anm = AnmManager::default();
+                let mut anm = SpriteEngine::default();
                 anm.insert(
                     ANM_ENEMY,
                     "enemy.anm",
@@ -3894,7 +3894,7 @@ mod laser_tests {
         let mut total = 0;
         for index in [2, 4, 6, 7, 8] {
             let (ecl_name, enm) = files(index, None);
-            let mut anm = AnmManager::default();
+            let mut anm = SpriteEngine::default();
             for (slot, name) in [
                 (ANM_ENEMY, "enemy.anm"),
                 (ANM_STAGE, enm.as_str()),

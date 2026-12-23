@@ -1,6 +1,6 @@
 //! Bullet manager emit: items, lasers, bullets by size class and effect list D (08 §1, §6.3, §8.6).
 
-use crate::spritedraw::{AnmManager, Tint};
+use crate::spritedraw::{SpriteEngine, Tint};
 use crate::bullet::{BulletManager, FROZEN_TINT};
 use crate::out::drawlist::{PLAYFIELD, Recorder};
 use crate::app::View;
@@ -15,9 +15,9 @@ pub fn node(ctx: &View, rec: &mut Recorder, _: u8) {
 
 fn manager(
     m: &BulletManager,
-    anm: &AnmManager,
+    anm: &SpriteEngine,
     rec: &mut Recorder,
-    fx: &crate::effect::Effects,
+    fx: &crate::effect::EffectManager,
     p: &Player,
     flags: u32,
 ) {
@@ -41,7 +41,7 @@ fn manager(
 }
 
 // Laser draw emit: body z 0.06, emitter z 0.05.
-fn lasers(m: &BulletManager, anm: &AnmManager, rec: &mut Recorder, tint: Option<Tint>) {
+fn lasers(m: &BulletManager, anm: &SpriteEngine, rec: &mut Recorder, tint: Option<Tint>) {
     for l in m.lasers.iter().filter(|l| l.alive) {
         crate::core::emit::anm::emit_tinted(anm, rec, &l.body, 2, 0.06, tint);
         if l.emitter_drawn() {
@@ -51,7 +51,7 @@ fn lasers(m: &BulletManager, anm: &AnmManager, rec: &mut Recorder, tint: Option<
 }
 
 // Item draw emit: Draw2DRot at z 0.15, in list order.
-fn items(m: &ItemManager, anm: &AnmManager, rec: &mut Recorder, tint: Option<Tint>) {
+fn items(m: &ItemManager, anm: &SpriteEngine, rec: &mut Recorder, tint: Option<Tint>) {
     for &i in &m.order {
         let it = &m.items[i.idx()];
         if it.alive {

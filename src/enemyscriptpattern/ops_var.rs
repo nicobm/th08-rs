@@ -39,7 +39,7 @@ fn rand_sign<T: std::ops::Neg<Output = T>>(r: u16, b: T) -> T {
     if r & 1 != 0 { b } else { -b }
 }
 
-// EclInterp_Fn7 0x421180: f32 product/sum order as in the disasm; any other order is 1 ulp off.
+// ScriptMoveHermite 0x421180: f32 product/sum order as in the disasm; any other order is 1 ulp off.
 pub(crate) fn hermite(t: f32, v: [f32; 4]) -> f32 {
     let h0 = ((t - 1.0) * (t - 1.0)) * (2.0 * t + 1.0);
     let h1 = (t * t) * (3.0 - 2.0 * t);

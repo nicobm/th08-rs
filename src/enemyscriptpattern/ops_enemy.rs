@@ -1,7 +1,7 @@
 //! ECL enemy-state ops: ANM scripts, flags, child spawns, items, effects, HUD requests (07 §7, §9.3, §10.5).
 
 use crate::enemyscript::{Exec, add3, lo8, lo16};
-use crate::spriteengine::{self, AnmVm};
+use crate::spriteengine::{self, Sprite};
 use crate::enemy::{
     A_CANCEL_BONUS, A_CHAIN_KILLED, A_CONTACT, A_FOLLOW, A_HIDDEN, A_KEEP_OFFSCREEN, A_LOSES_LIFE,
     A_MODE_REACT, A_NO_PUSH, A_SHOT_HIT, A_YOUKAI, B_CANNOT_DIE, B_STAGE_ANM, MAX_ENEMIES, Thread,
@@ -10,7 +10,7 @@ use crate::core::types::EnemyIdx;
 use crate::enemyscript::{Arg, EnemyOp, SpawnKind};
 
 // Effect VM colour2 flag (bit 17) := `on` (ops 80/81, aura).
-fn set_color2(vm: &mut AnmVm, on: bool) {
+fn set_color2(vm: &mut Sprite, on: bool) {
     vm.flags = (vm.flags & !spriteengine::F_COLOR2) | if on { spriteengine::F_COLOR2 } else { 0 };
 }
 
@@ -282,7 +282,7 @@ impl Exec<'_> {
     pub(crate) fn start_main(&mut self, script: i32) {
         let slot = self.e.anm_slot();
         let Ok(script) = usize::try_from(script) else {
-            self.e.vm = AnmVm::default();
+            self.e.vm = Sprite::default();
             return;
         };
         self.anm
@@ -297,7 +297,7 @@ impl Exec<'_> {
         };
         match usize::try_from(script) {
             Ok(script) => self.anm.file_set_script(self.sys.rng, vm, slot, script),
-            Err(_) => *vm = AnmVm::default(),
+            Err(_) => *vm = Sprite::default(),
         }
     }
 

@@ -12,7 +12,7 @@ use std::f32::consts::*;
 
 impl Player {
     // 14 §2.15 / §2.16 Yuyuko 0x413140 / 0x413990: butterflies.
-    pub(crate) fn bomb_yuyuko(&mut self, anm: &mut AnmManager, b: Bf, sys: &mut Sys) {
+    pub(crate) fn bomb_yuyuko(&mut self, anm: &mut SpriteEngine, b: Bf, sys: &mut Sys) {
         let p = self.pos;
         if Self::at(b, 0) {
             self.bomb

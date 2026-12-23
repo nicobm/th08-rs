@@ -6,7 +6,7 @@
 
 //! Global engine state and the per-frame calc / draw halves of `GameWindow::RunFrame` 0x441E70 (00 §2).
 
-use crate::spritedraw::AnmManager;
+use crate::spritedraw::SpriteEngine;
 use crate::core::assets::Source;
 use crate::core::content::LogicView;
 use crate::out::drawlist::{FULLSCREEN, Recorder, Renderer};
@@ -74,7 +74,7 @@ pub struct Io {
 // player / bullets / stage, each None while its own calc (bullets: also the player's) holds it. Built by `sys!`.
 pub struct Sys<'a> {
     pub sound: &'a mut crate::sound::Queue,
-    pub fx: &'a mut crate::effect::Effects,
+    pub fx: &'a mut crate::effect::EffectManager,
     pub flags: &'a mut u32,
     pub rank: &'a mut crate::gamemanager::Rank,
     pub ov: &'a mut crate::ascii::Overlays,
@@ -202,7 +202,7 @@ macro_rules! sys {
 #[derive(Clone, Default)]
 pub struct TestSys {
     pub sound: crate::sound::Queue,
-    pub effects: crate::effect::Effects,
+    pub effects: crate::effect::EffectManager,
     pub game: TestGame,
     pub overlays: crate::ascii::Overlays,
     pub panel: crate::gui::Panel,
@@ -236,7 +236,7 @@ impl TestSys {
         p.stats.difficulty = difficulty;
         // An empty bullet manager (no etama.anm), built with its own RNG so the test's RNG is untouched.
         let b = crate::bullet::BulletManager::added_callback(
-            &mut crate::spritedraw::AnmManager::default(),
+            &mut crate::spritedraw::SpriteEngine::default(),
             &mut crate::rng::Rng::default(),
         );
         TestSys {
@@ -388,7 +388,7 @@ impl Ctx {
         self.audio.ensure_started();
     }
 
-    // GameWindow::RunFrame first half (00 §2): AnmManager begin-frame, calc chain, SoundPlayer::PlayQueuedSounds.
+    // GameWindow::RunFrame first half (00 §2): SpriteEngine begin-frame, calc chain, SoundPlayer::PlayQueuedSounds.
     pub fn calc(&mut self) -> Flow {
         self.w.anm.begin_frame();
         if self.w.info.active() && crate::mainmenu::InfoNotices::calc(self) {
@@ -549,11 +549,11 @@ impl Ctx {
             self.w.anm.unload(&mut self.rec, slot);
         }
         // New ANM manager; g_GameSpeed := 1.0 (step 5; the port keeps it in the manager). Step 6: g_Rng state :=
-        // (u16) timeGetTime(), the call counter +4 is kept (11 §1); AsciiManager_Load zeroes the ASCII object.
+        // (u16) timeGetTime(), the call counter +4 is kept (11 §1); AsciiText::Initialize zeroes the ASCII object.
         self.w.rng.state = crate::rng::Rng::boot(self.core.seed, self.host.boot_clock_ms()).state;
         // App flag 0x20 survives: the App object is not re-constructed (00 §2).
         let restore = self.w.anm.slowdown_restore;
-        self.w.anm = AnmManager::default();
+        self.w.anm = SpriteEngine::default();
         self.w.anm.speed = 1.0;
         self.w.anm.slowdown_restore = restore;
         self.w.info = crate::mainmenu::InfoNotices::default();

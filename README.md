@@ -21,7 +21,7 @@ Direct Wayland, Linux-only, pure safe Rust implementation of **東方永夜抄�
 
 ## Background
 
-[Cirno-Labs/th08](https://github.com/Cirno-Labs/th08), [N0zoM1z0/th08](https://github.com/N0zoM1z0/th08) and [GensokyoClub/th08](https://github.com/GensokyoClub/th08) are the external C++ behavioral references (see [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) for licenses and attribution). `th08-rs` is a native 64-bit Linux (Wayland-only) Rust implementation built on [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs) and its behavioral specifications in [`docs/specs/`](docs/specs/), not a static recompilation of `th08.exe`.
+[Cirno-Labs/th08](https://github.com/Cirno-Labs/th08), [N0zoM1z0/th08](https://github.com/N0zoM1z0/th08) and [GensokyoClub/th08](https://github.com/GensokyoClub/th08) are the external C++ behavioral references (see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for licenses and attribution). `th08-rs` is a native 64-bit Linux (Wayland-only) Rust implementation built on [kauri-off/th08-rs](https://github.com/kauri-off/th08-rs) and its behavioral specifications in [`docs/specs/`](docs/specs/), not a static recompilation of `th08.exe`.
 
 It preserves deterministic core logic with pinned floating-point math, the original on-disk formats, a pure-Rust format layer, and a decoupled core with no window, GPU, audio-device, or filesystem dependency. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/STATUS.md`](docs/STATUS.md), and [`docs/AUDIT.md`](docs/AUDIT.md) for the current architecture, status, and verification audit.
 

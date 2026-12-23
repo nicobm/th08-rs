@@ -360,7 +360,7 @@ impl Out for Synth {
 
 // The 1 ms timer (`timeSetEvent`) driven by the output sample clock: one `MidiPlayer::OnTimer` per elapsed millisecond of
 // rendered audio, the synth rendered in between.
-pub struct Player {
+pub struct MidiPlayer {
     pub synth: Synth,
     pub seq: Sequencer,
     // Timer running (between MidiPlayer::Play and MidiPlayer::Stop).
@@ -372,7 +372,7 @@ pub struct Player {
     right: Vec<f32>,
 }
 
-impl Player {
+impl MidiPlayer {
     pub fn new(font: &Arc<rustysynth::SoundFont>, rate: u32) -> Result<Self> {
         Ok(Self {
             synth: Synth::new(font, rate)?,
@@ -905,7 +905,7 @@ pub(crate) mod tests {
         chunk(b"RIFF", &body)
     }
 
-    // Player end to end into a buffer (never to a device): th08_01 sounds, and after MidiPlayer::FadeOut the frozen song keeps
+    // The MidiPlayer end to end into a buffer (never to a device): th08_01 sounds, and after MidiPlayer::FadeOut the frozen song keeps
     // only its held notes, scaled down by the CC 7 resend.
     #[test]
     fn player_renders_to_buffer() {
@@ -913,12 +913,12 @@ pub(crate) mod tests {
             return;
         };
         let font = Arc::new(rustysynth::SoundFont::new(&mut &tiny_sf2()[..]).unwrap());
-        let mut p = Player::new(&font, 44100).unwrap();
+        let mut p = MidiPlayer::new(&font, 44100).unwrap();
         p.seq
             .open(Some(parse(&a.read("th08_01.mid").unwrap()).unwrap()));
         p.seq.rewind();
         p.playing = true;
-        let rms = |p: &mut Player, frames: usize| {
+        let rms = |p: &mut MidiPlayer, frames: usize| {
             let (l, r) = p.render(frames);
             (l.iter().chain(r).map(|x| x * x).sum::<f32>() / (2 * frames) as f32).sqrt()
         };

@@ -12,7 +12,7 @@ use crate::player::Player;
 impl Player {
     // 14 §2.9 / §2.10 Remilia 0x40EE10 / 0x40F570: the bats are the 4 options (anchors moved).
     // No damage areas: ply02as.sht levels 6/7 do the damage (09 §2.1).
-    pub(crate) fn bomb_remilia(&mut self, anm: &mut AnmManager, b: Bf, sys: &mut Sys) {
+    pub(crate) fn bomb_remilia(&mut self, anm: &mut SpriteEngine, b: Bf, sys: &mut Sys) {
         let p = self.pos;
         let targets = [
             [p[0] - 32.0, p[1]],
