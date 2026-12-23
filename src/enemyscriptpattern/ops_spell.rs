@@ -23,7 +23,7 @@ impl Exec<'_> {
         match op {
             BossOp::KillAll => {
                 return self.with_self_in_slot(t, |m, anm, sys| {
-                    m.kill_all(anm, sys);
+                    m.clear_enemies_for_bonus(anm, sys);
                 });
             }
             BossOp::Spellcard => self.spell_card(ins),
@@ -107,7 +107,7 @@ impl Exec<'_> {
             if let Some(k) = usize::try_from(self.e.boss_slot).ok().filter(|&k| k < 4) {
                 self.sys.ov.marker_release(k);
             }
-            // `Enemy_ReleaseOrbitEffects` 0x42A820 (13 §2.6b): op-128 effects fade and free.
+            // `ReleaseEnemyEffects` 0x42A820 (13 §2.6b): op-128 effects fade and free.
             for i in self.e.fx_attached.drain(..) {
                 self.sys.fx.get(i, |x| x.fade = true);
             }
@@ -149,7 +149,7 @@ impl Exec<'_> {
         } else {
             (0x8F..=0x92).contains(&card) || (0xAB..=0xBE).contains(&card)
         };
-        // Bit 13's whole-playfield Player::CalcDamage runs in EnemyMgr_Calc (`last_spell_box`).
+        // Bit 13's whole-playfield Player::CalcDamage runs in EnemyManager::OnUpdate (`last_spell_box`).
         if bit13 {
             f |= F_13;
         }
@@ -258,6 +258,6 @@ impl Exec<'_> {
             .fx
             .spell_ring(self.anm, self.sys.rng, self.e.pos, special);
         self.clear_all(1);
-        self.e.reset_rank_ranges();
+        self.e.reset_rank_speeds();
     }
 }

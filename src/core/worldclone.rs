@@ -150,7 +150,7 @@ impl Run {
                 }
             });
         });
-        enemies.step(anm, sys);
+        enemies.on_update(anm, sys);
         for r in std::mem::take(sys.gui) {
             self.gui_reqs += 1;
             gui.handle(anm, sys.rng, r, sys.sound, sys.panel, sys.msg.as_deref());

@@ -861,7 +861,7 @@ impl GameManager {
         // Register order Stage, Bullets, Enemies, Effects, HUD, Gui (0x43ABD7).
         let stage_t = Stage::register_chain(ctx, stage)?;
         let bullets_t = BulletManager::register_chain(ctx)?;
-        let enemies_t = EnemyManager::register(ctx, stage, diff as i32)?;
+        let enemies_t = EnemyManager::register_chain(ctx, stage, diff as i32)?;
         if !first {
             crate::stg!(ctx.w).fast_forward = 0;
             crate::em!(ctx.w).fast_forward = 0;

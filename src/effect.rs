@@ -325,7 +325,7 @@ fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
 }
 
 impl Effect {
-    // Enemy_UpdateOrbitEffects 0x42E010: visibility, centre, radius grows 0.3/frame to d, spin.
+    // MoveEnemyEffects 0x42E010: visibility, centre, radius grows 0.3/frame to d, spin.
     pub fn orbit_follow(&mut self, centre: [f32; 3], target: f32, hidden: bool) {
         if hidden {
             self.vm.flags &= !spriteengine::F_VISIBLE;

@@ -176,7 +176,7 @@ impl Exec<'_> {
         self.m.clear_all(self.anm, mode, &mut self.sys);
     }
 
-    // Enemy_AutoFireAndDirAnim 0x423150.
+    // ScriptUpdateShooting 0x423150.
     pub(crate) fn autofire_and_dir_anim(&mut self, t: &mut Thread) {
         // The whole function (auto-fire and direction animation) runs only while life > 0.
         if self.e.life <= 0 {

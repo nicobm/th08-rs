@@ -217,7 +217,7 @@ fn dist(a: [f32; 3], b: [f32; 3]) -> f32 {
     (dx * dx + dy * dy).sqrt()
 }
 
-// Var 10096, Enemy_ChainChildCount 0x41FD40: a root (no parent, +8 set) counts the enemies reached by +8;
+// Var 10096, Enemy::CountFollowers 0x41FD40: a root (no parent, +8 set) counts the enemies reached by +8;
 // a child is evaluated on its parent (0 unless the parent is a root); no parent and no +8 → 0. No alive test.
 fn chain_count(m: &EnemyManager, e: &Enemy) -> i32 {
     let root = match e.root {

@@ -157,11 +157,11 @@ pub struct Stats {
 }
 
 // In-game HSCR record counters (15 §2.3; GM+0x3DA2C), zeroed with the stats at a new game. human/total: counted by
-// EnemyMgr_Calc (human rate = human·10000/total).
+// EnemyManager::OnUpdate (human rate = human·10000/total).
 #[derive(Clone, Debug, Default)]
 pub struct Record {
     pub frames: u32,
-    // 0x164D30C play-time counter (11 §2): EnemyMgr_Calc outside dialogue, + 1800 per ECL op 148; 0 at a fresh start.
+    // 0x164D30C play-time counter (11 §2): EnemyManager::OnUpdate outside dialogue, + 1800 per ECL op 148; 0 at a fresh start.
     pub progress: i32,
     pub points: u32,
     pub bombs: u32,
@@ -886,7 +886,7 @@ impl Player {
             && !(p[0] + h < x0 || x1 < p[0] - h || p[1] + h < y0 || y1 < p[1] - h)
     }
 
-    // EnemyMgr_Calc target pick (+0xE2AA4): target 1 = boss (horizontally nearest) else the lowest enemy;
+    // EnemyManager::OnUpdate target pick (+0xE2AA4): target 1 = boss (horizontally nearest) else the lowest enemy;
     // target 2 is never written; the aimed enemy is picked by the enemy manager (14 §3.1).
     pub fn offer_target(&mut self, e: [f32; 3], boss: bool) {
         let t = &mut self.targets[0];

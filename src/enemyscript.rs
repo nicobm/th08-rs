@@ -91,8 +91,8 @@ fn run_enemy(
             e.threads[k] = Some(t);
         }
     }
-    // After all contexts: Enemy_UpdateMoveMode, then Enemy_AutoFireAndDirAnim.
-    e.update_move_mode(anm.speed, anm.slowdown_restore);
+    // After all contexts: ScriptUpdateMovement, then ScriptUpdateShooting.
+    e.script_update_movement(anm.speed, anm.slowdown_restore);
     let mut main = std::mem::take(&mut e.main);
     Exec {
         m,
@@ -2257,7 +2257,7 @@ mod tests {
         m.enemies[0].pos = [192.0, 100.0, 0.0];
         m.enemies[0].boss_timer.set(10);
         anm.speed = 1.0;
-        m.step(&mut anm, sys);
+        m.on_update(&mut anm, sys);
         let t = m.enemies[0].boss_timer;
         assert_eq!((t.cur, t.frac), (10, 0.25));
         assert_eq!((m.clock.cur, m.clock.frac), (0, 0.25));

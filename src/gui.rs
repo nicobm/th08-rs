@@ -845,7 +845,7 @@ impl Hud {
             return;
         }
         let a = lo8(self.bar_alpha);
-        // Timer (12 §5.4): every guarded draw, HUD +0x24 as stored by Enemy_CheckTimeout, shown as min(·, 99).
+        // Timer (12 §5.4): every guarded draw, HUD +0x24 as stored by Enemy::CheckTimerCallback, shown as min(·, 99).
         let raw = e.g.hud_timer;
         let v = raw.min(99);
         let [tx, ty] = TIMER_POS;

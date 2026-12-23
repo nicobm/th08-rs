@@ -230,7 +230,7 @@ impl TestSys {
         crate::sys!(self)
     }
 
-    // With a default player whose difficulty the test's enemy manager wrote (EnemyMgr_Ctor, `EnemyManager::new`).
+    // With a default player whose difficulty the test's enemy manager wrote (EnemyManager::EnemyManager, `EnemyManager::new`).
     pub fn with_player(difficulty: i32) -> Self {
         let mut p = crate::player::Player::default();
         p.stats.difficulty = difficulty;

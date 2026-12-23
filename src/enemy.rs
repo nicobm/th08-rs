@@ -492,7 +492,7 @@ pub struct TrailEntry {
 }
 
 impl Default for TrailEntry {
-    // EnemyMgr_Ctor writes only x = −999, so an unwritten entry is off screen.
+    // EnemyManager::EnemyManager writes only x = −999, so an unwritten entry is off screen.
     fn default() -> Self {
         Self {
             pos: [-999.0, 0.0, 0.0],
@@ -503,7 +503,7 @@ impl Default for TrailEntry {
 }
 
 impl Default for Enemy {
-    // EnemyMgr_Ctor template defaults.
+    // EnemyManager::EnemyManager template defaults.
     fn default() -> Self {
         Self {
             vm: AnmVm::default(),
@@ -711,7 +711,7 @@ impl Enemy {
         }
     }
 
-    // Enemy_ClampPos 0x42C180: only with flag A bit 19.
+    // Enemy::ClampPos 0x42C180: only with flag A bit 19.
     pub fn clamp_pos(&mut self) {
         if self.has(EnemyFlags::CLAMP) {
             let [x0, y0, x1, y1] = self.clamp;
@@ -722,13 +722,13 @@ impl Enemy {
     }
 
     // Phase-change / death reset: speed −0.5…+0.5, not the template's ±0.15.
-    pub fn reset_rank_ranges(&mut self) {
+    pub fn reset_rank_speeds(&mut self) {
         self.rank_speed = [-0.5, 0.5];
         self.rank_counts = [0; 4];
     }
 
-    // Enemy_UpdateMoveMode 0x422C40.
-    pub fn update_move_mode(&mut self, gs: f32, sr: bool) {
+    // ScriptUpdateMovement 0x422C40.
+    pub fn script_update_movement(&mut self, gs: f32, sr: bool) {
         let mirror = self.has(EnemyFlags::MIRROR);
         match self.move_mode() {
             1 => {
@@ -787,7 +787,7 @@ impl Enemy {
         self.threads = Default::default();
         self.desc = BulletDesc::default();
         self.autofire_interval = 0;
-        self.reset_rank_ranges();
+        self.reset_rank_speeds();
     }
 }
 
@@ -864,7 +864,7 @@ pub struct Globals {
     pub hud_markers: [(f32, f32, u32); 8],
     // HUD +0x30 boss bar target life / max life, no clamp (12 §5.1); written in the step-7 tail and by op 127.
     pub hud_bar_target: f32,
-    // HUD +0x24 boss timer seconds, written only by Enemy_CheckTimeout (12 §5.1).
+    // HUD +0x24 boss timer seconds, written only by Enemy::CheckTimerCallback (12 §5.1).
     pub hud_timer: i32,
     // 0x4ECCA8 = 99 999 990 (op 155).
     pub fixed_bonus: bool,
@@ -1054,7 +1054,7 @@ impl EnemyManager {
                 })
                 .collect(),
             spare: Vec::new(),
-            // EnemyMgr_Ctor: the template's time-orb accumulator starts at the player's step (07 e+0x2E10).
+            // EnemyManager::EnemyManager: the template's time-orb accumulator starts at the player's step (07 e+0x2E10).
             template: Box::new(Enemy {
                 orb_acc: step,
                 ..Enemy::default()
@@ -1078,7 +1078,7 @@ impl EnemyManager {
     }
 
     // EnemyManager_Register: the manager becomes `ctx.w.enemies` (replacing the last stage's) plus its three nodes.
-    pub fn register(ctx: &mut Ctx, index: usize, diff: i32) -> Result<crate::chain::Node> {
+    pub fn register_chain(ctx: &mut Ctx, index: usize, diff: i32) -> Result<crate::chain::Node> {
         let spell = ctx.w.game.spell_practice().then_some(ctx.w.game.card);
         let (ecl_name, enm) = files(index, spell);
         let ecl = ecl::parse(ctx.archive.read(&ecl_name)?)?;
@@ -1241,8 +1241,8 @@ impl EnemyManager {
         r
     }
 
-    // Enemy_Free: also clears the aimed pointer (14 §3.1); a boss fades its ENEMY marker out (12 §5.10).
-    pub fn free(&mut self, idx: usize, sys: &mut Sys) {
+    // Enemy::Despawn: also clears the aimed pointer (14 §3.1); a boss fades its ENEMY marker out (12 §5.10).
+    pub fn despawn(&mut self, idx: usize, sys: &mut Sys) {
         let e = &self.enemies[idx];
         if e.has(EnemyFlags::BOSS)
             && let Some(k) = usize::try_from(e.boss_slot).ok().filter(|&k| k < 4)
@@ -1256,11 +1256,11 @@ impl EnemyManager {
         self.unregister_boss(idx);
     }
 
-    // Death mode 0: like Enemy_Free but the aimed pointer survives until the next frame's slot test, and the boss
+    // Death mode 0: like Enemy::Despawn but the aimed pointer survives until the next frame's slot test, and the boss
     // table entry and flags A bit 1 stay, so the ENEMY marker keeps its last position (12 §5.10).
     fn release(&mut self, idx: usize, sys: &mut Sys) {
         self.kill_chain(idx, None, sys);
-        self.release_effects(idx, sys);
+        self.release_enemy_effects(idx, sys);
         self.enemies[idx].remove(EnemyFlags::ALIVE);
     }
 
@@ -1293,7 +1293,7 @@ impl EnemyManager {
         (if d < 4 { 1u8 << d } else { 0x0F }) | mode_bits
     }
 
-    // EnemyMgr_SpawnFromTimeline 0x42A4E0 / _FromEcl 0x42A680 steps 1–3; the caller finishes with
+    // EnemyManager::Spawn 0x42A4E0 / EnemyManager::SpawnWithVars 0x42A680 steps 1–3; the caller finishes with
     // `spawn_finish`. Only pos is written: prev pos and final pos keep the template's (0, 0, 0), so the first
     // move's displacement (vars 10085–87) equals the spawn pos (quirk kept, 07 §4.1 step 3).
     pub(crate) fn spawn_prepare(
@@ -1336,7 +1336,7 @@ impl EnemyManager {
     ) -> Option<usize> {
         // Steps 4–5: time-0 instructions run at once; op 1 frees the slot.
         if crate::enemyscript::ecl_run(self, anm, idx, sys) == -1 {
-            self.free(idx, sys);
+            self.despawn(idx, sys);
             return None;
         }
         let e = &mut self.enemies[idx];
@@ -1355,7 +1355,7 @@ impl EnemyManager {
         Some(idx)
     }
 
-    // EnemyMgr_SpawnFromTimeline 0x42A4E0.
+    // EnemyManager::Spawn 0x42A4E0.
     pub fn spawn(&mut self, anm: &mut AnmManager, at: Spawn, sys: &mut Sys) -> Option<usize> {
         let idx = self.spawn_prepare(at.sub, at.pos, at.life, at.mirror)?;
         self.spawn_finish(anm, idx, at.life, at.item, at.score, false, sys)
@@ -1466,7 +1466,7 @@ impl EnemyManager {
         true
     }
 
-    // Enemy_Move 0x42DEB0: clamp, step by velocity (x mirrored), clamp, follow parent, final pos z 0.
+    // Enemy::Move 0x42DEB0: clamp, step by velocity (x mirrored), clamp, follow parent, final pos z 0.
     // Flag A bit 29 skips only the clamp/step part.
     fn move_enemy(&mut self, idx: usize, gs: f32) {
         let root_pos = self.enemies[idx].root.map(|r| self.enemies[r].pos);
@@ -1538,10 +1538,10 @@ impl EnemyManager {
         }
     }
 
-    // EnemyMgr_KillAll(8000, 0) 0x42EFB0 (07 §7 op 95), slot order, alive non-boss without flags B bit 6: life 0; flag
+    // EnemyManager::ClearEnemiesForBonus(8000, 0) 0x42EFB0 (07 §7 op 95), slot order, alive non-boss without flags B bit 6: life 0; flag
     // A bit 7 → item 6 + popup at the recomputed final pos and every 6th trail entry (v = 2000, then min(v + 30,
     // 8000)); ChainUnlink; SetSub to the death sub (consumed). No self test: the ECL caller must be back in its slot.
-    pub(crate) fn kill_all(&mut self, anm: &mut AnmManager, sys: &mut Sys) -> i32 {
+    pub(crate) fn clear_enemies_for_bonus(&mut self, anm: &mut AnmManager, sys: &mut Sys) -> i32 {
         const MAX: i32 = 8000;
         let (mut v, mut sum) = (2000, 0);
         for j in 0..self.enemies.len() {
@@ -1585,7 +1585,7 @@ impl EnemyManager {
         let sum = sys.with_player(|p, sys| {
             sys.with_bullets(|b, sys| b.clear_all_with_bonus(anm, p, 8000, true, sys))
         });
-        let kills = self.kill_all(anm, sys);
+        let kills = self.clear_enemies_for_bonus(anm, sys);
         let p = crate::pl!(sys);
         p.stats.add_score(sum);
         // Hud_ShowBonus only when CancelBonus + KillAll ≠ 0 (12 §5.5): else the previous popup keeps running.
@@ -1596,7 +1596,7 @@ impl EnemyManager {
         }
     }
 
-    // Enemy_ChainChildCount 0x41FD40 (07 §6 var 10096), walked from `idx` via +8. The original has no alive
+    // Enemy::CountFollowers 0x41FD40 (07 §6 var 10096), walked from `idx` via +8. The original has no alive
     // test (dead members are always unlinked); this one counts alive members only.
     pub fn chain_count(&self, idx: usize) -> i32 {
         let (mut next, mut n) = (self.enemies[idx].chain_next, 0);
@@ -1612,7 +1612,7 @@ impl EnemyManager {
         n
     }
 
-    // Enemy_KillChildren 0x42ADB0 (13 §4); `anm` None = no drops.
+    // Enemy::ReleaseFollowers 0x42ADB0 (13 §4); `anm` None = no drops.
     pub(crate) fn kill_chain(
         &mut self,
         idx: usize,
@@ -1774,7 +1774,7 @@ impl EnemyManager {
         self.unlink(idx);
     }
 
-    // Enemy_ChainUnlink 0x42B2F0. Quirk kept: without a parent only e+4/e+8 are zeroed, so the
+    // Enemy::LeaveFollowerList 0x42B2F0. Quirk kept: without a parent only e+4/e+8 are zeroed, so the
     // first child keeps prev = e and its own unlink later re-attaches the rest of the chain to e.
     fn unlink(&mut self, idx: usize) {
         let e = &mut self.enemies[idx];
@@ -1835,7 +1835,7 @@ impl EnemyManager {
     // Msg_Start side effects (10 §4 step 6): cancel bullets, KillAll, attract items.
     pub fn msg_side_effects(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
         self.clear_all(anm, 1, sys);
-        self.kill_all(anm, sys);
+        self.clear_enemies_for_bonus(anm, sys);
         crate::bm!(sys).items.collect_all();
     }
 
@@ -2146,7 +2146,7 @@ impl EnemyManager {
         crate::bm!(sys).clear_all(anm, sys.rng, p, mode);
     }
 
-    // Enemy_DropItems 0x42BEA0: mode 1 (auto-collected) when hitByBomb; extras always mode 0.
+    // Enemy::DropItems 0x42BEA0: mode 1 (auto-collected) when hitByBomb; extras always mode 0.
     // RNG order: sparks (effect), then extras x then y per item, then the items themselves.
     fn drop_items(&mut self, idx: usize, anm: &mut AnmManager, mode: Option<u8>, sys: &mut Sys) {
         let e = &mut self.enemies[idx];
@@ -2242,8 +2242,8 @@ impl EnemyManager {
         t.iter().position(|&v| diff < v).map_or(0, |k| 3 - k as u32)
     }
 
-    // Enemy_CheckLifeThresholds 0x42B490: first k with life < threshold[k] wins; max life unchanged.
-    fn check_thresholds(&mut self, anm: &mut AnmManager, idx: usize, sys: &mut Sys) -> bool {
+    // Enemy::CheckLifeCallback 0x42B490: first k with life < threshold[k] wins; max life unchanged.
+    fn check_life_callback(&mut self, anm: &mut AnmManager, idx: usize, sys: &mut Sys) -> bool {
         self.enemies[idx].remove_b(EnemyFlagsB::WARN);
         let e = &self.enemies[idx];
         let mut level = 0;
@@ -2278,10 +2278,10 @@ impl EnemyManager {
         true
     }
 
-    // Enemy_CheckTimeout 0x42B930: the largest active threshold becomes life; timeout sub := death sub.
-    fn check_timeout(&mut self, anm: &mut AnmManager, idx: usize, sys: &mut Sys) -> bool {
+    // Enemy::CheckTimerCallback 0x42B930: the largest active threshold becomes life; timeout sub := death sub.
+    fn check_timer_callback(&mut self, anm: &mut AnmManager, idx: usize, sys: &mut Sys) -> bool {
         let e = &mut self.enemies[idx];
-        // EnemyMgr_Calc calls 0x42B930 only while timeout ≥ 0, so the HUD timer is frozen after −1 (12 §5.1).
+        // EnemyManager::OnUpdate calls 0x42B930 only while timeout ≥ 0, so the HUD timer is frozen after −1 (12 §5.1).
         if e.timeout < 0 {
             return false;
         }
@@ -2387,7 +2387,7 @@ impl EnemyManager {
 
     // Enemy-owned effects: op 128 effects fade out; the op 174 aura gets interrupt 3 and plays its own end, it is
     // not freed.
-    fn release_effects(&mut self, idx: usize, sys: &mut Sys) {
+    fn release_enemy_effects(&mut self, idx: usize, sys: &mut Sys) {
         for i in self.enemies[idx].fx_attached.drain(..) {
             sys.fx.get(i, |x| x.fade = true);
         }
@@ -2523,8 +2523,8 @@ impl EnemyManager {
         }
     }
 
-    // Enemy_ReactPlayerMode 0x42C420, using the stored bit 11 at entry.
-    fn react_player_mode(&mut self, idx: usize, anm: &mut AnmManager, sys: &mut Sys) {
+    // Enemy::UpdateYoukaiState 0x42C420, using the stored bit 11 at entry.
+    fn update_youkai_state(&mut self, idx: usize, anm: &mut AnmManager, sys: &mut Sys) {
         let youkai = self.g.player_mode != 0;
         let e = &mut self.enemies[idx];
         let p = e.final_pos;
@@ -2550,7 +2550,7 @@ impl EnemyManager {
         e.set(EnemyFlags::YOUKAI, youkai);
     }
 
-    // EnemyMgr_Calc per enemy.
+    // EnemyManager::OnUpdate per enemy.
     fn update(&mut self, idx: usize, anm: &mut AnmManager, sys: &mut Sys) {
         if self.enemies[idx].has(EnemyFlags::CHAIN_KILLED) {
             let e = &mut self.enemies[idx];
@@ -2590,12 +2590,12 @@ impl EnemyManager {
     // Steps 3–6; false when the enemy was freed (op 1 delete, off screen).
     fn update_body(&mut self, idx: usize, anm: &mut AnmManager, sys: &mut Sys) -> bool {
         if self.enemies[idx].has(EnemyFlags::MODE_REACT) {
-            self.react_player_mode(idx, anm, sys);
+            self.update_youkai_state(idx, anm, sys);
         }
         // Step 4: a threshold or timeout switch re-runs the whole body in the same frame.
         loop {
             if crate::enemyscript::ecl_run(self, anm, idx, sys) == -1 {
-                self.free(idx, sys);
+                self.despawn(idx, sys);
                 return false;
             }
             // Live game speed (07 §5.2): set by this pass's Ecl_Run.
@@ -2608,10 +2608,10 @@ impl EnemyManager {
                 self.enemies[idx].push_trail();
             }
             if self.screen_check(idx) {
-                self.free(idx, sys);
+                self.despawn(idx, sys);
                 return false;
             }
-            if !(self.check_thresholds(anm, idx, sys) || self.check_timeout(anm, idx, sys)) {
+            if !(self.check_life_callback(anm, idx, sys) || self.check_timer_callback(anm, idx, sys)) {
                 break;
             }
         }
@@ -2685,7 +2685,7 @@ impl EnemyManager {
             };
             sys.ov.marker_track(slot, x, mode);
         }
-        // Enemy_UpdateOrbitEffects 0x42E010: after the marker; a boss mode-0/1 death has already drained them.
+        // MoveEnemyEffects 0x42E010: after the marker; a boss mode-0/1 death has already drained them.
         // 13 §2.6b: centred on the base pos e+0x2D34, not the final pos. A held enemy runs it too (shared-tail call).
         let (c, d, hidden) = (e.pos, e.orbit_target, e.has(EnemyFlags::HIDDEN));
         for &i in &e.fx_attached {
@@ -2703,8 +2703,8 @@ impl EnemyManager {
         }
     }
 
-    // EnemyMgr_Calc 0x42C660.
-    pub fn step(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
+    // EnemyManager::OnUpdate 0x42C660.
+    pub fn on_update(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
         {
             let p = crate::pl!(sys);
             self.g.player = p.pos;
@@ -2726,7 +2726,7 @@ impl EnemyManager {
                 s.capture = false;
             }
         }
-        // 0x164D30C play-time counter: top of EnemyMgr_Calc outside dialogue, before the bit-10 test (11 §2).
+        // 0x164D30C play-time counter: top of EnemyManager::OnUpdate outside dialogue, before the bit-10 test (11 §2).
         // Human-rate counters (15 §2.3) in the same block, only while the manager clock (+0x9DCED0) is > 15;
         // human = player byte +3 == 0.
         if !Self::dialogue_active(sys) {
@@ -2743,9 +2743,9 @@ impl EnemyManager {
         if crate::pl!(sys).freeze_bullets(*sys.flags) {
             return;
         }
-        // Step 1: the op-176 box, then EnemyMgr_TimeRank, then the resets and the timelines.
+        // Step 1: the op-176 box, then EnemyManager::AddRankOverTime, then the resets and the timelines.
         self.last_spell_box(anm, sys);
-        self.time_rank(sys);
+        self.add_rank_over_time(sys);
         self.full = false;
         self.draw_lists.iter_mut().for_each(Vec::clear);
         self.run_timelines(anm, sys);
@@ -2776,13 +2776,13 @@ impl EnemyManager {
         b.env.dialogue = dialogue;
         let env = b.env;
         crate::pl!(sys).env = env;
-        // Timer_Tick at the end of EnemyMgr_Calc with the live game speed (11 §3.2).
+        // Timer_Tick at the end of EnemyManager::OnUpdate with the live game speed (11 §3.2).
         self.clock.tick(anm.speed);
     }
 
-    // EnemyMgr_TimeRank 0x42C3B0 (11 §3.2): rank +100 outside dialogue when the manager clock (before this frame's
+    // EnemyManager::AddRankOverTime 0x42C3B0 (11 §3.2): rank +100 outside dialogue when the manager clock (before this frame's
     // tick) advanced and cur % (2400 − 240·lives) == 0, signed.
-    fn time_rank(&mut self, sys: &mut Sys) {
+    fn add_rank_over_time(&mut self, sys: &mut Sys) {
         if Self::dialogue_active(sys) {
             return;
         }
@@ -2907,7 +2907,7 @@ impl EnemyManager {
     }
 
     // Enemy drawing step, all Draw2DRot: frozen tint, VM pos / rotation writes, trail writes.
-    fn draw_layer_step(&mut self, anm: &mut AnmManager, p: &Player, high: bool, flags: u32) {
+    fn draw_enemies(&mut self, anm: &mut AnmManager, p: &Player, high: bool, flags: u32) {
         // Prio 11 draws with tint 0xFFF01010 while bullets are frozen.
         let frozen = p.freeze_bullets(flags);
         if high && frozen {
@@ -2978,14 +2978,14 @@ impl Task<Ctx> for EnemyTask {
     fn calc(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
         let m = ctx.w.enemies.as_deref_mut().expect("enemy manager");
         for _ in 0..std::mem::take(&mut m.fast_forward) {
-            m.step(&mut ctx.w.anm, &mut crate::sys!(ctx.w));
+            m.on_update(&mut ctx.w.anm, &mut crate::sys!(ctx.w));
             let b = ctx.w.bullets.as_deref_mut().expect("bullet manager");
             b.on_update(
                 &mut ctx.w.anm,
                 &mut crate::sys!(ctx.w; ctx.w.player.as_deref_mut(); None),
             );
         }
-        m.step(&mut ctx.w.anm, &mut crate::sys!(ctx.w));
+        m.on_update(&mut ctx.w.anm, &mut crate::sys!(ctx.w));
         // Timeline op 16 sets the game-over byte during this calc (11 §4.2).
         crate::pl!(ctx.w).store_game_over(&mut ctx.w.game);
         Ret::Next
@@ -2995,7 +2995,7 @@ impl Task<Ctx> for EnemyTask {
     fn draw_step(&mut self, ctx: &mut Ctx, tag: u8) -> Ret {
         let p = ctx.w.player.as_deref().expect("player");
         let m = ctx.w.enemies.as_deref_mut().expect("enemy manager");
-        m.draw_layer_step(&mut ctx.w.anm, p, tag == 1, ctx.w.game.flags);
+        m.draw_enemies(&mut ctx.w.anm, p, tag == 1, ctx.w.game.flags);
         Ret::Next
     }
 }
@@ -3019,11 +3019,11 @@ mod tests {
         let mut m = EnemyManager::new(ecl, crate::pl!(sys), 1);
         m.draw_lists[0].push(5);
         crate::pl!(sys).set_freeze_bullets(sys.flags, true);
-        m.step(&mut anm, sys);
+        m.on_update(&mut anm, sys);
         assert_eq!((m.clock.cur, m.draw_lists[0].len()), (0, 1));
         assert_eq!(crate::pl!(sys).stats.rec.progress, 1);
         crate::pl!(sys).set_freeze_bullets(sys.flags, false);
-        m.step(&mut anm, sys);
+        m.on_update(&mut anm, sys);
         assert_eq!((m.clock.cur, m.draw_lists[0].len()), (1, 0));
         assert_eq!(crate::pl!(sys).stats.rec.progress, 2);
     }
@@ -3220,7 +3220,7 @@ mod tests {
         }
     }
 
-    // Step 2: the shared tail runs Enemy_UpdateOrbitEffects for a held enemy too (13 §2.6b).
+    // Step 2: the shared tail runs MoveEnemyEffects for a held enemy too (13 §2.6b).
     #[test]
     fn held_enemy_updates_orbit_effects() {
         let mut ts = crate::app::TestSys::with_player(1);
@@ -3238,7 +3238,7 @@ mod tests {
         assert_eq!(sys.fx.peek(i, |x| x.centre), [5.0, 6.0, 0.0]);
     }
 
-    // Enemy_Free sends the aura interrupt 3 and drops the pointer; the aura stays live.
+    // Enemy::Despawn sends the aura interrupt 3 and drops the pointer; the aura stays live.
     #[test]
     fn free_ends_aura_without_freeing() {
         let mut ts = crate::app::TestSys::with_player(1);
@@ -3250,7 +3250,7 @@ mod tests {
         let e = &mut m.enemies[0];
         **e = Enemy::default();
         (e.flags, e.fx_aura) = (A_ALIVE, i);
-        m.free(0, sys);
+        m.despawn(0, sys);
         assert_eq!(m.enemies[0].fx_aura, crate::effect::NONE);
         assert!(sys.fx.peek(i, |x| x.active));
         assert_eq!(sys.fx.peek(i, |x| x.vm.pending_interrupt), 3);
@@ -3300,7 +3300,7 @@ mod tests {
         assert!(m.draw_lists[0].is_empty());
     }
 
-    // 12 §5.1: HUD +0x24 from Enemy_CheckTimeout before the tick; +0x30 = life / max life e+0x2E00, no clamp.
+    // 12 §5.1: HUD +0x24 from Enemy::CheckTimerCallback before the tick; +0x30 = life / max life e+0x2E00, no clamp.
     #[test]
     fn boss_hud_timer_and_target() {
         let mut ts = crate::app::TestSys::with_player(1);
@@ -3311,16 +3311,16 @@ mod tests {
         (e.flags, e.boss_slot, e.timeout) = (A_ALIVE | A_BOSS, 0, 600);
         (e.life, e.max_life, e.hud_life) = (500, 400, 100);
         e.boss_timer.set(125);
-        assert!(!m.check_timeout(&mut anm, 0, sys));
+        assert!(!m.check_timer_callback(&mut anm, 0, sys));
         m.update_tail(0, 1.0, false, sys);
         assert_eq!((m.g.hud_timer, m.g.hud_bar_target), (7, 1.25));
         m.enemies[0].boss_slot = 1;
         m.enemies[0].boss_timer.set(0);
-        m.check_timeout(&mut anm, 0, sys);
+        m.check_timer_callback(&mut anm, 0, sys);
         assert_eq!(m.g.hud_timer, 7);
     }
 
-    // 12 §5.1: no Enemy_CheckTimeout while timeout < 0, so +0x24 keeps its value.
+    // 12 §5.1: no Enemy::CheckTimerCallback while timeout < 0, so +0x24 keeps its value.
     #[test]
     fn hud_timer_frozen_after_timeout() {
         let mut ts = crate::app::TestSys::with_player(1);
@@ -3331,7 +3331,7 @@ mod tests {
         let e = &mut m.enemies[0];
         (e.flags, e.boss_slot, e.timeout) = (A_ALIVE | A_BOSS, 0, -1);
         e.boss_timer.set(300);
-        assert!(!m.check_timeout(&mut anm, 0, sys));
+        assert!(!m.check_timer_callback(&mut anm, 0, sys));
         assert_eq!(m.g.hud_timer, 5);
     }
 
@@ -3378,7 +3378,7 @@ mod tests {
         // Slot 0: final pos + entries 0, 6, 12; slot 1: one more popup.
         let mut ts = crate::app::TestSys::with_player(1);
         assert_eq!(
-            m.kill_all(&mut anm, &mut ts.sys()),
+            m.clear_enemies_for_bonus(&mut anm, &mut ts.sys()),
             2000 + 2030 + 2060 + 2090 + 2120
         );
         assert_eq!(m.enemies[0].final_pos, [11.0, 22.0, 0.0]);
@@ -3393,7 +3393,7 @@ mod tests {
         assert_eq!(m.enemies[3].life, 100);
     }
 
-    // Enemy_ChainUnlink: a root keeps its first child's +4, whose unlink re-attaches the rest to the root.
+    // Enemy::LeaveFollowerList: a root keeps its first child's +4, whose unlink re-attaches the rest to the root.
     #[test]
     fn chain_unlink_root_quirk() {
         let mut m = empty_manager();
@@ -3609,7 +3609,7 @@ mod tests {
         let r0 = crate::pl!(sys).stats.rank_delta;
         let mut delta = |n: usize, m: &mut EnemyManager, anm: &mut AnmManager| {
             for _ in 0..n {
-                m.step(anm, sys);
+                m.on_update(anm, sys);
             }
             crate::pl!(sys).stats.rank_delta
         };
@@ -3619,7 +3619,7 @@ mod tests {
         assert_eq!(delta(1, &mut m, &mut anm), r0 + 100);
     }
 
-    // Human rate (15 §2.3): counted by EnemyMgr_Calc only while its clock reads > 15; human = player +3 == 0.
+    // Human rate (15 §2.3): counted by EnemyManager::OnUpdate only while its clock reads > 15; human = player +3 == 0.
     #[test]
     fn human_rate_after_clock_15() {
         let mut ts = crate::app::TestSys::with_player(0);
@@ -3634,13 +3634,13 @@ mod tests {
         let mut m = EnemyManager::new(ecl, crate::pl!(sys), 1);
         crate::pl!(sys).focus = 0;
         for _ in 0..16 {
-            m.step(&mut anm, sys);
+            m.on_update(&mut anm, sys);
         }
         let r = crate::pl!(sys).stats.rec.clone();
         assert_eq!((m.clock.cur, r.progress, r.total, r.human), (16, 16, 0, 0));
-        m.step(&mut anm, sys);
+        m.on_update(&mut anm, sys);
         crate::pl!(sys).focus = 1;
-        m.step(&mut anm, sys);
+        m.on_update(&mut anm, sys);
         let r = crate::pl!(sys).stats.rec.clone();
         assert_eq!((r.progress, r.total, r.human), (18, 2, 1));
     }
@@ -3725,7 +3725,7 @@ mod tests {
                     });
                 });
                 let before: i32 = m.enemies.iter().filter(|e| e.alive()).map(|e| e.life).sum();
-                m.step(&mut anm, sys);
+                m.on_update(&mut anm, sys);
                 let after: i32 = m.enemies.iter().filter(|e| e.alive()).map(|e| e.life).sum();
                 dmg_frames += i32::from(after < before);
                 sys.with_bullets(|b, sys| b.on_update(&mut anm, sys));
@@ -3804,7 +3804,7 @@ mod tests {
                 let inp = crate::unsorted::Input::default();
                 for _ in 0..6000 {
                     sys.with_player(|p, sys| p.step(&mut anm, &inp, sys));
-                    m.step(&mut anm, sys);
+                    m.on_update(&mut anm, sys);
                     sys.with_bullets(|b, sys| b.on_update(&mut anm, sys));
                     let b = crate::bm!(sys);
                     max_live = max_live.max(b.live);
@@ -3923,7 +3923,7 @@ mod laser_tests {
             for _ in 0..20000 {
                 let inp = crate::unsorted::Input::default();
                 sys.with_player(|p, sys| p.step(&mut anm, &inp, sys));
-                m.step(&mut anm, sys);
+                m.on_update(&mut anm, sys);
                 sys.with_bullets(|b, sys| b.on_update(&mut anm, sys));
                 let b = crate::bm!(sys);
                 for l in b.lasers.iter().filter(|l| l.alive) {

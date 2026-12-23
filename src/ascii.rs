@@ -498,7 +498,7 @@ pub(crate) struct Gauge {
     id: i32,
     // Boss "ENEMY" markers M_k at +0x17C4 + k·0x2A4, k = boss slot (12 §5.10).
     pub(crate) markers: Vec<AnmVm>,
-    // +0x2254[slot]: 0 plain, 1 hit flash, 2–4 low-life blink (warning level + 1), written by EnemyMgr_Calc.
+    // +0x2254[slot]: 0 plain, 1 hit flash, 2–4 low-life blink (warning level + 1), written by EnemyManager::OnUpdate.
     marker_mode: [u8; 4],
     // +0x8284: incremented at the end of every Ascii_Calc, never reset, starts at 0 (12 §5.10).
     frame: u32,
@@ -609,7 +609,7 @@ impl Overlays {
         }
     }
 
-    // Op 127 −1 / Enemy_Free of a boss: interrupt 2 and pos := (−999, −999, 0) (12 §5.10).
+    // Op 127 −1 / Enemy::Despawn of a boss: interrupt 2 and pos := (−999, −999, 0) (12 §5.10).
     pub fn marker_release(&mut self, k: usize) {
         self.marker_interrupt(k, 2);
         if let Some(m) = self.gauge.markers.get_mut(k) {
@@ -617,7 +617,7 @@ impl Overlays {
         }
     }
 
-    // Per boss-flag enemy in EnemyMgr_Calc after the hit flash (12 §5.10): pos (x, 472, 0) in screen coordinates.
+    // Per boss-flag enemy in EnemyManager::OnUpdate after the hit flash (12 §5.10): pos (x, 472, 0) in screen coordinates.
     pub fn marker_track(&mut self, k: usize, x: f32, mode: u8) {
         let g = &mut self.gauge;
         if let Some(m) = g.markers.get_mut(k) {

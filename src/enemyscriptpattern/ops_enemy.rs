@@ -374,7 +374,7 @@ impl Exec<'_> {
         };
         // 07 §4.1 step 3: the 30 variable dwords of the spawning context.
         // Ops 90–92 never write the mode bits e+0x3330: the spawn-time run sees 0, so both human-
-        // and youkai-masked time-0 instructions run; Enemy_ReactPlayerMode sets them at the first step 3.
+        // and youkai-masked time-0 instructions run; Enemy::UpdateYoukaiState sets them at the first step 3.
         self.m.enemies[ci].main.ctx.vars = t.ctx.vars;
         let youkai = self.m.g.player_mode != 0;
         if self
