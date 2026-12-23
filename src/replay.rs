@@ -1341,6 +1341,44 @@ mod tests {
         assert!(text.contains(&format!("キャラ名\t{want}\r\n")), "{text}");
     }
 
+    // Kauri upstream replay fixtures (tools/replays): all three validate with the retail exe-check fields.
+    #[test]
+    fn kauri_replay_fixtures_validate() {
+        let cases: [(&str, &[u8], &str, u32); 3] = [
+            (
+                "hiscore_entry_th8_01.rpy",
+                include_bytes!("../tools/replays/hiscore_entry_th8_01.rpy"),
+                "PN      ",
+                30_662,
+            ),
+            (
+                "hiscore_entry_start_th8_01.rpy",
+                include_bytes!("../tools/replays/hiscore_entry_start_th8_01.rpy"),
+                "PO      ",
+                3_162,
+            ),
+            (
+                "gameover_save_th8_02.rpy",
+                include_bytes!("../tools/replays/gameover_save_th8_02.rpy"),
+                "PO      ",
+                3_162,
+            ),
+        ];
+        for (label, bytes, name, score) in cases {
+            let r = validate_replay(bytes, None)
+                .unwrap_or_else(|e| panic!("{label}: {e}"));
+            assert_eq!(r.name(), name, "{label}");
+            assert_eq!(r.score(), score, "{label}");
+            assert_eq!((r.shot(), r.difficulty()), (0, 1), "{label}");
+            assert!(!r.practice(), "{label}");
+            assert_eq!(r.first_stage(), Some(0), "{label}");
+            assert_eq!(r.stages.iter().filter(|s| s.is_some()).count(), 1, "{label}");
+            assert_eq!(&r.user[..4], b"USER", "{label}");
+            let stage = r.stages[0].as_ref().unwrap();
+            assert!(!stage.inputs.is_empty() && !stage.fps.is_empty(), "{label}");
+        }
+    }
+
     // 15 §3.2: fps sample 0 is the carried fps_now (0 after boot), later samples 60; the next stage carries 60.
     #[test]
     fn fps_sample0_carried() {

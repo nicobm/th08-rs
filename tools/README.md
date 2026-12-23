@@ -14,8 +14,12 @@ player-facing options. `TH08_PERSIST=1` is only for automated verification cases
 sandbox.
 
 This directory holds `bin/`, `lib/`, [`verify_gameplay.rs`](verify_gameplay.rs), [`testkit.rs`](testkit.rs), the
-end-to-end CLI test [`cli.rs`](cli.rs), and this README. Test support that needs game data or a GPU lives in
+end-to-end CLI test [`cli.rs`](cli.rs), [`replays/`](replays/), and this README. Test support that needs game data or a GPU lives in
 [`testkit.rs`](testkit.rs).
+
+`replays/` contains the `.rpy` replay fixtures restored from `kauri-off/th08-rs` (the game-over and hi-score-entry
+sessions); see [`replays/README.md`](replays/README.md) for their upstream paths and hashes. They are validated
+headlessly by `replay::replay_format_tests::kauri_replay_fixtures_validate`.
 
 ## Bins (`src/bin/` and `tools/bin/`)
 

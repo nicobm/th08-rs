@@ -33,7 +33,7 @@ musicscreen.cpp	src/musicscreen.rs;src/core/emit/musicroom.rs	verified	Music-roo
 player.cpp	src/player.rs;src/core/emit/player.rs	verified	Player movement, collision, options, damage, death/respawn and draw emission
 playershot.cpp	src/playershot.rs	verified	Player shots, homing options, lasers and their draw/update paths
 practicebgm.cpp	src/practicebgm.rs;src/gamemanager.rs	verified	Spell-practice BGM lookup tables and restart/title rules
-replay.cpp	src/replay.rs;src/lzss.rs	verified	Replay recording/playback, frame capture, input stream and .rpy serialization
+replay.cpp	src/replay.rs;src/lzss.rs	verified	Replay recording/playback, frame capture, input stream and .rpy serialization; validated against restored kauri replay fixtures
 resultscreen.cpp	src/resultscreen.rs;src/scoredat.rs;src/core/emit/result.rs;src/mainmenu/menulist.rs	verified	Result viewer, ranking, name entry, replay saving prompts and score data saving
 rng.cpp	src/rng.rs	verified	Deterministic TH08 RNG state and integer/float generation
 scoredat.cpp	src/scoredat.rs;src/file.rs;src/lzss.rs;src/archive.rs;src/resultscreen.rs	verified	score.dat loading/chunk parsing, ranking insertion and score-list helpers
