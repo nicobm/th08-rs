@@ -6,7 +6,7 @@ use crate::unsorted::PadState;
 pub const MAX_PLAYERS: usize = 2;
 pub type Words = [u16; MAX_PLAYERS];
 
-// One Input_Poll 0x43D970 device read per player (15 §1.1): the keyboard word (0 when GetDeviceState fails) and the
+// One ReadButtons 0x43D970 device read per player (15 §1.1): the keyboard word (0 when GetDeviceState fails) and the
 // raw joystick state; the joystick → word mapping uses cfg and the ShotSlow counter, so it stays in core (`Input::poll`).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct RawInput {
@@ -43,7 +43,7 @@ impl LocalTime {
 // Called per poll, not per frame: a restarted calc chain polls again inside one frame (00 §3), and the session tool
 // answers each poll with the recorded value of that poll index. Save names are relative ("score.dat", "replay/…").
 pub trait Host {
-    // Input_Poll 0x43D970 (11 §7, 15 §1.1).
+    // ReadButtons 0x43D970 (11 §7, 15 §1.1).
     fn poll_input(&mut self) -> RawInput;
     // timeGetTime() for the boot seed (11 §1.3, 0x4464C8).
     fn boot_clock_ms(&mut self) -> u32;

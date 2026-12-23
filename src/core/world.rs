@@ -64,15 +64,15 @@ pub struct World {
     // Global freeze byte 0x160F534: native 26 sets it, Player::Die clears it, enemy timers and bullets read it live.
     pub timer_pause: i32,
     // Global 0x18B8A2C "frames since load" (13 §3): ECL native 30 (= arg), 2 at the end of StageStart, 1 by
-    // GameManager::DeletedCallback, 0 by Result / MainMenu register; Supervisor_Calc decrements it once per frame while ≠ 0.
+    // GameManager::DeletedCallback, 0 by Result / MainMenu register; App::OnUpdate decrements it once per frame while ≠ 0.
     // Read by screen effects 1 / 2 / 4, which are removed while it is ≠ 0.
     pub load_frames: i32,
     // g_Gui calls queued for SpellCard::Update (12 §5.8); cleared by SpellCard::RegisterChain.
     pub gui_queue: crate::spellcard::Queue,
-    // Frame_Run frame-skip counter (i8, 00 §2), compared with cfg +0x23; SKIP_START after every (re)start.
+    // GameWindow::RunFrame frame-skip counter (i8, 00 §2), compared with cfg +0x23; SKIP_START after every (re)start.
     pub skip_counter: i8,
-    // Port: Window_InitD3D's two clear + Present (12 §1 boot presents 1–2) run as the first two port frames, outside
-    // Frame_Run, so they neither run the draw chain nor step the skip counter (presents 3–5 are its −3…−1).
+    // Port: InitD3dDevice's two clear + Present (12 §1 boot presents 1–2) run as the first two port frames, outside
+    // GameWindow::RunFrame, so they neither run the draw chain nor step the skip counter (presents 3–5 are its −3…−1).
     pub init_presents: u8,
     // Unlock notices (16 §4), shown in place of the frame's chains.
     pub info: crate::mainmenu::InfoNotices,

@@ -4,7 +4,7 @@
     clippy::disallowed_macros
 )]
 
-//! ECL interpreter `Ecl_Run` 0x4184B0: contexts, variables, opcodes, natives (07 §5–§9, §11, §12).
+//! ECL interpreter `EnemyScripts::RunEnemy` 0x4184B0: contexts, variables, opcodes, natives (07 §5–§9, §11, §12).
 
 mod vars;
 
@@ -34,7 +34,7 @@ pub(crate) enum End {
     Finished,
 }
 
-// Ecl_Run: the enemy is taken out of the manager while it runs; returns −1 when op 1 executed.
+// EnemyScripts::RunEnemy: the enemy is taken out of the manager while it runs; returns −1 when op 1 executed.
 pub fn ecl_run(m: &mut EnemyManager, anm: &mut AnmManager, idx: usize, sys: &mut Sys) -> i32 {
     m.with_taken(idx, |m, e| run_enemy(m, anm, e, idx, sys))
 }
@@ -135,12 +135,12 @@ pub(crate) struct Exec<'a> {
     pub(crate) e: &'a mut Enemy,
     pub(crate) idx: usize,
     pub(crate) sys: Sys<'a>,
-    // ctx.ip as stored while the context runs: the ip Ecl_Run last loaded into its local copy (07 §5.4 op 88).
+    // ctx.ip as stored while the context runs: the ip EnemyScripts::RunEnemy last loaded into its local copy (07 §5.4 op 88).
     pub(crate) loaded_ip: usize,
 }
 
 impl Exec<'_> {
-    // One context of Ecl_Run: LOOP / EXEC / POST.
+    // One context of EnemyScripts::RunEnemy: LOOP / EXEC / POST.
     // Game speed is read live at each Decrement/Tick: a native 18 earlier in this run already applies.
     pub(crate) fn run_thread(&mut self, t: &mut Thread) -> End {
         self.loaded_ip = t.ctx.ip;
@@ -214,7 +214,7 @@ impl Exec<'_> {
         } else {
             t.depth = (t.depth + 1).min(15);
         }
-        // Ecl_SetSub with sub < 0 returns at once: the main context keeps its ip and clock.
+        // EnemyScripts::StartSub with sub < 0 returns at once: the main context keeps its ip and clock.
         if self.e.running_thread.is_some() {
             self.e.main.ctx.enter(&self.m.ecl, sub);
         } else {
@@ -222,7 +222,7 @@ impl Exec<'_> {
         }
     }
 
-    // Ecl_CallSub 0x421BD0: push unless flag A bit 26, then copy the global args 10061–68 into
+    // ScriptCallSub 0x421BD0: push unless flag A bit 26, then copy the global args 10061–68 into
     // the callee's 10053–60.
     pub(crate) fn call(&mut self, t: &mut Thread, next_ip: usize, sub: i32) {
         t.ctx.ip = next_ip;
@@ -304,7 +304,7 @@ impl Exec<'_> {
         }
     }
 
-    // Destination read of an in-place int op (`Ecl_IntVarRef` 0x41FE10): through the reference, never the
+    // Destination read of an in-place int op (`ResolveOperand` 0x41FE10): through the reference, never the
     // getter; anything but a writable int variable reads the instruction's own argument slot (e.g. 10042–10044).
     pub(crate) fn ai_dst(&self, t: &Thread, d: Dst) -> i32 {
         let raw = d.arg.raw.cast_signed();
@@ -314,7 +314,7 @@ impl Exec<'_> {
         }
     }
 
-    // Destination read of an in-place float op (`Ecl_FloatVarRef` 0x420950): 10042–10044 are the pos, not the
+    // Destination read of an in-place float op (`ResolveFloatOperand` 0x420950): 10042–10044 are the pos, not the
     // final pos; anything but a writable float variable reads the argument slot.
     pub(crate) fn af_dst(&self, t: &Thread, d: Dst) -> f32 {
         let lit = f32::from_bits(d.arg.raw);
@@ -2108,7 +2108,7 @@ mod tests {
         e.main.ctx.enter(&m.ecl, sub);
     }
 
-    // Op 95: no self test. Another enemy gets `Ecl_SetSub` to its death sub (threads, thresholds kept); the
+    // Op 95: no self test. Another enemy gets `EnemyScripts::StartSub` to its death sub (threads, thresholds kept); the
     // caller's own main context keeps its local ip in the old sub (time-0 ops after op 95 still run), only the sub
     // id, clock and wait are taken, and its death sub is consumed without running.
     #[test]
@@ -2710,7 +2710,7 @@ mod tests {
         assert_eq!(m.enemies[0].main.ctx.int(V_INT0), 7);
     }
 
-    // An int read of 10033 draws one Next32 and truncates Rng_Float.
+    // An int read of 10033 draws one Rng::GetRandomU32 and truncates Rng::GetRandomF32ZeroToOne.
     #[test]
     fn int_read_10033_draws() {
         let (_, mut m) = manager(&[&[]]);
@@ -3413,7 +3413,7 @@ mod tests {
         );
     }
 
-    // Bullet VM0s of slot 0 get a file with 0x70 sprites so `AnmVm_SetSprite` succeeds.
+    // Bullet VM0s of slot 0 get a file with 0x70 sprites so `AnmLoaded::SetSprite` succeeds.
     fn sprite_file(anm: &mut AnmManager) {
         let sprites = (0..0x70)
             .map(|id| crate::spritedraw::Sprite {

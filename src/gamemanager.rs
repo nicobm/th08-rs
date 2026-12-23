@@ -184,7 +184,7 @@ pub struct Game {
     // GM +0x38 loading state (`Loading`), +0x3C frames spent loading.
     pub loading: u8,
     pub loading_frames: u32,
-    // Port-only: loading screen drawn this frame; frames in Loading_Wait (12 §1 "Press Shot Button").
+    // Port-only: loading screen drawn this frame; frames in App::FinishLoadingSprites (12 §1 "Press Shot Button").
     pub loading_shown: bool,
     pub loading_wait: u32,
     // Supervisor+0x2FC 0x17CEA54 values ≥ 2: the "Press Shot Button" counter (12 §1); 0 stands for states 0 and 1.
@@ -203,7 +203,7 @@ pub struct Game {
     // Port: write score.dat, th08.cfg, score.txt and replays; off for tool runs and cheats.
     pub persist: bool,
     catk_backup: Option<Vec<crate::scoredat::Catk>>,
-    // Supervisor_UpdateRunTime / UpdatePlayTime marks (15 §2.9), in `Host::ticks_ms`.
+    // App::AddPlayTime / UpdatePlayTime marks (15 §2.9), in `Host::ticks_ms`.
     run_clock: Option<u64>,
     pub play_clock: Option<u64>,
     // Supervisor+0x360: the boot-loaded version list (15 §2.10).
@@ -247,7 +247,7 @@ pub struct Game {
     pub rec_cards: Vec<u8>,
     // An LSNM chunk was read from score.dat (16 §2.2: name-entry cursor starts on END).
     pub lsnm_found: bool,
-    // Loading_Begin requested by the result screen (16 §2.1 state 2).
+    // App::StartLoadingSprites requested by the result screen (16 §2.1 state 2).
     pub loading_req: bool,
 }
 
@@ -487,7 +487,7 @@ impl Game {
         }
     }
 
-    // Supervisor_UpdateRunTime (15 §2.9): PLST run time += time since the last update.
+    // App::AddPlayTime (15 §2.9): PLST run time += time since the last update.
     pub fn update_run_time(&mut self, now: u64) {
         if let Some(t) = self.run_clock.replace(now) {
             crate::scoredat::Plst::add_time(&mut self.score.plst.run_time, now.saturating_sub(t));
@@ -545,7 +545,7 @@ impl Game {
         !self.replay() && !self.spell_practice() && self.game_slow() == 0
     }
 
-    // Supervisor_UpdatePlayTime (15 §2.9): adds the time since the mark, then clears it.
+    // App::AddTotalPlayTime (15 §2.9): adds the time since the mark, then clears it.
     pub fn add_play_time(&mut self, now: u64) {
         if let Some(t) = self.play_clock.take() {
             crate::scoredat::Plst::add_time(&mut self.score.plst.play_time, now.saturating_sub(t));
@@ -904,7 +904,7 @@ impl GameManager {
         let g = &mut ctx.w.game;
         g.set_loading(Loading::Active);
         g.loading_frames = 0;
-        // Loading_Begin: state 1 (12 §1).
+        // App::StartLoadingSprites: state 1 (12 §1).
         g.load_prompt = 0;
         // GM on-register: a cleared stage (bits 5–6 ≥ 2) waits for the confirm press.
         if g.end_state() >= 2 {
@@ -1329,7 +1329,7 @@ impl GameManager {
                 if g.loading_wait == 0 {
                     ctx.w.effects.release_loading_overlay();
                 }
-                // Loading_Wait 0x448972 acts on state 1 only: state := 2 (12 §1). It runs between frames, so the
+                // App::FinishLoadingSprites 0x448972 acts on state 1 only: state := 2 (12 §1). It runs between frames, so the
                 // state changes only after the draw of the frame whose calc saw the wait (12 §1 pt 5).
                 if g.loading_wait == 1 && g.load_prompt < 2 {
                     g.load_prompt = 2;

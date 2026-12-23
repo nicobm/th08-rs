@@ -34,7 +34,7 @@ fn flt_arith(kind: Arith, a: f32, b: f32) -> f32 {
     }
 }
 
-// Ops 8 / 9: one Rng_Next16, bit 0 set keeps the sign.
+// Ops 8 / 9: one Rng::GetRandomU16, bit 0 set keeps the sign.
 fn rand_sign<T: std::ops::Neg<Output = T>>(r: u16, b: T) -> T {
     if r & 1 != 0 { b } else { -b }
 }
@@ -164,7 +164,7 @@ impl Exec<'_> {
             }
             VarOp::IGetBoss { dst, var, slot } => self.get_boss(t, ins, dst, var, slot, false),
             VarOp::FGetBoss { dst, var, slot } => self.get_boss(t, ins, dst, var, slot, true),
-            // Op 169: leftward / rightward cone from one Rng_Float.
+            // Op 169: leftward / rightward cone from one Rng::GetRandomF32ZeroToOne.
             VarOp::RandAwayAngle(dst) => {
                 let (x, px) = (self.e.pos[0], self.m.g.player[0]);
                 let r = self.sys.rng.get_random_f32_zero_to_one() * (PI / 2.0);

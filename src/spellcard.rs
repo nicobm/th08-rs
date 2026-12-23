@@ -43,7 +43,7 @@ const TINT_START: u32 = 0x8080_8080;
 const TINT_A_MIN: u32 = 0x20;
 const TINT_A_MAX: u32 = 0x80;
 
-// Calls into g_Gui from Bomb_Start, UpdateBombState, SpellCard::Start / SpellCard::End and ECL natives 22/23, queued for SpellCard::Update.
+// Calls into g_Gui from StartBomb, UpdateBombState, SpellCard::Start / SpellCard::End and ECL natives 22/23, queued for SpellCard::Update.
 #[derive(Clone, Debug)]
 pub enum Req {
     PlayerShow {
@@ -80,7 +80,7 @@ pub type Queue = Vec<Req>;
 pub struct Gui {
     // VMs at +0x120 + k·0x2A4, roles in the §5.8 table; 3 and 5 never get a script.
     pub(crate) vms: [AnmVm; 14],
-    // Pending Text_RenderToVm requests: (VM, text, colour, x inside the strip).
+    // Pending SpriteEngine::RenderText requests: (VM, text, colour, x inside the strip).
     texts: Vec<(usize, Text, [u8; 3], f32)>,
     // Spell flag bit 10: name-only show (native 22), no bonus line and no VM 13 interrupts.
     pub(crate) name_only: bool,
@@ -252,7 +252,7 @@ impl Gui {
                 } else {
                     anm.set_script(rng, &mut v[7], TEXT_SLOT, 5);
                 }
-                // Text_RenderToVmRight 0x4664A0 (10 §6): x = trunc(u0 + sw − len·15/2), u0 0, sw 320, len in
+                // SpriteEngine::RenderTextRightAligned 0x4664A0 (10 §6): x = trunc(u0 + sw − len·15/2), u0 0, sw 320, len in
                 // Shift-JIS bytes; colour 0x00FFF0F0.
                 let x = (NAME_STRIP_W - name.raw.len() as f32 * 15.0 / 2.0).trunc();
                 self.texts.push((7, name, BOSS_NAME_RGB, x));
@@ -280,7 +280,7 @@ impl Gui {
         }
     }
 
-    // Text_RenderToVm 0x4663B0 into the VM's text.anm strip (size 15, 10 §6).
+    // SpriteEngine::RenderText 0x4663B0 into the VM's text.anm strip (size 15, 10 §6).
     #[expect(
         clippy::cast_sign_loss,
         reason = "ftol of the strip's v0 in pixels (10 §6)"
@@ -484,7 +484,7 @@ impl Gui {
                     vm.script = None;
                 }
             }
-            // Step 3: Timer_Decrement(+0x108) at game speed after the VMs, also while no card is active (07 §11.1).
+            // Step 3: Timer::operator--(+0x108) at game speed after the VMs, also while no card is active (07 §11.1).
             let (speed, sr) = (ctx.w.anm.speed, ctx.w.anm.slowdown_restore);
             crate::em!(ctx.w).g.spell_remaining.dec(speed, sr);
         }

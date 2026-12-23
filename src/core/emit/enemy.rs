@@ -63,7 +63,7 @@ fn draw_trail(anm: &AnmManager, rec: &mut Recorder, e: &Enemy, tint: Option<Tint
         table_index(i32::from(e.vm.anm_slot)),
         table_index(i32::from(e.vm.sprite_index)),
     ) {
-        // One triangle strip (Anm_DrawRingStrip); unreachable with retail data.
+        // One triangle strip (SpriteEngine::FillVerticalStripVertices); unreachable with retail data.
         let mut idx = Vec::new();
         let mut i = 0;
         while i < n && used(i) {

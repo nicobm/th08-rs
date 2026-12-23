@@ -153,7 +153,7 @@ pub struct ResultScreen {
     char_cursor: i32,
     // 72 result00.anm VMs at +0x1A0, VM i runs script i.
     pub(crate) vms: Vec<AnmVm>,
-    // 28 Text_RenderToVm targets: k 0–13 text.anm sprites 21–34, k 14–27 resulttext.anm sprites 2–15.
+    // 28 SpriteEngine::RenderText targets: k 0–13 text.anm sprites 21–34, k 14–27 resulttext.anm sprites 2–15.
     pub(crate) text_vms: Vec<AnmVm>,
     // VM +0x1119C: result00.anm sprite 32, the 256×16 separator bar (centred anchor).
     pub(crate) bar: AnmVm,
@@ -183,7 +183,7 @@ struct NameKeys {
     esc: bool,
 }
 
-// AnmVm_Init + sprite, top-left anchor unless centred, white (16 §2.4 text VMs).
+// Sprite::Initialize + sprite, top-left anchor unless centred, white (16 §2.4 text VMs).
 #[expect(clippy::cast_possible_wrap, reason = "ANM slots 0, 0x15, 0x16 (16 §2)")]
 fn text_vm(w: &World, slot: usize, sprite: i32, centred: bool) -> AnmVm {
     let mut vm = AnmVm::default();
@@ -305,7 +305,7 @@ impl ResultScreen {
         }
     }
 
-    // Text_RenderToVm into text VM k (white, outline 0, font 15) and alpha 255.
+    // SpriteEngine::RenderText into text VM k (white, outline 0, font 15) and alpha 255.
     fn render(&mut self, ctx: &mut Ctx, k: usize, s: Txt) {
         crate::mainmenu::menulist::render_strip(ctx, &mut self.text_vms[k], s);
         self.text_vms[k].color[spriteengine::A] = 255;
@@ -411,7 +411,7 @@ impl ResultScreen {
         }
     }
 
-    // Exit (16 §2.1 state 2, §2.4 exit): frame 1 Loading_Begin + interrupt 2, scene 1 after 20.
+    // Exit (16 §2.1 state 2, §2.4 exit): frame 1 App::StartLoadingSprites + interrupt 2, scene 1 after 20.
     fn leave(&mut self, ctx: &mut Ctx) {
         if self.frame == 1 {
             ctx.w.game.loading_req = true;
@@ -1391,7 +1391,7 @@ impl ResultScreen {
         }
         self.text_vms = (0..28)
             .map(|k| {
-                // AnmVm_Init colour 0xFFFFFFFF; never seen before a page renders or fades them (16 §2.4).
+                // Sprite::Initialize colour 0xFFFFFFFF; never seen before a page renders or fades them (16 §2.4).
                 if k < 14 {
                     text_vm(&ctx.w, 0, 21 + k, false)
                 } else {

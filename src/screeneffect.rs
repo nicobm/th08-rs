@@ -4,7 +4,7 @@
     clippy::disallowed_macros
 )]
 
-//! Screen effects (`ScreenEffect_Register` 0x45B8B0): types, calc/draw nodes and node registration.
+//! Screen effects (`ScreenEffect::StartEffect` 0x45B8B0): types, calc/draw nodes and node registration.
 
 use crate::spritedraw::AnmManager;
 use crate::spriteengine::Timer;
@@ -19,7 +19,7 @@ pub(crate) fn screen_fx(kind: u8, p0: i32, p1: i32, p2: i32, p3: i32) -> ScreenE
         p: [p0, p1, p2, p3],
         // Draw prio 0x15: every code call passes it except the loading darken (1).
         prio: 0x15,
-        // ScreenEffect_Register 0x45B8B0 zero-fills the object: a draw before the first calc shows alpha 0
+        // ScreenEffect::StartEffect 0x45B8B0 zero-fills the object: a draw before the first calc shows alpha 0
         // ("Initial alpha").
         alpha: 0.0,
         release: false,
@@ -31,7 +31,7 @@ pub(crate) fn screen_fx(kind: u8, p0: i32, p1: i32, p2: i32, p3: i32) -> ScreenE
 }
 
 
-// --- screen effects (`ScreenEffect_Register`) ---
+// --- screen effects (`ScreenEffect::StartEffect`) ---
 
 // "ScreenInf" 0x34 bytes.
 #[derive(Clone, Copy, Debug)]
@@ -77,7 +77,7 @@ impl ScreenEnv {
     }
 }
 
-// 0x4489CA(0) `Loading_StartDarken`: the loading darken overlay (type 5, 60 frames, black, draw prio 1), released when
+// 0x4489CA(0) `App::StartLoadingScreenEffect`: the loading darken overlay (type 5, 60 frames, black, draw prio 1), released when
 // loading ends. Called from an on-register callback inside the Supervisor calc (prio 0), so it is linked at once.
 pub fn loading_overlay(ctx: &mut Ctx) {
     ctx.w.effects.loading_release = false;
@@ -92,7 +92,7 @@ pub fn loading_overlay(ctx: &mut Ctx) {
 }
 
 impl Effects {
-    // 0x45C160 from Loading_Wait / Loading_End.
+    // 0x45C160 from App::FinishLoadingSprites / App::StopLoadingSprites.
     pub fn release_loading_overlay(&mut self) {
         self.loading_release = true;
     }
@@ -118,7 +118,7 @@ impl Effects {
 
 pub const SCREEN_CALC_PRIO: u16 = 3;
 
-// ScreenEffect_Register from a calc node below prio 3 (`GameManager::OnUpdate`): the nodes are linked at once, so the first
+// ScreenEffect::StartEffect from a calc node below prio 3 (`GameManager::OnUpdate`): the nodes are linked at once, so the first
 // calc runs in the same frame.
 pub fn screen_now(ctx: &mut Ctx, kind: u8, p0: i32, p1: i32, p2: i32, p3: i32, prio: u16) {
     link(
@@ -136,7 +136,7 @@ pub fn register_pending(ctx: &mut Ctx) {
     }
 }
 
-// FuncChain_AddCalc (prio 3) + AddDraw: the effect goes into a free pool slot, its nodes forward to it.
+// Chain::AddToCalcChain (prio 3) + AddDraw: the effect goes into a free pool slot, its nodes forward to it.
 fn link(ctx: &mut Ctx, s: ScreenEffect) {
     let slot = ctx.w.effects.alloc_screen(s);
     link_slot(ctx, slot);
@@ -240,7 +240,7 @@ impl ScreenEffect {
         ]
     }
 
-    // Offsets x then y, each one of {0, +a, −a} by Rng_Range(3): 2 RNG draws per frame.
+    // Offsets x then y, each one of {0, +a, −a} by Rng::GetRandomU32InRange(3): 2 RNG draws per frame.
     fn shake(anm: &mut AnmManager, rng: &mut crate::rng::Rng, a: f32) {
         let mut pick = || match rng.get_random_u32_in_range(3) {
             0 => 0.0,
@@ -259,7 +259,7 @@ impl ScreenEffect {
 }
 
 impl ScreenEffect {
-    // Per-type calc: alpha / amplitude from Timer_GetF (cur + frac), end / range tests on the integer cur.
+    // Per-type calc: alpha / amplitude from Timer::AsFloat (cur + frac), end / range tests on the integer cur.
     pub(crate) fn step(
         &mut self,
         anm: &mut AnmManager,

@@ -152,7 +152,7 @@ impl Archive {
                 .get(p..)
                 .and_then(|t| t.iter().position(|&c| c == 0))
                 .ok_or(ArchiveError::BadTable)?;
-            // PbgArchive_FindEntry 0x474C70 compares names case-insensitively.
+            // DatArchive::FindEntry 0x474C70 compares names case-insensitively.
             let name = String::from_utf8_lossy(&table[p..p + nul]).to_ascii_lowercase();
             p += nul + 1;
             let mut r = Reader::at(&table, p);
@@ -179,7 +179,7 @@ impl Archive {
         &self.names
     }
 
-    // FileSystem_OpenFile 0x43E660, archive path: LZSS, then the edz type cipher; the wrapper is dropped.
+    // LoadFileData 0x43E660, archive path: LZSS, then the edz type cipher; the wrapper is dropped.
     // Callers pass bare names; the original strips any directory part before the lookup.
     pub fn read(&self, name: &str) -> Result<Vec<u8>> {
         let file = self.read_stored(name)?;

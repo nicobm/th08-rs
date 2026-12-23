@@ -1,4 +1,4 @@
-//! Builtin display strings: the vanilla exe literals and printf formats that reach `Text_RenderToVm` (10 §6).
+//! Builtin display strings: the vanilla exe literals and printf formats that reach `SpriteEngine::RenderText` (10 §6).
 
 // A builtin string; indices are into the original tables named on each table below.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

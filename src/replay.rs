@@ -218,7 +218,7 @@ pub fn end_playback(g: &mut crate::gamemanager::Game) {
 
 // ReplayManager::PlayAddedCallback 0x452D60 (11 §3.4, 15 §3.4): stats, rank and seed from the record of the stage being started;
 // the score comes from the last present record of a lower stage (kept as is when there is none).
-// SetLives and SetPower each consume RNG before Rng_SetState(seed) (11 §1.3), hence the order below.
+// SetLives and SetPower each consume RNG before Rng::SetSeed(seed) (11 §1.3), hence the order below.
 pub fn play_added_callback(
     g: &mut crate::gamemanager::Game,
     st: &mut crate::player::Stats,
@@ -890,7 +890,7 @@ impl Replay {
     }
 
     // SaveReplay image/compress/checksum/encrypt. 3 RNG draws in this order:
-    // key byte, info +0x68, header +0x14 (Rng_Range16(256) each). `user` is appended as is.
+    // key byte, info +0x68, header +0x14 (Rng::GetRandomU16InRange(256) each). `user` is appended as is.
     pub fn encode(&mut self, rng: &mut impl ByteSource) -> Vec<u8> {
         let key = rng.next_byte();
         self.info[0] = rng.next_byte();

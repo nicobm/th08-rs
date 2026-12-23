@@ -4,7 +4,7 @@
     clippy::disallowed_macros
 )]
 
-//! Bombs: UpdateBombState, Bomb_Start, the 16 bombs + dissolve spell, tint, draw step (09 §7, 14 §1–§2; areas 09 §8).
+//! Bombs: UpdateBombState, StartBomb, the 16 bombs + dissolve spell, tint, draw step (09 §7, 14 §1–§2; areas 09 §8).
 pub(crate) use crate::spritedraw::AnmManager;
 pub(crate) use crate::spriteengine::{self, AnmVm, Timer, table_index};
 pub(crate) use crate::out::builtin::Builtin;
@@ -146,7 +146,7 @@ pub struct BombObj {
 pub struct Bomb {
     // +0xFE0: 0 human bomb, 1 youkai bomb, 2 / 3 last spells, 4 dissolve spell.
     pub index: usize,
-    // +0xFE4 frames (999 until Bomb_Start sets it).
+    // +0xFE4 frames (999 until StartBomb sets it).
     pub duration: i32,
     // +0xFEC bombs used by the last spell.
     pub used: i32,
@@ -429,7 +429,7 @@ pub(crate) const YUYUKO_GROUPS: [(usize, f32, f32); 4] = [
 // Boundary angles of Yukari.
 pub(crate) const BOUNDARY_ANGLES: [f32; 4] = [PI / 4.0, 3.0 * PI / 8.0, PI / 2.0, 5.0 * PI / 8.0];
 
-// Vec3_FromPolar (05 §10).
+// Vector2::SetPolar (05 §10).
 pub(crate) fn polar(a: f32, r: f32) -> [f32; 2] {
     let v = crate::core::fmath::polar(a, r);
     [v[0], v[1]]
@@ -732,7 +732,7 @@ impl Player {
         let mut index = 4;
         // In special mode (bits 7–8) the whole cost block is skipped: no unfreeze, bombs, counters or checksums.
         if !self.special(*sys.flags) {
-            // Order: silhouette (VM bit 17) off, deathbomb ring ended, bullets unfrozen, AnmMgr_TintOff.
+            // Order: silhouette (VM bit 17) off, deathbomb ring ended, bullets unfrozen, SpriteEngine::ResetColorModulation.
             self.vm.flags &= !spriteengine::F_COLOR2;
             sys.fx.free(effect::FIXED_BASE + effect::FIX_DEATH);
             self.set_freeze_bullets(sys.flags, false);
@@ -777,7 +777,7 @@ impl Player {
         self.deathbomb = (self.deathbomb + 6).min(self.sht.deathbomb);
     }
 
-    // Bomb_Start 0x40BE30: banner, duration, state 3 + invulnerability, ring, objects freed (other
+    // StartBomb 0x40BE30: banner, duration, state 3 + invulnerability, ring, objects freed (other
     // fields kept), items attracted, origin = p.
     fn bomb_begin(&mut self, anm: &mut AnmManager, spec: BombSpec, sys: &mut Sys) {
         self.bomb.name = Some(spec.0);
@@ -805,7 +805,7 @@ impl Player {
         self.bomb.origin = self.pos;
     }
 
-    // Bomb calc fn dispatch (table 0x4C7AD0 fns 0–4); Bomb_Start runs on the T = 0 frame of each.
+    // Bomb calc fn dispatch (table 0x4C7AD0 fns 0–4); StartBomb runs on the T = 0 frame of each.
     fn bomb_calc(
         &mut self,
         anm: &mut AnmManager,

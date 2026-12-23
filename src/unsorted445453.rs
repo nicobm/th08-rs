@@ -4,7 +4,7 @@
     clippy::disallowed_macros
 )]
 
-//! Supervisor g_Supervisor 0x17CE758 (11 §7): scene switches, input poll, boot / loading screens; calc 0, draw step 0/2/16.
+//! App g_Supervisor 0x17CE758 (11 §7): scene switches, input poll, boot / loading screens; calc 0, draw step 0/2/16.
 
 use crate::spriteengine::AnmVm;
 use crate::chain::Node;
@@ -30,7 +30,7 @@ pub struct Supervisor {
     pub(crate) boot_vms: Vec<AnmVm>,
     boot_frames: u32,
     pub(crate) load_pos: [f32; 2],
-    // Loading state of a stage start: Loading_Wait / Loading_End follow the GM loader (12 §1).
+    // Loading state of a stage start: App::FinishLoadingSprites / App::StopLoadingSprites follow the GM loader (12 §1).
     stage_load: bool,
     // Pending post-present capture into surface 8 (0x44886F, 12 §1).
     capture_req: bool,
@@ -41,7 +41,7 @@ pub struct Supervisor {
     pub(crate) prompt: Vec<crate::ascii::Text>,
 }
 
-// The boot and menu-load holds end when the loader threads finish (Supervisor_Calc returns 1 until then; MainMenu
+// The boot and menu-load holds end when the loader threads finish (App::OnUpdate returns 1 until then; MainMenu
 // +0x14434), host-timed (12 §1), so any fixed count is allowed: 13 boot frames, then the menu loader until
 // scene frame 34 (33 when the menu is entered again).
 const BOOT_FRAMES: u32 = 14;
@@ -115,7 +115,7 @@ pub fn setup_ending(g: &mut Game, s: &CoreConfig, e: &Ending) {
     g.request(SceneId::Ending);
 }
 
-// The scene object registered by the Supervisor's scene switch, except the game scene, whose GM is `Ctx.gm`.
+// The scene object registered by the App's scene switch, except the game scene, whose GM is `Ctx.gm`.
 #[derive(Clone, Default)]
 pub enum Scene {
     #[default]
@@ -167,7 +167,7 @@ impl Scene {
         }
     }
 
-    // The scene lent out of `ctx.w.scene` for one of its chain callbacks (only the Supervisor switches scenes).
+    // The scene lent out of `ctx.w.scene` for one of its chain callbacks (only the App switches scenes).
     fn with<R>(ctx: &mut Ctx, f: impl FnOnce(&mut Scene, &mut Ctx) -> R) -> R {
         let mut s = std::mem::take(&mut ctx.w.scene);
         let r = f(&mut s, ctx);
@@ -239,7 +239,7 @@ impl Supervisor {
         t
     }
 
-    // The Supervisor lent out of `ctx.w.supervisor` for one of its chain callbacks.
+    // The App lent out of `ctx.w.supervisor` for one of its chain callbacks.
     fn with<R>(ctx: &mut Ctx, f: impl FnOnce(&mut Supervisor, &mut Ctx) -> R) -> R {
         let mut s = ctx.w.supervisor.take().expect("no supervisor");
         let r = f(&mut s, ctx);
@@ -247,7 +247,7 @@ impl Supervisor {
         r
     }
 
-    // Fps_Update 0x446F53 playback text refresh (15 §3.3). The original refreshes on a 500 ms meter window continuous
+    // DrawFps 0x446F53 playback text refresh (15 §3.3). The original refreshes on a 500 ms meter window continuous
     // since boot, whose phase cannot be reproduced (15 §3.3); the port refreshes every 30 gameplay calcs, on the 3rd.
     fn replay_fps(&mut self, ctx: &mut Ctx) {
         let g = &ctx.w.game;
@@ -264,7 +264,7 @@ impl Supervisor {
         }
     }
 
-    // Draw-time Fps_Update (Supervisor draw prio 16, 0x445BC0; 15 §3.3): "%2d" at (384, 448), yellow or red with the
+    // Draw-time App::OnDraw (draw prio 16, 0x445BC0; 15 §3.3): "%2d" at (384, 448), yellow or red with the
     // flag, queued once per presented frame, then the queue colour reset to white.
     fn replay_fps_draw(&mut self, ctx: &mut Ctx) {
         let g = &ctx.w.game;
@@ -286,7 +286,7 @@ impl Supervisor {
         ctx.w.ascii.color = [255; 4];
     }
 
-    // Loading_Begin 0x448790 (12 §1): surface 8 (the logo) full screen + nowloading.anm scripts 0–2 at (500, 440).
+    // App::StartLoadingSprites 0x448790 (12 §1): surface 8 (the logo) full screen + nowloading.anm scripts 0–2 at (500, 440).
     fn begin_loading(&mut self, ctx: &mut Ctx) -> Result<()> {
         if self.logo.is_none() {
             let b = ctx.archive.present().image("th08logo.jpg")?;
@@ -315,16 +315,16 @@ impl Supervisor {
         self.logo = Some(ctx.rec.capture_screen("th08logo.jpg"));
     }
 
-    // Menu loader done: title fade-from-white (ScreenEffect type 0, 70 frames, 13 §3), Loading_End 0x44881A (interrupt 1
+    // Menu loader done: title fade-from-white (ScreenEffect type 0, 70 frames, 13 §3), App::StopLoadingSprites 0x44881A (interrupt 1
     // fades the VMs out, surface released, 12 §1).
     fn end_loading(&mut self, ctx: &mut Ctx) {
         if let Some(t) = self.logo.take() {
             ctx.rec.free_texture(t);
         }
-        // Title fade (13 §3 "Title fade"): linked at once from the Supervisor calc (prio 0), so its first calc precedes
+        // Title fade (13 §3 "Title fade"): linked at once from the App calc (prio 0), so its first calc precedes
         // its first draw (alphas 255, 251, …).
         crate::screeneffect::screen_now(ctx, 0, 70, 0x00FF_FFFF, 0, 0, 0x15);
-        // Loading_End releases a loading darken overlay (13 §3 type 5); only the menu load after a game has one.
+        // App::StopLoadingSprites releases a loading darken overlay (13 §3 type 5); only the menu load after a game has one.
         ctx.w.effects.release_loading_overlay();
         for vm in &mut self.boot_vms {
             vm.pending_interrupt = 1;
@@ -336,7 +336,7 @@ impl Supervisor {
         ctx.w.game.menu_loading = if from == SceneId::Boot {
             MENU_LOAD_BOOT
         } else if matches!(from, SceneId::Result | SceneId::ResultMenu) {
-            // Loading_Begin already ran at result state 2 frame 1; ResultScreen::DeletedCallback moved result.jpg into surface 8,
+            // App::StartLoadingSprites already ran at result state 2 frame 1; ResultScreen::DeletedCallback moved result.jpg into surface 8,
             // so the menu loader shows it without a capture (16 §2.4 exit).
             if let Some(t) = self.logo.take() {
                 ctx.rec.free_texture(t);
@@ -353,8 +353,8 @@ impl Supervisor {
             }
             MENU_LOAD - 1
         } else if from == SceneId::Game {
-            // MainMenu::InitTitleScene, previous scene 2: Loading_BeginCapture 0x44886F (capture after the next Present, no
-            // logo) + Loading_StartDarken(0); the first frame draws no surface 8 but the darken quad (12 §1).
+            // MainMenu::InitTitleScene, previous scene 2: App::StartLoadingSpritesOverScreen 0x44886F (capture after the next Present, no
+            // logo) + App::StartLoadingScreenEffect(0); the first frame draws no surface 8 but the darken quad (12 §1).
             if let Some(t) = self.logo.take() {
                 ctx.rec.free_texture(t);
             }
@@ -431,7 +431,7 @@ impl Supervisor {
         Ok(())
     }
 
-    // Supervisor_Calc 0x445453 scene switch (11 §7 table): `previous` (+0x160) := current, then by (current, requested).
+    // App::OnUpdate 0x445453 scene switch (11 §7 table): `previous` (+0x160) := current, then by (current, requested).
     fn switch(&mut self, ctx: &mut Ctx) -> Result<Option<Ret>> {
         let g = &mut ctx.w.game;
         let (cur, req) = (g.scene, g.requested);
@@ -563,7 +563,7 @@ impl Supervisor {
 }
 
 impl Supervisor {
-    // Supervisor on-register 0x445FA3 (12 §1); score.dat and the unlock flags are loaded in Ctx::load_with.
+    // App on-register 0x445FA3 (12 §1); score.dat and the unlock flags are loaded in Ctx::load_with.
     fn on_register(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) -> Result<()> {
         if chain == Chain::Calc {
             // ANM slots 0 text.anm and 2 nowloading.anm (00 §4).
@@ -599,7 +599,7 @@ impl Supervisor {
         Ok(())
     }
 
-    // Supervisor_Calc 0x445453: input poll (OR-accumulated on a slow-mode skipped frame), loading VMs, then
+    // App::OnUpdate 0x445453: input poll (OR-accumulated on a slow-mode skipped frame), loading VMs, then
     // the scene switch.
     fn calc(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
         // AnmManager reset 0x44548A on every pass, also each restarted fast-forward pass: tint off
@@ -611,7 +611,7 @@ impl Supervisor {
         if let Some(s) = &self.script {
             ctx.w.input.raw = s.get(self.frame).copied().unwrap_or(0);
         } else {
-            // Input_Poll: one host poll per calc pass, also per restarted pass (00 §3).
+            // ReadButtons: one host poll per calc pass, also per restarted pass (00 §3).
             let p = ctx.host.poll_input();
             ctx.w.input.poll(&ctx.w.game.cfg, &p);
         }
@@ -622,7 +622,7 @@ impl Supervisor {
             ctx.w.input.tick();
         }
         self.replay_fps(ctx);
-        // Loading_Begin from the result screen (16 §2.1 state 2): requested in its calc (prio 16), so the VMs
+        // App::StartLoadingSprites from the result screen (16 §2.1 state 2): requested in its calc (prio 16), so the VMs
         // catch up the frame they missed.
         // Surface 8 stays empty until the result object's removal moves result.jpg into it.
         if std::mem::take(&mut ctx.w.game.loading_req) {
@@ -639,7 +639,7 @@ impl Supervisor {
         }
         if self.stage_load {
             if ctx.w.game.loading == 0 {
-                // Loading_End: state 0, surface 8 released.
+                // App::StopLoadingSprites: state 0, surface 8 released.
                 self.stage_load = false;
                 self.boot_vms.clear();
                 if let Some(t) = self.logo.take() {
@@ -661,7 +661,7 @@ impl Supervisor {
             ctx.w.game.menu_loading = 0;
             self.end_loading(ctx);
         }
-        // Presents 1–2 come from Window_InitD3D, before the first Frame_Run (12 §1 boot presents).
+        // Presents 1–2 come from InitD3dDevice, before the first GameWindow::RunFrame (12 §1 boot presents).
         if self.frame > 2 || ctx.w.game.requested != SceneId::Menu {
             for vm in &mut self.boot_vms {
                 vm.run(&mut ctx.w.anm, &mut ctx.w.rng);
@@ -713,7 +713,7 @@ impl Supervisor {
         }
     }
 
-    // Draw prio 0 `Supervisor_DrawLoading` 0x445BD4 (surface 8), prio 2 loading VMs 0x445D3E (12 §1); prio 16 debug only.
+    // Draw prio 0 `App::OnDrawLogo` 0x445BD4 (surface 8), prio 2 loading VMs 0x445D3E (App::OnDrawLoading, 12 §1); prio 16 debug only.
     // Step: tag 0 the "Press Shot Button" counter, queue colour and drain (12 §1); tag 16 the replay fps string
     // (15 §3.3). Tag 2 and the slot test write nothing.
     fn draw_step(&mut self, ctx: &mut Ctx, tag: u8) -> Ret {

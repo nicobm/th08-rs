@@ -1,9 +1,9 @@
-//! th08.cfg `Config_Load` 0x4477B1 and the volume curves (15 §1); the 60-byte image is `crate::core::config`.
+//! th08.cfg `App::LoadConfig` 0x4477B1 and the volume curves (15 §1); the 60-byte image is `crate::core::config`.
 
 
 pub use crate::sound::bgm_header_valid;
 
-// Config_Load (§1.2, 02 §1): the file (None = missing) and the thbgm.dat header (None = missing) give the
+// App::LoadConfig (§1.2, 02 §1): the file (None = missing) and the thbgm.dat header (None = missing) give the
 // config; Err when thbgm.dat exists with a bad header (startup fails).
 pub fn load(file: Option<&[u8]>, bgm_header: Option<&[u8]>) -> anyhow::Result<Config> {
     if bgm_header.is_some_and(|h| !bgm_header_valid(h)) {
@@ -47,7 +47,7 @@ fn curve(table: i32, v: u8, exp: i32) -> i32 {
     ((table + 5000) as f32 * k) as i32 - 5000
 }
 
-// th08.cfg image (15 §1): the 60-byte config at Supervisor+0x118 (0x17CE870), read by `Config_Load` 0x4477B1.
+// th08.cfg image (15 §1): the 60-byte config at Supervisor+0x118 (0x17CE870), read by `App::LoadConfig` 0x4477B1.
 
 use crate::file::Reader;
 
@@ -160,7 +160,7 @@ impl Config {
         b
     }
 
-    // Config_Load: None when the size, version or any byte field is invalid (→ defaults).
+    // App::LoadConfig: None when the size, version or any byte field is invalid (→ defaults).
     pub fn from_bytes(b: &[u8]) -> Option<Self> {
         let mut r = Reader::new(b);
         if b.len() != 0x3C || r.seek(0x14).u32().ok()? != VERSION {

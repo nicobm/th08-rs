@@ -110,7 +110,7 @@ fn int(v: usize) -> i32 {
     v as i32
 }
 
-// Text_RenderToVm (10 §6), font 15: the rasteriser gets x = u0 and the texture-row width and replaces the whole
+// SpriteEngine::RenderText (10 §6), font 15: the rasteriser gets x = u0 and the texture-row width and replaces the whole
 // 15-row strip; the outline is always black, `mode` only selects ±1 (−1) / ±2 px. Sets VM flag bit 0.
 fn render_vm(ctx: &mut Ctx, vm: &mut AnmVm, s: Txt, colour: u32, mode: i32) {
     let slot = usize::from(vm.anm_slot.max(0).cast_unsigned());
@@ -221,7 +221,7 @@ impl MusicRoom {
         ctx.w.game.mark_music_heard(0);
     }
 
-    // Comment line k = 0..6 (16 §5.3 state 1 step 3): AnmFile_SetScript(text.anm 10 + k), interrupt 1; empty →
+    // Comment line k = 0..6 (16 §5.3 state 1 step 3): AnmLoaded::StartScript(text.anm 10 + k), interrupt 1; empty →
     // flag bit 1 cleared and nothing rendered, else bit 1 set and rendered.
     fn reveal(&mut self, ctx: &mut Ctx, k: usize) {
         let Some(e) = self.entries.get(spriteengine::table_index(self.cursor)) else {

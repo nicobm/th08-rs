@@ -1175,7 +1175,7 @@ impl BulletManager {
             2..=4 => {
                 let b = &mut self.bullets[i];
                 b.age.dec(gs, anm.slowdown_restore);
-                // Vec3_DivScalar multiplies by f32(1/d), not vel / d (1 ulp apart for d = 3).
+                // D3DXVECTOR3::operator/= multiplies by f32(1/d), not vel / d (1 ulp apart for d = 3).
                 let r = 1.0f32 / [2.0f32, 2.5, 3.0][usize::from((b.state - 2).cast_unsigned())];
                 for a in 0..3 {
                     b.pos[a] += b.vel[a] * r;
@@ -1263,7 +1263,7 @@ impl BulletManager {
         );
         let sp = i32::from(l.body.sprite_index) + i32::from(d.colour);
         l.body.set_sprite(anm, sp);
-        // Emitter: AnmVm_InitWithSprite 0x4068A0 = AnmVm_Init + sprite 0x92 + n, no script.
+        // Emitter: AnmLoaded::InitSprite 0x4068A0 = Sprite::Initialize + sprite 0x92 + n, no script.
         l.emitter = AnmVm::default();
         l.emitter.init();
         // vm+0x204 is an i16 (05 §2); slot 6.
@@ -1307,7 +1307,7 @@ impl BulletManager {
         l.body.rotation[2] = spriteengine::wrap_add(l.angle, PI / 2.0);
         l.body.flags |= spriteengine::F_ROT_DIRTY | spriteengine::F_SCALE_DIRTY;
         if l.state == 0 {
-            // Step 4: formulas from Timer_GetF in f32 per operation (05 §10), tests on the integer cur.
+            // Step 4: formulas from Timer::AsFloat in f32 per operation (05 §10), tests on the integer cur.
             let t = l.timer.cur;
             let tf = l.timer.getf();
             if l.flags.contains(LaserFlags::ALPHA_FADE) {
@@ -1705,7 +1705,7 @@ impl BulletManager {
     // Laser draw step: body pos at the middle; emitter scale / colour / pos at the tail; +(32, 16) origin.
     fn lasers_draw_step(&mut self, anm: &AnmManager) {
         for l in self.lasers.iter_mut().filter(|l| l.alive) {
-            // Math_SinCosF32 (05 §10).
+            // SinCos (05 §10).
             let (s, c) = sin_cos_f(l.angle);
             let len = l.head - l.tail;
             let mid = l.tail + len / 2.0;
@@ -1819,7 +1819,7 @@ impl Task<Ctx> for BulletTask {
     }
 }
 
-// Laser alpha min(255, ftol(t·255/startup)) from Timer_GetF, f32 per operation (08 §6.3 steps 4 / 6).
+// Laser alpha min(255, ftol(t·255/startup)) from Timer::AsFloat, f32 per operation (08 §6.3 steps 4 / 6).
 fn laser_alpha(tf: f32, startup: i32) -> u8 {
     // Byte store of the int (`mov byte`), so a negative t wraps as in the original.
     crate::core::types::lo8(((tf * 255.0 / startup as f32) as i32).min(255))

@@ -5,7 +5,7 @@ use std::f32::consts::PI;
 // Float32 2π = 6.2831855 (05 §6.3, 07 §12 native 8); same bits as `f32::consts::TAU`.
 pub const TWO_PI: f32 = 6.283_185_5;
 
-// Angle_AddNormalize 0x43EDB0 (05 §6.3): at most 18 steps each way, float32 π and 2π, so huge angles stay unwrapped.
+// AddNormalizeAngle 0x43EDB0 (05 §6.3): at most 18 steps each way, float32 π and 2π, so huge angles stay unwrapped.
 pub fn wrap_add(a: f32, d: f32) -> f32 {
     let mut a = a + d;
     for _ in 0..18 {
@@ -44,7 +44,7 @@ pub const fn lo8(v: i32) -> u8 {
 pub struct Angle(pub f32);
 
 impl Angle {
-    // Angle_AddNormalize.
+    // AddNormalizeAngle.
     #[must_use]
     pub fn wrap_add(self, d: f32) -> Self {
         Self(wrap_add(self.0, d))

@@ -129,7 +129,7 @@ impl Exec<'_> {
         let ecl = &self.m.ecl;
         if b == self.idx {
             // On the caller itself: the running context, its own stack and working depth; the
-            // pushed ip is the stored ip + its size. Ecl_Run then writes its local ip (past op 88) back
+            // pushed ip is the stored ip + its size. EnemyScripts::RunEnemy then writes its local ip (past op 88) back
             // over the sub start, so the sub never runs; clock, wait, sub id, args and the push stay.
             let cur = t.ctx.ip;
             t.ctx.ip = self.loaded_ip + ecl.ins(self.loaded_ip).map_or(0, |i| i.size);
@@ -142,7 +142,7 @@ impl Exec<'_> {
             return;
         }
         let o = &mut self.m.enemies[b];
-        // Ecl_CallSub gets the target's stored ip, so the instruction it would run next is
+        // ScriptCallSub gets the target's stored ip, so the instruction it would run next is
         // skipped on return; the push goes to the working depth 0x2CEA, the main depth 0x2CE8 stays.
         let ip = o.main.ctx.ip;
         o.main.ctx.ip = ip + ecl.ins(ip).map_or(0, |i| i.size);

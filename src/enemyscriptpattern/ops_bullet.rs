@@ -24,7 +24,7 @@ impl Exec<'_> {
     pub(crate) fn op_bullet(&mut self, t: &Thread, ins: &Ins, op: BulletOp) {
         match op {
             BulletOp::Bullets => self.bullet_op(t, ins),
-            // interval = n + lerp_i(n/5, −n/5); 106 starts the timer at Rng_Range(interval).
+            // interval = n + lerp_i(n/5, −n/5); 106 starts the timer at Rng::GetRandomU32InRange(interval).
             BulletOp::Autofire { n, rand } => {
                 let n = self.ai(t, n);
                 let iv = n + lerp_i(n / 5, -n / 5, self.sys.rank.rank);
@@ -105,7 +105,7 @@ impl Exec<'_> {
         d
     }
 
-    // Ecl_FireBullets 0x422720: only while life > 0; flag A bit 17 stores the instruction instead.
+    // ScriptFireBullets 0x422720: only while life > 0; flag A bit 17 stores the instruction instead.
     fn bullet_op(&mut self, t: &Thread, ins: &Ins) {
         if self.e.life <= 0 {
             return;
@@ -118,7 +118,7 @@ impl Exec<'_> {
         self.fire_bullets(t, &bytes);
     }
 
-    // Ecl_FireBullets body, shared by the op and the auto-fire copy.
+    // ScriptFireBullets body, shared by the op and the auto-fire copy.
     // The filters test the raw instruction before any argument is read: a skipped instruction draws no RNG.
     fn fire_bullets(&mut self, t: &Thread, bytes: &[u8]) {
         let b = BulletBlock::parse(bytes);
@@ -157,7 +157,7 @@ impl Exec<'_> {
     }
 
     // Op 109 fire_stored: origin := base pos e+0x2D34 + shot offset, then spawns the descriptor
-    // as left by the last Ecl_FireBullets; no life test, no filters, no rank add.
+    // as left by the last ScriptFireBullets; no life test, no filters, no rank add.
     fn fire_stored(&mut self) {
         let e = &mut *self.e;
         e.desc.origin = add3(e.pos, e.shot_offset);

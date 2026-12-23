@@ -280,7 +280,7 @@ fn fullwidth_digits(n: usize) -> String {
         .collect()
 }
 
-// AnmVm_Init + sprite, top-left anchor (unless centred), white.
+// Sprite::Initialize + sprite, top-left anchor (unless centred), white.
 fn scratch(w: &World, slot: usize, sprite: i32, centred: bool) -> AnmVm {
     let mut vm = AnmVm::default();
     vm.init();
@@ -330,7 +330,7 @@ fn text(x: f32, y: f32, s: impl Into<String>, argb: u32, hl: bool) -> Text {
     Text::new(x, y, s).argb(argb).highlight(hl)
 }
 
-// Text_RenderToVm (white, outline 0, font 15, 16 §6.3 / §6.5) into the VM's sprite strip, then visible (10 §6).
+// SpriteEngine::RenderText (white, outline 0, font 15, 16 §6.3 / §6.5) into the VM's sprite strip, then visible (10 §6).
 #[expect(
     clippy::cast_sign_loss,
     reason = "texture row of v0 ≥ 0, rounded as before"

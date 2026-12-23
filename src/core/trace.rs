@@ -8,10 +8,10 @@ pub type Row = [i64; 36];
 // Loader steps of the original, by poll index (0 = first main-menu frame).
 #[derive(Clone, Debug, Default)]
 pub struct Sched {
-    // Port calc (1-based, = present) of the first main-menu frame: `release boot calc C` + the 2 Window_InitD3D presents.
+    // Port calc (1-based, = present) of the first main-menu frame: `release boot calc C` + the 2 InitD3dDevice presents.
     pub boot_calc: u32,
     pub menu: VecDeque<i64>,
-    // (gauge setup, Loading_Wait, release) per stage start.
+    // (gauge setup, App::FinishLoadingSprites, release) per stage start.
     pub stages: VecDeque<[i64; 3]>,
     // Poll index of the calc pass being run (negative during boot); advances on every chain restart (00 §3).
     pub poll: i64,
@@ -22,7 +22,7 @@ pub struct Sched {
     pub ascii_offset: u32,
 }
 
-// FuncChain_RunCalc restart: the probe writes a row per pass, and the next pass polls again.
+// Chain::RunCalcChain restart: the probe writes a row per pass, and the next pass polls again.
 pub fn on_restart(ctx: &mut Ctx) {
     let Some(poll) = ctx.w.game.sched.as_ref().map(|s| s.poll) else {
         return;
@@ -34,7 +34,7 @@ pub fn on_restart(ctx: &mut Ctx) {
     }
 }
 
-// Device_ClearPresentTwice: a present inside a calc gets its own trace row, ff = −1.
+// ClearScreen: a present inside a calc gets its own trace row, ff = −1.
 pub fn on_extra_present(ctx: &mut Ctx) {
     let Some(poll) = ctx.w.game.sched.as_ref().map(|s| s.poll) else {
         return;

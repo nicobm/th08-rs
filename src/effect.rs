@@ -4,7 +4,7 @@
     clippy::disallowed_macros
 )]
 
-//! Effect manager g_EffectMgr 0x4ECE60, screen effects ScreenEffect_Register 0x45B8B0: calc, draw step (13 §2–§3).
+//! Effect manager g_EffectMgr 0x4ECE60, screen effects ScreenEffect::StartEffect 0x45B8B0: calc, draw step (13 §2–§3).
 
 use crate::spritedraw::{self, AnmManager};
 use crate::spriteengine::{self, AnmVm, Timer};
@@ -319,7 +319,7 @@ fn sub(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
 
-// Vec3_Dot 0x40B540: (x·x' + y·y') + z·z' in f32.
+// D3DXVec3Dot 0x40B540: (x·x' + y·y') + z·z' in f32.
 fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
     (a[0] * b[0] + a[1] * b[1]) + a[2] * b[2]
 }
@@ -415,7 +415,7 @@ impl Effects {
                 e.dir = [0.0; 3];
                 e.ring.radius = 0.0;
             }
-            // EffInit_Converge 0x426B20: angle = Rng_FloatRange(2π) − π, one draw.
+            // EffInit_Converge 0x426B20: angle = Rng::GetRandomF32InRange(2π) − π, one draw.
             17 | 18 | 27 => {
                 e.centre = pos;
                 let a = rng.get_random_f32_zero_to_one() * (2.0 * PI) - PI;
@@ -691,7 +691,7 @@ impl Effects {
                     e.vel[k] += e.acc[k];
                     e.pos[k] += e.vel[k];
                 }
-                // Stored facing; Vec3_Dot order.
+                // Stored facing; D3DXVec3Dot order.
                 let d = d3dx::vec3_normalize(sub(e.pos, view.pos));
                 if dot(d, view.facing_norm) < 0.94 {
                     return false;
@@ -1054,7 +1054,7 @@ impl Effects {
 
     #[expect(
         clippy::too_many_arguments,
-        reason = "raw EffectManager::SpawnEffectWithVelocity form for eclvm/ops_enemy.rs (11e); FxEnv is `spawn_at`"
+        reason = "raw EffectManager::SpawnEffectWithVelocity form for enemyscriptpattern/ops_enemy.rs (11e); FxEnv is `spawn_at`"
     )]
     pub fn spawn_effect_with_velocity(
         &mut self,
@@ -1208,7 +1208,7 @@ pub fn death_ring(
 }
 
 // Invulnerability ring at bomb start (SpawnBombAura 0x40BF00, type 23, slot 0): I0 := invulnerability
-// frames (14 §1.2). `frames` is the player timer +0xE2AF4 just set by Bomb_Start.
+// frames (14 §1.2). `frames` is the player timer +0xE2AF4 just set by StartBomb.
 pub fn invuln_ring(
     fx: &mut Effects,
     anm: &mut AnmManager,
@@ -1221,7 +1221,7 @@ pub fn invuln_ring(
         e.vm.ivars[0] = frames;
         // Row 23: the spawn already ran script time 0, so the rotation goes +v, 0, −v, … (0x4B438C).
         e.vm.angular_vel[2] *= -1.0;
-        // Scale slot 4, linear, current scale → 1/16 over the invulnerability time, advanced by AnmVm_Run (05 §6).
+        // Scale slot 4, linear, current scale → 1/16 over the invulnerability time, advanced by SpriteEngine::Step (05 §6).
         let sc = e.vm.scale;
         e.vm.interp_scale_from(frames, 0, sc, [1.0 / 16.0; 2]);
     });
@@ -1386,7 +1386,7 @@ mod tests {
         assert_eq!((v, a), (v1.map(|x| x * 0.25), a1.map(|x| x * 0.25)));
     }
 
-    // 13 §2.6a: Vec3_Dot sums (x·x' + y·y') + z·z'; the udOa25 values are freed (< 0.94).
+    // 13 §2.6a: D3DXVec3Dot sums (x·x' + y·y') + z·z'; the udOa25 values are freed (< 0.94).
     #[test]
     fn vec3_dot_order() {
         let d = [0x3EC7_04B9, 0x3F45_1123, 0x3F01_9BF1].map(f32::from_bits);
@@ -1403,7 +1403,7 @@ mod tests {
         }
     }
 
-    // 13 §3: the flash alpha uses Timer_GetF; silentselene 77236 present 39707 at speed 0.25 draws
+    // 13 §3: the flash alpha uses Timer::AsFloat; silentselene 77236 present 39707 at speed 0.25 draws
     // 255, 247, 245, 243, 241, 238; alpha 0 once cur ≥ dur.
     #[test]
     fn flash_alpha_uses_timer_getf() {
@@ -1471,7 +1471,7 @@ mod tests {
         assert_eq!(fx.cursor, 3);
     }
 
-    // 14 §2.13: s = radius · f32 0x3F3504F2; a wraps at ≥ π per side; rotations chain via Angle_AddNormalize.
+    // 14 §2.13: s = radius · f32 0x3F3504F2; a wraps at ≥ π per side; rotations chain via AddNormalizeAngle.
     #[test]
     fn boundary_sides_wrap_and_chain() {
         let r = Ring {

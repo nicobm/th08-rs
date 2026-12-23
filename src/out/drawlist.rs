@@ -299,7 +299,7 @@ pub enum ResCmd {
         id: TexId,
         label: Arc<str>,
     },
-    // Anm_CaptureToTexture 0x466F20 (12 §3).
+    // SpriteEngine::CopyBackBufferToTexture 0x466F20 (12 §3).
     CaptureRect {
         dst: TexId,
         from: [u32; 2],
@@ -332,7 +332,7 @@ pub enum ResCmd {
     Text(TextCmd),
 }
 
-// Text_RenderToVm 0x4663B0 family (10 §6) as an output command: the renderer decodes and
+// SpriteEngine::RenderText 0x4663B0 family (10 §6) as an output command: the renderer decodes and
 // rasterises `text` and replaces rows `y .. y+size` of `dst`, `w` texels wide (x = 0), at this point in call order.
 #[derive(Clone, Debug)]
 pub struct TextCmd {
@@ -739,7 +739,7 @@ impl Recorder {
 }
 
 // Core's only access to the renderer (like `host::Host`), used at the sync points: Present (frame end,
-// Device_ClearPresentTwice in calc), the draw-log sample. Implemented by `gfx::Gfx` (app, tools) and `NullRenderer`
+// ClearScreen in calc), the draw-log sample. Implemented by `gfx::Gfx` (app, tools) and `NullRenderer`
 // (core tests).
 pub trait Renderer {
     // Executes everything recorded so far in call order (a recorded `DrawCmd::Present` presents) and drains `rec`.

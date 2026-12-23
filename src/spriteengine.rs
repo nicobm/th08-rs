@@ -4,7 +4,7 @@
     clippy::disallowed_macros
 )]
 
-//! ANM script VM `AnmVm_Run` 0x45EA00: timers, variables, opcodes, per-frame POST (05 §1–§8).
+//! ANM script VM `SpriteEngine::Step` 0x45EA00: timers, variables, opcodes, per-frame POST (05 §1–§8).
 
 use crate::spritedraw::AnmManager;
 use crate::core::types::D3dColor;
@@ -40,7 +40,7 @@ bitflags::bitflags! {
         const FREEZE_MATRIX = 1 << 16;
         // Draw with colour2; the skip test still uses the primary alpha (05 §12.2).
         const COLOR2 = 1 << 17;
-        // AnmVm_Run returns 0 at once.
+        // SpriteEngine::Step returns 0 at once.
         const PAUSED = 1 << 19;
     }
 }
@@ -105,12 +105,12 @@ impl Timer {
         };
     }
 
-    // Timer_GetF (13 §3): cur + frac, computed on the x87 (f64 here).
+    // Timer::AsFloat (13 §3): cur + frac, computed on the x87 (f64 here).
     pub fn get_f(&self) -> f64 {
         f64::from(self.cur) + f64::from(self.frac)
     }
 
-    // Timer_Tick: one step per frame at full speed, else accumulates the fraction; not affected by flag 0x20.
+    // Timer::NextTick: one step per frame at full speed, else accumulates the fraction; not affected by flag 0x20.
     pub fn tick(&mut self, speed: f32) {
         self.prev = self.cur;
         if speed > 0.99 {
@@ -124,7 +124,7 @@ impl Timer {
         }
     }
 
-    // Timer_Sub(1), with the extra step of Supervisor flag 0x20 (`restore`, AnmManager field) first (05 §12.6).
+    // Timer::operator--(1), with the extra step of App flag 0x20 (`restore`, AnmManager field) first (05 §12.6).
     pub fn dec(&mut self, speed: f32, restore: bool) {
         if restore {
             self.cur -= 1;
@@ -144,13 +144,13 @@ impl Timer {
         }
     }
 
-    // Timer_GetF = current + fraction.
+    // Timer::AsFloat = current + fraction.
     pub fn getf(&self) -> f32 {
         self.cur as f32 + self.frac
     }
 }
 
-// Angle_AddNormalize 0x43EDB0 (05 §6.3).
+// AddNormalizeAngle 0x43EDB0 (05 §6.3).
 pub use crate::core::types::wrap_add;
 
 // UV offset wrap (ops 26/27): a single step, not a modulo.
@@ -272,7 +272,7 @@ enum Step {
     Interrupt,
 }
 
-// Game speed and Supervisor flag 0x20, read once at the start of AnmVm_Run (05 §12.6).
+// Game speed and App flag 0x20, read once at the start of SpriteEngine::Step (05 §12.6).
 #[derive(Clone, Copy)]
 struct Clock {
     speed: f32,
@@ -315,12 +315,12 @@ pub struct AnmVm {
     pub flags: u32,
     // +0x1FC op 25 value, read only by owners (player bullets: tag ≠ 0 → rotation z = angle).
     pub tag: u16,
-    // +0x1FE, written by owners (AnmVm_Interrupt 0x407120), handled at the next run.
+    // +0x1FE, written by owners (Sprite::SetPendingInterrupt 0x407120), handled at the next run.
     pub pending_interrupt: u16,
-    // +0x200, 0..5 for AnmManager_DrawByMode (05 §9).
+    // +0x200, 0..5 for SpriteEngine::DrawSprite (05 §9).
     pub draw_mode: i32,
     pub anm_slot: i16,
-    // +0x208, outside the block AnmVm_Init clears.
+    // +0x208, outside the block Sprite::Initialize clears.
     pub pos: [f32; 3],
     pub sprite_index: i16,
     // Port-only: the original tests the sprite pointer at +0x224.
@@ -401,7 +401,7 @@ impl Default for AnmVm {
 }
 
 impl AnmVm {
-    // AnmVm_Init: zero the first 0x208 bytes (fields before `pos`), scale 1, colour 0xFFFFFFFF, flags 7, time 0.
+    // Sprite::Initialize: zero the first 0x208 bytes (fields before `pos`), scale 1, colour 0xFFFFFFFF, flags 7, time 0.
     pub fn init(&mut self) {
         let keep = std::mem::take(self);
         *self = AnmVm {
@@ -480,7 +480,7 @@ impl AnmVm {
         self.flags = (self.flags & !VmFlags::BLEND.bits()) | (b << F_BLEND_SHIFT);
     }
 
-    // AnmVm_SetSprite 0x45E430: no change when the file or sprite is missing.
+    // AnmLoaded::SetSprite 0x45E430: no change when the file or sprite is missing.
     pub fn set_sprite(&mut self, anm: &AnmManager, idx: i32) {
         let slot = table_index(i32::from(self.anm_slot));
         let Some(s) = anm.sprite(slot, table_index(idx)) else {
@@ -649,7 +649,7 @@ impl AnmVm {
         self.start_slot(SLOT_POS, dur, mode);
     }
 
-    // AnmVm_Run 0x45EA00: runs every instruction with time ≤ clock, then POST; returns true when finished.
+    // SpriteEngine::Step 0x45EA00: runs every instruction with time ≤ clock, then POST; returns true when finished.
     pub fn run(&mut self, anm: &mut AnmManager, rng: &mut crate::rng::Rng) -> bool {
         let Some(mut ip) = self.ip else { return true };
         if self.has(VmFlags::PAUSED) {
@@ -1052,7 +1052,7 @@ impl AnmVm {
                 let (b, c) = (self.fval(b), self.fval(c));
                 self.write(anm, ip, d, float_arith(f, x, b, c).to_bits(), true);
             }
-            // Ops 59/60 draw from the global game RNG g_Rng 0x164D520; Rng_Range(0) draws nothing (05 §12.3).
+            // Ops 59/60 draw from the global game RNG g_Rng 0x164D520; Rng::GetRandomU32InRange(0) draws nothing (05 §12.3).
             VarOp::IRand { dst, n } => {
                 let d = Self::idest(dst);
                 let n = self.ival(n);

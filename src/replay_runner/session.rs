@@ -5,7 +5,7 @@ use crate::app::Ctx;
 use crate::chain::task::Flow;
 use crate::core::trace::{Row, Sched, sample};
 
-// `polls.txt`: `poll present scene src mask` per Input_Poll call; the mask by poll index.
+// `polls.txt`: `poll present scene src mask` per ReadButtons call; the mask by poll index.
 pub fn parse_polls(text: &str) -> Option<Vec<u16>> {
     let mut v = Vec::new();
     for l in text
@@ -264,7 +264,7 @@ impl Recording {
         Ok(files)
     }
 
-    // Runs the session up to poll row `to` (1-based). `frame(ctx, poll)` runs one Frame_Run whose first Input_Poll
+    // Runs the session up to poll row `to` (1-based). `frame(ctx, poll)` runs one GameWindow::RunFrame whose first ReadButtons
     // reads recorded poll `poll` (None stops); `row` gets every trace row (boot rows too, one per calc pass) and
     // returns false to stop.
     pub fn run(
@@ -279,7 +279,7 @@ impl Recording {
         let to = int(to.min(self.input.len()));
         // Poll index of the next frame's first pass (restarted passes take one each).
         let mut next_poll = 0i64;
-        // Presents made inside a calc (Device_ClearPresentTwice) so far; `n` counts Frame_Runs.
+        // Presents made inside a calc (ClearScreen) so far; `n` counts GameWindow::RunFrames.
         let mut extra = 0i64;
         for n in 1i64.. {
             let poll = if n < boot { n - boot } else { next_poll };
@@ -301,7 +301,7 @@ impl Recording {
                 next_poll = last + 1;
             }
             // Rows written inside this calc: pass rows ff = 1…k before the final row ff = k,
-            // ff = −1 rows for in-calc presents; `calc` (Frame_Runs) increments only on the final row; present and
+            // ff = −1 rows for in-calc presents; `calc` (GameWindow::RunFrames) increments only on the final row; present and
             // scene_frame count presents, the in-calc ones included.
             let base = n + extra;
             let sf_base = scene_frame + 1;

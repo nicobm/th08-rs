@@ -4,7 +4,7 @@
     clippy::disallowed_macros
 )]
 
-//! Global engine state and the per-frame calc / draw halves of `Frame_Run` 0x441E70 (00 §2).
+//! Global engine state and the per-frame calc / draw halves of `GameWindow::RunFrame` 0x441E70 (00 §2).
 
 use crate::spritedraw::AnmManager;
 use crate::core::assets::Source;
@@ -262,7 +262,7 @@ impl TaskCtx for Ctx {
         self.rec = rec;
     }
     fn on_restart(&mut self) {
-        // ScreenEffect_Register links at once: the restarted pass already runs effects queued in this one (13 §3).
+        // ScreenEffect::StartEffect links at once: the restarted pass already runs effects queued in this one (13 §3).
         crate::screeneffect::register_pending(self);
         crate::core::trace::on_restart(self);
     }
@@ -285,7 +285,7 @@ impl Ctx {
         Self::load_with(source, io, core, true).await
     }
 
-    // WinMain start-up (00 §2): archive, sound, RNG boot seed (11 §1.3), score data, then the Supervisor task.
+    // WinMain start-up (00 §2): archive, sound, RNG boot seed (11 §1.3), score data, then the App task.
     // `persist` = read/write the port's save files (off for tests).
     pub async fn load_with(
         source: Source,
@@ -301,7 +301,7 @@ impl Ctx {
         } = io;
         let archive = LogicView::new(crate::core::content::Content::load(&source).await?);
         crate::core::assets::yield_now().await;
-        // Supervisor_OnRegister 0x4461A0: the exe-check version list, archive only; missing fails start-up (15 §2.10).
+        // OpenGameArchive 0x4461A0: the exe-check version list, archive only; missing fails start-up (15 §2.10).
         let ver = archive
             .read(crate::scoredat::VER_LIST_NAME)
             .context("error : データのバージョンが違います")?;
@@ -309,7 +309,7 @@ impl Ctx {
         audio.load(archive.present());
         bgm.midi_ready = audio.midi_available();
         crate::core::assets::yield_now().await;
-        // Config_Load (15 §1.2): th08.cfg and the thbgm.dat header probe (02 §1), then the file is written back.
+        // App::LoadConfig (15 §1.2): th08.cfg and the thbgm.dat header probe (02 §1), then the file is written back.
         // The port's own save first, else the original's th08.cfg is imported (read-only); game-directory reads go
         // through the app's `DataSource`, saves through `host`.
         let bgm_header = crate::core::content::bgm_header(&source).await;
@@ -388,7 +388,7 @@ impl Ctx {
         self.audio.ensure_started();
     }
 
-    // Frame_Run first half (00 §2): AnmManager begin-frame, calc chain, SoundPlayer::PlayQueuedSounds.
+    // GameWindow::RunFrame first half (00 §2): AnmManager begin-frame, calc chain, SoundPlayer::PlayQueuedSounds.
     pub fn calc(&mut self) -> Flow {
         self.w.anm.begin_frame();
         if self.w.info.active() && crate::mainmenu::InfoNotices::calc(self) {
@@ -399,7 +399,7 @@ impl Ctx {
         }
         let f = task::run(self, Chain::Calc);
         self.sound_update();
-        // Port: ScreenEffect_Register (13 §3) links its nodes at once; effects queued by calc nodes after prio 3 are linked
+        // Port: ScreenEffect::StartEffect (13 §3) links its nodes at once; effects queued by calc nodes after prio 3 are linked
         // here (their first calc is the next frame either way); callers below prio 3 use `effect::screen_now`.
         crate::screeneffect::register_pending(self);
         self.w.frame += 1;
@@ -442,7 +442,7 @@ impl Ctx {
         }
     }
 
-    // One Frame_Run (00 §2): calc, then draw and Present only if the calc chain did not return quit/error (no
+    // One GameWindow::RunFrame (00 §2): calc, then draw and Present only if the calc chain did not return quit/error (no
     // draw and no Present on the quitting frame, 15 §2.2).
     pub fn run_frame(&mut self) -> Flow {
         let f = self.calc();
@@ -454,7 +454,7 @@ impl Ctx {
         f
     }
 
-    // Frame_Run second half (00 §2); Frame_Run only checks the calc runner's result. The draw chain runs when the
+    // GameWindow::RunFrame second half (00 §2); GameWindow::RunFrame only checks the calc runner's result. The draw chain runs when the
     // counter reaches cfg +0x23 (so 0 and 1 both draw every frame); Present follows either way.
     pub fn draw(&mut self) {
         if self.w.init_presents > 0 && self.w.game.scene == SceneId::Boot {
@@ -485,7 +485,7 @@ impl Ctx {
         }
     }
 
-    // Device_ClearPresentTwice 0x45B020 (16 §1.2 step 1): clear colour (`color`) and z 1.0, Present, twice; called from
+    // ClearScreen 0x45B020 (16 §1.2 step 1): clear colour (`color`) and z 1.0, Present, twice; called from
     // inside a calc node, so these presents carry no primitives and shift the present numbering by 2.
     pub fn clear_present_twice(&mut self, color: [u8; 4]) {
         for _ in 0..2 {
@@ -503,7 +503,7 @@ impl Ctx {
     // ResultScreen::RegisterChain(2) and the chain teardown flush score.dat (2 RNG draws, 11 §1.5); th08.cfg is written again at
     // WinMain exit (15 §1.2).
     pub fn exit_save(&mut self) {
-        // Supervisor teardown 0x446D06, mode 2: the init.mid reset (02 §5).
+        // App teardown 0x446D06, mode 2: the init.mid reset (02 §5).
         self.w.bgm.midi_reset();
         self.flush_sound();
         self.w.save_files(&mut *self.host);
@@ -526,8 +526,8 @@ impl Ctx {
         }
     }
 
-    // WinMain on Frame_Run result 2 (00 §2 "What the restart re-initialises"): Result(2) score.dat flush, teardown,
-    // SoundPlayer::PlayQueuedSounds, sound / ANM released, Supervisor_Register, then logo and loading again; config, input and GM fields
+    // WinMain on GameWindow::RunFrame result 2 (00 §2 "What the restart re-initialises"): Result(2) score.dat flush, teardown,
+    // SoundPlayer::PlayQueuedSounds, sound / ANM released, App::RegisterChain, then logo and loading again; config, input and GM fields
     // kept, no th08.cfg write. Port: window and device stay; the 1 s sleep and 60 PeekMessage calls are skipped.
     pub fn restart(&mut self) -> anyhow::Result<()> {
         // Step 1: ResultScreen::RegisterChain(2) + teardown save score.dat; step 5 reloads it (the written bytes = the file).
@@ -542,7 +542,7 @@ impl Ctx {
         self.sound_update();
         self.w.bgm.stop_bgm();
         self.w.bgm.release_bgm();
-        // Supervisor teardown 0x446D06, mode 2: the init.mid reset (02 §5).
+        // App teardown 0x446D06, mode 2: the init.mid reset (02 §5).
         self.w.bgm.midi_reset();
         self.flush_sound();
         for slot in 0..crate::spritedraw::SLOTS {
@@ -551,7 +551,7 @@ impl Ctx {
         // New ANM manager; g_GameSpeed := 1.0 (step 5; the port keeps it in the manager). Step 6: g_Rng state :=
         // (u16) timeGetTime(), the call counter +4 is kept (11 §1); AsciiManager_Load zeroes the ASCII object.
         self.w.rng.state = crate::rng::Rng::boot(self.core.seed, self.host.boot_clock_ms()).state;
-        // Supervisor flag 0x20 survives: the Supervisor object is not re-constructed (00 §2).
+        // App flag 0x20 survives: the App object is not re-constructed (00 §2).
         let restore = self.w.anm.slowdown_restore;
         self.w.anm = AnmManager::default();
         self.w.anm.speed = 1.0;
@@ -563,7 +563,7 @@ impl Ctx {
         let now = self.host.ticks_ms();
         self.w.game.load_score(Some(&score), now);
         // Step 3: scene +0x158 := 0; the original's request −1 (switch to the menu on the first calc) is the port's
-        // boot request of Supervisor_Init; +0x160 stays until the boot → menu switch writes it.
+        // boot request of App::RegisterChain; +0x160 stays until the boot → menu switch writes it.
         self.w.game.scene = SceneId::Boot;
         self.w.game.requested = SceneId::Boot;
         crate::unsorted445453::register(self)
@@ -604,7 +604,7 @@ impl Ctx {
         self.renderer.enable_log();
     }
 
-    // Sync point: records the Present and has the renderer execute the lists (frame end, Device_ClearPresentTwice).
+    // Sync point: records the Present and has the renderer execute the lists (frame end, ClearScreen).
     pub fn present(&mut self) {
         self.rec.present();
         self.renderer.submit(&mut self.rec);

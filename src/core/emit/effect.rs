@@ -53,8 +53,8 @@ pub fn main(fx: &Effects, anm: &AnmManager, rec: &mut Recorder) {
     }
 }
 
-// List C: `AnmManager_DrawBillboard` (05 §9 mode 4) at the effect pos as-is (no playfield origin, no
-// pos offset), projected through `Camera_Set2D` on the playfield viewport left by `Stage::OnDraw2`, whatever
+// List C: `SpriteEngine::Draw` (05 §9 mode 4) at the effect pos as-is (no playfield origin, no
+// pos offset), projected through `Stage::SetupFixedCamera` on the playfield viewport left by `Stage::OnDraw2`, whatever
 // the VM's camera bit; sized by the stage camera's right vector, vertex z = projected z.
 fn billboard_c(fx: &Effects, anm: &AnmManager, rec: &mut Recorder, i: EffectIdx) {
     let e = &fx[i];
@@ -138,7 +138,7 @@ fn draw_ring(anm: &AnmManager, rec: &mut Recorder, e: &Effect) {
     let w = r.width / sin_f((PI - step) / 2.0);
     // Half width w = width / sin((π − 2π/n)/2); +0.5 is the port's D3D → wgpu pixel-centre offset.
     let (cx, cy) = (e.centre[0] + 32.0 + 0.5, e.centre[1] + 16.0 + 0.5);
-    // Raw VM colour: `Anm_RingSetUV` 0x464B00 skips the global ANM tint.
+    // Raw VM colour: `SpriteEngine::FillVerticalStripVertices` 0x464B00 skips the global ANM tint.
     let c = vm.color;
     let rgba = [c[spriteengine::R], c[spriteengine::G], c[spriteengine::B], c[spriteengine::A]];
     let wrap = |a: f32| if a >= PI { a - 2.0 * PI } else { a };
@@ -182,7 +182,7 @@ fn draw_ring(anm: &AnmManager, rec: &mut Recorder, e: &Effect) {
         // Vertex z: plain ring = 0 + centre z (the spawn position z); ellipse / wavy := 0 after the add.
         let z = if r.amp == 0.0 { e.centre[2] } else { 0.0 };
         let v = std::array::from_fn(|i| Vertex::screen(p[i][0], p[i][1], z, uv[i], rgba));
-        // z-write on unless VM flag bit 13 (`AnmManager_SetRenderState2D`).
+        // z-write on unless VM flag bit 13 (`SpriteEngine::SetRenderStateForSprite`).
         rec.strip(spr.tex, blend, vm.flags & spriteengine::F_ZWRITE_OFF == 0, v);
     }
 }

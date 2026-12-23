@@ -145,7 +145,7 @@ pub(crate) fn var_i(
         return read_i(m, e, c, &r, rank);
     }
     match id {
-        // 0x41F5E7: Rng_Float truncated, one Next32; 1 only when it rounds up to 1.0.
+        // 0x41F5E7: Rng::GetRandomF32ZeroToOne truncated, one Rng::GetRandomU32; 1 only when it rounds up to 1.0.
         10033 => rng.get_random_f32_zero_to_one() as i32,
         10032 => (rng.get_random_u32() & 0x7FFF_FFFF).cast_signed(),
         10034 => rng.get_random_u32().cast_signed(),
@@ -163,7 +163,7 @@ pub(crate) fn var_i(
                 0
             }
         }
-        // Remaining card time Timer_Get(g_Gui +0x108), also after the card and without one.
+        // Remaining card time Timer::AsFrames(g_Gui +0x108), also after the card and without one.
         10100 => m.g.spell_remaining.cur,
         // Int read of 10079–10081 gives the literal; 10082 is float only.
         10079..=10082 => id,

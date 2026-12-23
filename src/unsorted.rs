@@ -4,7 +4,7 @@
     clippy::disallowed_macros
 )]
 
-//! Input word and key repeat (11 §7 `Input_Poll` 0x43D970).
+//! Input word and key repeat (11 §7 `ReadButtons` 0x43D970).
 
 // Input word bits (09 §3, 12 intro); also the replay stream format (15 §3.2).
 pub const SHOT: u16 = 1 << 0;
@@ -25,7 +25,7 @@ pub const KEY_D: u16 = 1 << 13;
 pub const KEY_R: u16 = 1 << 14;
 
 // One joystick poll (DirectInput DIJOYSTATE, 15 §1.1): `buttons` bit n = rgbButtons[n] & 0x80 (32 buttons, the raw
-// array `Input_PollJoystickRaw` returns), `axis` = lX / lY.
+// array `ReadJoystick` returns), `axis` = lX / lY.
 #[derive(Default, Clone, Copy, Debug)]
 pub struct PadState {
     pub buttons: u32,
@@ -47,7 +47,7 @@ impl PadState {
     }
 }
 
-// Input_PollJoystick 0x43D120, DirectInput path (15 §1.1): pad fields +0x00…+0x10 in file order give bits 0x1…0x100;
+// ReadJoystick 0x43D120, DirectInput path (15 §1.1): pad fields +0x00…+0x10 in file order give bits 0x1…0x100;
 // the stick is lX/lY against the +0x18/+0x1A thresholds. `counter` is the ShotSlow counter 0x164D51C (u16).
 pub fn joystick_bits(cfg: &crate::core::config::Config, pad: &PadState, counter: &mut u16) -> u16 {
     let mut bits = 0;
@@ -109,13 +109,13 @@ pub struct Input {
 }
 
 impl Input {
-    // Input_Poll 0x43D970 (15 §1.1): player 0's keyboard word and joystick bits of one host poll, run before `tick`.
+    // ReadButtons 0x43D970 (15 §1.1): player 0's keyboard word and joystick bits of one host poll, run before `tick`.
     pub fn poll(&mut self, cfg: &crate::core::config::Config, p: &crate::core::host::RawInput) {
         self.raw = p.keys[0];
         self.poll_joystick(cfg, p.pads[0]);
     }
 
-    // The joystick half of Input_Poll, run before `tick`.
+    // The joystick half of ReadButtons, run before `tick`.
     pub fn poll_joystick(&mut self, cfg: &crate::core::config::Config, pad: PadState) {
         self.pad = pad;
         self.joy = joystick_bits(cfg, &pad, &mut self.shot_slow);
@@ -140,7 +140,7 @@ impl Input {
         }
     }
 
-    // Supervisor_Calc on a slow-mode skipped frame (gm+0x2D): the raw word is OR-ed into the polled word;
+    // App::OnUpdate on a slow-mode skipped frame (gm+0x2D): the raw word is OR-ed into the polled word;
     // previous word, repeat counter and flag are not updated.
     pub fn accumulate(&mut self) {
         self.held |= self.raw;

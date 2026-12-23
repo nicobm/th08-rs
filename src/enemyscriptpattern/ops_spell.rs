@@ -158,7 +158,7 @@ impl Exec<'_> {
     }
 
     // Runs a manager-wide op (KillAll, SpellCard::End) with the caller and its main context back in its slot (no self test).
-    // Quirk kept (07 §7 op 95): Ecl_Run steps a local ip copy, so a death-sub `Ecl_SetSub` on the caller's own main
+    // Quirk kept (07 §7 op 95): EnemyScripts::RunEnemy steps a local ip copy, so a death-sub `EnemyScripts::StartSub` on the caller's own main
     // context keeps only clock/wait 0 and the sub id: the death sub never runs. From a thread, main takes it.
     fn with_self_in_slot(
         &mut self,

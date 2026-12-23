@@ -322,7 +322,7 @@ impl Plst {
         }
     }
 
-    // Adds `ms` to an h/m/s/ms clock with carries (Supervisor_UpdatePlayTime 0x448418).
+    // Adds `ms` to an h/m/s/ms clock with carries (App::AddTotalPlayTime 0x448418).
     pub fn add_time(t: &mut [u32; 4], ms: u64) {
         let total = ((u64::from(t[0]) * 60 + u64::from(t[1])) * 60 + u64::from(t[2])) * 1000
             + u64::from(t[3])
@@ -596,7 +596,7 @@ impl ScoreDat {
         out
     }
 
-    // Saving draws two Rng_Range16(256) values; the RNG state carries into the next game (11 §1.5).
+    // Saving draws two Rng::GetRandomU16InRange(256) values; the RNG state carries into the next game (11 §1.5).
     pub fn encode(&self, rng: &mut impl ByteSource) -> Vec<u8> {
         let r = [rng.next_byte(), rng.next_byte()];
         encode_container(&self.body(), r)
@@ -1047,13 +1047,13 @@ pub fn backup_score(host: &mut dyn crate::core::host::Host, score: &[u8]) {
     host.write(&name, score);
 }
 
-// Supervisor+0x360 / +0x35C: the version list buffer (§2.10), kept for the whole run (Supervisor_OnRegister
+// App+0x360 / +0x35C: the version list buffer (§2.10), kept for the whole run (OpenGameArchive
 // 0x4461A0; the archive copy is the same for every caller); unset → ExeCheck step 1 (pass).
 #[derive(Clone, Debug, Default)]
 pub struct VerList(Option<Vec<u8>>);
 
 impl VerList {
-    // Supervisor_OnRegister 0x4461A0: set once at boot.
+    // OpenGameArchive 0x4461A0: set once at boot.
     pub fn set(&mut self, list: Vec<u8>) {
         if self.0.is_none() {
             self.0 = Some(list);

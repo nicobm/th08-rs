@@ -1,8 +1,8 @@
-//! Frame_Run 0x441E70 logic pacing (00 §2) without the window, plus debug turbo.
+//! GameWindow::RunFrame 0x441E70 logic pacing (00 §2) without the window, plus debug turbo.
 
 use std::time::{Duration, Instant};
 
-// Frame_Run deadline step, 1/60 s.
+// GameWindow::RunFrame deadline step, 1/60 s.
 pub const FRAME: f64 = 1.0 / 60.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -56,9 +56,9 @@ impl Pacer {
         now.saturating_duration_since(self.epoch).as_secs_f64()
     }
 
-    // Frame_Run 0x441E70: a frame due at or before the deadline waits (`now <= deadline`). Late frames are dropped:
+    // GameWindow::RunFrame 0x441E70: a frame due at or before the deadline waits (`now <= deadline`). Late frames are dropped:
     // the deadline advances past `now` in whole 1/60 s steps and only one frame runs. The monotonic clock never
-    // runs backwards, so Frame_Run's timer-wrap reset is not needed.
+    // runs backwards, so GameWindow::RunFrame's timer-wrap reset is not needed.
     pub fn poll(&mut self, now: Instant) -> Tick {
         let now = self.secs(now);
         if !self.fast && self.turbo == 0 && now <= self.deadline {

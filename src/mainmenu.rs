@@ -114,7 +114,7 @@ fn final_notice(g: &gamemanager::Game, c: usize, d: usize) -> Option<i32> {
 #[derive(Clone, Default)]
 pub struct InfoNotices {
     pub(crate) queue: std::collections::VecDeque<&'static str>,
-    // 0x164D530 as of the registering frame: only Supervisor_Calc writes it, so it stays frozen in the loop.
+    // 0x164D530 as of the registering frame: only App::OnUpdate writes it, so it stays frozen in the loop.
     pub(crate) frozen_prev: u16,
     // Surface 0 (title/infoNN.jpg), the loop counter t and the t drawn by this iteration.
     pub(crate) cur: Option<(TexId, i32)>,
@@ -163,7 +163,7 @@ impl InfoNotices {
                 }
             }
         }
-        // g_InputRawCur := Input_Poll(); the previous word and the repeat counter are left alone.
+        // g_InputRawCur := ReadButtons(); the previous word and the repeat counter are left alone.
         let p = ctx.host.poll_input();
         ctx.w.input.poll(&ctx.w.game.cfg, &p);
         ctx.w.input.held = ctx.w.input.raw | ctx.w.input.joy;
@@ -211,7 +211,7 @@ pub(crate) fn info_fade_alpha(t: i32) -> Option<u8> {
 }
 
 // Unlock checks (15 §2.4) on the score.dat clear masks; debug `TH08_UNLOCK=1` unlocks everything.
-// Text_RenderCentered start x (12 §2.2): trunc(256 − len·15/4), len = the Shift-JIS byte length.
+// SpriteEngine::RenderTextCentered start x (12 §2.2): trunc(256 − len·15/4), len = the Shift-JIS byte length.
 fn centred_x(s: &[u8]) -> f32 {
     (256.0 - s.len() as f32 * 15.0 / 4.0).trunc()
 }
@@ -370,7 +370,7 @@ impl MainMenu {
         self.screen == KEY_CONFIG
     }
 
-    // AnmManager_InterruptRange over the 142 VMs; a later per-VM write replaces it (one pending slot, 12 §2.1).
+    // AnmLoaded::StartScriptAtOrigin over the 142 VMs; a later per-VM write replaces it (one pending slot, 12 §2.1).
     pub(crate) fn interrupt_all(&mut self, id: i32) {
         for vm in &mut self.vms {
             vm.pending_interrupt = lo16(id);
@@ -403,7 +403,7 @@ impl MainMenu {
         }
     }
 
-    // Text_RenderCentered 0x466650 (10 §6): `text` into description strip `i` (text.anm sprite 21 + i) at
+    // SpriteEngine::RenderTextCentered 0x466650 (10 §6): `text` into description strip `i` (text.anm sprite 21 + i) at
     // x = trunc(256 − len·15/4), len = Shift-JIS byte length; W = 512, font 15, COLORREF 0x00FFF0E0, ±2 px outline.
     #[expect(
         clippy::cast_sign_loss,

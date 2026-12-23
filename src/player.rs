@@ -254,7 +254,7 @@ impl Stats {
         r.add(d);
     }
 
-    // GameManager::RerollChecksumKeys 0x406E50: only the 2 × Rng_Range(100000) draws are kept (11 §1.5).
+    // GameManager::RerollChecksumKeys 0x406E50: only the 2 × Rng::GetRandomU32InRange(100000) draws are kept (11 §1.5).
     pub fn checksum(rng: &mut Rng) {
         rng.get_random_u32_in_range(100_000);
         rng.get_random_u32_in_range(100_000);
@@ -931,7 +931,7 @@ impl Player {
         anm: &mut AnmManager,
         sys: &mut Sys,
     ) -> (u8, u8) {
-        // Vec2_Rotate by −a: sin/cos rounded once to f32 (05 §10).
+        // Rotate2D by −a: sin/cos rounded once to f32 (05 §10).
         let (sn, cs) = crate::core::fmath::sin_cos_f(-a);
         let (dx, dy) = (self.pos[0] - o[0], self.pos[1] - o[1]);
         let q = [o[0] + (cs * dx - sn * dy), o[1] + (sn * dx + cs * dy)];
@@ -1114,7 +1114,7 @@ impl Player {
         }
         let st = &mut self.stats;
         if self.shot_timer.cur >= 0 {
-            // B falls by Timer_Decrement 0x418110 (game speed); n from c = Timer_GetF(C), f32,
+            // B falls by Timer::operator-- 0x418110 (game speed); n from c = Timer::AsFloat(C), f32,
             // > 300.0 → 21, else ftol(c / 15).
             if self.gauge_b.cur > 0 {
                 self.gauge_b.dec(gs, sr);
@@ -1544,7 +1544,7 @@ mod tests {
         assert_eq!((script(4, 0), script(5, 0), script(7, 1)), (0, 5, 5));
     }
 
-    // 11 §3.1 / §1.4: replay stage start checksum keeps the RNG state but counts 4 Next16 draws.
+    // 11 §3.1 / §1.4: replay stage start checksum keeps the RNG state but counts 4 Rng::GetRandomU16 draws.
     #[test]
     fn checksum_restored_counts_draws() {
         let mut rng = Rng::seeded(0x1234);
@@ -2061,7 +2061,7 @@ mod tests {
         assert_eq!((s.time, sys.rng.counter), (0, before));
     }
 
-    // 09 §9.3: timer B decrements at game speed; n = ftol(Timer_GetF(C) / 15), 21 above 300.0.
+    // 09 §9.3: timer B decrements at game speed; n = ftol(Timer::AsFloat(C) / 15), 21 above 300.0.
     #[test]
     fn gauge_timers_use_game_speed() {
         let mut p = Player {

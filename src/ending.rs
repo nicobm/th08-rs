@@ -381,7 +381,7 @@ impl Ending {
     }
 
     // Text line (16 §1.3): copied two bytes at a time until 0 / LF / CR at an even position, drawn into
-    // VM[line] with Text_RenderToVm(colour, outline −1), interrupt 1, then the per-line wait.
+    // VM[line] with SpriteEngine::RenderText(colour, outline −1), interrupt 1, then the per-line wait.
     fn text_line(&mut self, ctx: &mut Ctx) {
         let text = Text::new(self.script.text_line(LINE_BYTES));
         // Line 15 would hit the invisible VM 15 (≥ 16 corrupts); retail pages have ≤ 4 lines, extras dropped (16 §1.3).
@@ -429,7 +429,7 @@ impl Ending {
     }
 }
 
-// Text_RenderToVm (10 §6) into the VM's text.anm strip, font size 15 (VM+0x298), then visible.
+// SpriteEngine::RenderText (10 §6) into the VM's text.anm strip, font size 15 (VM+0x298), then visible.
 fn render_vm(ctx: &mut Ctx, vm: &mut AnmVm, s: Text, rgb: [u8; 3]) {
     let Some(sp) = ctx
         .w

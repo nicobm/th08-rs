@@ -873,7 +873,7 @@ impl Gfx {
         }
     }
 
-    // Anm_CaptureToTexture 0x466F20 (12 §3): the last presented frame's rect `from`/`size` is filtered into the
+    // SpriteEngine::CopyBackBufferToTexture 0x466F20 (12 §3): the last presented frame's rect `from`/`size` is filtered into the
     // texture rect `to`/`to_size` (D3DX surface load, default filter; the port samples linearly).
     fn do_capture_rect(
         &mut self,
@@ -1777,7 +1777,7 @@ impl Gfx {
         }
     }
 
-    // Text_RenderToVm 0x4663B0 (10 §6): Shift-JIS decode, CPU raster, upload over the strip.
+    // SpriteEngine::RenderText 0x4663B0 (10 §6): Shift-JIS decode, CPU raster, upload over the strip.
     fn do_text(&mut self, t: &crate::out::drawlist::TextCmd) {
         let font = self.font.as_deref();
         let raster = self

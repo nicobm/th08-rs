@@ -2,7 +2,7 @@
 
 pub use crate::core::host;
 
-// Random bytes a writer draws (Rng_Range16(256) in the original savers, 15 §2.1, §3.6), in call order.
+// Random bytes a writer draws (Rng::GetRandomU16InRange(256) in the original savers, 15 §2.1, §3.6), in call order.
 pub trait ByteSource {
     fn next_byte(&mut self) -> u8;
 }

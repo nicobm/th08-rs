@@ -52,7 +52,7 @@ impl Player {
                 };
                 let speed = sys.rng.get_random_f32_zero_to_one() + 0.5;
                 let accel = sys.rng.get_random_f32_zero_to_one() * 0.1 + 0.03;
-                // Quirk kept: Rng_Range16(1) is always 0, so the spin is always −π/20 (one draw; 3 per knife).
+                // Quirk kept: Rng::GetRandomU16InRange(1) is always 0, so the spin is always −π/20 (one draw; 3 per knife).
                 let spin = if sys.rng.get_random_u16_in_range(1) == 0 {
                     -PI / 20.0
                 } else {

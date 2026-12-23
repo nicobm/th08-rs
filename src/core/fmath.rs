@@ -4,33 +4,33 @@
 // x87 fsin/fcos/fpatan/fptan are extended; the port evaluates them in f64 with the pinned `libm` (the same
 // bits on every target, unlike the platform libm) and rounds once to f32. Single-precision libm is never used.
 
-/// `Math_Sin` result stored to f32.
+/// `sinf` result stored to f32.
 pub fn sin_f(a: f32) -> f32 {
     libm::sin(f64::from(a)) as f32
 }
 
-/// `Math_Cos` result stored to f32.
+/// `cosf` result stored to f32.
 pub fn cos_f(a: f32) -> f32 {
     libm::cos(f64::from(a)) as f32
 }
 
-/// `Math_SinCosF32` 0x433880: `fsincos`, both stored as f32. Returns (sin, cos).
+/// `SinCos` 0x433880: `fsincos`, both stored as f32. Returns (sin, cos).
 pub fn sin_cos_f(a: f32) -> (f32, f32) {
     (sin_f(a), cos_f(a))
 }
 
-/// `Vec3_FromPolar` 0x4286E0: f32(cos a·r), f32(sin a·r), the product taken in f64 and rounded once.
+/// `Vector2::SetPolar` 0x4286E0: f32(cos a·r), f32(sin a·r), the product taken in f64 and rounded once.
 pub fn polar(a: f32, r: f32) -> [f32; 3] {
     let (a, r) = (f64::from(a), f64::from(r));
     [(libm::cos(a) * r) as f32, (libm::sin(a) * r) as f32, 0.0]
 }
 
-/// `call Math_Sin; fmul` site: f32(sin a·k) rounded once; k is f64 so qword constants stay exact.
+/// `call sinf; fmul` site: f32(sin a·k) rounded once; k is f64 so qword constants stay exact.
 pub fn sin_mul(a: f32, k: f64) -> f32 {
     (libm::sin(f64::from(a)) * k) as f32
 }
 
-/// `call Math_Cos; fmul` site: f32(cos a·k) rounded once.
+/// `call cosf; fmul` site: f32(cos a·k) rounded once.
 pub fn cos_mul(a: f32, k: f64) -> f32 {
     (libm::cos(f64::from(a)) * k) as f32
 }
@@ -135,7 +135,7 @@ mod tests {
         assert_eq!(cos_f(f32::from_bits(0xC004_5DCE)).to_bits(), 0xBEF4_4F55);
     }
 
-    // Vec3_FromPolar rounds the extended product once, not f32(cos a)·r.
+    // Vector2::SetPolar rounds the extended product once, not f32(cos a)·r.
     #[test]
     fn polar_rounds_once() {
         let mut differs = 0;

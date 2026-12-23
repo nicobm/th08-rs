@@ -4,7 +4,7 @@
     clippy::disallowed_macros
 )]
 
-//! LZSS codec: decompressor (Lzss_Decompress 0x4740E0) and encoder for the archive, replay and score writers.
+//! LZSS codec: decompressor (LzssDecompress 0x4740E0) and encoder for the archive, replay and score writers.
 
 use std::collections::HashMap;
 
@@ -34,7 +34,7 @@ impl Bits<'_> {
     }
 }
 
-// Lzss_Decompress 0x4740E0: 0x2000-byte dictionary, cursor starts at 1, 13-bit offset / 4-bit length+3.
+// LzssDecompress 0x4740E0: 0x2000-byte dictionary, cursor starts at 1, 13-bit offset / 4-bit length+3.
 // The original never re-clears its global dictionary; clearing it per call is byte-exact.
 pub fn lzss_decompress(input: &[u8], size_hint: usize) -> Vec<u8> {
     let mut ring = [0u8; 0x2000];

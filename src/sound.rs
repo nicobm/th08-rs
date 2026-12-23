@@ -518,7 +518,7 @@ pub fn parse_fmt(data: &[u8]) -> Vec<Track> {
         .collect()
 }
 
-// thbgm.dat header probe made by `Config_Load`: "ZWAV", version 1, 0x800.
+// thbgm.dat header probe made by `App::LoadConfig`: "ZWAV", version 1, 0x800.
 pub fn bgm_header_valid(h: &[u8]) -> bool {
     let mut r = Reader::new(h);
     r.u32() == Ok(ZWAV) && r.u32() == Ok(1) && r.u32() == Ok(0x800)

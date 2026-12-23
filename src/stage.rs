@@ -1131,7 +1131,7 @@ impl View<'_> {
         let (sb, wb) = point(b);
         let d = sub(sb, sa);
         let len = (d[0] * d[0] + d[1] * d[1]).sqrt();
-        // `Vec3_ScaleInv` 0x40B470: one reciprocal, three multiplies; len < 1e-5 keeps the raw difference.
+        // `D3DXVECTOR3::operator/=` 0x40B470: one reciprocal, three multiplies; len < 1e-5 keeps the raw difference.
         self.pv = if len >= 1e-5 { scale(d, 1.0 / len) } else { d };
         if vm.flags & (F_VISIBLE | F_ENABLED) != (F_VISIBLE | F_ENABLED)
             || vm.color[A] == 0
@@ -1145,7 +1145,7 @@ impl View<'_> {
         ) else {
             return;
         };
-        // `AnmManager_DrawCustomQuad` 0x464DD0 pushes the colours as given: no global tint (05 §12.1).
+        // `SpriteEngine::DrawVertexQuad` 0x464DD0 pushes the colours as given: no global tint (05 §12.1).
         let col = |c: [u8; 4]| [c[R], c[G], c[B], c[A]];
         let (c0, c1, c2, c3) = (col(slots[0]), col(slots[1]), col(slots[2]), col(slots[3]));
         if len < 1e-5 || !(0.0..=1.0).contains(&sa[2]) || !(0.0..=1.0).contains(&sb[2]) {
@@ -1265,7 +1265,7 @@ impl Stage {
                 fx.background_step(anm, self.effect_level, &mut bg);
                 out.extend(bg.into_iter().map(Item::Background));
                 if self.spell_state == 1 {
-                    // Spell-start fade: black, alpha +0xB28·255/60, ZFUNC ALWAYS (Screen_FillRect 0x45B1E0).
+                    // Spell-start fade: black, alpha +0xB28·255/60, ZFUNC ALWAYS (DrawColorRect 0x45B1E0).
                     out.push(Item::AnmReset);
                     out.push(Item::DepthTest(false));
                     out.push(Item::Fade([0, 0, 0, lo8(self.spell_frames * 255 / 60)]));
@@ -1273,7 +1273,7 @@ impl Stage {
             }
             out.push(Item::DepthTest(false));
             out.push(Item::Viewport);
-            // AnmManager_DrawRotFlush 0x40BAF0 = Draw2DRot (mode 2) whatever the VM's draw mode.
+            // SpriteEngine::DrawAndFlush 0x40BAF0 = Draw2DRot (mode 2) whatever the VM's draw mode.
             for vm in &mut self.spell_vms {
                 anm.prepare(vm, 2);
                 out.push(Item::Vm {
@@ -1610,7 +1610,7 @@ pub fn parse(b: &[u8]) -> StdResult<Std> {
     })
 }
 
-// View / projection matrices: Camera_Set2D (05 §9), the default and stage cameras (00 §1, 06 §10.1), ANM world matrix.
+// View / projection matrices: Stage::SetupFixedCamera (05 §9), the default and stage cameras (00 §1, 06 §10.1), ANM world matrix.
 // Trig on `fmath` (05 §10).
 
 use crate::out::drawlist::{SCREEN_H, SCREEN_W};
@@ -1718,7 +1718,7 @@ impl Mat4 {
     }
 }
 
-// View and projection of one camera: Camera_Set2D or the stage camera.
+// View and projection of one camera: Stage::SetupFixedCamera or the stage camera.
 #[derive(Clone, Copy, Debug)]
 pub struct Camera {
     pub view: Mat4,
@@ -1740,7 +1740,7 @@ impl Camera {
         }
     }
 
-    // Camera_Set2D 0x40B5A0: fovY π/10, near 1, far 10000, up (0, −1, 0); world (x, y, 0) → viewport pixel (x, y).
+    // Stage::SetupFixedCamera 0x40B5A0: fovY π/10, near 1, far 10000, up (0, −1, 0); world (x, y, 0) → viewport pixel (x, y).
     pub fn set_2d(vp: Rect) -> Self {
         let fov = std::f32::consts::PI / 10.0;
         let (cx, cy) = (vp.w / 2.0, vp.h / 2.0);

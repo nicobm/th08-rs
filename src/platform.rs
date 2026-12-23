@@ -71,7 +71,7 @@ impl Keyboard {
     }
 }
 
-// App-side input mux: per poll, `keys[p]` = the OR of the device words, as Input_Poll ORs keyboard and joystick
+// App-side input mux: per poll, `keys[p]` = the OR of the device words, as ReadButtons ORs keyboard and joystick
 // bits. The Linux joystick pad state goes to core via `RawInput::pads`, which maps it with cfg / ShotSlow.
 #[derive(Clone, Debug, Default)]
 pub struct InputMux {
@@ -84,7 +84,7 @@ impl InputMux {
         self.keyboard.set_focus(focused);
     }
 
-    // One Input_Poll. Vanilla th08 is single-player: player 1's word stays 0.
+    // One ReadButtons. Vanilla th08 is single-player: player 1's word stays 0.
     pub fn poll(&mut self) -> Words {
         let mut w = [0; MAX_PLAYERS];
         w[0] = self.keyboard.word();
@@ -342,7 +342,7 @@ impl ToolHost {
         }
     }
 
-    // Recorded Input_Poll return of poll `poll` (polls.txt `S`/`I` rows); 0 outside the recording.
+    // Recorded ReadButtons return of poll `poll` (polls.txt `S`/`I` rows); 0 outside the recording.
     pub fn recorded(&self, poll: i64) -> u16 {
         let Some(p) = &self.polls else { return 0 };
         usize::try_from(poll)

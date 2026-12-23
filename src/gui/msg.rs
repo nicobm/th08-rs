@@ -168,7 +168,7 @@ pub struct Dialogue {
     pub choice: u8,
     // +0x22D84, set by op 9; the HUD then draws the clear bonus panel (10 §9).
     pub stage_end: bool,
-    // Port-only: pending Text_RenderToVm requests (line, text, colour) the HUD records as text commands (10 §6).
+    // Port-only: pending SpriteEngine::RenderText requests (line, text, colour) the HUD records as text commands (10 §6).
     pub texts: Vec<(usize, Text, [u8; 3])>,
     pub events: Vec<Event>,
     // Port-only: set by Gui::StartMsg; the caller then performs the playfield side effects of 10 §4 step 6.
@@ -348,7 +348,7 @@ impl Dialogue {
         }
     }
 
-    // Starts text.anm script `line` on the line VM and queues Text_RenderToVm (10 §6).
+    // Starts text.anm script `line` on the line VM and queues SpriteEngine::RenderText (10 §6).
     fn render(
         &mut self,
         anm: &mut AnmManager,

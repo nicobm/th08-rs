@@ -247,7 +247,7 @@ impl Context {
         self.vars[k] = v.to_bits();
     }
 
-    // Ecl_SetSub: ip = sub start, clock 0, wait 0, sub id; variables and slots kept.
+    // EnemyScripts::StartSub: ip = sub start, clock 0, wait 0, sub id; variables and slots kept.
     pub fn enter(&mut self, ecl: &Ecl, sub: i32) -> bool {
         let Some(ip) = ecl.sub_start(sub) else {
             return false;
@@ -302,8 +302,8 @@ pub struct Enemy {
     pub sub_vms: [AnmVm; 2],
     // e+0x7F8 main context + e+0xA20 call stack.
     pub main: Thread,
-    // e+0x2CEA working depth as left by the last `Ecl_Run` (the last context run) or a phase-change reset;
-    // only op 88 from another enemy reads it outside `Ecl_Run` (07 §5.4).
+    // e+0x2CEA working depth as left by the last `EnemyScripts::RunEnemy` (the last context run) or a phase-change reset;
+    // only op 88 from another enemy reads it outside `EnemyScripts::RunEnemy` (07 §5.4).
     pub work_depth: i32,
     // e+0x3384 op 135 threads.
     pub threads: [Option<Box<Thread>>; 4],
@@ -734,7 +734,7 @@ impl Enemy {
             1 => {
                 self.angle = spriteengine::wrap_add(self.angle, gs * self.angvel);
                 self.speed += gs * self.accel;
-                // Vec3_FromPolar 0x422CED (05 §10 trig sites): one f32 rounding of cos·speed.
+                // Vector2::SetPolar 0x422CED (05 §10 trig sites): one f32 rounding of cos·speed.
                 self.vel = crate::core::fmath::polar(self.angle, self.speed);
                 self.tick_duration(gs, sr);
             }
@@ -760,7 +760,7 @@ impl Enemy {
                 self.orbit_angle = spriteengine::wrap_add(self.orbit_angle, gs * self.orbit_av);
                 self.radius += gs * self.radius_vel;
                 let c = self.interp_start;
-                // Vec3_FromPolar (05 §10): cos/sin·r in double, one f32 rounding.
+                // Vector2::SetPolar (05 §10): cos/sin·r in double, one f32 rounding.
                 let o = crate::core::fmath::polar(self.orbit_angle, self.radius);
                 self.vel[0] = c[0] + o[0] - self.pos[0];
                 self.vel[1] = c[1] + o[1] - self.pos[1];
@@ -921,9 +921,9 @@ pub struct Spawn {
 enum TlOp {
     // Ops 0 / 1 (mirror) / 15 (`force`: no boss-display / disable test, not mirrored).
     Spawn { at: Spawn, force: bool },
-    // Ops 2 / 4 (mirror): x = Rng_Float·(x1 − x0) + x0, drawn when the spawn is not blocked.
+    // Ops 2 / 4 (mirror): x = Rng::GetRandomF32ZeroToOne·(x1 − x0) + x0, drawn when the spawn is not blocked.
     SpawnRandX { at: Spawn, x0: f32, x1: f32 },
-    // Ops 3 / 5 (mirror): x = Rng_Float·384.
+    // Ops 3 / 5 (mirror): x = Rng::GetRandomF32ZeroToOne·384.
     SpawnRandXFull(Spawn),
     // Op 6 dialogue n.
     Msg(i32),
@@ -1077,7 +1077,7 @@ impl EnemyManager {
         }
     }
 
-    // EnemyManager_Register: the manager becomes `ctx.w.enemies` (replacing the last stage's) plus its three nodes.
+    // EnemyManager::RegisterChain: the manager becomes `ctx.w.enemies` (replacing the last stage's) plus its three nodes.
     pub fn register_chain(ctx: &mut Ctx, index: usize, diff: i32) -> Result<crate::chain::Node> {
         let spell = ctx.w.game.spell_practice().then_some(ctx.w.game.card);
         let (ecl_name, enm) = files(index, spell);
@@ -1105,7 +1105,7 @@ impl EnemyManager {
         Ok(t)
     }
 
-    // Stage start values owned by the game manager (11 §3.1) and EnemyManager_Load's two draws (11 §1.5).
+    // Stage start values owned by the game manager (11 §3.1) and EnemyManager::AddedCallback's two draws (11 §1.5).
     pub fn stage_start(
         &mut self,
         rng: &mut crate::rng::Rng,
@@ -1366,7 +1366,7 @@ impl EnemyManager {
         self.g.hud_boss || self.g.spawn_disabled != 0
     }
 
-    // EclTimeline_Run 0x42A8A0: late instructions are skipped, not stalled.
+    // EnemyTimeline::RunTimeline 0x42A8A0: late instructions are skipped, not stalled.
     fn run_timelines(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
         let gs = anm.speed;
         let dmask = self.rank_mask(0);
@@ -1704,7 +1704,7 @@ impl EnemyManager {
             for _ in 0..orbs {
                 let r = sys.rng.get_random_f32_zero_to_one() * (2 * orbs) as f32;
                 let a = sys.rng.get_random_f32_minus_one_to_one() * std::f32::consts::PI;
-                // Vec3_FromPolar 0x42B01D (05 §10 trig sites).
+                // Vector2::SetPolar 0x42B01D (05 §10 trig sites).
                 let d = crate::core::fmath::polar(a, r);
                 self.spawn_item(
                     anm,
@@ -2096,7 +2096,7 @@ impl EnemyManager {
         });
         let left = self.g.payout.map_or(0, |c| c.time);
         if t > 8 && left > 0 {
-            // t = Timer_GetF; f32 per operation, left to right (main-thread CW 0x007F).
+            // t = Timer::AsFloat; f32 per operation, left to right (main-thread CW 0x007F).
             use std::f32::consts::PI;
             let tf = sys.fx.peek(ring, |e| e.age.getf());
             let a = spriteengine::wrap_add((tf - 10.0) * (2.0 * PI) / 40.0 - PI / 2.0, 0.0);
@@ -2204,7 +2204,7 @@ impl EnemyManager {
         }
     }
 
-    // Every alive non-boss enemy: life 0 and an `Ecl_SetSub` jump to its death sub, consumed (ip/clock/wait
+    // Every alive non-boss enemy: life 0 and an `EnemyScripts::StartSub` jump to its death sub, consumed (ip/clock/wait
     // only). No self test: a non-boss switching enemy also dies, its new sub replaced by the death sub.
     fn kill_non_bosses(&mut self) {
         for j in 0..self.enemies.len() {
@@ -2394,7 +2394,7 @@ impl EnemyManager {
         self.end_aura(idx, sys);
     }
 
-    // Death processing: runs after this frame's Ecl_Run, so the death sub starts next frame.
+    // Death processing: runs after this frame's EnemyScripts::RunEnemy, so the death sub starts next frame.
     fn death(&mut self, idx: usize, anm: &mut AnmManager, sys: &mut Sys) {
         let e = &self.enemies[idx];
         if e.life >= 1 || e.has_b(EnemyFlagsB::DEATH_LATCH | EnemyFlagsB::CANNOT_DIE) || !e.alive()
@@ -2583,7 +2583,7 @@ impl EnemyManager {
             self.death(idx, anm, sys);
         }
         // Step 7 after step 6's death: the death bonus seconds read the un-ticked timer.
-        // Game speed read live (07 §5.2): a native 18 run by this frame's Ecl_Run already slows these ticks.
+        // Game speed read live (07 §5.2): a native 18 run by this frame's EnemyScripts::RunEnemy already slows these ticks.
         self.update_tail(idx, anm.speed, anm.slowdown_restore, sys);
     }
 
@@ -2598,7 +2598,7 @@ impl EnemyManager {
                 self.despawn(idx, sys);
                 return false;
             }
-            // Live game speed (07 §5.2): set by this pass's Ecl_Run.
+            // Live game speed (07 §5.2): set by this pass's EnemyScripts::RunEnemy.
             self.move_enemy(idx, anm.speed);
             // Aura VM pos (0x42CAC9): every pass, before the trail shift and the screen check.
             let e = &self.enemies[idx];
@@ -2776,7 +2776,7 @@ impl EnemyManager {
         b.env.dialogue = dialogue;
         let env = b.env;
         crate::pl!(sys).env = env;
-        // Timer_Tick at the end of EnemyManager::OnUpdate with the live game speed (11 §3.2).
+        // Timer::NextTick at the end of EnemyManager::OnUpdate with the live game speed (11 §3.2).
         self.clock.tick(anm.speed);
     }
 
@@ -3256,7 +3256,7 @@ mod tests {
         assert_eq!(sys.fx.peek(i, |x| x.vm.pending_interrupt), 3);
     }
 
-    // Threshold-kill victims jump to their death sub with `Ecl_SetSub` only; threads, thresholds
+    // Threshold-kill victims jump to their death sub with `EnemyScripts::StartSub` only; threads, thresholds
     // and timeout are kept, the death sub is consumed.
     #[test]
     fn kill_non_bosses_sets_sub_only() {

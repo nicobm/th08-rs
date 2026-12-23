@@ -278,7 +278,7 @@ impl Exec<'_> {
 
     // --- ANM ---
     // Main VM script from enemy.anm or stgNenm.anm by flags B bit 2 (ops 54/58/62);
-    // started the AnmFile_SetScript way, so VM pos and pos offset are kept.
+    // started the AnmLoaded::StartScript way, so VM pos and pos offset are kept.
     pub(crate) fn start_main(&mut self, script: i32) {
         let slot = self.e.anm_slot();
         let Ok(script) = usize::try_from(script) else {
@@ -289,7 +289,7 @@ impl Exec<'_> {
             .file_set_script(self.sys.rng, &mut self.e.vm, slot, script);
     }
 
-    // Ops 57/61: script < 0 disables the sub VM; else AnmFile_SetScript (pos / pos offset kept).
+    // Ops 57/61: script < 0 disables the sub VM; else AnmLoaded::StartScript (pos / pos offset kept).
     fn start_sub(&mut self, k: usize, script: i32) {
         let slot = self.e.anm_slot();
         let Some(vm) = self.e.sub_vms.get_mut(k) else {
@@ -388,7 +388,7 @@ impl Exec<'_> {
         self.link_child(ci, tail, youkai, follow);
     }
 
-    // Applied after the spawn-time Ecl_Run, overriding the child's own time-0 ops.
+    // Applied after the spawn-time EnemyScripts::RunEnemy, overriding the child's own time-0 ops.
     fn link_child(&mut self, ci: usize, tail: EnemyIdx, youkai: bool, follow: bool) {
         let c = &mut self.m.enemies[ci];
         c.flags |= A_MODE_REACT;

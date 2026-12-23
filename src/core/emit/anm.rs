@@ -53,7 +53,7 @@ pub fn blend_for(rec: &mut Recorder, vm: &AnmVm) -> Blend {
     blend
 }
 
-// Emit half of AnmManager_Draw3DWorld 0x464470 (after `prepare` mode 5): unit quad ±128 through `cam` with vertex
+// Emit half of SpriteEngine::Draw3D 0x464470 (after `prepare` mode 5): unit quad ±128 through `cam` with vertex
 // fog; the screen-shake offset is added to the translation.
 #[expect(clippy::disallowed_methods, reason = "draw only")]
 pub fn emit_3d_world(
@@ -134,7 +134,7 @@ pub fn emit_3d_world(
     rec.set_log_fog(None);
 }
 
-// Anm_DrawRingStrip (07 §10.6 trail, flag 8): one triangle strip of (pos, uv, alpha) vertices with the VM's
+// SpriteEngine::FillVerticalStripVertices (07 §10.6 trail, flag 8): one triangle strip of (pos, uv, alpha) vertices with the VM's
 // texture, blend and colour, emitted as consecutive 4-vertex strips.
 pub fn draw_ring_strip(
     anm: &AnmManager,
@@ -174,7 +174,7 @@ pub fn draw_ring_strip(
     rec.anm.bound_tex = Some(spr.tex);
 }
 
-// Emit half of AnmManager_DrawByMode 0x45E960: skip unless visible, enabled and primary alpha ≠ 0; `z` is the
+// Emit half of SpriteEngine::DrawSprite 0x45E960: skip unless visible, enabled and primary alpha ≠ 0; `z` is the
 // vertex depth (projected depth for stage billboards, 0 otherwise); mode 5 uses the world matrix `prepare` left.
 pub fn emit_mode_z(anm: &AnmManager, rec: &mut Recorder, vm: &AnmVm, mode: i32, z: f32) {
     emit_mode_z_at(anm, rec, vm, mode, z, anm.screen_offset);
@@ -305,7 +305,7 @@ fn emit_quad_at(
     off: [f32; 2],
 ) {
     use spriteengine::*;
-    // AnmManager_EmitQuad 0x4628B0: global offset, optional snapping, then the D3D pixel centre (+0.5) for wgpu.
+    // SpriteEngine::DrawQuad 0x4628B0: global offset, optional snapping, then the D3D pixel centre (+0.5) for wgpu.
     let corners = corners.map(|[x, y]| {
         let (mut x, mut y) = (x + off[0], y + off[1]);
         // Snap: x87 round-to-nearest-even, minus 0.5.

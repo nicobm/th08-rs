@@ -96,7 +96,7 @@ impl Exec<'_> {
             11 => self.laser_box(t, self.e.pos, 240.0, 192.0),
             25 => self.laser_box(t, self.e.final_pos, 288.0, 224.0),
             // Stage tint request 0xFFC03030 (06 §10.2 step 3).
-            // Only Stage_RequestTint; +0x646C is not written.
+            // Only Stage::SetTintColor; +0x646C is not written.
             13 => self.anm.request_tint(0xFFC0_3030),
             16 => self.mark_children(t),
             _ => {}
@@ -253,7 +253,7 @@ impl Exec<'_> {
         }
     }
 
-    // Native 16 `EclNative_16` 0x424E50: per flag-0x100000 bullet in slot order, a member of the
+    // Native 16 `MarkFollowersNearBullets` 0x424E50: per flag-0x100000 bullet in slot order, a member of the
     // caller's chain with int var 10038 == 0 and pos within 64 px (3D, strict) gets 10038 := 60 and the caller's
     // int var 10007 (bullet colour of ecldata6 sub77).
     fn mark_children(&mut self, t: &Thread) {
@@ -272,7 +272,7 @@ impl Exec<'_> {
                 guard += 1;
                 let x = &mut self.m.enemies[i];
                 let d = [p[0] - x.pos[0], p[1] - x.pos[1], p[2] - x.pos[2]];
-                // Vec3_LengthSq order z·z + y·y + x·x.
+                // D3DXVec3LengthSq order z·z + y·y + x·x.
                 if x.main.ctx.int(V_INT1 + 2) == 0
                     && d[2] * d[2] + d[1] * d[1] + d[0] * d[0] < 4096.0
                 {
@@ -284,7 +284,7 @@ impl Exec<'_> {
         }
     }
 
-    // `EclNative_8` 0x4244F0 familiar ring: members are the parent's +8 chain (caller included, no alive test) with the
+    // `KeepFormation` 0x4244F0 familiar ring: members are the parent's +8 chain (caller included, no alive test) with the
     // caller's int var 10038; each gets 10037 := its index. Caller's 10005 / 10006 / 10007: changed, count, calls.
     // Non-leaders turn their orbit angle 2 % toward leader + idx·2π/k (+ leader orbit velocity if the 10007s differ).
     fn familiar_ring(&mut self, t: &mut Thread) {
@@ -307,7 +307,7 @@ impl Exec<'_> {
                 n = self.e.chain_next;
                 continue;
             }
-            // e+0x2CA0 outside its own Ecl_Run is the main context (07 §4.3).
+            // e+0x2CA0 outside its own EnemyScripts::RunEnemy is the main context (07 §4.3).
             let c = &mut self.m.enemies[i].main.ctx;
             if c.int(V_INT1 + 2) == tag {
                 c.set_int(V_INT1 + 1, k);

@@ -76,7 +76,7 @@ impl PresentView<'_> {
     }
 }
 
-// Config_Load's thbgm.dat header probe: the 16 header bytes, or None when the file is missing.
+// App::LoadConfig's thbgm.dat header probe: the 16 header bytes, or None when the file is missing.
 pub async fn bgm_header(source: &Source) -> Option<Vec<u8>> {
     source.read_range("thbgm.dat", 0, 16).await.ok()
 }

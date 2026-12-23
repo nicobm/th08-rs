@@ -31,7 +31,7 @@ fn laser_slot(v: i16) -> (i16, usize) {
     (s, uidx(s))
 }
 
-// Vec3_FromPolar (05 §10).
+// Vector2::SetPolar (05 §10).
 fn polar(a: f32, r: f32) -> [f32; 2] {
     let v = crate::core::fmath::polar(a, r);
     [v[0], v[1]]
@@ -258,9 +258,9 @@ fn yukari_calc(o: &mut Opt, env: &OptEnv, aimed: &mut Option<usize>) {
 fn remilia_calc(o: &mut Opt, k: usize, env: &OptEnv) -> Option<u32> {
     let [px, py] = env.p;
     let mut sparkle = None;
-    // `Timer_Greater`(t, 12): strictly > 12, first turn at t = 13.
+    // `Timer::operator>`(t, 12): strictly > 12, first turn at t = 13.
     if o.timer.cur > 12 {
-        // Orbit steps wrap to [−π, π] (`Angle_AddNormalize`, 14 §3 "Orbit wrap").
+        // Orbit steps wrap to [−π, π] (`AddNormalizeAngle`, 14 §3 "Orbit wrap").
         o.angle = o.angle.wrap_add(REMILIA_SPIN[k]);
     }
     // Solo: colour by focus, anchor follows only while unfocused, sparkle 0x2F.
@@ -782,7 +782,7 @@ impl Player {
                 b.angle = Angle(fmath::atan2_f(b.vel[1], b.vel[0]));
                 false
             }
-            // 0x450580: vy −= Rng_Float × 0.1 + 0.27 (RNG), only while flying (state 1, 09 §2.1).
+            // 0x450580: vy −= Rng::GetRandomF32ZeroToOne × 0.1 + 0.27 (RNG), only while flying (state 1, 09 §2.1).
             3 => {
                 if b.state == 1 {
                     b.vel[1] -= sys.rng.get_random_f32_zero_to_one() * 0.1 + 0.27;
@@ -993,7 +993,7 @@ impl Player {
                 }
             }
             let b = &mut self.bullets[i];
-            // Order: rotation z saved → AnmFile_SetScript (VM pos kept, flag 0x2000 only if the
+            // Order: rotation z saved → AnmLoaded::StartScript (VM pos kept, flag 0x2000 only if the
             // hit script sets it) → rotation z restored → effect 5 at the bullet → pos z 0.1 → state 2.
             if !(4..=6).contains(&b.kind) && b.state == 1 {
                 let rot = b.vm.rotation[2];

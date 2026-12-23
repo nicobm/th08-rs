@@ -86,7 +86,7 @@ fn msg(d: &Dialogue, anm: &AnmManager, rec: &mut Recorder) {
     }
 }
 
-// Screen_FillRect3 0x45B490 (12 §5.4, 10 §7): untextured quad at exact D3D coordinates (+0.5 for wgpu).
+// DrawGradientRect 0x45B490 (12 §5.4, 10 §7): untextured quad at exact D3D coordinates (+0.5 for wgpu).
 fn bar_quad(rec: &mut Recorder, x0: f32, x1: f32, y0: f32, y1: f32, top: [u8; 4], bot: [u8; 4]) {
     let uv = [0.0, 0.0];
     let (x0, x1, y0, y1) = (x0 + 0.5, x1 + 0.5, y0 + 0.5, y1 + 0.5);

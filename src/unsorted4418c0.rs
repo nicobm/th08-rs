@@ -1,4 +1,4 @@
-//! Window and message loop on winit (00 §1, §2: WinMain 0x4418C0, `Frame_Run` 0x441E70 pacing); plus debug run modes.
+//! Window and message loop on winit (00 §1, §2: WinMain 0x4418C0, `GameWindow::RunFrame` 0x441E70 pacing); plus debug run modes.
 
 use crate::core::assets::Source;
 use crate::app::Ctx;
@@ -408,7 +408,7 @@ fn close_save(r: &mut Running) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
-// One redraw of the running game: Frame_Run timing (00 §2, pacer.rs), the logic frames, draw and Present.
+// One redraw of the running game: GameWindow::RunFrame timing (00 §2, pacer.rs), the logic frames, draw and Present.
 fn frame(r: &mut Running, window: &Window) -> Frame {
     let now = Instant::now();
     r.wake = None;
@@ -452,7 +452,7 @@ fn frame(r: &mut Running, window: &Window) -> Frame {
     r.ctx.present();
     pace_log(r, now);
     crate::ascii::apply_pending_captures(&mut r.ctx.w.anm, &mut r.ctx.rec);
-    // Frame_Present 0x442060: Home/P (`TH_BUTTON_HOME`) saves the last presented frame.
+    // PresentFrame 0x442060: Home/P (`TH_BUTTON_HOME`) saves the last presented frame.
     if r.ctx.w.input.pressed(crate::unsorted::KEY_HOME) {
         save_snapshot(&mut r.ctx);
     }
@@ -537,7 +537,7 @@ fn logic_frames(r: &mut Running, n: u32) -> Option<Frame> {
         let flow = r.ctx.calc();
         match flow {
             Flow::Continue => {}
-            // Frame_Run returns after the calc chain and SoundPlayer::PlayQueuedSounds: no draw, no Present (15 §2.2, 00 §2).
+            // GameWindow::RunFrame returns after the calc chain and SoundPlayer::PlayQueuedSounds: no draw, no Present (15 §2.2, 00 §2).
             Flow::Quit => {
                 r.ctx.exit_save();
                 return Some(Frame::Exit);

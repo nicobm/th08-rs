@@ -183,7 +183,7 @@ fn popups_emit(
     }
 }
 
-// Popup VMs Ascii +0x2A4 (sprite 0, 8×8) / +0x548 (sprite 0x88, 8×12) after AsciiText::Initialize 0x402450; AnmVm_Init
+// Popup VMs Ascii +0x2A4 (sprite 0, 8×8) / +0x548 (sprite 0x88, 8×12) after AsciiText::Initialize 0x402450; Sprite::Initialize
 // resets the flags to 7, so the 0x1800 anchor bits ORed in before are lost and the glyphs are centred (QUIRK, 13 §4).
 fn popup_vm(anm: &crate::spritedraw::AnmManager, sprite: i32, z: f32) -> AnmVm {
     let mut vm = AnmVm {

@@ -119,7 +119,7 @@ impl ActivePopup {
     }
 
     // Gui::UpdateInterface step 5: x from the timer before its tick, then the lifetime test (250 / 180 / 280), then the tick.
-    // x from Timer_GetF in f32 per operation (05 §10); the tests on the integer cur. False = switched off.
+    // x from Timer::AsFloat in f32 per operation (05 §10); the tests on the integer cur. False = switched off.
     fn update(&mut self, gs: f32) -> bool {
         self.x = if self.t.cur < 30 {
             self.t.getf() * -312.0 / 30.0 + 416.0
@@ -256,7 +256,7 @@ pub struct Panel {
 
 // One Gui::DrawHud frame of the label latch (12 §5.3 steps 3, 4, 8): full repaint (tile VM 13 running or counter
 // ≠ 0; cfg bit 12 is never set) sets the fields to 2; a lives/bombs repaint frame latches `cond`; every non-zero field
-// −1; Frame_Present decrements the counter once per frame while not paused.
+// −1; PresentFrame decrements the counter once per frame while not paused.
 fn label_step(mut pn: Panel, vm13: bool, cond: bool, latch: bool, paused: bool) -> (Panel, bool) {
     if vm13 || pn.repaint != 0 {
         (pn.lives, pn.bombs) = (2, 2);
@@ -584,7 +584,7 @@ impl Hud {
         ))
     }
 
-    // Text_RenderToVm 0x4663B0 for the queued dialogue lines (10 §6).
+    // SpriteEngine::RenderText 0x4663B0 for the queued dialogue lines (10 §6).
     fn flush_texts(ctx: &mut Ctx) {
         // No dialogue = no queued lines.
         let Some(d) = ctx.w.msg.as_deref_mut() else {
@@ -1094,7 +1094,7 @@ impl Hud {
     // Gui::OnUpdate 0x4338CA (12 §5.1b): Gui::UpdateInterface, then GuiImpl::RunMsg, then the frame counter. Gui::UpdateInterface runs first, so what
     // a msg op sets this frame (op 9 bonus, trigger, clock animation) is acted on the next frame.
     fn on_update(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
-        // AnmManager_ApplyPendingCaptures runs right after the Present that follows op 9's calc (12 §3); the port
+        // SpriteEngine::DoPendingCopy runs right after the Present that follows op 9's calc (12 §3); the port
         // copies from that presented frame at the next calc.
         if std::mem::take(&mut self.capture_pending) {
             crate::ascii::apply_capture(&ctx.w.anm, &mut ctx.rec, &self.cap_vm);

@@ -173,7 +173,7 @@ impl Queue {
     }
 }
 
-// Supervisor_DrawLoading 0x445BD4 "Press Shot Button" (12 §1): state (`Game::load_prompt`) += 1 per draw while > 1;
+// App::OnDrawLogo 0x445BD4 "Press Shot Button" (12 §1): state (`Game::load_prompt`) += 1 per draw while > 1;
 // prompt from c > 4, alpha written into the queue colour and left there, then the whole queue drawn and emptied.
 // Draw-phase step: returns the entries to emit (`emit_texts`), empty when the prompt is not shown.
 pub fn loading_prompt(q: &mut Queue, state: &mut u32) -> Vec<Text> {
@@ -392,7 +392,7 @@ fn popups_calc(p: &mut Popups, gs: f32) {
             if let Some(q) = s {
                 q.pos[1] -= 0.5 * gs;
                 q.age.tick(gs);
-                // Timer_Greater(60) 0x4066C0 compares the integer cur: drawn with ages 0..60 (13 §4).
+                // Timer::operator>(60) 0x4066C0 compares the integer cur: drawn with ages 0..60 (13 §4).
                 if q.age.cur > POPUP_LIFE {
                     *s = None;
                 }
@@ -472,7 +472,7 @@ pub(crate) fn darkness_rects(p: [f32; 2], r: f32, s: [f32; 2]) -> Vec<[f32; 4]> 
     out
 }
 
-// Drawn by AsciiText::DrawPopups between the small and large popups while alpha > 0: Screen_FillRect rects (untextured,
+// Drawn by AsciiText::DrawPopups between the small and large popups while alpha > 0: DrawColorRect rects (untextured,
 // z 0, ZFUNC unchanged), then etama.anm script 105 (sprite 229, 128×128) set every frame, scale r / 63, Draw2DSnap.
 // Step: the script set (runs the VM, RNG) and the VM writes; no draw precedes them that reads state.
 fn darkness_step(
@@ -519,7 +519,7 @@ pub(crate) const G_GLYPH: usize = 4;
 
 impl Overlays {
     // AsciiText::StartScripts 0x402600: restarts the scripts (keeping pos), places 人/妖 from the gauge limits, re-sends the stored interrupt.
-    // AnmFile_StartScript does not zero pos (05 §8), so G0/G3 keep theirs; min/max = gauge limits (09 §9.3).
+    // AnmLoaded::SetScript does not zero pos (05 §8), so G0/G3 keep theirs; min/max = gauge limits (09 §9.3).
     // The restart of +0x1520 (script 9) is skipped: that VM is run but never drawn (12 §5.9 step 1).
     pub fn gauge_setup(
         &mut self,
@@ -1113,7 +1113,7 @@ fn start_capture(anm: &mut crate::spritedraw::AnmManager, rng: &mut crate::rng::
     vm.pos = [32.0, 16.0, 0.0];
 }
 
-// AnmManager_QueueCapture 0x406A30 (12 §3): playfield (32, 16, 384, 448) into slot 3 entry 0 at the VM's sprite rect
+// SpriteEngine::SetPendingCopy 0x406A30 (12 §3): playfield (32, 16, 384, 448) into slot 3 entry 0 at the VM's sprite rect
 // (u0, v0 in texture pixels, width, height, truncated). The port copies at once from the last presented frame, so no
 // request is ever pending and the "close at once" failure path cannot happen.
 pub fn apply_capture(anm: &crate::spritedraw::AnmManager, rec: &mut Recorder, vm: &AnmVm) {
@@ -1139,7 +1139,7 @@ fn capture_into(rec: &mut Recorder, sp: &crate::spritedraw::SlotSprite) {
     rec.capture_rect(tex, [32, 16], [384, 448], to, [sp.w as u32, sp.h as u32]);
 }
 
-// AnmManager_QueueCapture 0x406A30 (12 §3): stores the request only if none is pending (else −1); the destination is
+// SpriteEngine::SetPendingCopy 0x406A30 (12 §3): stores the request only if none is pending (else −1); the destination is
 // the VM's sprite rect at queue time. Applied by `apply_pending_captures` after the next Present.
 pub fn queue_capture(anm: &mut crate::spritedraw::AnmManager, vm: &AnmVm) -> i32 {
     if anm.capture_req.is_some() {
@@ -1166,7 +1166,7 @@ fn stage_transition(
     }
 }
 
-// AnmManager_ApplyPendingCaptures 0x443B60 (12 §3): right after Present, the playfield (32, 16, 384, 448) is copied.
+// SpriteEngine::DoPendingCopy 0x443B60 (12 §3): right after Present, the playfield (32, 16, 384, 448) is copied.
 pub fn apply_pending_captures(anm: &mut crate::spritedraw::AnmManager, rec: &mut Recorder) {
     if let Some(sp) = anm.capture_req.take() {
         capture_into(rec, &sp);
@@ -1442,7 +1442,7 @@ impl AsciiManager {
     }
 
     pub(crate) fn on_update(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
-        // Supervisor_Init registers the manager on the boot loader thread, so the boot calc passes never reach
+        // App::RegisterChain registers the manager on the boot loader thread, so the boot calc passes never reach
         // AsciiText::OnUpdate and +0x8284 equals the main-menu frame number (12 §5.10).
         if ctx.w.game.scene == SceneId::Boot {
             return Ret::Next;
@@ -1530,7 +1530,7 @@ impl AsciiManager {
 mod tests {
     use super::*;
 
-    // 12 §1: Loading_Wait sets 2; the third draw (c = 5) is the first prompt frame; alpha 255 … 127 (c 35) … 251
+    // 12 §1: App::FinishLoadingSprites sets 2; the third draw (c = 5) is the first prompt frame; alpha 255 … 127 (c 35) … 251
     // (c 64), 255 (c 65); then c restarts at 6, a 60-frame period.
     #[test]
     fn press_shot_prompt_counter() {
@@ -1894,7 +1894,7 @@ mod tests {
         assert!(p.large.iter().all(Option::is_none));
     }
 
-    // 13 §4: Timer_Greater on the integer cur, so at speed 0.5 a small popup lives 122 calcs, a static
+    // 13 §4: Timer::operator> on the integer cur, so at speed 0.5 a small popup lives 122 calcs, a static
     // large popup (age 88) 6.
     #[test]
     fn popup_life_on_integer_cur() {

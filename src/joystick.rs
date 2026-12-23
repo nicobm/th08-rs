@@ -1,4 +1,4 @@
-//! Pure-Rust Linux joystick backend for `Input_PollJoystick` 0x43D120 (15 §1.1).
+//! Pure-Rust Linux joystick backend for `ReadJoystick` 0x43D120 (15 §1.1).
 //!
 //! Reads the standard Linux joystick ABI (`/dev/input/js0..js7`) directly in
 //! non-blocking mode using `std::fs` — zero external gamepad library, zero

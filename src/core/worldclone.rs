@@ -623,7 +623,7 @@ mod scene {
         }
     }
 
-    // One Frame_Run with the scripted keys; the trace of the scene, Supervisor and ascii manager, the RNG and the
+    // One GameWindow::RunFrame with the scripted keys; the trace of the scene, Supervisor and ascii manager, the RNG and the
     // frame's draw commands.
     fn ctx_frame(c: &mut crate::app::Ctx, f: u32) -> Vec<u64> {
         crate::core::testdata::mem_host(c).keys[0] = menu_keys(f);
@@ -731,7 +731,7 @@ mod stage {
         Some(c)
     }
 
-    // One Frame_Run; the World's trace, the session trace row, and the frame's draw and resource commands.
+    // One GameWindow::RunFrame; the World's trace, the session trace row, and the frame's draw and resource commands.
     fn step(c: &mut Ctx) -> Vec<u64> {
         assert_eq!(c.calc(), crate::chain::task::Flow::Continue);
         c.draw();

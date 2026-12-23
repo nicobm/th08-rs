@@ -57,8 +57,8 @@ pub struct AnmManager {
     slots: [Option<LoadedAnm>; SLOTS],
     // Global game speed used by the VM timers, 1.0 in normal play.
     pub speed: f32,
-    // Supervisor flag 0x20 (Supervisor+0x1A4): set by ECL native 29, never cleared (the Supervisor survives a
-    // restart, 00 §2); every Timer_Sub reads it next to `speed`.
+    // App flag 0x20 (App+0x1A4): set by ECL native 29, never cleared (the App survives a
+    // restart, 00 §2); every Timer::operator-- reads it next to `speed`.
     pub slowdown_restore: bool,
     pub vm_counter: u32,
     // Global screen offset AnmManager +0x1C/+0x20, written by the screen-shake effect.
@@ -77,7 +77,7 @@ pub struct AnmManager {
     // The blend / texture / texture-matrix caches +0x24C0 / +0x24BC / +0x24C8 are emit state: `Recorder::anm`.
     // Port-only: texture entries loaded so far; paces the loading screen (gamemgr `loading_total`).
     pub entries_loaded: u32,
-    // Pending AnmManager_QueueCapture request +0x2A252C (12 §3): the destination sprite rect at queue time.
+    // Pending SpriteEngine::SetPendingCopy request +0x2A252C (12 §3): the destination sprite rect at queue time.
     pub capture_req: Option<SlotSprite>,
 }
 
@@ -140,7 +140,7 @@ impl Default for AnmManager {
 }
 
 impl AnmManager {
-    // Anm_Preload 0x465860 + Anm_LoadEntryTexture 0x465CC0; the port uploads all entries at once.
+    // SpriteEngine::PreloadAnmFile 0x465860 + SpriteEngine::LoadAnmSprites 0x465CC0; the port uploads all entries at once.
     // Sprites / scripts come from the LogicView, THTX pixels from its PresentView: core keeps no pixels,
     // the recorder gets them with the create command and `TexSource::Anm { file, entry }` as provenance.
     pub fn load(
@@ -242,7 +242,7 @@ impl AnmManager {
         self.vm_counter = 0;
     }
 
-    // AnmManager_SetScript 0x40B910: pos and pos_offset are zeroed before the frame-0 run.
+    // AnmLoaded::StartScriptAtOrigin 0x40B910: pos and pos_offset are zeroed before the frame-0 run.
     pub fn set_script(
         &mut self,
         rng: &mut crate::rng::Rng,
@@ -256,7 +256,7 @@ impl AnmManager {
         self.start_script(rng, vm, slot, index);
     }
 
-    // AnmFile_SetScript 0x4069F0 (09 §4.5): like `set_script` but keeps the VM pos / pos offset.
+    // AnmLoaded::StartScript 0x4069F0 (09 §4.5): like `set_script` but keeps the VM pos / pos offset.
     pub fn file_set_script(
         &mut self,
         rng: &mut crate::rng::Rng,
@@ -268,7 +268,7 @@ impl AnmManager {
         self.start_script(rng, vm, slot, index);
     }
 
-    // AnmFile_StartScript 0x45E580: a missing script zeroes the whole VM; otherwise init and run once (frame 0).
+    // AnmLoaded::SetScript 0x45E580: a missing script zeroes the whole VM; otherwise init and run once (frame 0).
     pub fn start_script(
         &mut self,
         rng: &mut crate::rng::Rng,
@@ -340,12 +340,12 @@ impl AnmManager {
         }
     }
 
-    // AnmMgr_TintOff 0x40BAB0 (06 §10.2): +4 := 0, colour 0x80808080.
+    // SpriteEngine::ResetColorModulation 0x40BAB0 (06 §10.2): +4 := 0, colour 0x80808080.
     pub fn tint_off(&mut self) {
         (self.tint, self.tint_on) = (0x8080_8080, false);
     }
 
-    // Stage_RequestTint 0x409160 (06 §10.2 step 3): a second request in the same frame averages each channel.
+    // Stage::SetTintColor 0x409160 (06 §10.2 step 3): a second request in the same frame averages each channel.
     pub fn request_tint(&mut self, c: u32) {
         self.stage_tint = Some(match self.stage_tint {
             Some(o) => {
@@ -372,7 +372,7 @@ impl AnmManager {
     }
 }
 
-// Vec3_Length: the projected difference includes the depth (13 §2.6c).
+// D3DXVec3Length: the projected difference includes the depth (13 §2.6c).
 pub fn length3(a: [f32; 3]) -> f32 {
     (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt()
 }
@@ -503,7 +503,7 @@ pub fn decode_thtx(b: &[u8]) -> AnmResult<Thtx> {
     })
 }
 
-// Anm_Preload 0x465860: entry k+1 at entry_k + next_offset (+0x38), 0 ends the chain; yields each entry's
+// SpriteEngine::PreloadAnmFile 0x465860: entry k+1 at entry_k + next_offset (+0x38), 0 ends the chain; yields each entry's
 // file offset. Version must be 3, otherwise the load fails.
 fn entries(b: &[u8]) -> AnmResult<Vec<usize>> {
     let mut v = Vec::new();
@@ -521,7 +521,7 @@ fn entries(b: &[u8]) -> AnmResult<Vec<usize>> {
     }
 }
 
-// Logic half of Anm_Preload 0x465860: entries, sprites, scripts; no pixels are touched.
+// Logic half of SpriteEngine::PreloadAnmFile 0x465860: entries, sprites, scripts; no pixels are touched.
 pub fn parse(b: &[u8]) -> AnmResult<Vec<Chunk>> {
     entries(b)?.into_iter().map(|base| entry(b, base)).collect()
 }
@@ -592,7 +592,7 @@ fn entry(b: &[u8], base: usize) -> AnmResult<Chunk> {
     })
 }
 
-// Pixel half of Anm_Preload / Anm_LoadEntryTexture 0x465CC0: one decoded THTX per entry, `None` for
+// Pixel half of SpriteEngine::PreloadAnmFile / SpriteEngine::LoadAnmSprites 0x465CC0: one decoded THTX per entry, `None` for
 // entries without a THTX block ('@' render targets). Same entry order as `parse`.
 pub fn textures(b: &[u8]) -> AnmResult<Vec<Option<Thtx>>> {
     entries(b)?

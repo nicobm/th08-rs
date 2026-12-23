@@ -161,7 +161,7 @@ impl Exec<'_> {
     }
 
     // Ops 66 / 67 / 178: dur < 1 → mode 1; else mode 2 from the final pos. `mirror`: op 66
-    // negates delta.x for mirrored enemies (`Ecl_OpMoveDir` 0x420D10); ops 67/178 do not.
+    // negates delta.x for mirrored enemies (`ScriptMoveAngle` 0x420D10); ops 67/178 do not.
     fn move_dir(&mut self, dur: i32, ease: i32, ang: f32, spd: f32, mirror: bool) {
         if dur < 1 {
             self.mode1(ang, spd, 0);
@@ -183,7 +183,7 @@ impl Exec<'_> {
         e.set_move_mode(3);
     }
 
-    // Random direction 0x422020 (op 67) / 0x4224A0 (op 178); one Rng_Float per line, in order.
+    // Random direction 0x422020 (op 67) / 0x4224A0 (op 178); one Rng::GetRandomF32ZeroToOne per line, in order.
     fn random_dir(&mut self, op178: bool) -> f32 {
         let rng = &mut self.sys.rng;
         let e = &*self.e;

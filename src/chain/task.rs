@@ -1,4 +1,4 @@
-//! Task system "funcChain" (00 §3, `FuncChain_*` 0x43C760…0x43CF50): priority-sorted calc and draw chains.
+//! Task system "funcChain" (00 §3, `Chain::*` 0x43C760…0x43CF50): priority-sorted calc and draw chains.
 
 use anyhow::Result;
 
@@ -25,9 +25,9 @@ pub enum Flow {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Chain {
-    // chain+0x00, FuncChain_AddCalc 0x43C880.
+    // chain+0x00, Chain::AddToCalcChain 0x43C880.
     Calc,
-    // chain+0x20, FuncChain_AddDraw 0x43C960.
+    // chain+0x20, Chain::AddToDrawChain 0x43C960.
     Draw,
 }
 
@@ -140,7 +140,7 @@ fn guarded<C: TaskCtx, R>(
     r
 }
 
-// FuncChain_AddCalc / AddDraw: on-register runs first, then the node is linked after nodes of equal
+// Chain::AddToCalcChain / AddDraw: on-register runs first, then the node is linked after nodes of equal
 // priority whatever it returned (a node it registers with the same priority lands before this one); no unlink on Err.
 pub fn add<C: TaskCtx>(
     ctx: &mut C,
@@ -175,7 +175,7 @@ pub fn add<C: TaskCtx>(
     r.map(|()| id)
 }
 
-// FuncChain_Remove 0x43CF50 (§3.1): unlinks exactly one node and calls its on-remove once.
+// Chain::RemoveLocked 0x43CF50 (§3.1): unlinks exactly one node and calls its on-remove once.
 pub fn remove<C: TaskCtx>(ctx: &mut C, id: NodeId) -> bool {
     for chain in [Chain::Calc, Chain::Draw] {
         if let Some(p) = ctx.tasks().list(chain).iter().position(|n| n.id == id) {
@@ -213,7 +213,7 @@ fn unlink<C: TaskCtx>(ctx: &mut C, chain: Chain, pos: usize) {
 }
 
 // On-remove hooks of tasks that are currently running (removed from inside their own callback) wait for the next reap.
-// Port artifact: the original calls on-remove inside FuncChain_Remove, i.e. before the caller continues.
+// Port artifact: the original calls on-remove inside Chain::RemoveLocked, i.e. before the caller continues.
 fn reap<C: TaskCtx>(ctx: &mut C) {
     let mut i = 0;
     while i < ctx.tasks().dead.len() {
@@ -228,7 +228,7 @@ fn reap<C: TaskCtx>(ctx: &mut C) {
     }
 }
 
-// FuncChain_RunCalc 0x43CA50 / FuncChain_RunDraw 0x43CB60.
+// Chain::RunCalcChain 0x43CA50 / Chain::RunDrawChain 0x43CB60.
 pub fn run<C: TaskCtx>(ctx: &mut C, chain: Chain) -> Flow {
     let mut i = 0;
     loop {
@@ -262,7 +262,7 @@ pub fn run<C: TaskCtx>(ctx: &mut C, chain: Chain) -> Flow {
             Ret::StopFrame => return Flow::Continue,
             Ret::Quit => return Flow::Quit,
             Ret::ErrorQuit => return Flow::Error,
-            // Restart: every calc node runs again in the same Frame_Run, Supervisor_Calc's input poll included.
+            // Restart: every calc node runs again in the same GameWindow::RunFrame, App::OnUpdate's input poll included.
             Ret::Restart if chain == Chain::Calc => {
                 ctx.on_restart();
                 i = 0;

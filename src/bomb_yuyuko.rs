@@ -45,7 +45,7 @@ impl Player {
             }
         }
         if b.ls && (60..200).contains(&b.t) && b.adv && b.t % 20 == 0 {
-            // Rng_SignedRange(π); quirks kept: angle uses the object slot index, the angular speed (f8) is
+            // Rng::GetRandomF32SignedInRange(π); quirks kept: angle uses the object slot index, the angular speed (f8) is
             // whatever the slot held, SE 0xF is panned at the last examined object.
             let base = sys.rng.get_random_f32_minus_one_to_one() * PI;
             let (mut taken, mut last) = (0, OBJS - 1);
