@@ -9,7 +9,7 @@
 - `th08-rs` is a fork of an earlier Rust port (`kauri-off/th08-rs`) which originated from C++. Verify inherited behavior against the C++ references (primarily `Cirno-Labs/th08`, cross-checked against `N0zoM1z0/th08` and `GensokyoClub/th08`); do not assume existing Rust code is correct or copy modules from another port.
 - Compare behavior directly against the C++ reference. Do not invent, “fix” or “improve” game behavior. Keep names, structure and style consistent with the surrounding Rust code.
 - `docs/specs/` documents the ported behavior, but the C++ reconstruction remains the behavioral reference when they differ.
-- The bundled translation-ledger snapshot (`tools/port-ledger/cxx-authored.csv`) is still the legacy module inventory and `port-ledger --reference` validates that legacy layout. Re-derive the snapshot from `Cirno-Labs/th08` when updating coverage.
+- The bundled translation-ledger snapshot (`tools/port-ledger/cxx-authored.csv`) is the Cirno-Labs unit inventory derived from `config/symbols.csv` and the 51 `src/*.cpp` boundaries. `port-ledger --reference <cirno-th08-dir>` validates it; `--reference <cirno-th08-dir> --write-snapshot` regenerates it.
 - Game implementation lives in the crate-root `src/` tree with one module per `Cirno-Labs/th08/src/*.cpp` unit, in that same order (`src/lib.rs`, tracked in `docs/CIRNO_MODULES.md`). Reuse and move the existing Rust implementation module by module; do not recreate the old module-path aliases.
 - In migrated units, function names follow the `Cirno-Labs/th08` C++ names in Rust snake_case (for example `Rng::GetRandomU16` becomes `Rng::get_random_u16`), while type names keep the reference spelling (`Rng`, `MainMenu`, `SpriteEngine`). Keep the original C++ symbol/address in a comment when it helps traceability.
 
@@ -34,7 +34,7 @@
   `cargo run --release --bin port-ledger -- --check`
   `cargo run --release --bin verify-ledger -- --check`
 - If the C++ checkout is available:
-  `cargo run --release --bin port-ledger -- --reference <th08-cxx-dir> --check`
+  `cargo run --release --bin port-ledger -- --reference <cirno-th08-dir> --check`
 - Commit in English with a summary and technical description. Do not push.
 
 ## Headless verification mode policy
@@ -79,9 +79,9 @@ Status values:
 Whenever a translation, refactor, test or parity change happens:
 
 1. Update the matching row(s) in `tools/port-ledger/ledger.tsv`.
-2. If C++ coverage changed, refresh `tools/port-ledger/cxx-authored.csv` from the reference ledgers (authored exact matches only, using the rules documented in `docs/TRANSLATION_LEDGER.md`).
+2. If C++ coverage changed, refresh `tools/port-ledger/cxx-authored.csv` with `cargo run --release --bin port-ledger -- --reference <cirno-th08-dir> --write-snapshot` (Cirno-Labs `config/symbols.csv` + `src/*.cpp` boundaries using the rules documented in `docs/TRANSLATION_LEDGER.md`).
 3. Regenerate docs with `cargo run --release --bin port-ledger -- --write`.
-4. Verify with `cargo run --release --bin port-ledger -- --check` (and `--reference <th08-cxx-dir>` when available).
+4. Verify with `cargo run --release --bin port-ledger -- --check` (and `cargo run --release --bin port-ledger -- --reference <cirno-th08-dir> --check` when available).
 5. Never hand-edit the generated blocks between `<!-- PORT-LEDGER:START -->` / `<!-- PORT-LEDGER:END -->` or `<!-- TRANSLATION-LEDGER:START -->` / `<!-- TRANSLATION-LEDGER:END -->`.
 6. Do not inflate statuses. Coverage percentages measure translated C++ code, not proof of full semantic equivalence.
 

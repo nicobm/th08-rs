@@ -5,7 +5,9 @@
 //!   port-ledger                  print the ledger summary
 //!   port-ledger --write          regenerate README.md and docs/TRANSLATION_LEDGER.md
 //!   port-ledger --check          verify those generated sections are up to date
-//!   port-ledger --reference DIR  validate the snapshot against a th08 C++ checkout
+//!   port-ledger --reference DIR  validate the snapshot against a Cirno-Labs th08 checkout
+//!   port-ledger --reference DIR --write-snapshot
+//!                                regenerate tools/port-ledger/cxx-authored.csv from the reference
 
 use anyhow::{Context, Result, bail};
 use std::collections::BTreeMap;
@@ -225,103 +227,177 @@ fn validate_targets(root: &Path, ledger: &[LedgerRow]) -> Result<()> {
     Ok(())
 }
 
-// The bundled legacy snapshot does not publish a `module` column; its reference inventory
-// (`reccmp-functions.csv`, `mapping.csv`, `matches.csv`) identifies functions by
-// symbol name. Group class/namespace members under the first component after
-// `th08::`, and put free functions, anonymous namespaces and external symbols in
-// `(none)`.
-fn module_from_cxx_name(name: &str) -> String {
-    let parts: Vec<&str> = name.split("::").collect();
-    if parts.len() >= 3 && parts[0] == "th08" && !parts[1].starts_with("?A0") {
-        parts[1].to_owned()
-    } else {
-        "(none)".to_owned()
+// Cirno-Labs/th08 is a matching decompilation: every game function in
+// `config/symbols.csv` (0x402000..0x475298) is authored and exact. The source is
+// split into the original object/translation units listed below. The linker's
+// `/ORDER` reconstruction places each object's authored functions and emitted
+// inline copies in contiguous address ranges, whose starts are documented in
+// the file headers of the Cirno-Labs `src/*.cpp` units. Data-only units have no
+// functions and therefore zero functions/bytes in the snapshot.
+#[derive(Clone, Copy, Debug)]
+struct CirnoUnit {
+    file: &'static str,
+    start: Option<u64>,
+}
+
+const CIRNO_UNITS: &[CirnoUnit] = &[
+    CirnoUnit { file: "ascii.cpp", start: Some(0x0040_2000) },
+    CirnoUnit { file: "stage.cpp", start: Some(0x0040_71A0) },
+    CirnoUnit { file: "bomb.cpp", start: Some(0x0040_BC60) },
+    CirnoUnit { file: "bomb_alice.cpp", start: Some(0x0040_D430) },
+    CirnoUnit { file: "bomb_marisa.cpp", start: Some(0x0040_E3B0) },
+    CirnoUnit { file: "bomb_remilia.cpp", start: Some(0x0040_EE10) },
+    CirnoUnit { file: "bomb_sakuya.cpp", start: Some(0x0040_FCD0) },
+    CirnoUnit { file: "bomb_yukari.cpp", start: Some(0x0041_0C40) },
+    CirnoUnit { file: "bomb_youmu.cpp", start: Some(0x0041_1B10) },
+    CirnoUnit { file: "bomb_yuyuko.cpp", start: Some(0x0041_3140) },
+    CirnoUnit { file: "spellcard.cpp", start: Some(0x0041_43E0) },
+    CirnoUnit { file: "enemyscript.cpp", start: Some(0x0041_8330) },
+    CirnoUnit { file: "enemyscriptpattern.cpp", start: Some(0x0042_3390) },
+    CirnoUnit { file: "effect.cpp", start: Some(0x0042_5410) },
+    CirnoUnit { file: "ending.cpp", start: Some(0x0042_8890) },
+    CirnoUnit { file: "enemy.cpp", start: Some(0x0042_9E00) },
+    CirnoUnit { file: "bullet.cpp", start: Some(0x0042_F360) },
+    CirnoUnit { file: "gui.cpp", start: Some(0x0043_38CA) },
+    CirnoUnit { file: "practicebgm.cpp", start: Some(0x0043_9916) },
+    CirnoUnit { file: "gamemanager.cpp", start: Some(0x0043_99AC) },
+    CirnoUnit { file: "chain.cpp", start: Some(0x0043_C710) },
+    CirnoUnit { file: "unsorted.cpp", start: Some(0x0043_D0C0) },
+    CirnoUnit { file: "log.cpp", start: Some(0x0043_EA00) },
+    CirnoUnit { file: "rng.cpp", start: Some(0x0043_ECC0) },
+    CirnoUnit { file: "utils.cpp", start: Some(0x0043_EDB0) },
+    CirnoUnit { file: "app.cpp", start: Some(0x0043_EE90) },
+    CirnoUnit { file: "unsorted43efef.cpp", start: Some(0x0043_EFEF) },
+    CirnoUnit { file: "textsurface.cpp", start: Some(0x0043_F980) },
+    CirnoUnit { file: "item.cpp", start: Some(0x0044_0010) },
+    CirnoUnit { file: "unsorted4418c0.cpp", start: Some(0x0044_18C0) },
+    CirnoUnit { file: "mididevice.cpp", start: Some(0x0044_3C60) },
+    CirnoUnit { file: "mmtimer.cpp", start: Some(0x0044_3DF0) },
+    CirnoUnit { file: "midi.cpp", start: Some(0x0044_3F30) },
+    CirnoUnit { file: "unsorted445453.cpp", start: Some(0x0044_5453) },
+    CirnoUnit { file: "musicscreen.cpp", start: Some(0x0044_8A65) },
+    CirnoUnit { file: "player.cpp", start: Some(0x0044_9CA0) },
+    CirnoUnit { file: "playershot.cpp", start: Some(0x0044_E3A0) },
+    CirnoUnit { file: "replay.cpp", start: Some(0x0045_1D90) },
+    CirnoUnit { file: "resultscreen.cpp", start: Some(0x0045_3CD1) },
+    CirnoUnit { file: "scoredat.cpp", start: Some(0x0045_A500) },
+    CirnoUnit { file: "screeneffect.cpp", start: Some(0x0045_B000) },
+    CirnoUnit { file: "sound.cpp", start: Some(0x0045_C190) },
+    CirnoUnit { file: "spriteengine.cpp", start: Some(0x0045_E430) },
+    CirnoUnit { file: "spritedraw.cpp", start: Some(0x0046_2790) },
+    CirnoUnit { file: "mainmenu.cpp", start: Some(0x0046_7399) },
+    CirnoUnit { file: "dsutil.cpp", start: Some(0x0047_16E0) },
+    CirnoUnit { file: "file.cpp", start: Some(0x0047_36C0) },
+    CirnoUnit { file: "lzss.cpp", start: Some(0x0047_3CB0) },
+    CirnoUnit { file: "archive.cpp", start: Some(0x0047_4860) },
+    CirnoUnit { file: "filemodes.cpp", start: None },
+    CirnoUnit { file: "unsorted18d7f68.cpp", start: None },
+];
+
+const GAME_CODE_START: u64 = 0x0040_2000;
+const GAME_CODE_END: u64 = 0x0047_5298;
+
+fn module_for_address(address: u64) -> Result<&'static str> {
+    let mut current = None;
+    for unit in CIRNO_UNITS {
+        if let Some(start) = unit.start
+            && start <= address
+        {
+            current = Some((start, unit.file));
+        }
+    }
+    match current {
+        Some((_, file)) if (GAME_CODE_START..GAME_CODE_END).contains(&address) => Ok(file),
+        _ => bail!("no Cirno-Labs unit owns function address {address:#x}"),
     }
 }
 
-fn validate_reference(root: &Path, snapshot: &BTreeMap<String, Stat>) -> Result<()> {
-    let config = root.join("config");
-    let read_csv = |name: &str| -> Result<Vec<BTreeMap<String, String>>> {
-        let path = config.join(name);
-        let raw = fs::read_to_string(&path).with_context(|| format!("read {}", path.display()))?;
-        let rows = parse_csv(&raw)?;
-        let header = rows.first().with_context(|| format!("{} is empty", path.display()))?;
-        let mut out = Vec::with_capacity(rows.len().saturating_sub(1));
-        for row in rows.iter().skip(1) {
-            let mut map = BTreeMap::new();
-            for (col, name) in header.iter().enumerate() {
-                map.insert(name.clone(), row.get(col).cloned().unwrap_or_default());
-            }
-            out.push(map);
-        }
-        Ok(out)
-    };
-
-    let functions = read_csv("reccmp-functions.csv")?;
-    let mut authored = BTreeMap::<u64, String>::new();
-    for row in functions {
-        if row.get("type").map(String::as_str) != Some("function") {
-            continue;
-        }
-        let address = parse_u64(row.get("address").context("function row missing address")?)?;
-        let name = row.get("name").context("function row missing name")?.clone();
-        if authored.insert(address, name.clone()).is_some() {
-            bail!("duplicate authored function address {address:#x} ({name})");
-        }
-    }
-
-    let mapping_path = config.join("mapping.csv");
-    let mapping_raw = fs::read_to_string(&mapping_path)
-        .with_context(|| format!("read {}", mapping_path.display()))?;
-    let mut sizes = BTreeMap::<u64, u64>::new();
-    for (line, row) in parse_csv(&mapping_raw)?.iter().enumerate() {
-        if row.len() < 3 {
-            bail!("mapping.csv line {}: expected at least three columns", line + 1);
-        }
-        let address = parse_u64(&row[1])?;
-        let size = parse_u64(&row[2])?;
-        if sizes.insert(address, size).is_some() {
-            bail!("duplicate mapping address {address:#x}");
-        }
-    }
-
-    let matches = read_csv("matches.csv")?;
-    let mut computed = BTreeMap::<String, Stat>::new();
-    for row in matches {
-        if row.get("status").map(String::as_str) != Some("matching")
-            || row.get("match_percent").map(String::as_str) != Some("100.00")
+fn derive_reference_stats(root: &Path) -> Result<BTreeMap<String, Stat>> {
+    let src_dir = root.join("src");
+    let mut cpp_files = Vec::new();
+    for entry in fs::read_dir(&src_dir).with_context(|| format!("read {}", src_dir.display()))? {
+        let path = entry?.path();
+        if path.extension().is_some_and(|ext| ext == "cpp")
+            && let Some(name) = path.file_name().and_then(|name| name.to_str())
         {
+            cpp_files.push(name.to_owned());
+        }
+    }
+    let mut expected: Vec<String> = CIRNO_UNITS.iter().map(|unit| unit.file.to_owned()).collect();
+    expected.sort();
+    cpp_files.sort();
+    if cpp_files != expected {
+        bail!(
+            "Cirno-Labs source layout differs: expected {} .cpp units, found {}",
+            expected.len(),
+            cpp_files.len()
+        );
+    }
+    for pair in CIRNO_UNITS.windows(2) {
+        if let (Some(a), Some(b)) = (pair[0].start, pair[1].start)
+            && a >= b
+        {
+            bail!(
+                "Cirno-Labs unit address starts are not ordered: {} vs {}",
+                pair[0].file,
+                pair[1].file
+            );
+        }
+    }
+
+    let symbols_path = root.join("config/symbols.csv");
+    let raw = fs::read_to_string(&symbols_path)
+        .with_context(|| format!("read {}", symbols_path.display()))?;
+    let rows = parse_csv(&raw)?;
+    let header = rows.first().context("symbols.csv is empty")?;
+    let header_col = |name: &str| {
+        header
+            .iter()
+            .position(|col| col == name)
+            .with_context(|| format!("symbols.csv missing {name} column"))
+    };
+    let address_col = header_col("address")?;
+    let size_col = header_col("size")?;
+
+    let mut computed: BTreeMap<String, Stat> =
+        CIRNO_UNITS.iter().map(|unit| (unit.file.to_owned(), Stat::default())).collect();
+    for (index, row) in rows.iter().enumerate().skip(1) {
+        let address = parse_u64(
+            row.get(address_col)
+                .with_context(|| format!("symbols.csv row {} missing address", index + 1))?,
+        )?;
+        if !(GAME_CODE_START..GAME_CODE_END).contains(&address) {
             continue;
         }
-        let address = parse_u64(row.get("address").context("match row missing address")?)?;
-        let name = row.get("name").context("match row missing name")?;
-        let authored_name = authored
-            .get(&address)
-            .with_context(|| format!("exact match {name} at {address:#x} is not an authored function"))?;
-        if authored_name != name {
-            bail!(
-                "exact match name/address mismatch: {} vs authored {} at {address:#x}",
-                name,
-                authored_name
-            );
+        let size_text = row
+            .get(size_col)
+            .with_context(|| format!("symbols.csv row {} missing size", index + 1))?;
+        if size_text.trim().is_empty() {
+            bail!("symbols.csv function at {address:#x} has no size");
         }
-        let size = parse_u64(row.get("size").context("match row missing size")?)?;
-        let mapped_size = sizes
-            .get(&address)
-            .with_context(|| format!("exact match {name} at {address:#x} has no mapping size"))?;
-        if *mapped_size != size {
-            bail!(
-                "exact match size mismatch for {name} at {address:#x}: {size} vs mapping {mapped_size}"
-            );
-        }
-        if row.get("evidence").is_none_or(|evidence| evidence.trim().is_empty()) {
-            bail!("exact match {name} at {address:#x} has no evidence");
-        }
-        let module = module_from_cxx_name(name);
-        let entry = computed.entry(module).or_default();
-        entry.functions += 1;
-        entry.bytes += size;
+        let size = parse_u64(size_text)?;
+        let module = module_for_address(address)?;
+        let stat = computed
+            .get_mut(module)
+            .with_context(|| format!("no Cirno-Labs snapshot row for {module}"))?;
+        stat.functions += 1;
+        stat.bytes += size;
     }
+    Ok(computed)
+}
+
+fn write_snapshot_file(path: &Path, snapshot: &BTreeMap<String, Stat>) -> Result<()> {
+    let mut out = String::from("module,functions,bytes\n");
+    for unit in CIRNO_UNITS {
+        let stat = snapshot.get(unit.file).copied().unwrap_or_default();
+        out.push_str(&format!("{},{},{}\n", unit.file, stat.functions, stat.bytes));
+    }
+    fs::write(path, out).with_context(|| format!("write {}", path.display()))?;
+    Ok(())
+}
+
+fn validate_reference(root: &Path, snapshot: &BTreeMap<String, Stat>) -> Result<()> {
+    let computed = derive_reference_stats(root)?;
     if &computed != snapshot {
         let keys: Vec<&String> = computed
             .keys()
@@ -516,9 +592,17 @@ fn find_root(start: &Path) -> Result<PathBuf> {
     }
 }
 
-fn parse_args() -> Result<(Mode, Option<PathBuf>, PathBuf)> {
+struct Args {
+    mode: Mode,
+    reference: Option<PathBuf>,
+    write_snapshot: bool,
+    root: PathBuf,
+}
+
+fn parse_args() -> Result<Args> {
     let mut mode = Mode::Print;
     let mut reference = None;
+    let mut write_snapshot = false;
     let mut root = None;
     let mut iter = std::env::args().skip(1);
     while let Some(arg) = iter.next() {
@@ -538,28 +622,39 @@ fn parse_args() -> Result<(Mode, Option<PathBuf>, PathBuf)> {
             "--reference" => {
                 reference = Some(PathBuf::from(iter.next().context("--reference needs a path")?));
             }
+            "--write-snapshot" => write_snapshot = true,
             "--root" => {
                 root = Some(PathBuf::from(iter.next().context("--root needs a path")?));
             }
             "-h" | "--help" => {
                 println!(
-                    "Usage: port-ledger [--write|--check] [--reference <th08-cxx-dir>] [--root <repo-dir>]"
+                    "Usage: port-ledger [--write|--check] [--reference <th08-cxx-dir>] [--write-snapshot] [--root <repo-dir>]"
                 );
                 std::process::exit(0);
             }
             other => bail!("unknown argument {other}"),
         }
     }
+    if write_snapshot && reference.is_none() {
+        bail!("--write-snapshot requires --reference");
+    }
     let root = match root {
         Some(root) => root,
         None => find_root(&std::env::current_dir()?)?,
     };
-    Ok((mode, reference, root))
+    Ok(Args { mode, reference, write_snapshot, root })
 }
 
 fn main() -> Result<()> {
-    let (mode, reference, root) = parse_args()?;
-    let snapshot = parse_snapshot(&root.join("tools/port-ledger/cxx-authored.csv"))?;
+    let Args { mode, reference, write_snapshot, root } = parse_args()?;
+    let snapshot_path = root.join("tools/port-ledger/cxx-authored.csv");
+    if write_snapshot {
+        let reference = reference.as_deref().context("--write-snapshot requires --reference")?;
+        let derived = derive_reference_stats(reference)?;
+        write_snapshot_file(&snapshot_path, &derived)?;
+        println!("updated {}", snapshot_path.display());
+    }
+    let snapshot = parse_snapshot(&snapshot_path)?;
     let ledger = parse_ledger(&root.join("tools/port-ledger/ledger.tsv"))?;
     validate_snapshot(&snapshot, &ledger)?;
     validate_targets(&root, &ledger)?;
@@ -626,12 +721,12 @@ mod tests {
     }
 
     #[test]
-    fn module_names_group_by_class_and_namespace() {
-        assert_eq!(module_from_cxx_name("th08::AnmManager::ExecuteScript"), "AnmManager");
-        assert_eq!(module_from_cxx_name("th08::utils::DebugPrint"), "utils");
-        assert_eq!(module_from_cxx_name("th08::AddNormalizeAngle"), "(none)");
-        assert_eq!(module_from_cxx_name("WinMain"), "(none)");
-        assert_eq!(module_from_cxx_name("th08::?A0xb3f6a42d::AppendFormat"), "(none)");
+    fn cirno_units_cover_symbol_addresses() {
+        assert_eq!(module_for_address(0x0040_2000).unwrap(), "ascii.cpp");
+        assert_eq!(module_for_address(0x0045_B000).unwrap(), "screeneffect.cpp");
+        assert_eq!(module_for_address(0x0047_5297).unwrap(), "archive.cpp");
+        assert!(module_for_address(0x003F_FFFF).is_err());
+        assert!(module_for_address(0x0047_5298).is_err());
     }
 
     #[test]

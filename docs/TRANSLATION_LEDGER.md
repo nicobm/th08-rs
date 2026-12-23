@@ -8,39 +8,37 @@ this repository is Rust; do not add scripts in other languages.
 
 ## What the percentages mean
 
-The bundled snapshot `tools/port-ledger/cxx-authored.csv` comes from the
-`N0zoM1z0/th08` exact-source reconstruction (formerly continued from
-`GensokyoClub/th08`; both MIT-licensed, included in
-[`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)), kept until it is
-re-derived from the primary reference
-[`Cirno-Labs/th08`](https://github.com/Cirno-Labs/th08) (GPL-3.0-only).
+The primary reference is the matching decompilation
+[`Cirno-Labs/th08`](https://github.com/Cirno-Labs/th08) (GPL-3.0-only,
+included in [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)).
 
 ### Reference ledger format and derivation
 
-The bundled legacy snapshot comes from the `N0zoM1z0/th08` /
-`GensokyoClub/th08` reconstruction, which does not publish the same
-`functions.csv` / `function-origins.csv` files as newer reference releases. Its
-authoritative public inventory is:
+The bundled snapshot `tools/port-ledger/cxx-authored.csv` is derived directly
+from `Cirno-Labs/th08`:
 
-- `config/reccmp-functions.csv`: authored functions have `type = function`;
-  `type = library` rows (CRT and D3DX8) are excluded from the denominator.
-- `config/matches.csv`: exact matches are rows with `status = matching` and
-  `match_percent = 100.00`; near matches are not counted.
-- `config/mapping.csv`: provides the code size for each function address.
+- `config/symbols.csv` lists every game function with its original address,
+  byte size and symbol. The game code occupies `0x402000..0x475298`: 1,116
+  authored functions totaling 459,958 bytes. The Cirno-Labs reconstruction is
+  a matching decompilation, so every one of those functions is in the
+  denominator; D3DX8, CRT and globals outside the game code range are
+  excluded.
+- The source is split into the 51 translation units in `src/*.cpp`. Each unit
+  corresponds to the original object's contiguous placement (its authored
+  functions plus any inline copies emitted in that object), as documented in
+  the Cirno-Labs file headers. Two units (`filemodes.cpp` and
+  `unsorted18d7f68.cpp`) are data-only and contribute zero authored functions
+  and bytes.
+- `port-ledger` assigns each function address to its owning source unit using
+  those object start addresses and sums the function count and bytes per unit.
+  `--reference` checks that the checkout has the expected 51 `src/*.cpp`
+  units and recomputes every snapshot row from `config/symbols.csv`.
 
-The reference repository has 1,107 authored functions in source inventory and
-1,106 exact matches (459,396 of 459,757 authored bytes); the snapshot and all
-percentages below use only those 1,106 exact authored functions. The one
-non-exact function is intentionally excluded rather than estimated.
+The snapshot is regenerated with the Rust ledger tool rather than hand-edited:
 
-The reference files have no explicit `module` column. The tool derives a
-module from the C++ symbol name: `th08::<Module>::...` maps to `<Module>`;
-free functions, anonymous-namespace symbols (`th08::?A0...`) and external
-symbols map to `(none)`. This grouping is deterministic and reproducible from
-the reference checkout, but it is a symbol-namespace approximation of source
-ownership; some unassigned free functions belong logically to several game
-subsystems. `--reference` validates the snapshot by recomputing every module's
-function count and byte total from the reference CSV files above.
+```bash
+cargo run --release --bin port-ledger -- --reference /path/to/cirno-th08 --write-snapshot
+```
 
 Each C++ module is mapped to one or more Rust targets in
 `tools/port-ledger/ledger.tsv` with one of four conservative statuses:
@@ -78,14 +76,14 @@ cargo run --release --bin port-ledger -- --write
 # CI-style check that generated sections are current
 cargo run --release --bin port-ledger -- --check
 
-# Also validate the legacy snapshot against a local checkout
-cargo run --release --bin port-ledger -- --reference /path/to/th08 --check
+# Also validate the snapshot against a local Cirno-Labs checkout
+cargo run --release --bin port-ledger -- --reference /path/to/cirno-th08 --check
 ```
 
-When C++ coverage changes, update `tools/port-ledger/cxx-authored.csv` from the
-snapshot's reference checkout (`config/reccmp-functions.csv`, `config/matches.csv`
-and `config/mapping.csv` using the rules above), adjust
-`tools/port-ledger/ledger.tsv`, then run `--write` and `--check`.
+When C++ coverage changes, regenerate `tools/port-ledger/cxx-authored.csv` with
+`--reference /path/to/cirno-th08 --write-snapshot`, adjust
+`tools/port-ledger/ledger.tsv`, then run `--write`, `--check` and
+`--reference /path/to/cirno-th08 --check`.
 
 ## Generated ledger
 
@@ -96,102 +94,67 @@ and `config/mapping.csv` using the rules above), adjust
 
 | Measure | Functions | Authored C++ bytes |
 | :--- | ---: | ---: |
-| C++ reference authored functions exact | 1106 / 1106 (100.00%) | 459,396 / 459,396 (100.00%) |
-| Rust implementation present (verified + ported + partial) | 1106 / 1106 (100.00%) | 459,396 / 459,396 (100.00%) |
-| Rust verified by module tests | 1106 / 1106 (100.00%) | 459,396 / 459,396 (100.00%) |
-| Rust ported (not unit-verified per module) | 0 / 1106 (0.00%) | 0 / 459,396 (0.00%) |
-| Rust partial / approximate | 0 / 1106 (0.00%) | 0 / 459,396 (0.00%) |
-| Excluded (debug-only C++ code) | 0 / 1106 (0.00%) | 0 / 459,396 (0.00%) |
+| C++ reference authored functions exact | 1116 / 1116 (100.00%) | 459,958 / 459,958 (100.00%) |
+| Rust implementation present (verified + ported + partial) | 1116 / 1116 (100.00%) | 459,958 / 459,958 (100.00%) |
+| Rust verified by module tests | 1116 / 1116 (100.00%) | 459,958 / 459,958 (100.00%) |
+| Rust ported (not unit-verified per module) | 0 / 1116 (0.00%) | 0 / 459,958 (0.00%) |
+| Rust partial / approximate | 0 / 1116 (0.00%) | 0 / 459,958 (0.00%) |
+| Excluded (debug-only C++ code) | 0 / 1116 (0.00%) | 0 / 459,958 (0.00%) |
 
 ### Per-module ledger
 
 | C++ module | Rust target(s) | Status | Functions | Bytes | Notes |
 | :--- | :--- | :--- | ---: | ---: | :--- |
-| `(none)` | `src/bomb.rs`<br>`src/player.rs`<br>`src/playershot.rs`<br>`src/bullet.rs`<br>`src/enemy.rs`<br>`src/effect.rs`<br>`src/enemyscript.rs`<br>`src/gui/msg.rs`<br>`src/stage.rs`<br>`src/resultscreen.rs`<br>`src/core/fmath.rs`<br>`src/core/d3dx.rs`<br>`src/core/types.rs`<br>`src/gamemanager.rs`<br>`src/mainmenu.rs`<br>`src/mainmenu/menulist.rs`<br>`src/spritedraw.rs` | verified | 159 | 62,205 | Unassigned C++ free functions: bombs, player options/shots, bullets/effects, ECL natives, math and presentation helpers |
-| `TitleScreen` | `src/mainmenu.rs`<br>`src/mainmenu/menulist.rs`<br>`src/core/emit/menu.rs`<br>`src/core/emit/menulist.rs` | verified | 31 | 40,806 | Title, main menu, difficulty/character select, options, key config, practice/spell/replay menus |
-| `AnmManager` | `src/spritedraw.rs`<br>`src/spriteengine.rs`<br>`src/render/gfx.rs` | verified | 73 | 34,996 | ANM file slots, script execution, sprites, draw modes, texture/surface handling and draw pipeline |
-| `EclManager` | `src/enemyscript.rs`<br>`src/enemy.rs` | verified | 7 | 27,079 | ECL script loading, contexts, dispatcher, timeline and enemy host integration |
-| `ResultScreen` | `src/resultscreen.rs`<br>`src/core/emit/result.rs`<br>`src/mainmenu/menulist.rs` | verified | 31 | 26,273 | Result, ranking, name entry, score/replay save prompts and result viewer |
-| `Player` | `src/player.rs`<br>`src/playershot.rs`<br>`src/bomb.rs` | verified | 45 | 21,658 | Player movement/options, collision, shots, bomb state, damage, death and respawn |
-| `Background` | `src/stage.rs`<br>`src/core/emit/stage.rs` | verified | 17 | 16,875 | Stage background objects, camera interpolation, spell backgrounds and stage drawing |
-| `Gui` | `src/gui.rs`<br>`src/core/emit/hud.rs`<br>`src/stage.rs` | verified | 37 | 16,037 | HUD, boss UI, stage elements, dialogue host and stage-clear presentation |
-| `Spellcard` | `src/spellcard.rs`<br>`src/core/emit/gui.rs`<br>`src/enemyscriptpattern/ops_spell.rs` | verified | 31 | 15,575 | Spell-card lifecycle, timers, bonus counters, cut-ins and spell presentation |
-| `Supervisor` | `src/unsorted445453.rs`<br>`src/unsorted4418c0.rs`<br>`src/startup.rs`<br>`src/settings.rs`<br>`src/core/config.rs` | verified | 56 | 13,754 | Scene switching, boot/loading flow, config load, timing, FPS and platform wiring |
-| `GameManager` | `src/gamemanager.rs`<br>`src/app.rs`<br>`src/scoredat.rs` | verified | 71 | 13,641 | Game flow, stage setup, clock, score/rank state, unlocks and save coordination |
-| `EnemyManager` | `src/enemy.rs`<br>`src/core/emit/enemy.rs` | verified | 15 | 12,634 | Enemy timeline spawning, update and draw passes, chain lifecycle and spell host |
-| `BulletManager` | `src/bullet.rs`<br>`src/core/emit/bullet.rs` | verified | 16 | 11,640 | Bullet and laser pools, spawn patterns, transforms, cancels and bullet drawing |
-| `AsciiManager` | `src/ascii.rs`<br>`src/core/emit/ascii.rs` | verified | 31 | 10,579 | ASCII strings, popups, gauges, markers, pause/continue menus and conversion helpers |
-| `Enemy` | `src/enemy.rs`<br>`src/core/emit/enemy.rs` | verified | 22 | 10,530 | Enemy motion, ECL callbacks, damage, drops, child chains, trails and effects |
-| `SoundPlayer` | `src/sound.rs`<br>`src/dsutil.rs` | verified | 26 | 8,728 | Sound queues, BGM/SE commands, fades and pure-Rust audio playback |
-| `GuiImpl` | `src/gui/msg.rs`<br>`src/core/emit/hud.rs` | verified | 4 | 8,079 | Dialogue interpreter, message files, portraits, text sequencing and drawing |
-| `ReplayManager` | `src/replay.rs` | verified | 13 | 7,216 | Replay recording/playback, frame state capture, input stream and .rpy serialization |
-| `GameWindow` | `src/unsorted4418c0.rs`<br>`src/platform.rs`<br>`src/render/gfx.rs` | verified | 15 | 6,871 | Win32/Direct3D window and device setup replaced by the tested Wayland/winit and wgpu platform layer |
-| `EclRunLow` | `src/enemyscript.rs`<br>`src/enemyscriptpattern/ops_move.rs`<br>`src/enemyscriptpattern/ops_flow.rs`<br>`src/enemyscriptpattern/ops_var.rs` | verified | 15 | 6,035 | Low ECL opcode range: movement, interpolation, contexts, comparisons, calls and ANM setup |
-| `Ending` | `src/ending.rs` | verified | 10 | 5,119 | Ending script interpreter, fades and ending draw flow |
-| `MidiOutput` | `src/midi.rs` | verified | 19 | 4,911 | Original SMF parser/sequencer, track playback, fade and timing logic |
-| `EffectManager` | `src/effect.rs`<br>`src/core/emit/effect.rs` | verified | 16 | 4,854 | Effect pools, spawning, update/draw and background/bullet-layer effects |
-| `Bullet` | `src/bullet.rs`<br>`src/core/emit/bullet.rs` | verified | 13 | 4,853 | Bullet state, transform programs, collision motion, bounce/wrap and draw |
-| `MusicRoom` | `src/musicscreen.rs`<br>`src/core/emit/musicroom.rs` | verified | 8 | 4,600 | Music-room list, comments, unlocked/heard flags, selection and draw |
-| `ScreenEffect` | `src/screeneffect.rs`<br>`src/core/emit/effect.rs` | verified | 19 | 4,332 | Fade, dim, pulse, shake and screen-effect timers and drawing |
-| `Controller` | `src/unsorted.rs`<br>`src/joystick.rs`<br>`src/platform/padmap.rs`<br>`src/platform/keymap.rs` | verified | 7 | 4,310 | Keyboard/gamepad mapping, repeat timing, input state and scripted input |
-| `PauseMenu` | `src/ascii.rs` | verified | 3 | 4,259 | Pause-menu state machine and presentation |
-| `ItemManager` | `src/item.rs`<br>`src/core/emit/stage.rs` | verified | 10 | 4,135 | Item spawn, update, gravity/attraction, pickup, conversion and draw |
-| `TextHelper` | `src/textsurface.rs` | verified | 19 | 4,115 | ab_glyph system-font rasterizer tested for text format/rasterization; GDI MS Gothic glyph pixels remain a documented platform gap |
-| `EclOperands` | `src/enemyscript/vars.rs`<br>`src/enemyscript.rs` | verified | 3 | 3,143 | ECL integer/float operand resolution and variables |
-| `Lzss` | `src/lzss.rs` | verified | 9 | 2,920 | LZSS compression/decompression and match-tree encoder |
-| `RetryMenu` | `src/ascii.rs` | verified | 3 | 2,898 | Continue/retry menu update and draw |
-| `ScoreDat` | `src/scoredat.rs` | verified | 11 | 2,737 | score.dat chunks, checksum/encryption, records and score-list helpers |
-| `CStreamingSound` | `src/dsutil.rs` | verified | 14 | 2,657 | Pure-Rust mixer and thbgm ring streamer replace DirectSound streaming buffers; covered by audio/bgm tests |
-| `PbgArchive` | `src/archive.rs` | verified | 12 | 2,344 | PBGZ archive header, entry table, lookup and decompression |
-| `CSound` | `src/dsutil.rs` | verified | 14 | 2,204 | Pure-Rust mixer voices replace DirectSound sound buffers; covered by audio tests |
-| `CSoundManager` | `src/dsutil.rs` | verified | 8 | 2,150 | Pure-Rust audio backend replaces DirectSound manager/buffer creation; covered by audio tests |
-| `Chain` | `src/chain/task.rs`<br>`src/chain.rs` | verified | 11 | 2,095 | Priority calc/draw chains, callback dispatch and lifetime handling |
-| `FileSystem` | `src/archive.rs`<br>`src/sources.rs`<br>`src/platform.rs` | verified | 6 | 2,061 | Archive cipher helpers, source lookup and host file storage |
-| `Item` | `src/item.rs` | verified | 7 | 1,932 | Item collection behavior and stat conversion |
-| `AnmVm` | `src/spriteengine.rs`<br>`src/spritedraw.rs` | verified | 12 | 1,411 | ANM VM state, variables, interpolation and helper methods |
-| `CPbgFile` | `src/file.rs`<br>`src/archive.rs`<br>`src/platform.rs` | verified | 13 | 1,329 | PBG file I/O folded into tested reader/archive/Host wrappers |
-| `AnmLoaded` | `src/spritedraw.rs` | verified | 8 | 1,256 | Loaded ANM entry sprite/script lookup and execution |
-| `EclTimeline` | `src/enemy.rs`<br>`src/enemyscript.rs` | verified | 2 | 1,238 | Enemy timeline execution and scheduling |
-| `CWaveFile` | `src/dsutil.rs` | verified | 11 | 1,204 | WAV header parsing and PCM streaming |
-| `EclRunHigh` | `src/enemyscript.rs`<br>`src/enemyscriptpattern/ops_bullet.rs`<br>`src/enemyscriptpattern/ops_spell.rs` | verified | 2 | 1,135 | High ECL opcodes, typed packet spawn and shot dispatch |
-| `EclHelpers` | `src/enemyscriptpattern/ops_move.rs`<br>`src/enemyscript.rs` | verified | 2 | 1,023 | Shared ECL polar/relative motion setup |
-| `ZunTimer` | `src/spriteengine.rs`<br>`src/ascii.rs` | verified | 22 | 1,018 | Timer arithmetic, ticks, fractions and comparison helpers |
-| `GameErrorContext` | `src/crashlog.rs` | verified | 5 | 896 | Error logging/fatal reporting routed through tested crashlog and th08.log/last_error.txt |
-| `Float3` | `src/core/types.rs`<br>`src/stage.rs`<br>`src/render/gfx.rs` | verified | 13 | 723 | Vector math, operators and angle/magnitude helpers mapped to f32 arrays |
-| `EclExIns` | `src/enemyscriptpattern/ops_spell.rs`<br>`src/enemyscriptpattern/ops_native.rs`<br>`src/enemyscript.rs` | verified | 3 | 660 | Extra ECL instructions and native callbacks |
-| `Rng` | `src/rng.rs` | verified | 11 | 429 | Deterministic TH08 RNG state and integer/float generation |
-| `AnmVmBase` | `src/spriteengine.rs` | verified | 7 | 386 | Shared ANM VM visibility, interrupt and blend-mode helpers |
-| `MidiTimer` | `src/midi.rs`<br>`src/dsutil.rs` | verified | 8 | 346 | Output-clock millisecond ticks drive the sequencer in place of WinMM timer callbacks; covered by midi/audio tests |
-| `MidiDevice` | `src/midi.rs`<br>`src/dsutil.rs` | verified | 6 | 345 | In-process rustysynth replaces WinMM MIDI output (SysEx reset subset); covered by midi tests |
-| `ChainElem` | `src/chain/task.rs`<br>`src/chain.rs` | verified | 4 | 269 | Chain node callbacks and element lifetime |
-| `ZunMemory` | `src/core/world.rs` | verified | 6 | 190 | Rust-owned World state replaces the custom allocation registry; covered by world ownership tests |
-| `Effect` | `src/effect.rs` | verified | 1 | 162 | Effect object initialization and fixed-slot storage |
-| `PbgArchiveEntry` | `src/archive.rs` | verified | 2 | 152 | Archive entry ownership and layout |
-| `PlayerBombWorkItem` | `src/bomb.rs` | verified | 1 | 115 | Bomb work-item state initialization |
-| `GuiMsgVm` | `src/gui/msg.rs` | verified | 1 | 99 | Dialogue VM state initialization |
-| `BulletTypeSprites` | `src/playershot.rs`<br>`src/bullet.rs` | verified | 1 | 92 | Bullet sprite selection table initialization |
-| `IPbgFile` | `src/archive.rs`<br>`src/file.rs` | verified | 3 | 89 | PBG file interface folded into tested archive/reader abstractions |
-| `PlayerShot` | `src/playershot.rs` | verified | 1 | 87 | Player shot state initialization |
-| `PlayerOptionState` | `src/player.rs`<br>`src/playershot.rs` | verified | 1 | 78 | Player option state initialization |
-| `BackgroundCamera` | `src/stage.rs` | verified | 1 | 77 | Stage/background camera state initialization |
-| `PlayerBombState` | `src/bomb.rs` | verified | 1 | 66 | Player bomb state initialization |
-| `Laser` | `src/bullet.rs` | verified | 1 | 64 | Laser state initialization |
-| `EnemyEclContext` | `src/enemyscript.rs`<br>`src/enemy.rs` | verified | 1 | 62 | Enemy ECL context initialization |
-| `Catk` | `src/scoredat.rs` | verified | 1 | 60 | Spell-card attempt record and WasAttemptedWithShot behavior |
-| `PlayerCollisionRegion` | `src/player.rs` | verified | 2 | 53 | Player collision-region reset/deactivation |
-| `BulletSpawnDescriptor` | `src/bullet.rs`<br>`src/enemyscript.rs` | verified | 1 | 52 | Bullet spawn descriptor initialization |
-| `DummyMidiTimer` | `src/midi.rs`<br>`src/dsutil.rs` | verified | 2 | 39 | Output-clock sequencer covers the fallback timer path; covered by midi/audio tests |
-| `PlstPlayCounts` | `src/scoredat.rs` | verified | 1 | 39 | Play-count increment helper |
-| `EclTimelineState` | `src/enemy.rs`<br>`src/enemyscript.rs` | verified | 1 | 37 | Enemy timeline state initialization |
-| `AsciiManagerPopup` | `src/ascii.rs` | verified | 1 | 36 | ASCII popup state initialization |
-| `BulletExState` | `src/bullet.rs` | verified | 1 | 33 | Bullet extra-state initialization |
-| `EnemyTrailSample` | `src/enemy.rs` | verified | 1 | 33 | Enemy trail sample initialization |
-| `ScoreListNode` | `src/resultscreen.rs`<br>`src/scoredat.rs` | verified | 1 | 32 | Score-list node initialization and result linking |
-| `GuiFormattedText` | `src/gui.rs` | verified | 1 | 31 | Formatted HUD text/popup state |
-| `TrackDescriptor` | `src/midi.rs` | verified | 1 | 28 | MIDI track descriptor initialization |
-| `AsciiManagerString` | `src/ascii.rs` | verified | 1 | 25 | ASCII string queue entry initialization |
-| `EnemyEclInterpolationSlot` | `src/enemy.rs`<br>`src/enemyscript.rs` | verified | 1 | 25 | Enemy interpolation slot initialization |
-| `VertexDiffuseXyzrhw` | `src/out/drawlist.rs`<br>`src/render/gfx.rs` | verified | 1 | 22 | Vertex struct mapped to draw-list vertices |
-| `utils` | `src/core/utils.rs` | verified | 2 | 10 | Debug printf helpers compiled out of release C++ builds; routed to Rust debug logging |
+| `enemyscript.cpp` | `src/enemyscript.rs`<br>`src/enemyscript/vars.rs`<br>`src/enemyscriptpattern.rs`<br>`src/enemy.rs`<br>`src/bullet.rs` | verified | 54 | 42,640 | ECL loading, contexts, operands, dispatcher, movement and shooting callbacks |
+| `mainmenu.cpp` | `src/mainmenu.rs`<br>`src/mainmenu/menulist.rs`<br>`src/core/emit/menu.rs`<br>`src/core/emit/menulist.rs` | verified | 35 | 41,624 | Title/main menu, difficulty/character select, options, key config and submenu state machines |
+| `resultscreen.cpp` | `src/resultscreen.rs`<br>`src/scoredat.rs`<br>`src/core/emit/result.rs`<br>`src/mainmenu/menulist.rs` | verified | 35 | 26,575 | Result viewer, ranking, name entry, replay saving prompts and score data saving |
+| `gui.cpp` | `src/gui.rs`<br>`src/gui/msg.rs`<br>`src/core/emit/hud.rs` | verified | 52 | 24,528 | HUD, boss UI, dialogue interpreter, message files and GUI drawing |
+| `enemy.cpp` | `src/enemy.rs`<br>`src/core/emit/enemy.rs` | verified | 47 | 21,429 | Enemy state, motion, damage, drops, followers, timelines and draw emission |
+| `ascii.cpp` | `src/ascii.rs`<br>`src/core/emit/ascii.rs` | verified | 84 | 20,120 | ASCII strings, popups, gauges, boss markers, pause/continue menus and inline copies |
+| `spritedraw.cpp` | `src/spritedraw.rs`<br>`src/render/gfx.rs`<br>`src/core/emit/anm.rs`<br>`src/out/drawlist.rs` | verified | 50 | 19,125 | ANM/sprite draw modes, texture/surface loading, captures and draw pipeline |
+| `stage.cpp` | `src/stage.rs`<br>`src/core/emit/stage.rs` | verified | 52 | 18,507 | Stage .std VM, camera, fog, layers, spell backgrounds and draw emission |
+| `player.cpp` | `src/player.rs`<br>`src/core/emit/player.rs` | verified | 45 | 17,745 | Player movement, collision, options, damage, death/respawn and draw emission |
+| `bullet.cpp` | `src/bullet.rs`<br>`src/core/emit/bullet.rs` | verified | 38 | 17,060 | Bullet/laser pools, patterns, commands, transforms, cancels and draw emission |
+| `spriteengine.cpp` | `src/spriteengine.rs`<br>`src/spritedraw.rs` | verified | 17 | 16,545 | ANM script VM, timers, variables, opcodes, interrupts and loaded-sprite helpers |
+| `spellcard.cpp` | `src/spellcard.rs`<br>`src/core/emit/gui.rs`<br>`src/enemyscriptpattern/ops_spell.rs`<br>`src/enemy.rs`<br>`src/enemyscript.rs` | verified | 33 | 15,838 | Spell-card lifecycle, timers, bonuses, cut-ins and presentation |
+| `playershot.cpp` | `src/playershot.rs` | verified | 35 | 14,375 | Player shots, homing options, lasers and their draw/update paths |
+| `unsorted445453.cpp` | `src/unsorted445453.rs`<br>`src/app.rs`<br>`src/core/config.rs`<br>`src/unsorted.rs`<br>`src/platform.rs` | verified | 45 | 13,842 | App callbacks, boot/loading flow, config load, input poll and music/frame wiring |
+| `effect.cpp` | `src/effect.rs`<br>`src/core/emit/effect.rs` | verified | 49 | 13,100 | Effect pools, reserved/preset effects, update/draw and effect helpers |
+| `gamemanager.cpp` | `src/gamemanager.rs`<br>`src/app.rs`<br>`src/scoredat.rs` | verified | 29 | 11,551 | Game flow, stage setup, clock, rank, score state, unlocks and scene routing |
+| `unsorted4418c0.cpp` | `src/unsorted4418c0.rs`<br>`src/platform.rs`<br>`src/render/gfx.rs`<br>`src/pacer.rs`<br>`src/single_instance.rs` | verified | 26 | 8,930 | WinMain/window/device setup replaced by tested winit Wayland, wgpu, pacing and single-instance layers |
+| `sound.cpp` | `src/sound.rs`<br>`src/dsutil.rs`<br>`src/midi.rs` | verified | 25 | 8,620 | Sound queue, SE/BGM commands, volume/fades and music backend integration |
+| `enemyscriptpattern.cpp` | `src/enemyscriptpattern.rs`<br>`src/enemyscriptpattern/ops_bullet.rs`<br>`src/enemyscriptpattern/ops_enemy.rs`<br>`src/enemyscriptpattern/ops_flow.rs`<br>`src/enemyscriptpattern/ops_laser.rs`<br>`src/enemyscriptpattern/ops_move.rs`<br>`src/enemyscriptpattern/ops_native.rs`<br>`src/enemyscriptpattern/ops_spell.rs`<br>`src/enemyscriptpattern/ops_var.rs`<br>`src/enemyscript.rs`<br>`src/bullet.rs` | verified | 35 | 8,068 | Enemy-script native/opcode callback table and shared ECL operation tests |
+| `dsutil.cpp` | `src/dsutil.rs` | verified | 39 | 7,870 | DirectSound/WAV replacement: pure-Rust mixer, streaming BGM ring and MIDI output glue |
+| `replay.cpp` | `src/replay.rs`<br>`src/lzss.rs` | verified | 22 | 7,830 | Replay recording/playback, frame capture, input stream and .rpy serialization |
+| `unsorted.cpp` | `src/unsorted.rs`<br>`src/joystick.rs`<br>`src/platform.rs`<br>`src/platform/padmap.rs`<br>`src/platform/keymap.rs`<br>`src/archive.rs`<br>`src/sources.rs`<br>`src/core/host.rs` | verified | 13 | 6,371 | Input mapping/repeat, Linux joystick host backend, file helpers and crypto routes |
+| `item.cpp` | `src/item.rs`<br>`src/core/emit/stage.rs` | verified | 19 | 6,157 | Item spawn, update, attraction, pickup, conversion and draw emission |
+| `bomb.cpp` | `src/bomb.rs` | verified | 16 | 5,964 | Shared bomb start/update/dissolve helpers, Reimu bombs, tint and bomb areas |
+| `bomb_youmu.cpp` | `src/bomb_youmu.rs`<br>`src/bomb.rs` | verified | 5 | 5,666 | Youmu bomb callbacks and shared bomb tests |
+| `ending.cpp` | `src/ending.rs`<br>`src/core/emit/ending.rs` | verified | 12 | 5,148 | Ending script interpreter, fades and ending draw flow |
+| `midi.cpp` | `src/midi.rs`<br>`src/dsutil.rs` | verified | 21 | 4,931 | SMF parser/sequencer, track timing, fades and in-process MIDI output |
+| `bomb_yuyuko.cpp` | `src/bomb_yuyuko.rs`<br>`src/bomb.rs` | verified | 5 | 4,712 | Yuyuko bomb callbacks and shared bomb tests |
+| `musicscreen.cpp` | `src/musicscreen.rs`<br>`src/core/emit/musicroom.rs` | verified | 10 | 4,652 | Music-room list, comments, heard flags, selection and drawing |
+| `screeneffect.cpp` | `src/screeneffect.rs`<br>`src/effect.rs`<br>`src/core/emit/effect.rs` | verified | 19 | 4,332 | Screen fade/dim/shake/flash effect state machines and drawing |
+| `bomb_alice.cpp` | `src/bomb_alice.rs`<br>`src/bomb.rs` | verified | 10 | 3,884 | Alice bomb callbacks and shared bomb tests |
+| `bomb_sakuya.cpp` | `src/bomb_sakuya.rs`<br>`src/bomb.rs` | verified | 7 | 3,878 | Sakuya bomb callbacks and shared bomb tests |
+| `bomb_remilia.cpp` | `src/bomb_remilia.rs`<br>`src/bomb.rs` | verified | 4 | 3,754 | Remilia bomb callbacks and shared bomb dispatch/update tests |
+| `bomb_yukari.cpp` | `src/bomb_yukari.rs`<br>`src/bomb.rs` | verified | 7 | 3,747 | Yukari bomb callbacks and shared bomb dispatch/update tests |
+| `lzss.cpp` | `src/lzss.rs` | verified | 9 | 2,920 | LZSS compression/decompression and match-tree encoder |
+| `scoredat.cpp` | `src/scoredat.rs`<br>`src/file.rs`<br>`src/lzss.rs`<br>`src/archive.rs`<br>`src/resultscreen.rs` | verified | 11 | 2,737 | score.dat loading/chunk parsing, ranking insertion and score-list helpers |
+| `bomb_marisa.cpp` | `src/bomb_marisa.rs`<br>`src/bomb.rs` | verified | 10 | 2,617 | Marisa bomb callbacks and shared bomb dispatch/update tests |
+| `archive.cpp` | `src/archive.rs`<br>`src/file.rs` | verified | 15 | 2,526 | DatArchive PBGZ header, entry table, lookup, decode and cipher helpers |
+| `unsorted43efef.cpp` | `src/unsorted43efef.rs`<br>`src/render/gfx.rs`<br>`src/textsurface.rs`<br>`src/out/builtin.rs` | verified | 15 | 2,449 | GdiSurface and text helpers replaced by the wgpu renderer and text rasterizer |
+| `chain.cpp` | `src/chain.rs`<br>`src/chain/task.rs` | verified | 14 | 2,322 | Priority calc/draw chains, callback dispatch and element lifetime |
+| `textsurface.cpp` | `src/textsurface.rs`<br>`src/out/builtin.rs` | verified | 4 | 1,666 | Text surface creation/release and text-to-texture rasterization; GDI MS Gothic glyph pixels remain a documented platform gap |
+| `file.cpp` | `src/file.rs`<br>`src/core/host.rs`<br>`src/platform.rs`<br>`src/archive.rs` | verified | 15 | 1,388 | File/MakeFullPath I/O replaced by host/platform wrappers; byte cursors and archive parsing |
+| `log.cpp` | `src/log.rs`<br>`src/crashlog.rs` | verified | 2 | 680 | Log helpers routed through tested crashlog and th08.log/last_error.txt handling |
+| `mididevice.cpp` | `src/mididevice.rs`<br>`src/midi.rs`<br>`src/dsutil.rs` | verified | 6 | 345 | WinMM MidiDevice replaced by the in-process sequencer and MIDI output backend |
+| `app.cpp` | `src/app.rs`<br>`src/crashlog.rs`<br>`src/core/world.rs` | verified | 7 | 317 | Memory manager/log constructors and App shoot-focus/critical-section helpers |
+| `mmtimer.cpp` | `src/mmtimer.rs`<br>`src/midi.rs`<br>`src/dsutil.rs` | verified | 5 | 291 | WinMM multimedia timer replaced by the sequencer output clock |
+| `utils.cpp` | `src/utils.rs`<br>`src/core/types.rs`<br>`src/core/fmath.rs` | verified | 2 | 218 | AddNormalizeAngle and Rotate2D helpers shared with core vector/math tests |
+| `rng.cpp` | `src/rng.rs` | verified | 4 | 214 | Deterministic TH08 RNG state and integer/float generation |
+| `practicebgm.cpp` | `src/practicebgm.rs`<br>`src/gamemanager.rs` | verified | 2 | 150 | Spell-practice BGM lookup tables and restart/title rules |
+| `filemodes.cpp` | — | excluded | 0 | 0 | Data-only original unit (File::Open mode strings); no authored functions or runtime code |
+| `unsorted18d7f68.cpp` | — | excluded | 0 | 0 | Data-only original unit (unused tail word of the game .bss); no authored functions or runtime code |
 
 <!-- TRANSLATION-LEDGER:END -->

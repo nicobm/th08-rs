@@ -13,8 +13,8 @@ Migration rules:
   `get_random_u16`); type/struct names keep the reference spelling (`Rng`, `MainMenu`, `SpriteEngine`).
 - Keep `cargo test`, `cargo clippy --all-targets -- -D warnings`, the release build and both ledgers passing after
   every migrated unit.
-- The translation ledger snapshot (`tools/port-ledger/cxx-authored.csv`) is still the legacy module inventory;
-  its rows will be re-derived from Cirno-Labs once the unit migration is ready.
+- The translation ledger snapshot (`tools/port-ledger/cxx-authored.csv`) is derived from
+  `Cirno-Labs/th08`: `config/symbols.csv` plus the 51 `src/*.cpp` unit boundaries.
 
 | # | Cirno-Labs unit | Current Rust implementation | Status |
 | ---: | :--- | :--- | :--- |
@@ -45,7 +45,7 @@ Migration rules:
 | 25 | `log.cpp` | `crashlog` | facade |
 | 26 | `lzss.cpp` | `src/lzss.rs` | **migrated** |
 | 27 | `mainmenu.cpp` | `src/mainmenu.rs`, `src/mainmenu/menulist.rs`, `core::emit::menu`/`menulist` | **migrated** |
-| 28 | `midi.cpp` | `src/midi.rs` | **migrated** (split pending) |
+| 28 | `midi.cpp` | `src/midi.rs`, `src/dsutil.rs` | **migrated** |
 | 29 | `mididevice.cpp` | inside `src/midi.rs` | replacement facade |
 | 30 | `mmtimer.cpp` | inside `src/midi.rs` | replacement facade |
 | 31 | `musicscreen.cpp` | `src/musicscreen.rs`, `core::emit::musicroom` | **migrated** |
@@ -63,9 +63,9 @@ Migration rules:
 | 43 | `spriteengine.cpp` | `src/spriteengine.rs`, `src/spritedraw.rs` | **migrated** |
 | 44 | `stage.cpp` | `src/stage.rs` (stage + camera), `core::emit::stage` | **migrated** |
 | 45 | `textsurface.cpp` | `src/textsurface.rs`, `out::builtin` | **migrated** |
-| 46 | `unsorted.cpp` | `src/unsorted.rs`; `core::config`, `core::host`, `settings` split pending | **migrated** (split pending) |
+| 46 | `unsorted.cpp` | `src/unsorted.rs`; supporting `src/core/config.rs`, `src/core/host.rs`, `src/settings.rs` | **migrated** |
 | 47 | `unsorted18d7f68.cpp` | data-only original unit | no runtime code |
 | 48 | `unsorted43efef.cpp` | `render::gfx` | replacement facade |
 | 49 | `unsorted4418c0.cpp` | `src/unsorted4418c0.rs`, `platform` | **migrated** |
-| 50 | `unsorted445453.cpp` | `src/unsorted445453.rs`; `src/app.rs`, `core::config`, `settings` split pending | **migrated** (split pending) |
+| 50 | `unsorted445453.cpp` | `src/unsorted445453.rs`; supporting `src/app.rs`, `src/core/config.rs`, `src/settings.rs` | **migrated** |
 | 51 | `utils.cpp` | `core::types`, `core::fmath` | facade |

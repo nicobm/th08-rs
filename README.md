@@ -88,12 +88,12 @@ function snapshot and the Rust module ledger.
 <!-- PORT-LEDGER:START -->
 | Measure | Functions | Authored C++ bytes |
 | :--- | ---: | ---: |
-| C++ reference authored functions exact | 1106 / 1106 (100.00%) | 459,396 / 459,396 (100.00%) |
-| Rust implementation present (verified + ported + partial) | 1106 / 1106 (100.00%) | 459,396 / 459,396 (100.00%) |
-| Rust verified by module tests | 1106 / 1106 (100.00%) | 459,396 / 459,396 (100.00%) |
-| Rust ported (not unit-verified per module) | 0 / 1106 (0.00%) | 0 / 459,396 (0.00%) |
-| Rust partial / approximate | 0 / 1106 (0.00%) | 0 / 459,396 (0.00%) |
-| Excluded (debug-only C++ code) | 0 / 1106 (0.00%) | 0 / 459,396 (0.00%) |
+| C++ reference authored functions exact | 1116 / 1116 (100.00%) | 459,958 / 459,958 (100.00%) |
+| Rust implementation present (verified + ported + partial) | 1116 / 1116 (100.00%) | 459,958 / 459,958 (100.00%) |
+| Rust verified by module tests | 1116 / 1116 (100.00%) | 459,958 / 459,958 (100.00%) |
+| Rust ported (not unit-verified per module) | 0 / 1116 (0.00%) | 0 / 459,958 (0.00%) |
+| Rust partial / approximate | 0 / 1116 (0.00%) | 0 / 459,958 (0.00%) |
+| Excluded (debug-only C++ code) | 0 / 1116 (0.00%) | 0 / 459,958 (0.00%) |
 <!-- PORT-LEDGER:END -->
 
 ## Verification Ledger
@@ -118,7 +118,7 @@ required runtime scenario rows and repository guardrails.
 ### Decompilations and behavioral references
 
 - [Cirno-Labs/th08](https://github.com/Cirno-Labs/th08) (GPL-3.0-only) — primary matching v1.00d C++ decompilation and behavioral reference.
-- [N0zoM1z0/th08](https://github.com/N0zoM1z0/th08) (MIT) — exact-source reconstruction, historical translation-ledger inventory and Linux source-port reference (`src/modern`, `port/portable-64bit`).
+- [N0zoM1z0/th08](https://github.com/N0zoM1z0/th08) (MIT) — exact-source cross-check and Linux source-port reference (`src/modern`, `port/portable-64bit`).
 - [GensokyoClub/th08](https://github.com/GensokyoClub/th08) (MIT) — predecessor decompilation and behavioral reference.
 
 ### th08 source ports
