@@ -33,7 +33,7 @@ pub fn file_name(stage: usize, shot: u8) -> String {
     )
 }
 
-// Gui_LoadFaces: player A, partner, stage face, second stage face. `card` is the practised card id in
+// SpellCard::Initialize: player A, partner, stage face, second stage face. `card` is the practised card id in
 // spell practice: player slots stay empty and slot 18 gets the `…sp` cut-in file (Ex: none for other cards).
 pub fn face_files(stage: usize, shot: u8, card: Option<i16>) -> [Option<String>; 4] {
     let face = |s: &str| Some(format!("face_{s}.anm"));

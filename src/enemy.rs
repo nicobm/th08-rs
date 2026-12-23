@@ -844,8 +844,8 @@ pub struct Globals {
     // Player byte +5 (var 10097).
     pub player_mode: i32,
     pub spell: Option<Spell>,
-    // g_Gui +0x108 remaining card time (var 10100): set at Spell_Start, decremented at game speed by every
-    // Spell_Calc, also after the card; zero-filled at stage start.
+    // g_Gui +0x108 remaining card time (var 10100): set at SpellCard::Start, decremented at game speed by every
+    // SpellCard::Update, also after the card; zero-filled at stage start.
     pub spell_remaining: Timer,
     // 0xF54E2C (op 175).
     pub spawn_disabled: i32,
@@ -871,8 +871,8 @@ pub struct Globals {
     // Spell flag bit 6 (op 164: the start ring stops following the boss) and bit 11 (op 184: bonus frozen).
     pub spell_flag6: bool,
     pub bonus_frozen: bool,
-    // g_Gui +4 boss pointer (enemy slot): set by Spell_Start, kept after a silent end (step 1.1), cleared by the
-    // Spell_End tail.
+    // g_Gui +4 boss pointer (enemy slot): set by SpellCard::Start, kept after a silent end (step 1.1), cleared by the
+    // SpellCard::End tail.
     pub spell_boss: Option<EnemyIdx>,
     // Spell flag bit 9 "captured"; read by the continue menu default (12 §4).
     pub spell_captured: bool,
@@ -882,8 +882,8 @@ pub struct Globals {
     // Spell-practice card id.
     pub card: i16,
     pub payout: Option<Payout>,
-    // Bonus +0xFC / max +0x2638 / rate +0x100 left by the last card after it ended: `Spell_AddBonus` still changes them
-    // overwritten by the next `Spell_Start`, zero-filled at stage start.
+    // Bonus +0xFC / max +0x2638 / rate +0x100 left by the last card after it ended: `SpellCard::AddBonus` still changes them
+    // overwritten by the next `SpellCard::Start`, zero-filled at stage start.
     pub spell_left: Option<SpellBonus>,
 }
 
@@ -1839,9 +1839,9 @@ impl EnemyManager {
         crate::bm!(sys).items.collect_all();
     }
 
-    // Spell_End 0x4161B0; the payout is queued and made 130 frames later in `step`.
+    // SpellCard::End 0x4161B0; the payout is queued and made 130 frames later in `step`.
     pub fn finish_spell(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
-        // 0x4E3D28 (darkness mask alpha) := 0 first, every call; then, with the card active, Spell_HideName.
+        // 0x4E3D28 (darkness mask alpha) := 0 first, every call; then, with the card active, SpellCard::EndSpellCardName.
         sys.ov.clear_darkness();
         self.end_active_spell(anm, sys);
         // Tail of every op 123: after the time-reward test, the boss loses flag A bit 27,
@@ -1853,7 +1853,7 @@ impl EnemyManager {
         self.g.bonus_frozen = false;
     }
 
-    // Card-active block of Spell_End 0x4161B0.
+    // Card-active block of SpellCard::End 0x4161B0.
     fn end_active_spell(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
         use crate::gamemanager::{F_LAST_CAPTURED, F_LAST_SPELL};
         let Some(s) = self.g.spell.take() else { return };
@@ -1890,7 +1890,7 @@ impl EnemyManager {
         if *sys.flags & (F_LAST_SPELL | F_LAST_CAPTURED) != 0 {
             *sys.flags = *sys.flags & !F_LAST_SPELL | F_LAST_CAPTURED;
         }
-        // Spell flag bit 9 "captured" is set by `Spell_End`.
+        // Spell flag bit 9 "captured" is set by `SpellCard::End`.
         self.g.spell_captured = true;
         sys.gui.push(crate::spellcard::Req::Captured {
             card: s.id,
@@ -1932,7 +1932,7 @@ impl EnemyManager {
         });
     }
 
-    // Payout: at ring timer 130 (`ring`: ring freed, max point += left·10) or at the next Spell_Start.
+    // Payout: at ring timer 130 (`ring`: ring freed, max point += left·10) or at the next SpellCard::Start.
     pub fn pay_capture(&mut self, ring: bool, sys: &mut Sys) {
         let Some(c) = self.g.payout.take() else {
             return;
@@ -1951,7 +1951,7 @@ impl EnemyManager {
         }
     }
 
-    // Spell_AddBonus 0x416B10: ignored while bit 11; below the max (unsigned) R += n/120, else bonus := max.
+    // SpellCard::AddBonus 0x416B10: ignored while bit 11; below the max (unsigned) R += n/120, else bonus := max.
     // No card-active test: after the card ended it changes the values the card left.
     pub fn spell_add_bonus(&mut self, n: i32) {
         if self.g.bonus_frozen {
@@ -1980,14 +1980,14 @@ impl EnemyManager {
         });
     }
 
-    // Card-active part of Spell_Calc 0x416B90 (steps 1.1 and 1.3–1.7); the caller skips it while bit 10 /
+    // Card-active part of SpellCard::Update 0x416B90 (steps 1.1 and 1.3–1.7); the caller skips it while bit 10 /
     // the freeze byte is set and does step 1.2 (bonus-line tint). Returns true when step 1.1 ended the card.
     pub fn spell_step(&mut self, anm: &AnmManager, sys: &mut Sys) -> bool {
         let Some(mut s) = self.g.spell.take() else {
             return false;
         };
         let boss = &self.enemies[s.boss];
-        // Step 1.1: the card ends silently (no Spell_End, no capture); steps 1.2–1.7 still run with bit 0 clear.
+        // Step 1.1: the card ends silently (no SpellCard::End, no capture); steps 1.2–1.7 still run with bit 0 clear.
         let active = boss.alive() && boss.slot == s.slot;
         if !active {
             sys.gui.push(crate::spellcard::Req::BossHide);
@@ -2049,7 +2049,7 @@ impl EnemyManager {
         !active
     }
 
-    // Capture-ring part of Spell_Calc 0x416B90; the caller skips it while bit 10 / the freeze byte is set.
+    // Capture-ring part of SpellCard::Update 0x416B90; the caller skips it while bit 10 / the freeze byte is set.
     pub fn capture_ring_step(&mut self, anm: &mut AnmManager, sys: &mut Sys) {
         if self.g.spell.is_some() || self.g.payout.is_none() {
             return;
@@ -2739,7 +2739,7 @@ impl EnemyManager {
             }
         }
         // Step 0: GameFlags bit 10 (spell-card death freeze) returns here; the draw lists keep last frame's
-        // enemies, the manager clock and Spell_Calc's card timer hold.
+        // enemies, the manager clock and SpellCard::Update's card timer hold.
         if crate::pl!(sys).freeze_bullets(*sys.flags) {
             return;
         }
@@ -3335,7 +3335,7 @@ mod tests {
         assert_eq!(m.g.hud_timer, 5);
     }
 
-    // 12 §5.8 step 4: the card's bit 2 survives Spell_End for the bonus line.
+    // 12 §5.8 step 4: the card's bit 2 survives SpellCard::End for the bonus line.
     #[test]
     fn spell_left_keeps_capture_flag() {
         let mut ts = crate::app::TestSys::with_player(1);
@@ -3504,7 +3504,7 @@ mod tests {
         assert!(!m.g.fixed_bonus && !m.g.bonus_frozen);
     }
 
-    // Spell_End: bomb cooldown +0xE2A6C := 16 whether or not the card was captured; 0x4E3D28 := 0.
+    // SpellCard::End: bomb cooldown +0xE2A6C := 16 whether or not the card was captured; 0x4E3D28 := 0.
     #[test]
     fn spell_end_sets_bomb_cooldown() {
         let mut ts = crate::app::TestSys::with_player(1);
@@ -3525,7 +3525,7 @@ mod tests {
         assert_eq!(crate::pl!(sys).bomb_cooldown, 16);
     }
 
-    // Time orbs after Spell_End still add to +0xFC (capped to +0x2638); bit 11 still blocks them.
+    // Time orbs after SpellCard::End still add to +0xFC (capped to +0x2638); bit 11 still blocks them.
     #[test]
     fn bonus_outlives_spell_end() {
         let mut ts = crate::app::TestSys::with_player(1);

@@ -12,11 +12,11 @@ pub fn node(ctx: &View, rec: &mut Recorder, tag: u8) {
     }
 }
 
-// Spell_Draw 0x4178C0 emit (draw steps 1–4).
+// SpellCard::Draw 0x4178C0 emit (draw steps 1–4).
 fn gui(g: &Gui, ctx: &View, rec: &mut Recorder, _: u8) {
     let anm = &ctx.w.anm;
     rec.set_viewport(PLAYFIELD);
-    // No 0xFFF01010 freeze tint here: the only tint of Spell_Draw is +0x2620 of step 4.
+    // No 0xFFF01010 freeze tint here: the only tint of SpellCard::Draw is +0x2620 of step 4.
     let v = &g.vms;
     // VMs 0–6 are drawn before the VM-7 block, under the global tint still on then.
     let pre = g.pre_tint;

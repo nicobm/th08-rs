@@ -438,7 +438,7 @@ impl Overlays {
         (self.darkness.alpha, self.darkness.radius) = (alpha, radius);
     }
 
-    // Alpha := 0 by `Spell_End`, `GameManager_StageStart` and `GameMgr_OnRemove` (13 §4.1); the radius is kept.
+    // Alpha := 0 by `SpellCard::End`, `GameManager_StageStart` and `GameMgr_OnRemove` (13 §4.1); the radius is kept.
     pub fn clear_darkness(&mut self) {
         self.darkness.alpha = 0;
     }

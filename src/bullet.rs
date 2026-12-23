@@ -1799,7 +1799,7 @@ impl Task<Ctx> for BulletTask {
             &mut ctx.w.anm,
             &mut crate::sys!(ctx.w; ctx.w.player.as_deref_mut(); None),
         );
-        // Item::CollectTimeOrb: Spell_AddBonus(8000) per orb inside this calc, so this frame's Spell_Draw shows it (08 §8.5).
+        // Item::CollectTimeOrb: SpellCard::AddBonus(8000) per orb inside this calc, so this frame's SpellCard::Draw shows it (08 §8.5).
         let orbs = std::mem::take(&mut crate::pl!(ctx.w).stats.spell_bonus_orbs);
         // The spell state g_Gui is held by the enemy manager (`ctx.w.enemies`).
         if let Some(e) = ctx.w.enemies.as_deref_mut() {

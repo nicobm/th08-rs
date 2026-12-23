@@ -78,7 +78,7 @@ impl Exec<'_> {
                 self.item(self.e.pos, kind);
             }
             22 => {
-                // 07 §11.1 bit 10: Spell_ShowNameOnly passes face −1 (sprite 1): no portrait, no cut-in.
+                // 07 §11.1 bit 10: SpellCard::StartNameOnly passes face −1 (sprite 1): no portrait, no cut-in.
                 self.sys.gui.push(crate::spellcard::Req::BossShow {
                     face: -1,
                     name: crate::out::builtin::Builtin::Resurrection.txt(),

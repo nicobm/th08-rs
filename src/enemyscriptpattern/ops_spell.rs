@@ -92,7 +92,7 @@ impl Exec<'_> {
                 self.m.g.spell_flag6 = self.ai(t, n) & 1 != 0;
             }
             BossOp::LastSpell => self.last_spell(),
-            // Spell_SetBonusFrozen 0x41F0E0: spell flag bit 11 := n & 1.
+            // SpellCard::SetBonusFrozen 0x41F0E0: spell flag bit 11 := n & 1.
             BossOp::SpellEx(n) => self.m.g.bonus_frozen = self.ai(t, n) & 1 != 0,
         }
         Flow::Next
@@ -157,7 +157,7 @@ impl Exec<'_> {
         self.e.flags |= A_LAST_SPELL;
     }
 
-    // Runs a manager-wide op (KillAll, Spell_End) with the caller and its main context back in its slot (no self test).
+    // Runs a manager-wide op (KillAll, SpellCard::End) with the caller and its main context back in its slot (no self test).
     // Quirk kept (07 §7 op 95): Ecl_Run steps a local ip copy, so a death-sub `Ecl_SetSub` on the caller's own main
     // context keeps only clock/wait 0 and the sub id: the death sub never runs. From a thread, main takes it.
     fn with_self_in_slot(
@@ -203,7 +203,7 @@ impl Exec<'_> {
             max,
             decay: ((bonus - bonus / 7) / secs).cast_signed(),
             boss: EnemyIdx::from_slot(self.idx),
-            // g_Gui +0xC := boss e+0x2E0C, written only by Spell_Start.
+            // g_Gui +0xC := boss e+0x2E0C, written only by SpellCard::Start.
             slot: self.e.slot,
             name: b.name,
             owner: b.owner,
@@ -227,7 +227,7 @@ impl Exec<'_> {
         self.m.g.fixed_bonus = self.e.flags & A_FIXED_BONUS != 0;
         self.m.g.spell_boss = Some(EnemyIdx::from_slot(self.idx));
         (self.m.g.spell_flag6, self.m.g.bonus_frozen) = (false, false);
-        // Bit 9 := 0 is Spell_Start's first statement.
+        // Bit 9 := 0 is SpellCard::Start's first statement.
         self.m.g.spell_captured = false;
         // HUD +0x04 |= 0xF: lives and bombs fields := 3 (12 §5.3).
         self.sys.panel.mark_lives(3);

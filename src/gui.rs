@@ -274,7 +274,7 @@ fn label_step(mut pn: Panel, vm13: bool, cond: bool, latch: bool, paused: bool) 
     (pn, latch)
 }
 
-// Dirty-field writers (12 §5.3 table): `v` = 2, or 3 for `Spell_Start` / `Spell_End` (+0x04 |= 0xF).
+// Dirty-field writers (12 §5.3 table): `v` = 2, or 3 for `SpellCard::Start` / `SpellCard::End` (+0x04 |= 0xF).
 impl Panel {
     pub fn mark_lives(&mut self, v: u8) {
         self.lives = v;
@@ -393,7 +393,7 @@ impl Hud {
         crate::ascii::queue_capture(anm, &self.cap_vm);
     }
 
-    // Hud_Load + Gui_LoadFaces 0x414590 + Msg_Load 0x439710 (10 §1); no msg file in spell practice.
+    // Hud_Load + SpellCard::Initialize 0x414590 + Msg_Load 0x439710 (10 §1); no msg file in spell practice.
     fn load(&mut self, ctx: &mut Ctx) -> Result<()> {
         Self::load_files(ctx)?;
         self.load_reset(ctx);
@@ -1544,7 +1544,7 @@ mod tests {
             bombs,
             repaint,
         };
-        // Spell_Start fields 3: latched for the next 3 frames, then kept when the condition changes.
+        // SpellCard::Start fields 3: latched for the next 3 frames, then kept when the condition changes.
         let (pn, l) = label_step(p(3, 3, 0), false, true, false, false);
         assert!(l && (pn.lives, pn.bombs) == (2, 2));
         let (pn, l) = label_step(pn, false, true, l, false);

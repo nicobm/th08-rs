@@ -82,7 +82,7 @@ const LAST: [u8; 43] = [
     190, 204,
 ];
 
-// Spell_DifficultyOf 0x4144D0 (15 §2.8): list index 0..4, 5 for Last Words (ids ≥ 205).
+// GetSpellCardDifficulty 0x4144D0 (15 §2.8): list index 0..4, 5 for Last Words (ids ≥ 205).
 pub(crate) fn difficulty_of(id: usize) -> usize {
     let has = |l: &[u8]| l.iter().any(|&v| v as usize == id);
     if has(&EASY) {
@@ -136,7 +136,7 @@ fn rpy_stage_step(have: &[bool; 10], cur: usize, d: i32) -> usize {
     uidx(c)
 }
 
-// Screen-17 confirm (16 §6.2): difficulty = Spell_DifficultyOf(id); a Last Word (5) plays on Normal (1) at the stage of
+// Screen-17 confirm (16 §6.2): difficulty = GetSpellCardDifficulty(id); a Last Word (5) plays on Normal (1) at the stage of
 // the id table. Returns (difficulty, stage for Last Words).
 fn spell_start(id: usize) -> (i32, Option<usize>) {
     match difficulty_of(id) {
@@ -1392,7 +1392,7 @@ mod tests {
         round_trips("取得数/挑戦数[最高点]　　全主人公合計");
     }
 
-    // 16 §6.2: difficulty = Spell_DifficultyOf(id), not the card's last attempt; Last Words → Normal + table stage.
+    // 16 §6.2: difficulty = GetSpellCardDifficulty(id), not the card's last attempt; Last Words → Normal + table stage.
     #[test]
     fn spell_start_difficulty() {
         assert_eq!(spell_start(EASY[0] as usize), (0, None));

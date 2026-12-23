@@ -17,7 +17,7 @@ use crate::textsurface::Text;
 use crate::core::types::lo8;
 use anyhow::Result;
 
-// Gui_Calc = Spell_Calc 0x416B90 at calc prio 12, Gui_Draw = Spell_Draw 0x4178C0 at draw prio 15.
+// SpellCard::Update = SpellCard::Update 0x416B90 at calc prio 12, SpellCard::Draw = SpellCard::Draw 0x4178C0 at draw prio 15.
 pub const CALC_PRIO: u16 = 12;
 pub const DRAW_PRIO: u16 = 15;
 // face_cdbg.anm slot 15; player faces 16 (human) / 17 (youkai); spell face file slot 18.
@@ -26,7 +26,7 @@ const FACE_SLOT: usize = 16;
 const SPELL_FACE_SLOT: usize = 18;
 const TEXT_SLOT: usize = crate::gui::msg::TEXT_SLOT;
 const ASCII_SLOT: usize = crate::ascii::ANM_SLOT;
-// VM run order of Spell_Calc; VM 12 (digit stamp) is never run.
+// VM run order of SpellCard::Update; VM 12 (digit stamp) is never run.
 const CALC_ORDER: [usize; 13] = [0, 2, 4, 6, 10, 1, 3, 5, 7, 8, 9, 11, 13];
 // Bonus line (draw step 4): first stamp at VM 13 pos + (−40, +1), 7 px per digit, digit sprites 0x88 + d.
 const STAMP_DX: f32 = -40.0;
@@ -38,12 +38,12 @@ const TEXT_SIZE: u32 = 15;
 const NAME_STRIP_W: f32 = 320.0;
 const PLAYER_NAME_RGB: [u8; 3] = [255, 240, 240];
 const BOSS_NAME_RGB: [u8; 3] = [240, 240, 255];
-// Spell_Start bonus-line tint +0x2620 (07 §11.1); its alpha fades between 0x20 and 0x80 (step 1.2).
+// SpellCard::Start bonus-line tint +0x2620 (07 §11.1); its alpha fades between 0x20 and 0x80 (step 1.2).
 const TINT_START: u32 = 0x8080_8080;
 const TINT_A_MIN: u32 = 0x20;
 const TINT_A_MAX: u32 = 0x80;
 
-// Calls into g_Gui from Bomb_Start, UpdateBombState, Spell_Start / Spell_End and ECL natives 22/23, queued for Gui_Calc.
+// Calls into g_Gui from Bomb_Start, UpdateBombState, SpellCard::Start / SpellCard::End and ECL natives 22/23, queued for SpellCard::Update.
 #[derive(Clone, Debug)]
 pub enum Req {
     PlayerShow {
@@ -72,7 +72,7 @@ pub enum Req {
     },
 }
 
-// Port queue of g_Gui calls (`Ctx::gui_queue`, `Sys::gui`), drained by Gui_Calc in arrival order.
+// Port queue of g_Gui calls (`Ctx::gui_queue`, `Sys::gui`), drained by SpellCard::Update in arrival order.
 pub type Queue = Vec<Req>;
 
 // g_Gui 0x4EA670; `Ctx.gui`, its chain nodes are `GuiTask`.
@@ -91,7 +91,7 @@ pub struct Gui {
     capturable: bool,
     // Captures / attempts of the card for this shot type (CATK story +0x158 / +0x124, practice +0x1F4 / +0x1C0).
     history: (u32, u32),
-    // +0x2620 bonus-line tint, 0x80808080 at Spell_Start; alpha +0x2623 fades 0x80 ↔ 0x20 (07 §11.1 step 1.2).
+    // +0x2620 bonus-line tint, 0x80808080 at SpellCard::Start; alpha +0x2623 fades 0x80 ↔ 0x20 (07 §11.1 step 1.2).
     pub(crate) tint: u32,
     // Port-only draw-phase scratch: the global tint VMs 0–6 were drawn under when the VM-7 block's tint-off followed
     // (06 §10.2); None = the emit-time tint is the right one.
@@ -99,7 +99,7 @@ pub struct Gui {
 }
 
 impl Gui {
-    pub fn register(ctx: &mut Ctx) -> Result<crate::chain::Node> {
+    pub fn register_chain(ctx: &mut Ctx) -> Result<crate::chain::Node> {
         ctx.w.gui_queue.clear();
         ctx.w.gui = Some(Box::new(Gui::new(ctx.w.game.shot)));
         let t = crate::chain::Node::Gui;
@@ -108,7 +108,7 @@ impl Gui {
         Ok(t)
     }
 
-    // g_Gui as Gui_Register leaves it: no card, bonus-line tint 0x80808080.
+    // g_Gui as SpellCard::RegisterChain leaves it: no card, bonus-line tint 0x80808080.
     pub fn new(shot: u8) -> Gui {
         Gui {
             vms: Default::default(),
@@ -142,8 +142,8 @@ impl Gui {
         t
     }
 
-    // Gui_LoadFaces 0x414590 part: face_cdbg, VMs 0–7 hidden, the load-time scripts of VMs 6 and 10–13.
-    fn load(&mut self, ctx: &mut Ctx) -> Result<()> {
+    // SpellCard::Initialize 0x414590 part: face_cdbg, VMs 0–7 hidden, the load-time scripts of VMs 6 and 10–13.
+    fn initialize(&mut self, ctx: &mut Ctx) -> Result<()> {
         ctx.w
             .anm
             .load(&mut ctx.rec, &ctx.archive, CDBG_SLOT, "face_cdbg.anm")?;
@@ -160,7 +160,7 @@ impl Gui {
         Ok(())
     }
 
-    // CATK updates (15 §2.5): attempts in Spell_Start, captures in Spell_End; never in replay playback.
+    // CATK updates (15 §2.5): attempts in SpellCard::Start, captures in SpellCard::End; never in replay playback.
     fn record(g: &mut crate::gamemanager::Game, r: &Req) {
         if g.replay() {
             return;
@@ -205,7 +205,7 @@ impl Gui {
     ) {
         let v = &mut self.vms;
         match r {
-            // Gui_ShowPlayerSpellName 0x415D60; face −1 = dissolve spell.
+            // SpellCard::ShowBombName 0x415D60; face −1 = dissolve spell.
             Req::PlayerShow { face, name, last } => {
                 // Face −1 (dissolve spell) skips only VM 0; the strips 2/4 always restart.
                 if face >= 0 {
@@ -228,7 +228,7 @@ impl Gui {
                 v[6].pending_interrupt = 1;
                 v[10].pending_interrupt = 2;
             }
-            // Gui_ShowBossSpellName 0x415F00 (Spell_Start; native 22 with `name_only`).
+            // SpellCard::ShowSpellCardName 0x415F00 (SpellCard::Start; native 22 with `name_only`).
             Req::BossShow {
                 face,
                 name,
@@ -266,7 +266,7 @@ impl Gui {
                 panel.set_repaint(2);
                 sound.play(0xE);
             }
-            // Spell_HideName 0x416160 (native 23).
+            // SpellCard::EndSpellCardName 0x416160 (native 23).
             Req::BossHide => {
                 v[7].pending_interrupt = 1;
                 v[11].pending_interrupt = 2;
@@ -274,7 +274,7 @@ impl Gui {
                     v[13].pending_interrupt = 2;
                 }
             }
-            // Spell_Start resets the bonus-line tint (07 §11.1).
+            // SpellCard::Start resets the bonus-line tint (07 §11.1).
             Req::Attempt { .. } => self.tint = TINT_START,
             Req::Captured { .. } => {}
         }
@@ -325,7 +325,7 @@ impl Gui {
         if let Some(s) = &en.g.spell {
             (self.bonus, self.capturable) = (s.bonus, s.capture);
         } else if let Some(l) = &en.g.spell_left {
-            // Also after Spell_End: a same-frame timeout + op 123 left bit 2 clear and +0xFC 0 (step 4).
+            // Also after SpellCard::End: a same-frame timeout + op 123 left bit 2 clear and +0xFC 0 (step 4).
             (self.bonus, self.capturable) = (l.bonus, l.capture);
         }
     }
@@ -402,18 +402,18 @@ impl Task<Ctx> for GuiTask {
     }
 
     fn calc(&mut self, ctx: &mut Ctx, tag: u8) -> Ret {
-        with_gui(ctx, |g, ctx| g.calc(ctx, tag)).unwrap_or(Ret::Next)
+        with_gui(ctx, |g, ctx| g.update(ctx, tag)).unwrap_or(Ret::Next)
     }
 
     fn draw_step(&mut self, ctx: &mut Ctx, tag: u8) -> Ret {
-        with_gui(ctx, |g, ctx| g.draw_step(ctx, tag)).unwrap_or(Ret::Next)
+        with_gui(ctx, |g, ctx| g.draw(ctx, tag)).unwrap_or(Ret::Next)
     }
 }
 
 impl Gui {
     fn on_register(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) -> Result<()> {
         if chain == Chain::Calc {
-            self.load(ctx)?;
+            self.initialize(ctx)?;
         }
         Ok(())
     }
@@ -424,8 +424,8 @@ impl Gui {
         }
     }
 
-    // Spell_Calc 0x416B90 (VM part).
-    fn calc(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
+    // SpellCard::Update 0x416B90 (VM part).
+    fn update(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
         for r in std::mem::take(&mut ctx.w.gui_queue) {
             Self::record(&mut ctx.w.game, &r);
             self.handle(
@@ -466,7 +466,7 @@ impl Gui {
             let ended = e.spell_step(&ctx.w.anm, &mut crate::sys!(ctx.w));
             e.capture_ring_step(&mut ctx.w.anm, &mut crate::sys!(ctx.w));
             if ended {
-                // Spell_HideName from step 1.1 lands before this frame's VM run.
+                // SpellCard::EndSpellCardName from step 1.1 lands before this frame's VM run.
                 for r in std::mem::take(&mut ctx.w.gui_queue) {
                     self.handle(
                         &mut ctx.w.anm,
@@ -495,10 +495,10 @@ impl Gui {
         Ret::Next
     }
 
-    // Spell_Draw 0x4178C0 (draw steps 1–4). Modes 0 / 2 write no VM state (05 §9), so the step keeps only the
+    // SpellCard::Draw 0x4178C0 (draw steps 1–4). Modes 0 / 2 write no VM state (05 §9), so the step keeps only the
     // bonus read, the text renders, the VM 10 / 11 / 12 positions and the tint-off; the emit draws.
-    fn draw_step(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
-        // The bonus line reads the live +0xFC (08 §8.5: time orbs collected after Spell_Calc show the same frame).
+    fn draw(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
+        // The bonus line reads the live +0xFC (08 §8.5: time orbs collected after SpellCard::Update show the same frame).
         // No enemy manager = no card: the bonus keeps its last value.
         if let Some(e) = ctx.w.enemies.as_deref() {
             self.read_bonus(e);
@@ -516,7 +516,7 @@ impl Gui {
             {
                 Self::stamp(&mut self.vms[12], &ctx.w.anm, last);
             }
-            // Spell_Draw turns the tint off only inside its VM-7 block (06 §10.2); the emit applies +0x2620 itself.
+            // SpellCard::Draw turns the tint off only inside its VM-7 block (06 §10.2); the emit applies +0x2620 itself.
             self.pre_tint = ctx.w.anm.tint_state();
             ctx.w.anm.tint_off();
         } else {

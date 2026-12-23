@@ -32,7 +32,7 @@ bitflags::bitflags! {
         // Bits 5–6: stage-end state, read through `end()`.
         const END = 3 << 5;
         // Bits 7 / 8 / 13: last spell running / captured, last-spell damage box (written by ECL op 176 and
-        // `Spell_End`, read by the player, bombs and the enemy manager).
+        // `SpellCard::End`, read by the player, bombs and the enemy manager).
         const LAST_SPELL = 1 << 7;
         const LAST_CAPTURED = 1 << 8;
         // Stage-clear bonus panel shown (msg op 9).
@@ -868,7 +868,7 @@ impl GameManager {
         }
         let effects = crate::effect::EffectTask::register_chain(ctx)?;
         let hud = Hud::register(ctx, hud_fresh)?;
-        let gui = crate::spellcard::Gui::register(ctx)?;
+        let gui = crate::spellcard::Gui::register_chain(ctx)?;
         spell_background_base(ctx);
         if fresh && !ctx.w.game.replay() {
             ctx.w.game.rpy = None;

@@ -916,7 +916,7 @@ impl Stage {
         &mut self.spell_vms
     }
 
-    // Spell_End 0x416AD0: +0xB24 = 0.
+    // SpellCard::End 0x416AD0: +0xB24 = 0.
     pub fn end_spell_card(&mut self) {
         self.spell_state = 0;
         self.spell_vms.clear();

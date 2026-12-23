@@ -115,7 +115,7 @@ fn stage_shown(b: u8) -> u8 {
     STAGE_SHOWN.get(b as usize).copied().unwrap_or(b)
 }
 
-// Card ids of result-viewer group g (§2.4): 0–4 = Spell_DifficultyOf, 5 = all 222.
+// Card ids of result-viewer group g (§2.4): 0–4 = GetSpellCardDifficulty, 5 = all 222.
 fn group_cards(g: i32) -> Vec<usize> {
     (0..CARDS)
         .filter(|&id| g >= 5 || (id < 205 && crate::mainmenu::menulist::difficulty_of(id) == table_index(g)))

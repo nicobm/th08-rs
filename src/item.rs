@@ -392,7 +392,7 @@ impl ItemManager {
                 );
                 st.add_score(v);
                 st.add_time(1, sys.rng);
-                // Spell_AddBonus 0x416B10 +8000, applied by the bullet manager calc right after this.
+                // SpellCard::AddBonus 0x416B10 +8000, applied by the bullet manager calc right after this.
                 st.spell_bonus_orbs += 1;
                 // ±111 by player byte +3; a non-forced GaugeAdd is skipped while bombing (07 §10.3).
                 if self.collect_timer == 0 && !p.bombing {

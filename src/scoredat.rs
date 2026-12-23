@@ -717,7 +717,7 @@ impl ScoreDat {
         }
     }
 
-    // Spell_Start 0x4152A0 attempt (steps 1–6): name and owner are written first (`strcpy`, bytes after the
+    // SpellCard::Start 0x4152A0 attempt (steps 1–6): name and owner are written first (`strcpy`, bytes after the
     // NUL keep their old value), then the checksum of the new name is tested with no magic test; a mismatch zeroes all
     // counters. Attempts of this shot and of all shots (index 12) are capped at 9999.
     pub fn card_attempt(
@@ -748,7 +748,7 @@ impl ScoreDat {
         c.checksum = c.compute_checksum();
     }
 
-    // Spell_End 0x4161B0 capture: captures and max bonus; comments only in spell practice.
+    // SpellCard::End 0x4161B0 capture: captures and max bonus; comments only in spell practice.
     pub fn card_capture(
         &mut self,
         id: usize,
@@ -943,7 +943,7 @@ mod tests {
         assert!(ScoreDat::parse(&s.encode(&mut rng), None).is_ok());
     }
 
-    // Game start stamps all 222 records; Spell_Start writes the name, then tests the checksum
+    // Game start stamps all 222 records; SpellCard::Start writes the name, then tests the checksum
     // against it, with no magic test.
     #[test]
     fn stamp_and_attempt() {

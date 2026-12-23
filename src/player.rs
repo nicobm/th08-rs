@@ -133,7 +133,7 @@ pub struct Stats {
     pub stage_frames: u32,
     pub human_frames: u32,
     pub youkai_frames: u32,
-    // Port-only: pending Spell_AddBonus 0x416B10 calls (+8000 each, one per time orb, 07 §11), paid by the enemy manager.
+    // Port-only: pending SpellCard::AddBonus 0x416B10 calls (+8000 each, one per time orb, 07 §11), paid by the enemy manager.
     pub spell_bonus_orbs: i32,
     // Port-only: point items collected (statistics).
     pub point_counter: i32,
@@ -414,7 +414,7 @@ pub struct Player {
     pub laser_slots: [crate::playershot::LaserSlot; crate::playershot::LASER_SLOTS],
     // +0xE2A68 deathbomb counter / bomb-allowed counter.
     pub deathbomb: i32,
-    // +0xE2A6C := 16 by Spell_End (07 §11.1); decremented atop UpdateBombState; a normal bomb start needs 0.
+    // +0xE2A6C := 16 by SpellCard::End (07 §11.1); decremented atop UpdateBombState; a normal bomb start needs 0.
     pub bomb_cooldown: i32,
     // +0xE2A70 respawn clear frames.
     pub respawn_clear: i32,

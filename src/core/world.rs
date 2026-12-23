@@ -67,7 +67,7 @@ pub struct World {
     // GameMgr_OnRemove, 0 by Result / MainMenu register; Supervisor_Calc decrements it once per frame while ≠ 0.
     // Read by screen effects 1 / 2 / 4, which are removed while it is ≠ 0.
     pub load_frames: i32,
-    // g_Gui calls queued for Gui_Calc (12 §5.8); cleared by Gui_Register.
+    // g_Gui calls queued for SpellCard::Update (12 §5.8); cleared by SpellCard::RegisterChain.
     pub gui_queue: crate::spellcard::Queue,
     // Frame_Run frame-skip counter (i8, 00 §2), compared with cfg +0x23; SKIP_START after every (re)start.
     pub skip_counter: i8,

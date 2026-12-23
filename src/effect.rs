@@ -1087,8 +1087,8 @@ impl Effects {
             .idx()
     }
 
-    // Spell-card start ring at Spell_Start (07 §11.1): fixed slot 1, VM pos (8, 64) → (256, 0) over 100
-    // frames (ease 6); Spell_Calc turns pos.y into the wave amplitude while waves ≠ 0.
+    // Spell-card start ring at SpellCard::Start (07 §11.1): fixed slot 1, VM pos (8, 64) → (256, 0) over 100
+    // frames (ease 6); SpellCard::Update turns pos.y into the wave amplitude while waves ≠ 0.
     pub fn spell_ring(
         &mut self,
         anm: &mut AnmManager,
@@ -1100,7 +1100,7 @@ impl Effects {
         let i = self.spawn_reserved_with_velocity(anm, rng, FxEnv::new(kind, pos, WHITE), FIX_SPELL);
         self.get(i.idx(), |e| {
             e.vm.interp_pos_from(100, 6, [8.0, 64.0, 0.0], [256.0, 0.0, 0.0]);
-            // 07 §11.1: Spell_Start writes only pos.y; pos.x stays 0, so the first update copies radius 0.
+            // 07 §11.1: SpellCard::Start writes only pos.y; pos.x stays 0, so the first update copies radius 0.
             e.vm.pos[1] = 64.0;
             e.pos = pos;
             e.ring = Ring {
