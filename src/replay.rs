@@ -1376,6 +1376,16 @@ mod tests {
             assert_eq!(&r.user[..4], b"USER", "{label}");
             let stage = r.stages[0].as_ref().unwrap();
             assert!(!stage.inputs.is_empty() && !stage.fps.is_empty(), "{label}");
+
+            // Re-encode with a controlled RNG and validate the freshly encrypted/LZSS-compressed file.
+            let mut copy = r.clone();
+            let encoded = copy.encode(&mut crate::rng::Rng::seeded(1));
+            let again = validate_replay(&encoded, None)
+                .unwrap_or_else(|e| panic!("{label} re-encoded: {e}"));
+            assert_eq!(again.name(), r.name(), "{label} re-encoded");
+            assert_eq!(again.score(), r.score(), "{label} re-encoded");
+            assert_eq!(again.stages, r.stages, "{label} re-encoded");
+            assert_eq!(again.user, r.user, "{label} re-encoded");
         }
     }
 
