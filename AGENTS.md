@@ -35,7 +35,7 @@
   `cargo run --release --bin verify-ledger -- --check`
 - If the C++ checkout is available:
   `cargo run --release --bin port-ledger -- --reference <cirno-th08-dir> --check`
-- Commit in English with a summary and technical description. Do not push.
+- Commit in English with a summary and technical description directly on `main`; do not create or use other branches. Push `main` after the checks pass.
 
 ## Headless verification mode policy
 
@@ -104,4 +104,4 @@ cargo run --release --bin verify-ledger -- --write
 cargo run --release --bin verify-ledger -- --check
 ```
 
-Run `cargo test`, `clippy`, the release build and `verify_gameplay` with real assets to prove the listed evidence passes. A change is not finished until the touched translation row, verification rows and generated docs are current, and the commit is in English without pushing.
+Run `cargo test`, `clippy`, the release build and `verify_gameplay` with real assets to prove the listed evidence passes. A change is not finished until the touched translation row, verification rows and generated docs are current, and the commit is in English directly on `main` and pushed.
