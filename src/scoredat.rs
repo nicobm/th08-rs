@@ -153,7 +153,7 @@ impl Hscr {
     pub fn difficulty(&self) -> usize {
         self.0[0x15] as usize
     }
-    // Default table entry (Result_OnRegister 0x45964D): magic "DMYS", name "--------", date "--/--",
+    // Default table entry (ResultScreen::AddedCallback 0x45964D): magic "DMYS", name "--------", date "--/--",
     // stage byte 0 (shown as stage 1, 16 §2.3), +0x166 = 1. The loop never writes the shot byte +0x14, so it stays 0.
     pub fn placeholder(score: u32, diff: usize) -> Self {
         let mut h = Self(chunk(b"DMYS", 0x168, 4));
@@ -647,7 +647,7 @@ impl ScoreDat {
         list
     }
 
-    // Result_OnRegister 0x45964D list build: the default table, then the file's HSCR entries in file order,
+    // ResultScreen::AddedCallback 0x45964D list build: the default table, then the file's HSCR entries in file order,
     // each with ScoreList_Insert (before every equal score); top 10 kept. Equal scores of one list end up in reverse
     // file order, so each load/save cycle flips them. Port: `hscr` stands for the file (it is what the last save wrote).
     pub fn rebuild_lists(&mut self) {
@@ -864,7 +864,7 @@ mod tests {
         assert_eq!(s.insert_hscr(c), Some(3));
     }
 
-    // Each Result_OnRegister rebuild re-inserts the stored entries, flipping equal scores.
+    // Each ResultScreen::AddedCallback rebuild re-inserts the stored entries, flipping equal scores.
     #[test]
     fn rebuild_flips_ties() {
         let mut s = ScoreDat::default();

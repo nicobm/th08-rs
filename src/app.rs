@@ -500,7 +500,7 @@ impl Ctx {
     }
 
     // WinMain exit 0x441B95 (15 §2.2): once the main loop has left (after the last frame's calc; no draw, no Present),
-    // Result_Register(2) and the chain teardown flush score.dat (2 RNG draws, 11 §1.5); th08.cfg is written again at
+    // ResultScreen::RegisterChain(2) and the chain teardown flush score.dat (2 RNG draws, 11 §1.5); th08.cfg is written again at
     // WinMain exit (15 §1.2).
     pub fn exit_save(&mut self) {
         // Supervisor teardown 0x446D06, mode 2: the init.mid reset (02 §5).
@@ -530,7 +530,7 @@ impl Ctx {
     // SoundPlayer::PlayQueuedSounds, sound / ANM released, Supervisor_Register, then logo and loading again; config, input and GM fields
     // kept, no th08.cfg write. Port: window and device stay; the 1 s sleep and 60 PeekMessage calls are skipped.
     pub fn restart(&mut self) -> anyhow::Result<()> {
-        // Step 1: Result_Register(2) + teardown save score.dat; step 5 reloads it (the written bytes = the file).
+        // Step 1: ResultScreen::RegisterChain(2) + teardown save score.dat; step 5 reloads it (the written bytes = the file).
         let score = self
             .w
             .game

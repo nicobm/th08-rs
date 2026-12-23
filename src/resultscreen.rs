@@ -4,7 +4,7 @@
     clippy::disallowed_macros
 )]
 
-//! Result object `Result_Register(mode)` 0x4582A0 (16 §2): name entry, ranking, end panel, result viewer; calc and draw step.
+//! Result object `ResultScreen::RegisterChain(mode)` 0x4582A0 (16 §2): name entry, ranking, end panel, result viewer; calc and draw step.
 
 use crate::spriteengine::{self, AnmVm, table_index};
 use crate::ascii::Text;
@@ -24,7 +24,7 @@ use crate::core::types::{D3dColor, SceneId, lo8};
 use crate::core::world::World;
 use crate::textsurface::SjisString;
 
-// Result_Calc 0x4584B0 at prio 16, Result_Draw 0x4586B4 at prio 18.
+// ResultScreen::OnUpdate 0x4584B0 at prio 16, ResultScreen::OnDraw 0x4586B4 at prio 18.
 pub const CALC_PRIO: u16 = 16;
 pub const DRAW_PRIO: u16 = 18;
 // result00.anm in slot 0x15, resulttext.anm in 0x16.
@@ -84,7 +84,7 @@ impl State {
     }
 }
 
-// Result_Calc return 0 (16 §2.4 exit): state 2 at frame > 19 after its scene request. Its 0x11 / 0x12 / 0x16 cases
+// ResultScreen::OnUpdate return 0 (16 §2.4 exit): state 2 at frame > 19 after its scene request. Its 0x11 / 0x12 / 0x16 cases
 // are unreachable (0x11 / 0x16 become 10 in OnRegister, 0x12 objects have no calc node), so they are not ported.
 fn exits(state: State, frame: i32) -> bool {
     state == State::Leave && frame > 19
@@ -129,7 +129,7 @@ fn group_cards(g: i32) -> Vec<usize> {
     reason = "separate fields +0x38 / +0x54 and two port flags, not one mode (16 §2.4)"
 )]
 pub struct ResultScreen {
-    // Result_Register mode: 0 viewer, 1 after a game (2 = flush only, handled by Game::save_score).
+    // ResultScreen::RegisterChain mode: 0 viewer, 1 after a game (2 = flush only, handled by Game::save_score).
     mode: u8,
     pub(crate) state: State,
     // Result +4 frame counter, +0x10 sub-state, +0x18 sub-frame, +0x1C cursor (16 §2.4).
@@ -161,7 +161,7 @@ pub struct ResultScreen {
     pub(crate) surface: Option<TexId>,
     // Calc node removed (16 §2.4 exit, P+20): the draw node stays until the scene switch and draws nothing.
     pub(crate) removed: bool,
-    // +0x64: captured-card counts [group][character] (Result_OnRegister).
+    // +0x64: captured-card counts [group][character] (ResultScreen::AddedCallback).
     captured: [[u32; 13]; 6],
     // Run-time seconds kept at Result+0x19C (play-data page, 16 §2.4).
     run_secs: u32,
@@ -260,9 +260,9 @@ impl ResultScreen {
         }
     }
 
-    // Result_SetState 0x4550B7: the frame and sub counters restart (the original also stores prev = state).
-    // Mode 1 (16 §2.1 "Initial state"): `Result_Register` writes 9 / 0x11 / 0x16, and `Result_OnRegister` turns
-    // 0x11 / 0x16 into 10 by a direct write (frame stays 0), so the first Result_Calc already runs state 10.
+    // ResultScreen::SetState 0x4550B7: the frame and sub counters restart (the original also stores prev = state).
+    // Mode 1 (16 §2.1 "Initial state"): `ResultScreen::RegisterChain` writes 9 / 0x11 / 0x16, and `ResultScreen::AddedCallback` turns
+    // 0x11 / 0x16 into 10 by a direct write (frame stays 0), so the first ResultScreen::OnUpdate already runs state 10.
     fn register_state(&mut self, g: &mut gamemanager::Game) {
         if self.mode != 1 {
             return;
@@ -337,7 +337,7 @@ impl ResultScreen {
             return None;
         }
         let inp = ctx.w.input;
-        // Result_CursorUpDown 0x45A0F4: edge or repeat, wraps.
+        // MoveCursorVertical 0x45A0F4: edge or repeat, wraps.
         let d = if inp.pressed_or_repeat(UP) {
             -1
         } else {
@@ -382,19 +382,19 @@ impl ResultScreen {
                 self.set_state(State::Top);
                 self.calc_state(ctx);
             }
-            State::Top => self.top(ctx),
+            State::Top => self.update_menu(ctx),
             State::Leave => self.leave(ctx),
-            State::Diff => self.diff_page(ctx),
-            State::Char => self.char_page(ctx),
-            State::Rank => self.ranking(ctx),
-            State::Group => self.group_page(ctx),
-            State::CardChar => self.card_char_page(ctx),
-            State::Cards => self.cards(ctx),
-            State::Name => self.name_entry(ctx),
-            State::Panel => self.panel(ctx.w.input),
+            State::Diff => self.update_score_difficulty_select(ctx),
+            State::Char => self.update_score_shot_select(ctx),
+            State::Rank => self.update_score_list(ctx),
+            State::Group => self.update_spell_difficulty_select(ctx),
+            State::CardChar => self.update_spell_shot_select(ctx),
+            State::Cards => self.update_spell_list(ctx),
+            State::Name => self.handle_name_entry(ctx),
+            State::Panel => self.wait_after_name_entry(ctx.w.input),
             State::PanelOut => self.panel_out(),
             State::Save => {
-                self.save_ask(ctx.w.input, &ctx.w.game, &mut ctx.w.sound, &mut *ctx.host);
+                self.handle_replay_saving(ctx.w.input, &ctx.w.game, &mut ctx.w.sound, &mut *ctx.host);
             }
             State::SaveMsg => self.save_msg(ctx),
             State::SaveSlot => {
@@ -403,7 +403,7 @@ impl ResultScreen {
             }
             State::SaveName => self.save_name(ctx),
             State::SaveOver => self.save_overwrite(ctx),
-            State::Play | State::PlayWait | State::PlayOut => self.play_data(ctx),
+            State::Play | State::PlayWait | State::PlayOut => self.run_statistics_menu(ctx),
             State::Practice | State::ScoreLoad | State::Spell => {}
         }
         if std::mem::take(&mut self.flush) {
@@ -422,8 +422,8 @@ impl ResultScreen {
         }
     }
 
-    // State 3, Result_CheatUnlock 0x4550FC (16 §2.4); the hidden code runs every frame, sub-state 0 included.
-    fn diff_page(&mut self, ctx: &mut Ctx) {
+    // State 3, ResultScreen::UpdateScoreDifficultySelect 0x4550FC (16 §2.4); the hidden code runs every frame, sub-state 0 included.
+    fn update_score_difficulty_select(&mut self, ctx: &mut Ctx) {
         // The code steps after the page input; a confirm / cancel call returns before it (16 §2.4).
         match self.page(ctx, 4, 5, self.rank_diff, 6) {
             Some(true) => {
@@ -447,7 +447,7 @@ impl ResultScreen {
     }
 
     // State 4 (0x45567D).
-    fn char_page(&mut self, ctx: &mut Ctx) {
+    fn update_score_shot_select(&mut self, ctx: &mut Ctx) {
         match self.page(ctx, 15, 12, self.rank_shot, 6) {
             Some(true) => {
                 ctx.w.sound.queue_sound(sound::OK);
@@ -467,7 +467,7 @@ impl ResultScreen {
     }
 
     // State 6 (0x455A33).
-    fn group_page(&mut self, ctx: &mut Ctx) {
+    fn update_spell_difficulty_select(&mut self, ctx: &mut Ctx) {
         match self.page(ctx, 9, 6, self.card_group, 6) {
             Some(true) => {
                 ctx.w.sound.queue_sound(sound::OK);
@@ -484,7 +484,7 @@ impl ResultScreen {
     }
 
     // State 7 (0x455CB0).
-    fn card_char_page(&mut self, ctx: &mut Ctx) {
+    fn update_spell_shot_select(&mut self, ctx: &mut Ctx) {
         match self.page(ctx, 27, 13, self.card_char, 6) {
             Some(true) => {
                 ctx.w.sound.queue_sound(sound::OK);
@@ -505,9 +505,9 @@ impl ResultScreen {
         }
     }
 
-    // State 0xF, Result_EndBanner 0x4577E2 (16 §2.1): VM 71 interrupt 18 on every call with frame ≤ 30, each
+    // State 0xF, ResultScreen::WaitAfterNameEntry 0x4577E2 (16 §2.1): VM 71 interrupt 18 on every call with frame ≤ 30, each
     // restarting its fade, so the panel fades in over frames 30–60; after 90 frames Shot/Enter → state 0x10.
-    fn panel(&mut self, inp: Input) {
+    fn wait_after_name_entry(&mut self, inp: Input) {
         if self.frame <= 30 {
             self.vms[VM_PANEL].pending_interrupt = 18;
         }
@@ -533,8 +533,8 @@ impl ResultScreen {
         }
     }
 
-    // State 1, Result_TopMenu 0x454CB2 (16 §2.4): all 72 VMs get interrupt 1 on entry, then the page pattern (N = 20).
-    fn top(&mut self, ctx: &mut Ctx) {
+    // State 1, ResultScreen::UpdateMenu 0x454CB2 (16 §2.4): all 72 VMs get interrupt 1 on entry, then the page pattern (N = 20).
+    fn update_menu(&mut self, ctx: &mut Ctx) {
         if self.sub == 0 && self.sub_frame == 0 {
             self.interrupt_all(1);
         }
@@ -543,7 +543,7 @@ impl ResultScreen {
         if self.sub == 1 && ctx.w.input.pressed(KEY_D) {
             ctx.w.game.update_run_time(ctx.host.ticks_ms());
             let stamp = ctx.host.local_time().datetime();
-            let txt = score_txt(&ctx.w.game.score, stamp.get(2..).unwrap_or(&stamp));
+            let txt = write_score_text(&ctx.w.game.score, stamp.get(2..).unwrap_or(&stamp));
             if ctx.w.game.persist {
                 ctx.host.write("score.txt", &txt);
             }
@@ -587,7 +587,7 @@ impl ResultScreen {
     }
 
     // State 5 (0x455925, 16 §2.4): the shot is applied at frame 10, while VM 40 is off-screen.
-    fn ranking(&mut self, ctx: &mut Ctx) {
+    fn update_score_list(&mut self, ctx: &mut Ctx) {
         if self.frame == 10 {
             self.rank_shot = self.cursor;
         }
@@ -595,7 +595,7 @@ impl ResultScreen {
             return;
         }
         let inp = ctx.w.input;
-        // Result_CursorLeftRight 0x45A2F2.
+        // MoveCursorHorizontal 0x45A2F2.
         let d = if inp.pressed_or_repeat(LEFT) {
             -1
         } else {
@@ -619,7 +619,7 @@ impl ResultScreen {
     }
 
     // State 8 (0x455F6B): card list of group +0x48 for character +0x30, 10 cards per page (+0x1C).
-    fn cards(&mut self, ctx: &mut Ctx) {
+    fn update_spell_list(&mut self, ctx: &mut Ctx) {
         let ids = group_cards(self.card_group);
         let n = int(ids.len());
         if self.card_leaving && self.frame > 9 {
@@ -668,7 +668,7 @@ impl ResultScreen {
             self.frame = 0;
             self.vms[VM_ANCHOR].pending_interrupt = 10;
         } else {
-            // Result_CursorUpDown2 0x45A1F3 on +0x30: Up first, then Down, SE 12 (16 §2.4).
+            // LoadScreenPlstChunk 0x45A1F3 on +0x30: Up first, then Down, SE 12 (16 §2.4).
             let ud = if inp.pressed_or_repeat(UP) {
                 -1
             } else {
@@ -692,9 +692,9 @@ impl ResultScreen {
         }
     }
 
-    // States 0x13–0x15, Result_PlayStats 0x4578AA (16 §2.4): fade in over 40 frames, wait (run time refreshed every
+    // States 0x13–0x15, ResultScreen::RunStatisticsMenu 0x4578AA (16 §2.4): fade in over 40 frames, wait (run time refreshed every
     // 60 frames), fade out over 20 frames, then back to state 1 in the same frame.
-    fn play_data(&mut self, ctx: &mut Ctx) {
+    fn run_statistics_menu(&mut self, ctx: &mut Ctx) {
         match self.state {
             State::Play => {
                 if self.frame == 1 {
@@ -751,8 +751,8 @@ impl ResultScreen {
         play_line(&w.game.score.plst, k, 5)
     }
 
-    // State 9, Result_NameEntry 0x45621E (16 §2.2): input from frame 10, every key edge or repeat except the ESC finish.
-    fn name_entry(&mut self, ctx: &mut Ctx) {
+    // State 9, ResultScreen::HandleNameEntry 0x45621E (16 §2.2): input from frame 10, every key edge or repeat except the ESC finish.
+    fn handle_name_entry(&mut self, ctx: &mut Ctx) {
         if self.frame == 0 && !self.name_start(ctx) {
             return;
         }
@@ -837,7 +837,7 @@ impl ResultScreen {
         }
     }
 
-    // Result_CursorLeftRight over 2 entries, edge or repeat, SE 12.
+    // MoveCursorHorizontal over 2 entries, edge or repeat, SE 12.
     fn yes_no_keys(&mut self, inp: Input, sound: &mut crate::sound::Queue) {
         if inp.pressed_or_repeat(LEFT) || inp.pressed_or_repeat(RIGHT) {
             self.cursor ^= 1;
@@ -852,8 +852,8 @@ impl ResultScreen {
         self.interrupt_all(2);
     }
 
-    // State 10, Result_SaveReplay 0x45696F (16 §2.6): "save replay?"; entered with frame 9 after the end panel.
-    fn save_ask(
+    // State 10, ResultScreen::HandleReplaySaving 0x45696F (16 §2.6): "save replay?"; entered with frame 9 after the end panel.
+    fn handle_replay_saving(
         &mut self,
         inp: Input,
         g: &gamemanager::Game,
@@ -903,7 +903,7 @@ impl ResultScreen {
     }
 
     // Entry to state 12 (from 10, 13 and 14): create `replay` and read the 15 slot headers (16 §2.6 "at frame 0").
-    // The state body never runs with frame 0 (Result_Calc adds 1 after the state that set it), so this is done here.
+    // The state body never runs with frame 0 (ResultScreen::OnUpdate adds 1 after the state that set it), so this is done here.
     fn enter_slot_list(
         &mut self,
         ver: &crate::scoredat::VerList,
@@ -1251,9 +1251,9 @@ impl ResultScreen {
         }
     }
 
-    // Result_DrawEndPanel 0x457E00 (16 §2.5); the queue colour follows VM 71 so the text fades with it.
+    // ResultScreen::OnDrawEndPanel 0x457E00 (16 §2.5); the queue colour follows VM 71 so the text fades with it.
     #[expect(clippy::disallowed_methods, reason = "display text only")]
-    fn draw_panel(&self, ctx: &mut Ctx) {
+    fn draw_statistics(&self, ctx: &mut Ctx) {
         let vm = &self.vms[VM_PANEL];
         let col = vm_argb(vm);
         let (x, mut y) = (vm.pos[0] + 210.0, vm.pos[1] + 32.0);
@@ -1360,7 +1360,7 @@ impl ResultScreen {
 }
 
 impl ResultScreen {
-    // Result_OnRegister 0x45964D.
+    // ResultScreen::AddedCallback 0x45964D.
     pub(crate) fn added_callback(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) -> anyhow::Result<()> {
         if chain != Chain::Calc {
             return Ok(());
@@ -1422,7 +1422,7 @@ impl ResultScreen {
         Ok(())
     }
 
-    // Result_OnRemove 0x459FD2: saves score.dat (2 RNG draws, 15 §2.1).
+    // ResultScreen::DeletedCallback 0x459FD2: saves score.dat (2 RNG draws, 15 §2.1).
     pub(crate) fn deleted_callback(&mut self, ctx: &mut Ctx, chain: Chain, _: u8) {
         if chain != Chain::Calc {
             return;
@@ -1437,12 +1437,12 @@ impl ResultScreen {
         ctx.w.anm.unload(&mut ctx.rec, RT_SLOT);
     }
 
-    // Result_Calc 0x4584B0: state, then the 72 VMs, then frame += 1.
+    // ResultScreen::OnUpdate 0x4584B0: state, then the 72 VMs, then frame += 1.
     pub(crate) fn on_update(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
         self.calc_state(ctx);
         // Session tool hook.
         ctx.w.game.trace_result = Some(self.state as i32);
-        // 16 §2.4 exit: state 2 at frame > 19 returns 0 before the VMs and frame += 1, so Result_OnRemove (score.dat
+        // 16 §2.4 exit: state 2 at frame > 19 returns 0 before the VMs and frame += 1, so ResultScreen::DeletedCallback (score.dat
         // save, 2 RNG draws) runs in this calc pass.
         if exits(self.state, self.frame) {
             return Ret::Remove;
@@ -1454,7 +1454,7 @@ impl ResultScreen {
         Ret::Next
     }
 
-    // Result_Draw 0x4586B4.
+    // ResultScreen::OnDraw 0x4586B4.
     // Step: VM draw state (`prepare` at pos + pos_offset), the ASCII pushes and the card accordion latch.
     pub(crate) fn on_draw(&mut self, ctx: &mut Ctx, _: u8) -> Ret {
         // The object is removed by the calc that requested scene 1 (16 §2.4 exit, P+20): nothing drawn then.
@@ -1476,7 +1476,7 @@ impl ResultScreen {
             _ => self.draw_ranking(ctx),
         }
         if matches!(self.state, State::Panel | State::PanelOut) {
-            self.draw_panel(ctx);
+            self.draw_statistics(ctx);
         }
         // The grid comes before the save dialogue (16 §2.6 header colour).
         if matches!(self.state, State::Name | State::SaveName) {
@@ -1531,7 +1531,7 @@ const HIDDEN_KEYS: [u16; 10] = [
     RIGHT, RIGHT, RIGHT, RIGHT, LEFT, KEY_D, KEY_D, KEY_Q, KEY_Q, KEY_Q,
 ];
 
-// Result +0x4C: keys of the code entered so far; Result_SetState does not clear it (15 §2.12).
+// Result +0x4C: keys of the code entered so far; ResultScreen::SetState does not clear it (15 §2.12).
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
 struct HiddenCode(usize);
 
@@ -1776,9 +1776,9 @@ fn txt_cards(out: &mut Vec<u8>, s: &crate::scoredat::ScoreDat, names: &[Vec<u8>]
     }
 }
 
-// `Result_DumpScoreTxt` 0x454298 (16 §2.7): the Shift-JIS, CR LF text of the in-memory records. `stamp` is the
+// `ResultScreen::WriteScoreText` 0x454298 (16 §2.7): the Shift-JIS, CR LF text of the in-memory records. `stamp` is the
 // local time as "%y/%m/%d %H:%M:%S"; the play-data block reads PLST as it is (the caller updates the run time).
-pub fn score_txt(s: &crate::scoredat::ScoreDat, stamp: &str) -> Vec<u8> {
+pub fn write_score_text(s: &crate::scoredat::ScoreDat, stamp: &str) -> Vec<u8> {
     let mut out = Vec::new();
     let names = txt_card_names(s);
     for t in [
@@ -1958,7 +1958,7 @@ mod tests {
         r.text_vms = vec![AnmVm::default(); 28];
         r.state = State::Save;
         r.frame = 10;
-        r.save_ask(
+        r.handle_replay_saving(
             Input::default(),
             &g,
             &mut crate::sound::Queue::default(),
@@ -1967,7 +1967,7 @@ mod tests {
         assert_eq!((r.state, r.frame), (State::SaveMsg, 10));
     }
 
-    // 16 §2.4 exit: Result_Calc returns 0 for state 2 at frame > 19 only.
+    // 16 §2.4 exit: ResultScreen::OnUpdate returns 0 for state 2 at frame > 19 only.
     #[test]
     fn calc_exit_states() {
         assert!(!exits(State::Leave, 19));
@@ -2202,7 +2202,7 @@ mod tests {
         };
         r.set_state(State::Save);
         r.frame = 12;
-        r.save_ask(confirm, &g, &mut crate::sound::Queue::default(), &mut host);
+        r.handle_replay_saving(confirm, &g, &mut crate::sound::Queue::default(), &mut host);
         assert_eq!((r.state, r.frame), (State::SaveSlot, 0));
         assert!(r.flush);
         assert!(r.vms.iter().all(|v| v.pending_interrupt == 12));
@@ -2237,10 +2237,10 @@ mod tests {
             held: SHOT,
             ..Default::default()
         };
-        // Result_Calc order: state, then frame += 1.
+        // ResultScreen::OnUpdate order: state, then frame += 1.
         r.set_state(State::Save);
         r.frame = 12;
-        r.save_ask(confirm, &g, &mut crate::sound::Queue::default(), &mut host);
+        r.handle_replay_saving(confirm, &g, &mut crate::sound::Queue::default(), &mut host);
         assert_eq!(r.state, State::SaveSlot);
         assert_eq!(r.slots.len(), 15);
         assert!(r.slots.iter().all(|e| !e.0));

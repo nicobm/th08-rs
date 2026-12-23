@@ -5,7 +5,7 @@ use crate::out::drawlist::{FULLSCREEN, Recorder};
 use crate::app::View;
 use crate::resultscreen::{ResultScreen, State, VM_ANCHOR};
 
-// Result_Draw 0x4586B4: surface, VMs at pos + pos_offset, card list, play lines, save dialogue VMs.
+// ResultScreen::OnDraw 0x4586B4: surface, VMs at pos + pos_offset, card list, play lines, save dialogue VMs.
 pub fn result(r: &ResultScreen, ctx: &View, rec: &mut Recorder, _: u8) {
     if r.removed {
         return;

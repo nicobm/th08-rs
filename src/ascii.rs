@@ -1032,7 +1032,7 @@ impl PauseMenu {
         match self.state {
             4 => bgm.pause_bgm(false),
             9 => {
-                // State 9: Result_Register(2) (save) and scene 1 (12 §3).
+                // State 9: ResultScreen::RegisterChain(2) (save) and scene 1 (12 §3).
                 g.save_score(rng, true, host);
                 g.request(SceneId::Menu);
             }

@@ -241,7 +241,7 @@ pub struct Game {
     // Recorded loader timing of a session replay (trace.rs; set by the session tool), None in the game.
     pub sched: Option<crate::core::trace::Sched>,
     pub trace_menu: Option<(i32, i32)>,
-    // Result state (+0x08) after Result_Calc, session trace column 31.
+    // Result state (+0x08) after ResultScreen::OnUpdate, session trace column 31.
     pub trace_result: Option<i32>,
     // HSCR +0x88: cards captured in this game (15 §2.3).
     pub rec_cards: Vec<u8>,
@@ -460,7 +460,7 @@ impl Game {
         flush: bool,
         host: &mut dyn crate::core::host::Host,
     ) -> Vec<u8> {
-        // Result mode 2 registers and is removed at once: its Result_OnRegister list build runs first (15 §2.3).
+        // Result mode 2 registers and is removed at once: its ResultScreen::AddedCallback list build runs first (15 §2.3).
         if flush {
             self.score.rebuild_lists();
         }

@@ -336,7 +336,7 @@ impl Supervisor {
         ctx.w.game.menu_loading = if from == SceneId::Boot {
             MENU_LOAD_BOOT
         } else if matches!(from, SceneId::Result | SceneId::ResultMenu) {
-            // Loading_Begin already ran at result state 2 frame 1; Result_OnRemove moved result.jpg into surface 8,
+            // Loading_Begin already ran at result state 2 frame 1; ResultScreen::DeletedCallback moved result.jpg into surface 8,
             // so the menu loader shows it without a capture (16 §2.4 exit).
             if let Some(t) = self.logo.take() {
                 ctx.rec.free_texture(t);
@@ -493,7 +493,7 @@ impl Supervisor {
                 self.start_game(ctx)?;
                 ctx.w.game.requested = SceneId::Game;
             }
-            // 1 → 5 Result_Register(0) viewer; 2 / 9 → 6 Result_Register(1) after a game.
+            // 1 → 5 ResultScreen::RegisterChain(0) viewer; 2 / 9 → 6 ResultScreen::RegisterChain(1) after a game.
             (_, SceneId::Result | SceneId::ResultMenu) => {
                 self.drop_scene(ctx);
                 let mode = u8::from(req == SceneId::Result);
