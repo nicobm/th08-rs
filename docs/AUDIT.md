@@ -22,11 +22,11 @@ assets extracted from the local archive (`th08.dat` SHA-256
   `cargo check --offline --all-targets` exits `0` with zero compiler warnings; Clippy with `-D warnings` exits `0`.
 - **Verdict:** **Verified.**
 
-### Claim 1.2: Linux-only, Wayland-only, Vulkan-only
+### Claim 1.2: Linux-only, Wayland-only, Vulkan with OpenGL fallback
 - **Verification:** `Cargo.toml` configures `winit = { version = "0.30", default-features = false, features =
   ["wayland", "wayland-dlopen", "wayland-csd-adwaita", "rwh_06"] }`; no `x11` feature or X11 dependency is declared.
-  `wgpu` enables only `vulkan` and `wgsl`; both the windowed and headless `wgpu::InstanceDescriptor`s explicitly set
-  `backends = Backends::VULKAN` (no environment backend override). There are no non-Linux targets, `cfg` branches or
+  `wgpu` enables `vulkan`, `gles` and `wgsl`; the windowed and headless `wgpu::InstanceDescriptor`s try
+  `Backends::VULKAN` first and fall back to `Backends::GL` (override with `TH08_BACKEND=gl|zink`). There are no non-Linux targets, `cfg` branches or
   platform lifecycle modules in the tree.
 - **Verdict:** **Verified in manifest.** A real Wayland window was opened during the live checks; rendering used the
   Mesa llvmpipe software Vulkan adapter, not a physical GPU (Section 5).

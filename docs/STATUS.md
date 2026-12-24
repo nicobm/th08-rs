@@ -9,7 +9,7 @@
   third-party replay sets (ref500 490/490, ref_b2 498/498) produce identical per-frame traces, RNG calls included.
 - Drawing is visually identical; every remaining draw-log difference is in an accepted class
   ([parity/README.md](parity/README.md)).
-- Platform: native 64-bit Linux (Wayland only, with Vulkan through `wgpu`), built locally from source with
+- Platform: native 64-bit Linux (Wayland only, with Vulkan through `wgpu` and OpenGL/Zink fallback), built locally from source with
   `cargo build --release`, with a headless `verify` / rootless `~/.local` `install` CLI and direct game launch;
   player guide in [PLAYING.md](PLAYING.md).
 - Input: fixed WASD+JKLI/classic keyboard mapping and pure-Rust Linux gamepads (`/dev/input/js*`, Xbox layout);

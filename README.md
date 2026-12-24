@@ -29,7 +29,7 @@ It preserves deterministic core logic with pinned floating-point math, the origi
 
 ### Dependencies
 
-Rust + `gcc`/`cc`, a Wayland session, Vulkan, PipeWire/PulseAudio, `libxkbcommon` for keyboard input, and a free/open-source Linux Japanese font (`Noto Sans CJK`, `Droid Sans Fallback`/`Japanese`, `WenQuanYi Micro Hei`, `IPA Gothic`, `VL Gothic`, `Takao`, or `M PLUS`; installed automatically when present, otherwise point `TH08_FONT` at a free font). No C audio/input development libraries are required.
+Rust + `gcc`/`cc`, a Wayland session, Vulkan (or OpenGL/Mesa Zink fallback), PipeWire/PulseAudio, `libxkbcommon` for keyboard input, and a free/open-source Linux Japanese font (`Noto Sans CJK`, `Droid Sans Fallback`/`Japanese`, `WenQuanYi Micro Hei`, `IPA Gothic`, `VL Gothic`, `Takao`, or `M PLUS`; installed automatically when present, otherwise point `TH08_FONT` at a free font). No C audio/input development libraries are required.
 
 ```bash
 cargo build --release
@@ -54,7 +54,7 @@ th08
 th08 --assets "/path/to/TH08_folder"
 ```
 
-Useful flags: `TH08_NO_AUDIO=1`, `TH08_NO_GAMEPAD=1`, `TH08_FONT=/path/to/free-font.ttf`, `TH08_SOUNDFONT=/path/to/font.sf2`. Controls: `WASD` move, `J` shoot/confirm, `K` bomb/cancel, `L` focus, `I` skip dialogue, `F11`/`Alt+Enter` fullscreen, `Esc` pause; classic arrows/`Z`/`X`/`Shift` also work. Gamepads use the Xbox layout.
+Useful flags: `TH08_BACKEND=gl` (force OpenGL/Zink), `TH08_NO_AUDIO=1`, `TH08_NO_GAMEPAD=1`, `TH08_FONT=/path/to/free-font.ttf`, `TH08_SOUNDFONT=/path/to/font.sf2`. Controls: `WASD` move, `J` shoot/confirm, `K` bomb/cancel, `L` focus, `I` skip dialogue, `Enter` accept, `Esc` pause/back, `F11`/`Alt+Enter` fullscreen; classic arrows/`Z`/`X`/`Shift` also work. Plug-and-play gamepads use the Xbox layout.
 
 Automated Verification Ledger tests use `TH08_HEADLESS=1` and `TH08_FAST_FRAMES=1` through `verify_gameplay` (hidden Wayland window, fast logical frames, offscreen `TH08_SHOT` PNG captures). Do not set those variables for normal play, manual debugging or interactive playtests: the game then keeps its visible Wayland/fullscreen window and normal input.
 
@@ -73,7 +73,7 @@ No game data is included. Supply your own Japanese v1.00d copy:
 
 - Rust 2024, `#![forbid(unsafe_code)]`; deterministic core with pinned floating-point math.
 - 100% Rust code and tooling: the game, format parsers, tools and the translation-ledger generator/validator are all Rust; no Python, shell, C/C++ or other-language scripts are added to the repository.
-- `winit` (Wayland-only, CJK CSD titles) and `wgpu` (Vulkan only).
+- `winit` (Wayland-only, CJK CSD titles) and `wgpu` (Vulkan with OpenGL/Zink fallback).
 - Pure-Rust `oxisound-pulse` audio and `/dev/input/js*` gamepad reader (no `libudev`; only devices with gamepad
   buttons are opened, so pointer/tablet `js` devices cannot steer the menu cursor).
 - Pure-Rust format parsers, `image`, `zip`, `hound`; no SDL, X11, or C/C++ build deps.

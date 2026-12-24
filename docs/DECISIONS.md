@@ -2,7 +2,7 @@
 
 Technical choices and why they were made.
 
-- Rust 2024, winit 0.30 (Wayland only) + wgpu 30 (Vulkan only) + pure-Rust `oxisound-pulse` audio, anyhow for errors.
+- Rust 2024, winit 0.30 (Wayland only) + wgpu 30 (Vulkan with OpenGL/Zink fallback) + pure-Rust `oxisound-pulse` audio, anyhow for errors.
   Native 64-bit Linux is the only target. The game has no networking, updater or download path.
 - Cargo dependencies stay pure Rust: no C/C++ sources are compiled, and system Wayland/Vulkan/PulseAudio interfaces
   are reached through Rust crates that load their runtime libraries dynamically (or speak the protocol directly).
