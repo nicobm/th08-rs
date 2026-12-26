@@ -57,7 +57,9 @@ Each C++ translation unit is mapped to one or more Rust targets in
 - `excluded`: debug-only or non-runtime C++ code intentionally not ported.
 
 The `Rust implementation present` row is the sum of `verified`, `ported`, and
-`partial`. The `Rust verified` row counts only `verified`. A high coverage
+`partial`. The `Rust verified` row counts only `verified`. Categories with zero
+authored functions/bytes are omitted from the summary table so an empty bucket
+is not shown as a misleading 0%. A high coverage
 percentage is a measure of translated C++ source, not a proof of identical
 runtime behavior; correctness still relies on `cargo test`, real-asset checks,
 and gameplay verification.
@@ -97,9 +99,6 @@ When C++ coverage changes, regenerate `tools/port-ledger/cxx-authored.csv` with
 | C++ reference authored functions exact | 1116 / 1116 (100.00%) | 459,958 / 459,958 (100.00%) |
 | Rust implementation present (verified + ported + partial) | 1116 / 1116 (100.00%) | 459,958 / 459,958 (100.00%) |
 | Rust verified by module tests | 1116 / 1116 (100.00%) | 459,958 / 459,958 (100.00%) |
-| Rust ported (not unit-verified per module) | 0 / 1116 (0.00%) | 0 / 459,958 (0.00%) |
-| Rust partial / approximate | 0 / 1116 (0.00%) | 0 / 459,958 (0.00%) |
-| Excluded (debug-only C++ code) | 0 / 1116 (0.00%) | 0 / 459,958 (0.00%) |
 
 ### Per-unit ledger
 
