@@ -115,8 +115,8 @@ cargo run --release --bin replay-parity -- --assets "/path/to/TH08_folder"
 | Headless scenarios | 27 | 27 | 100.00% |
 | Live-asset scenarios | 28 | 28 | 100.00% |
 | All required scenarios | 55 | 55 | 100.00% |
-| Bundled replay parity (1:1) | 64 | 65 | 98.46% |
-| Bundled replay stages exact | 314 | 315 | 99.68% |
+| Bundled replay parity (1:1) | 65 | 65 | 100.00% |
+| Bundled replay stages exact | 315 | 315 | 100.00% |
 | Engineering guardrails | 3 | 3 | 100.00% |
 <!-- VERIFY-LEDGER:END -->
 

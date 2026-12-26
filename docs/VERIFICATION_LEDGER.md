@@ -56,8 +56,7 @@ every listed `.rpy` file is present in `tools/replays/` with a valid `T8RP`
 header, and `tools/bin/replay-parity.rs` executes them headlessly through the
 real `th08-rs` engine, verifying natural completion, exact stage order, and
 exact end-of-stage and final scores down to the last point. The current sweep
-is 64/65 full replays and 314/315 exact stages; the one recorded desync is
-`th8_udHaSk.rpy` (Stage 4A score 144,140,932 vs recorded 144,140,935).
+is 65/65 full replays and 315/315 exact stages.
 
 ### Engineering guardrails
 
@@ -131,9 +130,8 @@ diagnostic; do not copy its output by hand into these tables.
   session fixtures, 3 user-provided community replays, and 59 `Cirno-Labs/th08`
   world-record replays, all recorded by the retail 1.00d executable (tag
   `0100d`). It covers all 12 shot types across Easy through Lunatic plus Extra;
-  the current parity sweep is 64/65 replays and 314/315 stages exact, with the
-  `th8_udHaSk.rpy` Stage 4A −3 score desync recorded in
-  `tools/verify-ledger/replays.tsv`.
+  the current parity sweep is 65/65 replays and 315/315 stages exact. This is
+  still not the full community or world-record corpus.
 
 ## Generated verification ledger
 
@@ -148,11 +146,11 @@ diagnostic; do not copy its output by hand into these tables.
 | Headless scenarios | 27 | 27 | 100.00% |
 | Live-asset scenarios | 28 | 28 | 100.00% |
 | All required scenarios | 55 | 55 | 100.00% |
-| Bundled replay parity (1:1) | 64 | 65 | 98.46% |
-| Bundled replay stages exact | 314 | 315 | 99.68% |
+| Bundled replay parity (1:1) | 65 | 65 | 100.00% |
+| Bundled replay stages exact | 315 | 315 | 100.00% |
 | Engineering guardrails | 3 | 3 | 100.00% |
 
-Detected Rust `#[test]` functions: 509.
+Detected Rust `#[test]` functions: 510.
 
 ### Engineering guardrails
 
@@ -311,7 +309,7 @@ Guardrails passing: 3 / 3 (100.00%).
 | `th8_udExAl.rpy` | Alice | Extra | 1 | 1 | 2092010760 | verified | Stage 1 exact score (2092010760) via replay-parity |
 | `th8_udEaSk.rpy` | Sakuya | Easy | 6 | 6 | 2679115310 | verified | All 6 stages exact score (2679115310) via replay-parity |
 | `th8_udNoSk.rpy` | Sakuya | Normal | 6 | 6 | 3437783740 | verified | All 6 stages exact score (3437783740) via replay-parity |
-| `th8_udHaSk.rpy` | Sakuya | Hard | 6 | 5 | 3989262780 | desync | Stages 1-3, 5-6 exact; Stage 4A desync: expected 144,140,935, got 144,140,932 (diff -3) via replay-parity |
+| `th8_udHaSk.rpy` | Sakuya | Hard | 6 | 6 | 3989262780 | verified | All 6 stages exact score (3989262780) via replay-parity |
 | `th8_udLuSk.rpy` | Sakuya | Lunatic | 6 | 6 | 4780013310 | verified | All 6 stages exact score (4780013310) via replay-parity |
 | `th8_udExSk.rpy` | Sakuya | Extra | 1 | 1 | 2525295090 | verified | Stage 1 exact score (2525295090) via replay-parity |
 | `th8_udEaRr.rpy` | Remilia | Easy | 6 | 6 | 2024924590 | verified | All 6 stages exact score (2024924590) via replay-parity |

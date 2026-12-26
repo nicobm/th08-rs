@@ -33,9 +33,8 @@ The 59 `Cirno-Labs/th08` fixtures are listed individually in
 `tools/verify-ledger/replays.tsv` and the codec tests
 (`replay::tests::kauri_replay_fixtures_validate`,
 `replay::tests::community_fullrun_replay_validates`,
-`replay::tests::all_bundled_replay_fixtures_validate`). The bundled parity sweep is
-**64 / 65** replays and **314 / 315** stages exact; the one recorded desync is
-`th8_udHaSk.rpy` (Stage 4A score 144,140,932 vs recorded 144,140,935, diff −3).
+`replay::tests::all_bundled_replay_fixtures_validate`). The bundled parity
+sweep is **65 / 65** replays and **315 / 315** stages exact.
 
 Run the headless 1:1 replay parity oracle against your local TH08 assets:
 

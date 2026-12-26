@@ -153,7 +153,7 @@ impl ItemManager {
 
     // Bomb start (09 §7): every item flies to the player (state 1, velocity (0, −0.5)).
     pub fn collect_all(&mut self) {
-        for it in self.items.iter_mut().filter(|i| i.alive && i.state != 1) {
+        for it in self.items.iter_mut().filter(|i| i.alive) {
             it.state = 1;
             it.vel = [0.0, -0.5, 0.0];
         }
@@ -674,6 +674,25 @@ mod tests {
         m.update_items(&mut anm, &mut p, false, |_, _, _, _| {}, sys);
         assert!(!m.items[0].alive);
         assert_eq!((p.stats.score10, p.stats.power), (st.score10, st.power));
+    }
+
+    // ItemManager::CollectAll resets state and velocity even for an item already in state 1; the
+    // follow-up OnUpdate sees the reset (0, -0.5) velocity before applying its own dying branch.
+    #[test]
+    fn collect_all_resets_every_alive_item() {
+        let mut m = ItemManager::default();
+        m.items[0].alive = true;
+        m.items[0].state = 1;
+        m.items[0].vel = [3.0, -4.0, 5.0];
+        m.items[1].alive = true;
+        m.items[1].state = 3;
+        m.items[1].vel = [1.0, 2.5, 0.0];
+        m.items[2].alive = false;
+        m.items[2].vel = [9.0, 9.0, 9.0];
+        m.collect_all();
+        assert_eq!((m.items[0].state, m.items[0].vel), (1, [0.0, -0.5, 0.0]));
+        assert_eq!((m.items[1].state, m.items[1].vel), (1, [0.0, -0.5, 0.0]));
+        assert_eq!((m.items[2].state, m.items[2].vel), (0, [9.0, 9.0, 9.0]));
     }
 
     #[test]
