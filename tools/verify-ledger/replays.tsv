@@ -5,3 +5,62 @@ hiscore_entry_th8_01.rpy	Reimu&Yukari	Normal	1	1	306620	verified	Overwritten rep
 th8_udaaab.rpy	Youmu	Normal	6	6	600534130	verified	All 6 stages exact score (Stage 1 31,788,230 -> Stage 6A 600,534,130) via replay-parity
 th8_udWg03.rpy	Reimu&Yukari	Lunatic	6	6	3354236990	verified	All 6 stages exact score (3354236990) via replay-parity
 th8_udWg04.rpy	Marisa&Alice	Lunatic	6	6	2014733740	verified	All 6 stages exact score (2014733740) via replay-parity
+th8_udEaBT.rpy	Reimu&Yukari	Easy	6	6	2637629490	verified	All 6 stages exact score (2637629490) via replay-parity
+th8_udNoBT.rpy	Reimu&Yukari	Normal	6	6	3893073500	verified	All 6 stages exact score (3893073500) via replay-parity
+th8_udHaBT.rpy	Reimu&Yukari	Hard	6	6	4513722630	verified	All 6 stages exact score (4513722630) via replay-parity
+th8_udLuBT.rpy	Reimu&Yukari	Lunatic	6	6	6137057200	verified	All 6 stages exact score (6137057200) via replay-parity
+th8_udExBT.rpy	Reimu&Yukari	Extra	1	1	2957550150	verified	Stage 1 exact score (2957550150) via replay-parity
+th8_udEaMT.rpy	Marisa&Alice	Easy	6	6	3084533670	verified	All 6 stages exact score (3084533670) via replay-parity
+th8_udNoMT.rpy	Marisa&Alice	Normal	6	6	3902217860	verified	All 6 stages exact score (3902217860) via replay-parity
+th8_udHaMT.rpy	Marisa&Alice	Hard	6	6	4737213890	verified	All 6 stages exact score (4737213890) via replay-parity
+th8_udLuMT.rpy	Marisa&Alice	Lunatic	6	6	6168365790	verified	All 6 stages exact score (6168365790) via replay-parity
+th8_udExMT.rpy	Marisa&Alice	Extra	1	1	3021639920	verified	Stage 1 exact score (3021639920) via replay-parity
+th8_udEaST.rpy	Sakuya&Remilia	Easy	6	6	3012091640	verified	All 6 stages exact score (3012091640) via replay-parity
+th8_udNoST.rpy	Sakuya&Remilia	Normal	6	6	4007899720	verified	All 6 stages exact score (4007899720) via replay-parity
+th8_udHaST.rpy	Sakuya&Remilia	Hard	6	6	4790041420	verified	All 6 stages exact score (4790041420) via replay-parity
+th8_udLuST.rpy	Sakuya&Remilia	Lunatic	6	6	6755587090	verified	All 6 stages exact score (6755587090) via replay-parity
+th8_udExST.rpy	Sakuya&Remilia	Extra	1	1	3000284220	verified	Stage 1 exact score (3000284220) via replay-parity
+th8_udEaGT.rpy	Youmu&Yuyuko	Easy	6	6	2764571140	verified	All 6 stages exact score (2764571140) via replay-parity
+th8_udNoGT.rpy	Youmu&Yuyuko	Normal	6	6	3907285270	verified	All 6 stages exact score (3907285270) via replay-parity
+th8_udHaGT.rpy	Youmu&Yuyuko	Hard	6	6	4740779550	verified	All 6 stages exact score (4740779550) via replay-parity
+th8_udLuGT.rpy	Youmu&Yuyuko	Lunatic	6	6	6711233720	verified	All 6 stages exact score (6711233720) via replay-parity
+th8_udExGT.rpy	Youmu&Yuyuko	Extra	1	1	3024418500	verified	Stage 1 exact score (3024418500) via replay-parity
+th8_udEaRe.rpy	Reimu	Easy	6	6	2728141020	verified	All 6 stages exact score (2728141020) via replay-parity
+th8_udNoRe.rpy	Reimu	Normal	6	6	3670515640	verified	All 6 stages exact score (3670515640) via replay-parity
+th8_udHaRe.rpy	Reimu	Hard	6	6	4167375470	verified	All 6 stages exact score (4167375470) via replay-parity
+th8_udLuRe.rpy	Reimu	Lunatic	6	6	4952610380	verified	All 6 stages exact score (4952610380) via replay-parity
+th8_udExRe.rpy	Reimu	Extra	1	1	2501958550	verified	Stage 1 exact score (2501958550) via replay-parity
+th8_udEaYu.rpy	Yukari	Easy	6	6	1803297350	verified	All 6 stages exact score (1803297350) via replay-parity
+th8_udNoYu.rpy	Yukari	Normal	6	6	2645583680	verified	All 6 stages exact score (2645583680) via replay-parity
+th8_udHaYu.rpy	Yukari	Hard	6	6	3282506140	verified	All 6 stages exact score (3282506140) via replay-parity
+th8_udLuYu.rpy	Yukari	Lunatic	6	6	3973007340	verified	All 6 stages exact score (3973007340) via replay-parity
+th8_udExYu.rpy	Yukari	Extra	1	1	2112244750	verified	Stage 1 exact score (2112244750) via replay-parity
+th8_udEaMa.rpy	Marisa	Easy	6	6	3127823070	verified	All 6 stages exact score (3127823070) via replay-parity
+th8_udNoMa.rpy	Marisa	Normal	6	6	3966520420	verified	All 6 stages exact score (3966520420) via replay-parity
+th8_udHaMa.rpy	Marisa	Hard	6	6	4531729800	verified	All 6 stages exact score (4531729800) via replay-parity
+th8_udLuMa.rpy	Marisa	Lunatic	6	6	5409275820	verified	All 6 stages exact score (5409275820) via replay-parity
+th8_udExMa.rpy	Marisa	Extra	1	1	2639609600	verified	Stage 1 exact score (2639609600) via replay-parity
+th8_udEaAl.rpy	Alice	Easy	6	6	1904845180	verified	All 6 stages exact score (1904845180) via replay-parity
+th8_udNoAl.rpy	Alice	Normal	6	6	2647949080	verified	All 6 stages exact score (2647949080) via replay-parity
+th8_udHaAl.rpy	Alice	Hard	6	6	3174921590	verified	All 6 stages exact score (3174921590) via replay-parity
+th8_udLuAl.rpy	Alice	Lunatic	6	6	4004023650	verified	All 6 stages exact score (4004023650) via replay-parity
+th8_udExAl.rpy	Alice	Extra	1	1	2092010760	verified	Stage 1 exact score (2092010760) via replay-parity
+th8_udEaSk.rpy	Sakuya	Easy	6	6	2679115310	verified	All 6 stages exact score (2679115310) via replay-parity
+th8_udNoSk.rpy	Sakuya	Normal	6	6	3437783740	verified	All 6 stages exact score (3437783740) via replay-parity
+th8_udHaSk.rpy	Sakuya	Hard	6	5	3989262780	desync	Stages 1-3, 5-6 exact; Stage 4A desync: expected 144,140,935, got 144,140,932 (diff -3) via replay-parity
+th8_udLuSk.rpy	Sakuya	Lunatic	6	6	4780013310	verified	All 6 stages exact score (4780013310) via replay-parity
+th8_udExSk.rpy	Sakuya	Extra	1	1	2525295090	verified	Stage 1 exact score (2525295090) via replay-parity
+th8_udEaRr.rpy	Remilia	Easy	6	6	2024924590	verified	All 6 stages exact score (2024924590) via replay-parity
+th8_udNoRr.rpy	Remilia	Normal	6	6	2846791090	verified	All 6 stages exact score (2846791090) via replay-parity
+th8_udLuRr.rpy	Remilia	Lunatic	6	6	4209142350	verified	All 6 stages exact score (4209142350) via replay-parity
+th8_udExRr.rpy	Remilia	Extra	1	1	2221694800	verified	Stage 1 exact score (2221694800) via replay-parity
+th8_udEaYo.rpy	Youmu	Easy	6	6	3379425090	verified	All 6 stages exact score (3379425090) via replay-parity
+th8_udNoYo.rpy	Youmu	Normal	6	6	4496668100	verified	All 6 stages exact score (4496668100) via replay-parity
+th8_udHaYo.rpy	Youmu	Hard	6	6	5242086820	verified	All 6 stages exact score (5242086820) via replay-parity
+th8_udLuYo.rpy	Youmu	Lunatic	6	6	7053332460	verified	All 6 stages exact score (7053332460) via replay-parity
+th8_udExYo.rpy	Youmu	Extra	1	1	3178460830	verified	Stage 1 exact score (3178460830) via replay-parity
+th8_udEaYy.rpy	Yuyuko	Easy	6	6	1782294780	verified	All 6 stages exact score (1782294780) via replay-parity
+th8_udNoYy.rpy	Yuyuko	Normal	6	6	2635382400	verified	All 6 stages exact score (2635382400) via replay-parity
+th8_udHaYy.rpy	Yuyuko	Hard	6	6	3215420830	verified	All 6 stages exact score (3215420830) via replay-parity
+th8_udLuYy.rpy	Yuyuko	Lunatic	6	6	4078342600	verified	All 6 stages exact score (4078342600) via replay-parity
+th8_udExYy.rpy	Yuyuko	Extra	1	1	2101505790	verified	Stage 1 exact score (2101505790) via replay-parity

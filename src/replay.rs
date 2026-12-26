@@ -1472,7 +1472,7 @@ mod tests {
             );
             count += 1;
         }
-        assert_eq!(count, 6, "expected 6 bundled retail 1.00d replay fixtures, got {count}");
+        assert_eq!(count, 65, "expected 65 bundled retail 1.00d replay fixtures, got {count}");
     }
 
     // 15 §3.2: fps sample 0 is the carried fps_now (0 after boot), later samples 60; the next stage carries 60.

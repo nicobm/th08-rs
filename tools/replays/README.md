@@ -1,12 +1,16 @@
 # Replay fixtures
 
-This directory bundles 6 retail 1.00d original-game replay saves used by the
+This directory bundles 65 retail 1.00d original-game replay saves used by the
 codec tests and the `replay-parity` oracle:
 
 - 3 session fixtures restored from upstream `kauri-off/th08-rs`
   (GPL-3.0-only, commit `7eb235211e71de8d48906908195bfd66ca75068d`).
 - 3 user-provided community replays: one full Normal Youmu clear and two full
   Lunatic clears.
+- 59 world-record replays from the public `Cirno-Labs/th08` corpus
+  (`replays/`, fetched 2026-11-05, commit
+  `a90b279730cef11a66feb90535948d2d7b091689`), covering all 12 shot types on
+  Easy, Normal, Hard, Lunatic and Extra except the empty Remilia Hard link.
 
 Only replays recorded by the retail 1.00d executable are bundled (tag `0100d`,
 840,704-byte executable, checksum `0xA26861B9`). Replays with the `debug`
@@ -24,10 +28,14 @@ player, date, tag, SHA-256 and optional route/practice metadata.
 | `th8_udWg03.rpy` | User-provided | `fd7a243b2ede200e2e4f86e337403ea745e61029d0f2397238519d8aed90b009` | Full Lunatic Reimu&Yukari clear (6 stages), player "Wong", 3,354,236,990 points |
 | `th8_udWg04.rpy` | User-provided | `8c524b7ba41e8d84a1c56fbd4e5c91b9794180bf65a74d6cb3de97cdce9afc57` | Full Lunatic Marisa&Alice clear (6 stages), player "OMGWTF!?", 2,014,733,740 points |
 
-All 6 fixtures are covered by `tools/verify-ledger/replays.tsv` and the codec
-tests (`replay::replay_format_tests::kauri_replay_fixtures_validate`,
-`community_fullrun_replay_validates`, `all_bundled_replay_fixtures_validate`).
-The bundled parity sweep is **6 / 6** replays and **21 / 21** stages exact.
+The 59 `Cirno-Labs/th08` fixtures are listed individually in
+`manifest.json`. All 65 fixtures are covered by
+`tools/verify-ledger/replays.tsv` and the codec tests
+(`replay::tests::kauri_replay_fixtures_validate`,
+`replay::tests::community_fullrun_replay_validates`,
+`replay::tests::all_bundled_replay_fixtures_validate`). The bundled parity sweep is
+**64 / 65** replays and **314 / 315** stages exact; the one recorded desync is
+`th8_udHaSk.rpy` (Stage 4A score 144,140,932 vs recorded 144,140,935, diff −3).
 
 Run the headless 1:1 replay parity oracle against your local TH08 assets:
 
