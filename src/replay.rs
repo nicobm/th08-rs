@@ -1449,6 +1449,24 @@ mod tests {
         }
     }
 
+    // Every bundled fixture in tools/replays parses with the replay codec.
+    #[test]
+    fn all_bundled_replay_fixtures_validate() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tools/replays");
+        let mut count = 0usize;
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().and_then(|e| e.to_str()) != Some("rpy") {
+                continue;
+            }
+            let bytes = std::fs::read(&path).unwrap();
+            validate_replay(&bytes, None)
+                .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            count += 1;
+        }
+        assert!(count >= 40, "expected bundled replay fixtures, got {count}");
+    }
+
     // 15 §3.2: fps sample 0 is the carried fps_now (0 after boot), later samples 60; the next stage carries 60.
     #[test]
     fn fps_sample0_carried() {

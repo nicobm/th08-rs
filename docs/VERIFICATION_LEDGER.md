@@ -44,16 +44,19 @@ hardware/driver combination is verified.
 ### Bundled replay parity (1:1 behavioral oracle)
 
 Rows in `tools/verify-ledger/replays.tsv` track full-run and per-stage
-behavioral parity against the 4 `.rpy` recordings bundled in `tools/replays/`
+behavioral parity against the 40 `.rpy` recordings bundled in `tools/replays/`
 (provenance in `tools/replays/manifest.json`): 3 upstream `kauri-off/th08-rs`
-Stage 1 game-over / hi-score entry session fixtures plus a user-provided full
-Normal Youmu clear over stages 1–3, 4B, 5 and 6A (9 stages total). `verify-ledger` validates that every
-listed `.rpy` file is present in `tools/replays/` with a valid `T8RP` header,
-and `tools/bin/replay-parity.rs` executes them headlessly through the real
+Stage 1 game-over / hi-score entry session fixtures plus 37 user-provided
+community replays (210 stages total across Normal/Lunatic, all present
+characters, and practice-6A). `verify-ledger` validates that every listed
+`.rpy` file is present in `tools/replays/` with a valid `T8RP` header, and
+`tools/bin/replay-parity.rs` executes them headlessly through the real
 `th08-rs` engine, verifying natural completion, exact stage order, and exact
-end-of-stage and final scores down to the last point. The short session
-fixtures cover Stage 1 only; the full replay exercises six stages on route 4B/6A, and the
-corpus is still not a world-record or community-scale replay set.
+end-of-stage and final scores down to the last point. The current sweep is
+37/40 full replays and 197/210 exact stages; the three desyncs are recorded
+honestly in the table (a practice-6A clear bonus difference and the
+byte-identical `th8_udKt15.rpy`/`th8_udLz04.rpy` pair, which desyncs in
+Stage 1).
 
 ### Engineering guardrails
 
@@ -123,11 +126,12 @@ diagnostic; do not copy its output by hand into these tables.
   not run by `--check` in a plain source checkout.
 - Guardrails check the declared lint configuration and script inventory; they
   do not replace running clippy, cargo test and the release build.
-- The bundled replay fixtures are the 3 upstream session `.rpy` files from
-  `kauri-off/th08-rs` (two byte-identical Stage 1 game-over recordings and one
-  hi-score-entry recording) plus one user-provided full 6-stage Normal Youmu
-  clear (stages 1–3, 4B, 5, 6A); they are not a community-scale or world-record corpus, so replay
-  parity is reported only for those files.
+- The bundled replay corpus has 40 files: 3 upstream `kauri-off/th08-rs`
+  session fixtures plus 37 user-provided community replays. It covers full
+  Normal/Lunatic clears and the current parity sweep is 37/40 replays and
+  197/210 stages exact; the remaining three desyncs are recorded in
+  `tools/verify-ledger/replays.tsv`. This is still not the full community or
+  world-record corpus.
 
 ## Generated verification ledger
 
@@ -142,11 +146,11 @@ diagnostic; do not copy its output by hand into these tables.
 | Headless scenarios | 27 | 27 | 100.00% |
 | Live-asset scenarios | 28 | 28 | 100.00% |
 | All required scenarios | 55 | 55 | 100.00% |
-| Bundled replay parity (1:1) | 4 | 4 | 100.00% |
-| Bundled replay stages exact | 9 | 9 | 100.00% |
+| Bundled replay parity (1:1) | 37 | 40 | 92.50% |
+| Bundled replay stages exact | 197 | 210 | 93.81% |
 | Engineering guardrails | 3 | 3 | 100.00% |
 
-Detected Rust `#[test]` functions: 507.
+Detected Rust `#[test]` functions: 508.
 
 ### Engineering guardrails
 
@@ -257,8 +261,44 @@ Guardrails passing: 3 / 3 (100.00%).
 
 | Replay | Shot | Difficulty | Stages | Exact | Expected score | Status | Notes |
 | :--- | :--- | :--- | ---: | ---: | ---: | :--- | :--- |
-| `th8_udaaab.rpy` | Youmu | Normal | 6 | 6 | 600534130 | verified | All 6 stages exact score (Stage 1 31,788,230 → Stage 6A 600,534,130) via replay-parity |
-| `gameover_save_th8_02.rpy` | Reimu&Yukari | Normal | 1 | 1 | 31620 | verified | Stage 1 exact score (31,620) to natural game-over end (1445 recorded frames) via replay-parity |
-| `hiscore_entry_start_th8_01.rpy` | Reimu&Yukari | Normal | 1 | 1 | 31620 | verified | Stage 1 exact score (31,620), 1445 recorded frames; byte-identical to gameover_save_th8_02.rpy |
-| `hiscore_entry_th8_01.rpy` | Reimu&Yukari | Normal | 1 | 1 | 306620 | verified | Stage 1 exact score (306,620) to natural game-over end (2326 recorded frames) via replay-parity |
+| `gameover_save_th8_02.rpy` | Reimu&Yukari | Normal | 1 | 1 | 31620 | verified | Saved replay "PO", 31,620 points, Normal, Stage 1 to natural game-over end (1445 recorded frames) via replay-parity |
+| `hiscore_entry_start_th8_01.rpy` | Reimu&Yukari | Normal | 1 | 1 | 31620 | verified | Initial slot No. 01 replay before overwrite; byte-identical to gameover_save_th8_02.rpy; Stage 1 exact score (31,620) via replay-parity |
+| `hiscore_entry_th8_01.rpy` | Reimu&Yukari | Normal | 1 | 1 | 306620 | verified | Overwritten replay "PN", 306,620 points, Normal, Stage 1 to natural game-over end (2326 recorded frames) via replay-parity |
+| `th8_udaaab.rpy` | Youmu | Normal | 6 | 6 | 600534130 | verified | All 6 stages exact score (Stage 1 31,788,230 -> Stage 6A 600,534,130) via replay-parity |
+| `th8_udAh07.rpy` | Reimu&Yukari | Lunatic | 6 | 6 | 2006315590 | verified | All 6 stages exact score (2006315590) via replay-parity |
+| `th8_udAx12.rpy` | Marisa&Alice | Lunatic | 6 | 6 | 951126910 | verified | All 6 stages exact score (951126910) via replay-parity |
+| `th8_udAx18.rpy` | Marisa&Alice | Lunatic | 6 | 6 | 1136346560 | verified | All 6 stages exact score (1136346560) via replay-parity |
+| `th8_udAx22.rpy` | Marisa&Alice | Lunatic | 6 | 6 | 1214163720 | verified | All 6 stages exact score (1214163720) via replay-parity |
+| `th8_udBe20.rpy` | Reimu&Yukari | Lunatic | 4 | 4 | 383532540 | verified | All 4 stages exact score (383532540) via replay-parity |
+| `th8_udBi01.rpy` | Reimu&Yukari | Lunatic | 1 | 0 | 424687510 | desync | Practice stage 6A desync: expected 424,687,510, got 769,687,510 (+345,000,000) via replay-parity |
+| `th8_udDn01.rpy` | Reimu&Yukari | Lunatic | 6 | 6 | 1957470440 | verified | All 6 stages exact score (1957470440) via replay-parity |
+| `th8_udEL04.rpy` | Reimu&Yukari | Lunatic | 6 | 6 | 1099156710 | verified | All 6 stages exact score (1099156710) via replay-parity |
+| `th8_udfl09.rpy` | Youmu&Yuyuko | Lunatic | 5 | 5 | 654435090 | verified | All 5 stages exact score (654435090) via replay-parity |
+| `th8_udfl24.rpy` | Youmu&Yuyuko | Lunatic | 6 | 6 | 1527589800 | verified | All 6 stages exact score (1527589800) via replay-parity |
+| `th8_udfl25.rpy` | Youmu&Yuyuko | Lunatic | 6 | 6 | 1714174960 | verified | All 6 stages exact score (1714174960) via replay-parity |
+| `th8_udfl26.rpy` | Youmu&Yuyuko | Lunatic | 6 | 6 | 1833386300 | verified | All 6 stages exact score (1833386300) via replay-parity |
+| `th8_udg306.rpy` | Reimu&Yukari | Lunatic | 4 | 4 | 640272740 | verified | All 4 stages exact score (640272740) via replay-parity |
+| `th8_udHo01.rpy` | Reimu&Yukari | Lunatic | 6 | 6 | 1582970590 | verified | All 6 stages exact score (1582970590) via replay-parity |
+| `th8_udJu03.rpy` | Marisa&Alice | Lunatic | 6 | 6 | 859136900 | verified | All 6 stages exact score (859136900) via replay-parity |
+| `th8_udKt15.rpy` | Sakuya&Remilia | Lunatic | 6 | 0 | 4842211580 | desync | Stage 1 desync: expected 178,746,460, got 69,070,710 and game over at 12869 frames; 1.00a replay |
+| `th8_udLe01.rpy` | Reimu&Yukari | Lunatic | 6 | 6 | 1897240240 | verified | All 6 stages exact score (1897240240) via replay-parity |
+| `th8_udLn01.rpy` | Reimu&Yukari | Lunatic | 6 | 6 | 1141500300 | verified | All 6 stages exact score (1141500300) via replay-parity |
+| `th8_udLy01.rpy` | Reimu&Yukari | Lunatic | 6 | 6 | 1568597870 | verified | All 6 stages exact score (1568597870) via replay-parity |
+| `th8_udLy13.rpy` | Reimu&Yukari | Lunatic | 6 | 6 | 1230111610 | verified | All 6 stages exact score (1230111610) via replay-parity |
+| `th8_udLy15.rpy` | Reimu | Lunatic | 6 | 6 | 1290253260 | verified | All 6 stages exact score (1290253260) via replay-parity |
+| `th8_udLz04.rpy` | Sakuya&Remilia | Lunatic | 6 | 0 | 4842211580 | desync | Stage 1 desync: expected 178,746,460, got 69,070,710 and game over at 12869 frames; byte-identical to th8_udKt15.rpy |
+| `th8_udn806.rpy` | Reimu&Yukari | Lunatic | 6 | 6 | 1053693190 | verified | All 6 stages exact score (1053693190) via replay-parity |
+| `th8_udn815.rpy` | Reimu&Yukari | Lunatic | 6 | 6 | 950267940 | verified | All 6 stages exact score (950267940) via replay-parity |
+| `th8_udn816.rpy` | Reimu&Yukari | Lunatic | 6 | 6 | 1373307840 | verified | All 6 stages exact score (1373307840) via replay-parity |
+| `th8_udn817.rpy` | Reimu&Yukari | Lunatic | 6 | 6 | 1813067370 | verified | All 6 stages exact score (1813067370) via replay-parity |
+| `th8_udn821.rpy` | Remilia | Lunatic | 3 | 3 | 227766930 | verified | All 3 stages exact score (227766930) via replay-parity |
+| `th8_udNy05.rpy` | Sakuya&Remilia | Lunatic | 6 | 6 | 5051474460 | verified | All 6 stages exact score (5051474460) via replay-parity |
+| `th8_udPh20.rpy` | Youmu&Yuyuko | Lunatic | 6 | 6 | 1608794720 | verified | All 6 stages exact score (1608794720) via replay-parity |
+| `th8_udSn12.rpy` | Reimu&Yukari | Lunatic | 6 | 6 | 1053476680 | verified | All 6 stages exact score (1053476680) via replay-parity |
+| `th8_udSn13.rpy` | Reimu&Yukari | Lunatic | 6 | 6 | 1173979120 | verified | All 6 stages exact score (1173979120) via replay-parity |
+| `th8_udTn11.rpy` | Reimu&Yukari | Lunatic | 5 | 5 | 488241140 | verified | All 5 stages exact score (488241140) via replay-parity |
+| `th8_udTn22.rpy` | Reimu&Yukari | Lunatic | 5 | 5 | 460425010 | verified | All 5 stages exact score (460425010) via replay-parity |
+| `th8_udVT06.rpy` | Reimu&Yukari | Lunatic | 6 | 6 | 2030200350 | verified | All 6 stages exact score (2030200350) via replay-parity |
+| `th8_udWg03.rpy` | Reimu&Yukari | Lunatic | 6 | 6 | 3354236990 | verified | All 6 stages exact score (3354236990) via replay-parity |
+| `th8_udWg04.rpy` | Marisa&Alice | Lunatic | 6 | 6 | 2014733740 | verified | All 6 stages exact score (2014733740) via replay-parity |
 <!-- VERIFICATION-LEDGER:END -->

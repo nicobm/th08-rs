@@ -91,7 +91,7 @@ The complementary verification ledger tracks golden format/pipeline coverage, re
 
 - `tools/verify-ledger/formats.tsv`: required format/pipeline checks mapped to real Rust tests.
 - `tools/verify-ledger/scenarios.tsv`: required headless and live-asset scenarios mapped to tests or `verify_gameplay` cases (`-` marks uncovered gaps).
-- `tools/verify-ledger/replays.tsv`: bundled `.rpy` recordings (kauri-off fixtures plus a user-provided full clear) tracked by `replay-parity` for 1:1 behavioral parity.
+- `tools/verify-ledger/replays.tsv`: bundled `.rpy` recordings (kauri-off fixtures plus user-provided community replays) tracked by `replay-parity` for 1:1 behavioral parity.
 - `tools/bin/verify-ledger.rs`: Rust generator/validator.
 - `docs/VERIFICATION_LEDGER.md`: methodology and generated verification tables.
 - `README.md`: generated **Verification Ledger** summary section.

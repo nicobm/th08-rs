@@ -17,10 +17,11 @@ This directory holds `bin/`, `lib/`, [`verify_gameplay.rs`](verify_gameplay.rs),
 end-to-end CLI test [`cli.rs`](cli.rs), [`replays/`](replays/), and this README. Test support that needs game data or a GPU lives in
 [`testkit.rs`](testkit.rs).
 
-`replays/` contains the `.rpy` replay fixtures: the three restored from `kauri-off/th08-rs` (the game-over and
-hi-score-entry sessions) plus a user-provided full Normal Youmu clear (stages 1–3, 4B, 5, 6A); see [`replays/README.md`](replays/README.md)
-for their provenance and hashes. They are validated headlessly by the replay codec tests and played through the real
-engine by `replay-parity` (`cargo run --release --bin replay-parity -- --assets /path/to/TH08_folder`).
+`replays/` contains 40 `.rpy` replay fixtures: the three restored from `kauri-off/th08-rs` (the game-over and
+hi-score-entry sessions) plus 37 user-provided community replays; see [`replays/README.md`](replays/README.md) and
+[`replays/manifest.json`](replays/manifest.json) for provenance, metadata and hashes. They are validated headlessly
+by the replay codec tests and played through the real engine by `replay-parity`
+(`cargo run --release --bin replay-parity -- --assets /path/to/TH08_folder`).
 
 ## Bins (`src/bin/` and `tools/bin/`)
 
