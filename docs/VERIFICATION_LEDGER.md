@@ -44,17 +44,16 @@ hardware/driver combination is verified.
 ### Bundled replay parity (1:1 behavioral oracle)
 
 Rows in `tools/verify-ledger/replays.tsv` track full-run and per-stage
-behavioral parity against the 3 `.rpy` recordings bundled in `tools/replays/`
-from upstream `kauri-off/th08-rs` (with provenance in
-`tools/replays/manifest.json`; all Normal, Reimu & Yukari, Stage 1 game-over /
-hi-score entry session fixtures — 3 stages total). `verify-ledger` validates
-that every listed `.rpy` file is present in `tools/replays/` with a valid
-`T8RP` header, and `tools/bin/replay-parity.rs` executes them headlessly
-through the real `th08-rs` engine, verifying natural completion, exact stage
-order, and exact end-of-stage and final scores down to the last point. These
-three upstream session fixtures are short Stage 1 game-over / hi-score-entry
-recordings, not full-campaign world-record runs; the metric measures exactly
-those bundled recordings.
+behavioral parity against the 4 `.rpy` recordings bundled in `tools/replays/`
+(provenance in `tools/replays/manifest.json`): 3 upstream `kauri-off/th08-rs`
+Stage 1 game-over / hi-score entry session fixtures plus a user-provided full
+Normal Youmu clear over stages 1–3, 4B, 5 and 6A (9 stages total). `verify-ledger` validates that every
+listed `.rpy` file is present in `tools/replays/` with a valid `T8RP` header,
+and `tools/bin/replay-parity.rs` executes them headlessly through the real
+`th08-rs` engine, verifying natural completion, exact stage order, and exact
+end-of-stage and final scores down to the last point. The short session
+fixtures cover Stage 1 only; the full replay exercises six stages on route 4B/6A, and the
+corpus is still not a world-record or community-scale replay set.
 
 ### Engineering guardrails
 
@@ -126,8 +125,9 @@ diagnostic; do not copy its output by hand into these tables.
   do not replace running clippy, cargo test and the release build.
 - The bundled replay fixtures are the 3 upstream session `.rpy` files from
   `kauri-off/th08-rs` (two byte-identical Stage 1 game-over recordings and one
-  hi-score-entry recording); they are not a full-campaign or world-record
-  corpus, so replay parity is reported only for those files.
+  hi-score-entry recording) plus one user-provided full 6-stage Normal Youmu
+  clear (stages 1–3, 4B, 5, 6A); they are not a community-scale or world-record corpus, so replay
+  parity is reported only for those files.
 
 ## Generated verification ledger
 
@@ -142,11 +142,11 @@ diagnostic; do not copy its output by hand into these tables.
 | Headless scenarios | 27 | 27 | 100.00% |
 | Live-asset scenarios | 28 | 28 | 100.00% |
 | All required scenarios | 55 | 55 | 100.00% |
-| Bundled replay parity (1:1) | 3 | 3 | 100.00% |
-| Bundled replay stages exact | 3 | 3 | 100.00% |
+| Bundled replay parity (1:1) | 4 | 4 | 100.00% |
+| Bundled replay stages exact | 9 | 9 | 100.00% |
 | Engineering guardrails | 3 | 3 | 100.00% |
 
-Detected Rust `#[test]` functions: 506.
+Detected Rust `#[test]` functions: 507.
 
 ### Engineering guardrails
 
@@ -257,6 +257,7 @@ Guardrails passing: 3 / 3 (100.00%).
 
 | Replay | Shot | Difficulty | Stages | Exact | Expected score | Status | Notes |
 | :--- | :--- | :--- | ---: | ---: | ---: | :--- | :--- |
+| `th8_udaaab.rpy` | Youmu | Normal | 6 | 6 | 600534130 | verified | All 6 stages exact score (Stage 1 31,788,230 → Stage 6A 600,534,130) via replay-parity |
 | `gameover_save_th8_02.rpy` | Reimu&Yukari | Normal | 1 | 1 | 31620 | verified | Stage 1 exact score (31,620) to natural game-over end (1445 recorded frames) via replay-parity |
 | `hiscore_entry_start_th8_01.rpy` | Reimu&Yukari | Normal | 1 | 1 | 31620 | verified | Stage 1 exact score (31,620), 1445 recorded frames; byte-identical to gameover_save_th8_02.rpy |
 | `hiscore_entry_th8_01.rpy` | Reimu&Yukari | Normal | 1 | 1 | 306620 | verified | Stage 1 exact score (306,620) to natural game-over end (2326 recorded frames) via replay-parity |

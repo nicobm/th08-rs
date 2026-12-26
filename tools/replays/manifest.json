@@ -3,6 +3,19 @@
   "commit": "7eb235211e71de8d48906908195bfd66ca75068d",
   "replays": [
     {
+      "file": "th8_udaaab.rpy",
+      "source": "user-provided",
+      "shot": "Youmu",
+      "difficulty": "Normal",
+      "stages": 6,
+      "route": "6A",
+      "clear": true,
+      "score": 600534130,
+      "player": "L",
+      "date": "2021-08-24",
+      "sha256": "249f3112bf46a00fbd7a4a12aaa50aa28bdb773823e2fcc213d178ecc6c9f400"
+    },
+    {
       "file": "gameover_save_th8_02.rpy",
       "upstream_path": "specs/data/sessions/gameover_save/replays/th8_02.rpy",
       "shot": "Reimu&Yukari",

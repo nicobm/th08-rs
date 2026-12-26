@@ -850,25 +850,32 @@ impl Replay {
         let fps: Vec<usize> = (0..9)
             .map(|i| u32_at(&img, 0x44 + 4 * i) as usize)
             .collect();
+        let next_used = |at: usize| -> usize {
+            offs.iter()
+                .chain(fps.iter())
+                .copied()
+                .filter(|&p| p > at)
+                .min()
+                .unwrap_or(img.len())
+                .min(img.len())
+        };
         let mut stages: [Option<StageRecord>; 9] = Default::default();
         for i in 0..9 {
             let o = offs[i];
             if o == 0 {
                 continue;
             }
-            // A record runs to its fps stream, the fps stream to the next record (image order).
-            let next = offs[i + 1..]
-                .iter()
-                .copied()
-                .find(|&o| o != 0)
-                .unwrap_or(img.len())
-                .min(img.len());
-            let f = if fps[i] > o { fps[i].min(next) } else { next };
+            // Original images store all stage records then their fps streams; `encode` interleaves them.
+            // Each section runs to the next used offset of either kind (in image order).
+            let f = next_used(o);
             if o.saturating_add(REC) > f {
                 return Err(ReplayError::StageRecord(i));
             }
             let mut r = StageRecord::parse(&img[o..f])?;
-            r.fps = img[f..next].to_vec();
+            if fps[i] > o && fps[i] < img.len() {
+                let end = next_used(fps[i]);
+                r.fps = img[fps[i]..end].to_vec();
+            }
             r.tail = img[o + REC + 2 * r.inputs.len()..].to_vec();
             stages[i] = Some(r);
         }
@@ -1386,6 +1393,59 @@ mod tests {
             assert_eq!(again.score(), r.score(), "{label} re-encoded");
             assert_eq!(again.stages, r.stages, "{label} re-encoded");
             assert_eq!(again.user, r.user, "{label} re-encoded");
+        }
+    }
+
+    // User-provided full Normal Youmu 6A clear (tools/replays): parses with six stage records.
+    #[test]
+    fn community_fullrun_replay_validates() {
+        let r = validate_replay(
+            include_bytes!("../tools/replays/th8_udaaab.rpy"),
+            None,
+        )
+        .unwrap();
+        assert_eq!(r.name(), "L       ");
+        assert_eq!(r.score(), 60_053_413);
+        assert_eq!((r.shot(), r.difficulty()), (10, 1));
+        assert!(!r.practice());
+        assert_eq!(r.spell_id(), -1);
+        assert_eq!(r.clear_status(), 2);
+        assert_eq!(r.first_stage(), Some(0));
+        let scores: Vec<(usize, u32)> = r
+            .stages
+            .iter()
+            .enumerate()
+            .filter_map(|(i, s)| s.as_ref().map(|s| (i, s.score)))
+            .collect();
+        assert_eq!(
+            scores,
+            [
+                (0, 3_178_823),
+                (1, 10_268_371),
+                (2, 19_878_604),
+                (4, 30_815_476),
+                (5, 41_463_988),
+                (6, 60_053_413),
+            ]
+        );
+        for (i, stage) in r.stages.iter().enumerate() {
+            let Some(stage) = stage else { continue };
+            assert!(!stage.inputs.is_empty(), "stage {i} inputs");
+            assert!(!stage.fps.is_empty(), "stage {i} fps");
+            // Stream layout: dummy word + one word per played frame + terminator + two fixed tail words.
+            assert!(stage.inputs.len() >= 4, "stage {i} tail");
+        }
+        let mut copy = r.clone();
+        let encoded = copy.encode(&mut crate::rng::Rng::seeded(1));
+        let again = validate_replay(&encoded, None).unwrap();
+        assert_eq!(again.name(), r.name());
+        assert_eq!(again.score(), r.score());
+        for (i, (orig, round)) in r.stages.iter().zip(again.stages.iter()).enumerate() {
+            let Some(orig) = orig else { continue };
+            let round = round.as_ref().expect("re-encoded stage present");
+            assert_eq!(round.score, orig.score, "stage {i} score");
+            assert_eq!(round.inputs, orig.inputs, "stage {i} inputs");
+            assert_eq!(round.fps, orig.fps, "stage {i} fps");
         }
     }
 
