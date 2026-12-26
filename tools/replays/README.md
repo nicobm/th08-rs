@@ -13,3 +13,14 @@ contain no game executables or copyrighted data files.
 
 The replay codec validates all three fixtures in the headless unit tests
 (`replay::replay_format_tests::kauri_replay_fixtures_validate`).
+
+Run the headless 1:1 replay parity oracle against your local TH08 assets:
+
+```bash
+cargo run --release --bin replay-parity -- --assets /path/to/touhou8_assets
+```
+
+The oracle plays every bundled `.rpy` to natural completion and checks each
+stage end score, stage order and final score against the recording header;
+observed playback frames and expected input-stream frames are printed next to
+each result. `manifest.json` retains each file's upstream path and SHA-256.

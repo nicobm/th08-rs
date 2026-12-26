@@ -78,6 +78,10 @@ name = "port-ledger"
 path = "tools/bin/port-ledger.rs"
 
 [[bin]]
+name = "replay-parity"
+path = "tools/bin/replay-parity.rs"
+
+[[bin]]
 name = "session"
 path = "tools/bin/session.rs"
 

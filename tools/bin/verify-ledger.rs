@@ -79,11 +79,25 @@ struct Guardrail {
     detail: String,
 }
 
+#[derive(Clone, Debug)]
+struct ReplayRow {
+    replay: String,
+    shot: String,
+    difficulty: String,
+    stages: u64,
+    exact_stages: u64,
+    expected_score: u64,
+    status: String,
+    notes: String,
+}
+
 struct Metrics {
     formats: Coverage,
     headless: Coverage,
     live: Coverage,
     scenarios: Coverage,
+    replays: Coverage,
+    replay_stages: Coverage,
     guardrails: Vec<Guardrail>,
     rust_tests: u64,
 }
@@ -132,7 +146,7 @@ fn parse_tsv(path: &Path, header: &str) -> Result<Vec<Row>> {
         if !seen.insert(fields[0].to_owned()) {
             bail!("{}: duplicate row {}", path.display(), fields[0]);
         }
-        if fields[0].is_empty() || fields[1].is_empty() {
+        if fields[0].trim().is_empty() || fields[1].trim().is_empty() {
             bail!("{}:{}: empty name or group", path.display(), index + 2);
         }
         rows.push(Row {
@@ -261,6 +275,133 @@ fn validate_scenarios(root: &Path, rows: &mut [Row]) -> Result<(Coverage, Covera
     Ok((headless, live, scenarios))
 }
 
+fn parse_replays(path: &Path) -> Result<Vec<ReplayRow>> {
+    let raw = read_text(path)?;
+    let mut lines = raw.lines();
+    let first = lines
+        .next()
+        .ok_or_else(|| LedgerError(format!("{} is empty", path.display())))?;
+    let expected = "replay\tshot\tdifficulty\tstages\texact_stages\texpected_score\tstatus\tnotes";
+    if first != expected {
+        bail!("{}: unexpected header: {first}", path.display());
+    }
+    let mut rows = Vec::new();
+    let mut seen = BTreeSet::new();
+    for (index, line) in lines.enumerate() {
+        if line.trim().is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let fields: Vec<&str> = line.split('\t').collect();
+        if fields.len() != 8 {
+            bail!(
+                "{}:{}: expected 8 tab-separated fields",
+                path.display(),
+                index + 2
+            );
+        }
+        if !seen.insert(fields[0].to_owned()) {
+            bail!("{}: duplicate replay {}", path.display(), fields[0]);
+        }
+        if !is_safe_relative(fields[0]) || fields[0].contains('/') {
+            bail!(
+                "{}:{}: unsafe replay filename {}",
+                path.display(),
+                index + 2,
+                fields[0]
+            );
+        }
+        let stages = fields[3].parse::<u64>().map_err(|_| {
+            LedgerError(format!(
+                "{}:{}: invalid stage count {}",
+                path.display(),
+                index + 2,
+                fields[3]
+            ))
+        })?;
+        let exact_stages = fields[4].parse::<u64>().map_err(|_| {
+            LedgerError(format!(
+                "{}:{}: invalid exact stage count {}",
+                path.display(),
+                index + 2,
+                fields[4]
+            ))
+        })?;
+        if exact_stages > stages {
+            bail!(
+                "{}:{}: exact_stages ({exact_stages}) exceeds stages ({stages})",
+                path.display(),
+                index + 2
+            );
+        }
+        let expected_score = fields[5].parse::<u64>().map_err(|_| {
+            LedgerError(format!(
+                "{}:{}: invalid score {}",
+                path.display(),
+                index + 2,
+                fields[5]
+            ))
+        })?;
+        if !matches!(fields[6], "verified" | "desync" | "pending") {
+            bail!(
+                "{}:{}: unknown replay status {}",
+                path.display(),
+                index + 2,
+                fields[6]
+            );
+        }
+        if fields[6] == "verified" && exact_stages != stages {
+            bail!(
+                "{}:{}: verified replay must have exact_stages == stages ({exact_stages} != {stages})",
+                path.display(),
+                index + 2
+            );
+        }
+        rows.push(ReplayRow {
+            replay: fields[0].to_owned(),
+            shot: fields[1].to_owned(),
+            difficulty: fields[2].to_owned(),
+            stages,
+            exact_stages,
+            expected_score,
+            status: fields[6].to_owned(),
+            notes: fields[7].to_owned(),
+        });
+    }
+    Ok(rows)
+}
+
+fn validate_replays(root: &Path, rows: &[ReplayRow]) -> Result<(Coverage, Coverage)> {
+    let harness = root.join("tools/bin/replay-parity.rs");
+    if !harness.is_file() {
+        bail!("missing replay parity harness {}", harness.display());
+    }
+    let replay_dir = root.join("tools/replays");
+    let mut replays = Coverage::default();
+    let mut stages = Coverage::default();
+    for row in rows {
+        let replay_path = replay_dir.join(&row.replay);
+        if !replay_path.is_file() {
+            bail!(
+                "{}: missing bundled replay file {}",
+                row.replay,
+                replay_path.display()
+            );
+        }
+        let header = fs::read(&replay_path)
+            .map_err(|error| LedgerError(format!("read {}: {error}", replay_path.display())))?;
+        if header.get(0..4) != Some(b"T8RP") {
+            bail!("{}: not a valid T8RP replay file", replay_path.display());
+        }
+        replays.total += 1;
+        stages.total += row.stages;
+        stages.covered += row.exact_stages;
+        if row.status == "verified" {
+            replays.covered += 1;
+        }
+    }
+    Ok((replays, stages))
+}
+
 fn non_rust_script_paths(root: &Path) -> Result<Vec<PathBuf>> {
     const SCRIPT_EXTENSIONS: &[&str] = &[
         "py", "pyw", "sh", "bash", "zsh", "fish", "pl", "rb", "js", "mjs", "cjs", "ts", "lua",
@@ -386,6 +527,14 @@ fn render_summary(metrics: &Metrics) -> String {
     table.push_str(&coverage_row("Live-asset scenarios", metrics.live));
     table.push_str(&coverage_row("All required scenarios", metrics.scenarios));
     table.push_str(&coverage_row(
+        "Bundled replay parity (1:1)",
+        metrics.replays,
+    ));
+    table.push_str(&coverage_row(
+        "Bundled replay stages exact",
+        metrics.replay_stages,
+    ));
+    table.push_str(&coverage_row(
         "Engineering guardrails",
         Coverage {
             covered: passed_guardrails,
@@ -415,6 +564,7 @@ fn render_docs(
     metrics: &Metrics,
     formats: &[Row],
     scenarios: &[Row],
+    replays: &[ReplayRow],
 ) -> String {
     let passed_guardrails =
         metrics.guardrails.iter().filter(|item| item.passed).count() as u64;
@@ -459,6 +609,20 @@ fn render_docs(
             row.group,
             evidence_cell(row),
             status_label(row.covered),
+            row.notes
+        ));
+    }
+    out.push_str("\n### Bundled replay parity (`replay-parity`)\n\n| Replay | Shot | Difficulty | Stages | Exact | Expected score | Status | Notes |\n| :--- | :--- | :--- | ---: | ---: | ---: | :--- | :--- |\n");
+    for row in replays {
+        out.push_str(&format!(
+            "| `{}` | {} | {} | {} | {} | {} | {} | {} |\n",
+            row.replay,
+            row.shot,
+            row.difficulty,
+            row.stages,
+            row.exact_stages,
+            row.expected_score,
+            row.status,
             row.notes
         ));
     }
@@ -545,9 +709,11 @@ fn run() -> Result<()> {
         &root.join("tools/verify-ledger/scenarios.tsv"),
         "scenario\tkind\tevidence\tnotes",
     )?;
+    let replays = parse_replays(&root.join("tools/verify-ledger/replays.tsv"))?;
     let formats_coverage = validate_formats(&root, &mut formats)?;
     let (headless, live, scenario_coverage) =
         validate_scenarios(&root, &mut scenarios)?;
+    let (replays_coverage, replay_stages_coverage) = validate_replays(&root, &replays)?;
     let guardrails = collect_guardrails(&root)?;
     let rust_tests = count_rust_tests(&root)?;
     let metrics = Metrics {
@@ -555,12 +721,14 @@ fn run() -> Result<()> {
         headless,
         live,
         scenarios: scenario_coverage,
+        replays: replays_coverage,
+        replay_stages: replay_stages_coverage,
         guardrails,
         rust_tests,
     };
 
     let readme_block = render_readme(&metrics);
-    let docs_block = render_docs(&metrics, &formats, &scenarios);
+    let docs_block = render_docs(&metrics, &formats, &scenarios, &replays);
     let readme_path = root.join("README.md");
     let docs_path = root.join("docs/VERIFICATION_LEDGER.md");
     let expected_readme = replace_block(
@@ -676,6 +844,14 @@ mod tests {
                 covered: 2,
                 total: 3,
             },
+            replays: Coverage {
+                covered: 1,
+                total: 3,
+            },
+            replay_stages: Coverage {
+                covered: 2,
+                total: 3,
+            },
             guardrails: vec![
                 Guardrail {
                     name: "a".to_owned(),
@@ -693,5 +869,51 @@ mod tests {
         let summary = render_summary(&metrics);
         assert!(summary.contains("| Engineering guardrails | 1 | 2 | 50.00% |"));
         assert!(summary.contains("| Headless scenarios | 1 | 2 | 50.00% |"));
+        assert!(summary.contains("| Bundled replay parity (1:1) | 1 | 3 | 33.33% |"));
+        assert!(summary.contains("| Bundled replay stages exact | 2 | 3 | 66.67% |"));
+    }
+
+    #[test]
+    fn replay_tsv_validation_checks_bounds_and_status() {
+        let base = std::env::temp_dir().join(format!(
+            "th08-verify-ledger-replays-test-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).expect("create temp dir");
+        let path = base.join("replays.tsv");
+        let header = "replay\tshot\tdifficulty\tstages\texact_stages\texpected_score\tstatus\tnotes";
+
+        fs::write(
+            &path,
+            format!("{header}\ngameover_save_th8_02.rpy\tReimuYukari\tNormal\t1\t1\t31620\tverified\tok\n"),
+        )
+        .expect("write valid replays tsv");
+        let rows = parse_replays(&path).expect("parse valid replays");
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].exact_stages, 1);
+
+        fs::write(
+            &path,
+            format!("{header}\ngameover_save_th8_02.rpy\tReimuYukari\tNormal\t1\t2\t31620\tdesync\tbad\n"),
+        )
+        .expect("write overflow replays tsv");
+        assert!(parse_replays(&path).is_err());
+
+        fs::write(
+            &path,
+            format!("{header}\ngameover_save_th8_02.rpy\tReimuYukari\tNormal\t2\t1\t31620\tverified\tbad\n"),
+        )
+        .expect("write inconsistent verified tsv");
+        assert!(parse_replays(&path).is_err());
+
+        fs::write(
+            &path,
+            format!("{header}\n../escape.rpy\tReimuYukari\tNormal\t1\t1\t31620\tverified\tbad\n"),
+        )
+        .expect("write unsafe replay path");
+        assert!(parse_replays(&path).is_err());
+
+        let _ = fs::remove_dir_all(&base);
     }
 }

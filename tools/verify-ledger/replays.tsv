@@ -1,0 +1,4 @@
+replay	shot	difficulty	stages	exact_stages	expected_score	status	notes
+gameover_save_th8_02.rpy	Reimu&Yukari	Normal	1	1	31620	verified	Stage 1 exact score (31,620) to natural game-over end (1445 recorded frames) via replay-parity
+hiscore_entry_start_th8_01.rpy	Reimu&Yukari	Normal	1	1	31620	verified	Stage 1 exact score (31,620), 1445 recorded frames; byte-identical to gameover_save_th8_02.rpy
+hiscore_entry_th8_01.rpy	Reimu&Yukari	Normal	1	1	306620	verified	Stage 1 exact score (306,620) to natural game-over end (2326 recorded frames) via replay-parity

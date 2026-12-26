@@ -41,6 +41,21 @@ behind headless unit tests. A `covered` row means backing evidence exists
 (a test or scripted live case); it does not mean every gameplay permutation or
 hardware/driver combination is verified.
 
+### Bundled replay parity (1:1 behavioral oracle)
+
+Rows in `tools/verify-ledger/replays.tsv` track full-run and per-stage
+behavioral parity against the 3 `.rpy` recordings bundled in `tools/replays/`
+from upstream `kauri-off/th08-rs` (with provenance in
+`tools/replays/manifest.json`; all Normal, Reimu & Yukari, Stage 1 game-over /
+hi-score entry session fixtures — 3 stages total). `verify-ledger` validates
+that every listed `.rpy` file is present in `tools/replays/` with a valid
+`T8RP` header, and `tools/bin/replay-parity.rs` executes them headlessly
+through the real `th08-rs` engine, verifying natural completion, exact stage
+order, and exact end-of-stage and final scores down to the last point. These
+three upstream session fixtures are short Stage 1 game-over / hi-score-entry
+recordings, not full-campaign world-record runs; the metric measures exactly
+those bundled recordings.
+
 ### Engineering guardrails
 
 The tool checks repository-level constraints directly from the checkout:
@@ -85,6 +100,7 @@ cargo clippy --all-targets -- -D warnings
 cargo build --release
 cargo run --release --bin port-ledger -- --check
 cargo run --example verify_gameplay -- /path/to/TH08_assets_folder
+cargo run --release --bin replay-parity -- --assets /path/to/TH08_assets_folder
 ```
 
 `--check` does not run tests or assert that live-asset captures match a visual
@@ -108,6 +124,10 @@ diagnostic; do not copy its output by hand into these tables.
   not run by `--check` in a plain source checkout.
 - Guardrails check the declared lint configuration and script inventory; they
   do not replace running clippy, cargo test and the release build.
+- The bundled replay fixtures are the 3 upstream session `.rpy` files from
+  `kauri-off/th08-rs` (two byte-identical Stage 1 game-over recordings and one
+  hi-score-entry recording); they are not a full-campaign or world-record
+  corpus, so replay parity is reported only for those files.
 
 ## Generated verification ledger
 
@@ -122,9 +142,11 @@ diagnostic; do not copy its output by hand into these tables.
 | Headless scenarios | 27 | 27 | 100.00% |
 | Live-asset scenarios | 28 | 28 | 100.00% |
 | All required scenarios | 55 | 55 | 100.00% |
+| Bundled replay parity (1:1) | 3 | 3 | 100.00% |
+| Bundled replay stages exact | 3 | 3 | 100.00% |
 | Engineering guardrails | 3 | 3 | 100.00% |
 
-Detected Rust `#[test]` functions: 505.
+Detected Rust `#[test]` functions: 506.
 
 ### Engineering guardrails
 
@@ -230,4 +252,12 @@ Guardrails passing: 3 / 3 (100.00%).
 | last_word_unlock_rules | headless | `test:src/mainmenu/menulist.rs::last_word_unlock_conditions` | covered | Last Word FLSP unlock conditions, selectability and never-clear behavior |
 | last_word_live_flow | live-assets | `example:tools/verify_gameplay.rs::last_word_live_flow` | covered | Live Spell Practice Last Word card 215 starts after FLSP unlock via clear masks |
 | all_shot_types_and_difficulties | live-assets | `example:tools/verify_gameplay.rs::all_shot_types_and_difficulties` | covered | All 12 shot types across Easy–Lunatic stage 1 and Extra stage render live |
+
+### Bundled replay parity (`replay-parity`)
+
+| Replay | Shot | Difficulty | Stages | Exact | Expected score | Status | Notes |
+| :--- | :--- | :--- | ---: | ---: | ---: | :--- | :--- |
+| `gameover_save_th8_02.rpy` | Reimu&Yukari | Normal | 1 | 1 | 31620 | verified | Stage 1 exact score (31,620) to natural game-over end (1445 recorded frames) via replay-parity |
+| `hiscore_entry_start_th8_01.rpy` | Reimu&Yukari | Normal | 1 | 1 | 31620 | verified | Stage 1 exact score (31,620), 1445 recorded frames; byte-identical to gameover_save_th8_02.rpy |
+| `hiscore_entry_th8_01.rpy` | Reimu&Yukari | Normal | 1 | 1 | 306620 | verified | Stage 1 exact score (306,620) to natural game-over end (2326 recorded frames) via replay-parity |
 <!-- VERIFICATION-LEDGER:END -->

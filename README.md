@@ -101,7 +101,14 @@ function snapshot and the Rust module ledger.
 The generated verification coverage ledger is documented in
 [docs/VERIFICATION_LEDGER.md](docs/VERIFICATION_LEDGER.md). Percentages are
 computed by `cargo run --release --bin verify-ledger` from Rust test evidence,
-required runtime scenario rows and repository guardrails.
+required runtime scenario rows, the 3 bundled `.rpy` replay recordings from
+`kauri-off/th08-rs` in `tools/replays/` (1 stage each, Normal, Reimu & Yukari,
+game-over and hi-score entry session fixtures), and repository guardrails.
+Reproduce the 1:1 replay parity oracle against your local assets with:
+
+```bash
+cargo run --release --bin replay-parity -- --assets "/path/to/TH08_folder"
+```
 
 <!-- VERIFY-LEDGER:START -->
 | Metric | Covered | Required | Coverage |
@@ -110,6 +117,8 @@ required runtime scenario rows and repository guardrails.
 | Headless scenarios | 27 | 27 | 100.00% |
 | Live-asset scenarios | 28 | 28 | 100.00% |
 | All required scenarios | 55 | 55 | 100.00% |
+| Bundled replay parity (1:1) | 3 | 3 | 100.00% |
+| Bundled replay stages exact | 3 | 3 | 100.00% |
 | Engineering guardrails | 3 | 3 | 100.00% |
 <!-- VERIFY-LEDGER:END -->
 

@@ -19,7 +19,8 @@ end-to-end CLI test [`cli.rs`](cli.rs), [`replays/`](replays/), and this README.
 
 `replays/` contains the `.rpy` replay fixtures restored from `kauri-off/th08-rs` (the game-over and hi-score-entry
 sessions); see [`replays/README.md`](replays/README.md) for their upstream paths and hashes. They are validated
-headlessly by `replay::replay_format_tests::kauri_replay_fixtures_validate`.
+headlessly by `replay::replay_format_tests::kauri_replay_fixtures_validate` and played through the real engine by
+`replay-parity` (`cargo run --release --bin replay-parity -- --assets /path/to/TH08_folder`).
 
 ## Bins (`src/bin/` and `tools/bin/`)
 
@@ -27,6 +28,7 @@ headlessly by `replay::replay_format_tests::kauri_replay_fixtures_validate`.
 |---|---|---|
 | `th08` | all | Direct game entry point and rootless `install`/`verify` CLI (developer switches are env-only) |
 | `th08-replay` | all | Plays a recorded session or demo headless on the core alone and prints per-row trace hashes |
+| `replay-parity` | data | Plays every bundled `.rpy` recording headlessly and checks exact stage/final scores and natural completion |
 | `session` | data | Replays a recorded original session headless and compares its plain-text trace and draw log |
 | `demosync` | data | Attract demo 0–3 against `docs/specs/data/demo<N>_trace.txt`; `rng-frame` lists that frame's RNG call sites |
 | `drawrun` | data | Headless run that writes a plain-text draw log, or draw hashes, for a menu script or attract demo |

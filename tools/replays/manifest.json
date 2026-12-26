@@ -1,0 +1,36 @@
+{
+  "source": "https://github.com/kauri-off/th08-rs",
+  "commit": "7eb235211e71de8d48906908195bfd66ca75068d",
+  "replays": [
+    {
+      "file": "gameover_save_th8_02.rpy",
+      "upstream_path": "specs/data/sessions/gameover_save/replays/th8_02.rpy",
+      "shot": "Reimu&Yukari",
+      "difficulty": "Normal",
+      "stages": 1,
+      "score": 31620,
+      "player": "PO",
+      "sha256": "1cf8f734f8ad9d0babf76f60df7d5a659ce93282f03cddf070cfd9dbc6c39e16"
+    },
+    {
+      "file": "hiscore_entry_start_th8_01.rpy",
+      "upstream_path": "specs/data/sessions/hiscore_entry/start/replay/th8_01.rpy",
+      "shot": "Reimu&Yukari",
+      "difficulty": "Normal",
+      "stages": 1,
+      "score": 31620,
+      "player": "PO",
+      "sha256": "1cf8f734f8ad9d0babf76f60df7d5a659ce93282f03cddf070cfd9dbc6c39e16"
+    },
+    {
+      "file": "hiscore_entry_th8_01.rpy",
+      "upstream_path": "specs/data/sessions/hiscore_entry/replays/th8_01.rpy",
+      "shot": "Reimu&Yukari",
+      "difficulty": "Normal",
+      "stages": 1,
+      "score": 306620,
+      "player": "PN",
+      "sha256": "412e9a97e9a0a598207e2d817863501b8665b4b5a38dd2aa06d822be874348c3"
+    }
+  ]
+}
