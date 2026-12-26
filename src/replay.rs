@@ -1449,10 +1449,12 @@ mod tests {
         }
     }
 
-    // Every bundled fixture in tools/replays parses with the replay codec.
+    // Every bundled fixture in tools/replays parses with the replay codec and is a
+    // retail 1.00d recording (`0100d` tag, 840704-byte executable, 0xA26861B9 sum).
     #[test]
     fn all_bundled_replay_fixtures_validate() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tools/replays");
+        let version_list = format!("0100d {EXE_SIZE} {EXE_SUM}\n");
         let mut count = 0usize;
         for entry in std::fs::read_dir(&dir).unwrap() {
             let path = entry.unwrap().path();
@@ -1460,11 +1462,17 @@ mod tests {
                 continue;
             }
             let bytes = std::fs::read(&path).unwrap();
-            validate_replay(&bytes, None)
+            let replay = validate_replay(&bytes, Some(version_list.as_bytes()))
                 .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            assert_eq!(
+                &replay.info[0x12C - HEADER..0x134 - HEADER],
+                b"0100d\0\0\0",
+                "{}: not a retail 1.00d replay",
+                path.display()
+            );
             count += 1;
         }
-        assert!(count >= 40, "expected bundled replay fixtures, got {count}");
+        assert_eq!(count, 6, "expected 6 bundled retail 1.00d replay fixtures, got {count}");
     }
 
     // 15 §3.2: fps sample 0 is the carried fps_now (0 after boot), later samples 60; the next stage carries 60.
